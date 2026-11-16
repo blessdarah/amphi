@@ -1,0 +1,25 @@
+/* Design tokens exported from the Paper design system (ADR-003 §12).
+   Shared by the student portal (templ + htmx) and the staff consoles. Do not edit by hand. */
+:root {
+  --color-bg: #FFFFFF;
+  --color-surface: #FAFAFA;
+  --color-border: #E4E4E7;
+  --color-border-strong: #8E8E96;
+  --color-text: #18181B;
+  --color-text-muted: #52525B;
+  --color-text-subtle: #71717A;
+  --color-primary: #3451D1;
+  --color-success: #1F6F40;
+  --color-warning: #E58A10;
+  --color-danger: #B42318;
+
+  --font-display: "Geist", system-ui, sans-serif;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+}

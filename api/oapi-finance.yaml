@@ -1,0 +1,11 @@
+# oapi-codegen config: api/finance.yaml → internal/server/gen/financeapi (strict server + types)
+package: financeapi
+output: internal/server/gen/financeapi/financeapi.gen.go
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true
+output-options:
+  skip-prune: true
+import-mapping:
+  ./common.yaml: unisys/internal/server/gen/commonapi

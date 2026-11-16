@@ -1,0 +1,16 @@
+# sqlc: internal/**/queries.sql + db/migrations → internal/**/db/*.go  (make gen-sql)
+# Add a block per feature package once its queries.sql has its first query.
+version: "2"
+sql:
+  # - engine: postgresql
+  #   schema: db/migrations
+  #   queries: internal/finance/fee/queries.sql
+  #   gen:
+  #     go:
+  #       package: db
+  #       out: internal/finance/fee/db
+  #       sql_package: pgx/v5
+  #       emit_interface: false
+  #       overrides:
+  #         - db_type: uuid
+  #           go_type: github.com/google/uuid.UUID

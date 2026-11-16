@@ -1,0 +1,64 @@
+# LLD Application Bootstrap §11: gen check → lint → unit → integration → OpenAPI diff → images → e2e.
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Generated code is up to date
+        run: make gen && git diff --exit-code
+      - name: Lint (depguard, vet, staticcheck)
+        run: make lint
+      - name: Unit tests
+        run: make test
+
+  integration:
+    needs: check
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgres://unisys_app:app@localhost:5432/unisys?sslmode=disable
+      DATABASE_OWNER_URL: postgres://unisys_owner:owner@localhost:5432/unisys?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Create roles
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -f db/init/01-roles.sql
+      - name: Migrate + verify (RLS forced, audit append-only)
+        run: make migrate-up
+      - name: Integration tests (RLS harness)
+        run: make test-int
+
+  openapi-diff:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Breaking-change check
+        run: |
+          for c in finance lifecycle; do
+            git show origin/${{ github.base_ref }}:api/$c.yaml > /tmp/base-$c.yaml 2>/dev/null || continue
+            docker run --rm -v /tmp:/base -v $PWD/api:/head tufin/oasdiff breaking /base/base-$c.yaml /head/$c.yaml --fail-on ERR
+          done
+
+  images:
+    needs: [integration]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make images VERSION=${{ github.sha }}

@@ -1,0 +1,18 @@
+{
+  "internal": "Something went wrong",
+  "not_found": "Not found",
+  "access.denied": "You don't have access to this",
+  "auth.unauthenticated": "Please sign in",
+  "gate.blocked": "This action is blocked",
+  "conflict.stale_version": "This record changed. Reload and try again",
+  "tenancy.mismatch": "Your account belongs to another institution",
+  "tenancy.unavailable": "This institution is temporarily unavailable",
+  "idempotency.key_reused": "This request key was already used for a different request",
+  "gate.status.not_enrolled": "You are not enrolled for this semester",
+  "gate.status.not_enrolled_or_admitted": "You must be admitted or enrolled",
+  "gate.status.not_active": "Your student record is not active",
+  "gate.hold.registration": "A hold is blocking registration",
+  "gate.window.closed": "This window is closed",
+  "request.invalid": "The request is invalid",
+  "not_implemented": "Not available yet"
+}

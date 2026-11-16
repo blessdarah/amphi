@@ -1,0 +1,1 @@
+-- sqlc queries for finance/payment → ./db (make gen-sql).

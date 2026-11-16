@@ -1,0 +1,46 @@
+package access
+
+// ScopeType mirrors role_assignments.scope_type.
+type ScopeType string
+
+const (
+	ScopeSelf         ScopeType = "self"
+	ScopeInstitution  ScopeType = "institution"
+	ScopeFaculty      ScopeType = "faculty"
+	ScopeDepartment   ScopeType = "department"
+	ScopeRelationship ScopeType = "relationship"
+	ScopeOffice       ScopeType = "office"
+)
+
+type Role string
+
+const (
+	RoleStudent        Role = "student"
+	RoleFacultyOfficer Role = "faculty_officer"
+	RoleRegistrar      Role = "registrar"
+	RoleBursar         Role = "bursar"
+	RoleCashier        Role = "cashier"
+	RoleAdviser        Role = "adviser"
+	RoleHOD            Role = "hod"
+)
+
+type Grant struct {
+	Role  string
+	Scope ScopeType
+}
+
+// Policy maps each action to the roles (and scope) allowed to perform it.
+// Tests are generated one per row of the matrix in "Roles and Access".
+var Policy = map[Action][]Grant{
+	StudentProfileRead:          {{"student", ScopeSelf}, {"faculty_officer", ScopeFaculty}, {"registrar", ScopeInstitution}, {"adviser", ScopeRelationship}},
+	StudentProfileUpdateContact: {{"student", ScopeSelf}},
+	StudentDocumentUpload:       {{"student", ScopeSelf}},
+	StudentDocumentReview:       {{"faculty_officer", ScopeFaculty}},
+	FeeInvoiceRead:              {{"student", ScopeSelf}, {"bursar", ScopeInstitution}, {"cashier", ScopeInstitution}},
+	FeeStructureManage:          {{"bursar", ScopeInstitution}},
+	PaymentInitiate:             {{"student", ScopeSelf}},
+	PaymentSlipConfirm:          {{"cashier", ScopeOffice}},
+	PaymentApprove:              {{"bursar", ScopeInstitution}},
+	RegistrationRead:            {{"student", ScopeSelf}, {"adviser", ScopeRelationship}, {"hod", ScopeDepartment}, {"registrar", ScopeInstitution}},
+	RegistrationSubmit:          {{"student", ScopeSelf}},
+}

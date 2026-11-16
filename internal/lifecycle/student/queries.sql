@@ -1,0 +1,2 @@
+-- sqlc queries for lifecycle/student → ./db (make gen-sql).
+-- Always filter on tenant_id = $1 explicitly (indexes), even though RLS also applies.

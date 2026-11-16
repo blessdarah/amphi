@@ -1,0 +1,16 @@
+package access
+
+// Wave 1 action catalogue. Names are <resource>.<verb>; audit uses the same strings.
+const (
+	StudentProfileRead          Action = "student.profile.read"
+	StudentProfileUpdateContact Action = "student.profile.update_contact"
+	StudentDocumentUpload       Action = "student.document.upload"
+	StudentDocumentReview       Action = "student.document.review"
+	FeeInvoiceRead              Action = "fee.invoice.read"
+	FeeStructureManage          Action = "fee.structure.manage"
+	PaymentInitiate             Action = "payment.initiate"
+	PaymentSlipConfirm          Action = "payment.slip.confirm"
+	PaymentApprove              Action = "payment.approve"
+	RegistrationRead            Action = "registration.read"
+	RegistrationSubmit          Action = "registration.submit"
+)

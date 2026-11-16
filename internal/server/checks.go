@@ -1,0 +1,64 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"unisys/db"
+	"unisys/internal/database"
+	"unisys/internal/platform/apperr"
+	"unisys/internal/platform/i18n"
+)
+
+// StartupChecks run before serving. Any failure → exit non-zero.
+func (a *App) StartupChecks(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	pool := a.db.Pool()
+	if err := a.db.Ping(ctx); err != nil {
+		return fmt.Errorf("startup: database unreachable: %w", err)
+	}
+	var errs []error
+	if err := database.RoleIsSafe(ctx, pool); err != nil {
+		errs = append(errs, err)
+	}
+	if got, err := database.SchemaVersion(ctx, pool); err != nil {
+		errs = append(errs, fmt.Errorf("schema version: %w (run migrate up)", err))
+	} else if want := db.LatestVersion(); got != want {
+		errs = append(errs, fmt.Errorf("schema at version %d, binary expects %d", got, want))
+	}
+	if tables, err := database.UnprotectedTenantTables(ctx, pool); err != nil {
+		errs = append(errs, err)
+	} else if len(tables) > 0 {
+		errs = append(errs, fmt.Errorf("tables with tenant_id but no forced RLS policy: %v", tables))
+	}
+	if err := a.gates.Validate(); err != nil {
+		errs = append(errs, err)
+	}
+	if err := a.registry.Validate(eventCatalogue()); err != nil {
+		errs = append(errs, err)
+	}
+	if miss := i18n.Missing(i18nKeys(a)); len(miss) > 0 {
+		errs = append(errs, fmt.Errorf("i18n keys missing: %v", miss))
+	}
+	// TODO: object store bucket reachable; OIDC discovery for the platform issuer (warn only).
+	if len(errs) > 0 {
+		return fmt.Errorf("startup checks failed: %w", errors.Join(errs...))
+	}
+	slog.Info("startup checks passed", "schema_version", db.LatestVersion())
+	return nil
+}
+
+func i18nKeys(a *App) []string {
+	keys := []string{
+		string(apperr.CodeInternal), string(apperr.CodeNotFound), string(apperr.CodeAccessDenied),
+		string(apperr.CodeUnauthorized), string(apperr.CodeGateBlocked), string(apperr.CodeConflict),
+		string(apperr.CodeTenantMismatch), string(apperr.CodeTenantUnavailable), string(apperr.CodeIdempotencyReused),
+		string(apperr.CodeBadRequest), string(apperr.CodeNotImplemented),
+	}
+	return append(keys, a.gates.ReasonKeys()...)
+}

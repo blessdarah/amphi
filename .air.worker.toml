@@ -1,0 +1,8 @@
+root = "."
+tmp_dir = "tmp"
+[build]
+  cmd = "go build -o ./tmp/worker ./cmd/worker"
+  bin = "./tmp/worker"
+  include_ext = ["go", "sql", "json", "templ"]
+  exclude_dir = ["tmp", "bin", "clients", "node_modules"]
+  exclude_regex = ["_test\\.go$", "_templ\\.go$"]

@@ -1,0 +1,18 @@
+{
+  "internal": "Une erreur s'est produite",
+  "not_found": "Introuvable",
+  "access.denied": "Vous n'avez pas accès à cette ressource",
+  "auth.unauthenticated": "Veuillez vous connecter",
+  "gate.blocked": "Cette action est bloquée",
+  "conflict.stale_version": "Cet enregistrement a changé. Rechargez et réessayez",
+  "tenancy.mismatch": "Votre compte appartient à un autre établissement",
+  "tenancy.unavailable": "Cet établissement est temporairement indisponible",
+  "idempotency.key_reused": "Cette clé de requête a déjà été utilisée pour une autre requête",
+  "gate.status.not_enrolled": "Vous n'êtes pas inscrit pour ce semestre",
+  "gate.status.not_enrolled_or_admitted": "Vous devez être admis ou inscrit",
+  "gate.status.not_active": "Votre dossier étudiant n'est pas actif",
+  "gate.hold.registration": "Un blocage empêche l'inscription",
+  "gate.window.closed": "Cette période est fermée",
+  "request.invalid": "La requête est invalide",
+  "not_implemented": "Pas encore disponible"
+}

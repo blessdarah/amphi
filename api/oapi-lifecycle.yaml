@@ -1,0 +1,11 @@
+# oapi-codegen config: api/lifecycle.yaml → internal/server/gen/lifecycleapi (strict server + types)
+package: lifecycleapi
+output: internal/server/gen/lifecycleapi/lifecycleapi.gen.go
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true
+output-options:
+  skip-prune: true
+import-mapping:
+  ./common.yaml: unisys/internal/server/gen/commonapi

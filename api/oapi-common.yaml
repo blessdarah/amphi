@@ -1,0 +1,7 @@
+# oapi-codegen config: api/common.yaml → internal/server/gen/commonapi (shared models only)
+package: commonapi
+output: internal/server/gen/commonapi/commonapi.gen.go
+generate:
+  models: true
+output-options:
+  skip-prune: true

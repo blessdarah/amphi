@@ -1,0 +1,1 @@
+-- sqlc queries for lifecycle/registration → ./db (make gen-sql).

@@ -1,0 +1,94 @@
+version: "2"
+linters:
+  enable:
+    - depguard
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+  settings:
+    depguard:
+      rules:
+        # Domain + service files never import the driver or net/http.
+        domain-purity:
+          files:
+            - "**/internal/lifecycle/**/*.go"
+            - "**/internal/finance/**/*.go"
+            - "!**/store.go"
+            - "!**/http.go"
+            - "!**/subscribers.go"
+            - "!**/aggregator.go"
+            - "!**/db/**"
+            - "!$test"
+          deny:
+            - pkg: "github.com/jackc/pgx"
+              desc: "only store.go and db/ talk to Postgres"
+            - pkg: "net/http"
+              desc: "only http.go handles HTTP"
+        # A feature package never imports another feature package (use ports in ports.go or events).
+        lifecycle-isolation:
+          files: ["**/internal/lifecycle/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/finance"
+              desc: "talk to finance through your own ports.go or events"
+            - pkg: "unisys/internal/server"
+              desc: "server wires features, never the reverse"
+        finance-isolation:
+          files: ["**/internal/finance/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/lifecycle"
+              desc: "talk to lifecycle through your own ports.go or events"
+            - pkg: "unisys/internal/server"
+              desc: "server wires features, never the reverse"
+        # Feature packages never import each other, even inside one context (generated per pair).
+        student-no-sibling-imports:
+          files: ["**/internal/lifecycle/student/*.go", "**/internal/lifecycle/student/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/lifecycle/registration"
+              desc: "declare a port in student/ports.go; server/adapters.go implements it"
+        registration-no-sibling-imports:
+          files: ["**/internal/lifecycle/registration/*.go", "**/internal/lifecycle/registration/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/lifecycle/student"
+              desc: "declare a port in registration/ports.go; server/adapters.go implements it"
+        fee-no-sibling-imports:
+          files: ["**/internal/finance/fee/*.go", "**/internal/finance/fee/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/finance/hold"
+              desc: "declare a port in fee/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/finance/payment"
+              desc: "declare a port in fee/ports.go; server/adapters.go implements it"
+        hold-no-sibling-imports:
+          files: ["**/internal/finance/hold/*.go", "**/internal/finance/hold/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/finance/fee"
+              desc: "declare a port in hold/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/finance/payment"
+              desc: "declare a port in hold/ports.go; server/adapters.go implements it"
+        payment-no-sibling-imports:
+          files: ["**/internal/finance/payment/*.go", "**/internal/finance/payment/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/finance/fee"
+              desc: "declare a port in payment/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/finance/hold"
+              desc: "declare a port in payment/ports.go; server/adapters.go implements it"
+        # Plumbing never imports features.
+        plumbing-purity:
+          files:
+            - "**/internal/platform/**/*.go"
+            - "**/internal/database/*.go"
+            - "**/internal/tenancy/*.go"
+            - "**/internal/access/*.go"
+            - "**/internal/outbox/*.go"
+            - "**/internal/audit/*.go"
+            - "**/internal/gate/*.go"
+          deny:
+            - pkg: "unisys/internal/lifecycle"
+              desc: "plumbing must not depend on features"
+            - pkg: "unisys/internal/finance"
+              desc: "plumbing must not depend on features"
+            - pkg: "unisys/internal/server"
+              desc: "plumbing must not depend on wiring"
+formatters:
+  enable: [gofmt, goimports]
