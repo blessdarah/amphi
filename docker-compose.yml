@@ -5,7 +5,7 @@ services:
     image: postgres:16
     environment:
       POSTGRES_PASSWORD: postgres
-    ports: ["5432:5432"]
+    ports: ["55432:5432"] # 5432 is often taken by a host Postgres
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
@@ -14,14 +14,14 @@ services:
       interval: 2s
       retries: 30
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address :9001
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    ports: ["9000:9000", "9001:9001"]
-    volumes: [miniodata:/data]
+  # S3-compatible object storage (MinIO no longer publishes images).
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports: ["8333:8333"]
+    volumes:
+      - s3data:/data
+      - ./tools/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
 
   # OIDC provider is an ADR-006 spike (Zitadel vs Keycloak). Keycloak shown here.
   idp:
@@ -67,8 +67,14 @@ services:
     environment:
       DATABASE_URL: postgres://unisys_app:app@postgres:5432/unisys?sslmode=disable
       DATABASE_PLATFORM_URL: postgres://unisys_platform:platform@postgres:5432/unisys?sslmode=disable
-      S3_ENDPOINT: http://minio:9000
+      S3_ENDPOINT: http://s3:8333
     ports: ["8080:8080"]
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
     depends_on: { migrate: { condition: service_completed_successfully } }
 
   worker:
@@ -78,9 +84,17 @@ services:
     environment:
       DATABASE_URL: postgres://unisys_app:app@postgres:5432/unisys?sslmode=disable
       DATABASE_PLATFORM_URL: postgres://unisys_platform:platform@postgres:5432/unisys?sslmode=disable
-      S3_ENDPOINT: http://minio:9000
+      S3_ENDPOINT: http://s3:8333
+      WORKER_HEALTH_ADDR: ":8090"
+    ports: ["8090:8090"]
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
     depends_on: { migrate: { condition: service_completed_successfully } }
 
 volumes:
   pgdata:
-  miniodata:
+  s3data:

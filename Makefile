@@ -23,8 +23,8 @@ help: ## List targets
 dev: up migrate-up seed ## compose up → migrate → seed → api + worker with live reload
 	@trap 'kill 0' EXIT; $(AIR) -c .air.api.toml & $(AIR) -c .air.worker.toml & wait
 
-up: ## Start the compose stack (postgres, minio, idp, mailpit, fake-aggregator)
-	docker compose up -d --wait postgres minio mailpit fake-aggregator idp
+up: ## Start the compose stack (postgres, s3, idp, mailpit, fake-aggregator)
+	docker compose up -d --wait postgres s3 mailpit fake-aggregator idp
 
 down: ## Stop the compose stack
 	docker compose down

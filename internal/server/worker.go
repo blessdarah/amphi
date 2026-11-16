@@ -2,7 +2,10 @@ package server
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"net/http"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
@@ -32,7 +35,8 @@ func registerSubscribers(r *outbox.Registry, a *App) {
 	_ = a
 }
 
-// RunWorker starts the outbox dispatcher (and, later, River) and stops both on ctx cancel.
+// RunWorker starts the outbox dispatcher (and, later, River) plus a small health
+// listener on WORKER_HEALTH_ADDR, and stops all of them on ctx cancel.
 //
 // Order: 1. River client (queues from WORKER_QUEUES) 2. outbox dispatcher 3. periodic jobs:
 // hold.deadline_scan, hold.reconcile, payment.status_check, payment.expire_stale,
@@ -41,9 +45,29 @@ func registerSubscribers(r *outbox.Registry, a *App) {
 func (a *App) RunWorker(ctx context.Context) error {
 	w := a.cfg.Worker
 	d := outbox.NewDispatcher(a.db, a.registry, w.OutboxBatch, w.OutboxPoll)
-	g, ctx := errgroup.WithContext(ctx)
-	g.Go(func() error { return d.Run(ctx) })
-	slog.Info("worker started", "queues", w.Queues)
+	a.health.Add("outbox_dispatcher", d.Alive)
+
+	mux := http.NewServeMux()
+	a.health.Register(mux)
+	srv := &http.Server{Addr: w.HealthAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return d.Run(gctx) })
+	g.Go(func() error {
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	})
+	g.Go(func() error {
+		<-gctx.Done()
+		a.health.SetReady(false)
+		sctx, cancel := context.WithTimeout(context.Background(), w.StopGrace)
+		defer cancel()
+		return srv.Shutdown(sctx)
+	})
+	a.health.SetReady(true)
+	slog.Info("worker started", "queues", w.Queues, "health_addr", w.HealthAddr)
 	err := g.Wait()
 	slog.Info("worker stopped")
 	return err

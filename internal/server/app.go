@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"sync/atomic"
 	"time"
 
 	"unisys/internal/database"
@@ -21,7 +20,7 @@ import (
 	"unisys/internal/lifecycle/student"
 	"unisys/internal/outbox"
 	"unisys/internal/platform/config"
-	"unisys/internal/platform/httpx"
+	"unisys/internal/platform/health"
 )
 
 type App struct {
@@ -30,7 +29,7 @@ type App struct {
 	handler  http.Handler
 	registry *outbox.Registry
 	gates    *gate.Registry
-	ready    atomic.Bool
+	health   *health.Checker
 	closers  []func() error
 
 	// services, for HTTP and worker wiring
@@ -53,6 +52,9 @@ func (a *App) Close() error {
 	return errors.Join(errs...)
 }
 
+// Health exposes the checker (tests).
+func (a *App) Health() *health.Checker { return a.health }
+
 // Handler exposes the router (tests).
 func (a *App) Handler() http.Handler { return a.handler }
 
@@ -67,36 +69,18 @@ func (a *App) ServeHTTP(ctx context.Context) error {
 	}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
-	a.ready.Store(true)
+	a.health.SetReady(true)
 	slog.Info("http listening", "addr", h.Addr)
 
 	select {
 	case err := <-errc:
 		return err
 	case <-ctx.Done():
-		a.ready.Store(false) // /readyz → 503 so the load balancer stops sending traffic
+		a.health.SetReady(false) // /readyz → 503 so the load balancer stops sending traffic
 		slog.Info("shutting down", "drain", h.DrainDelay, "grace", h.ShutdownGrace)
 		time.Sleep(h.DrainDelay)
 		sctx, cancel := context.WithTimeout(context.Background(), h.ShutdownGrace)
 		defer cancel()
 		return srv.Shutdown(sctx)
 	}
-}
-
-func (a *App) healthz(w http.ResponseWriter, _ *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "version": a.cfg.Version})
-}
-
-func (a *App) readyz(w http.ResponseWriter, r *http.Request) {
-	if !a.ready.Load() {
-		httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "shutting_down"})
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 200*time.Millisecond)
-	defer cancel()
-	if err := a.db.Ping(ctx); err != nil {
-		httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "db_unavailable"})
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 }

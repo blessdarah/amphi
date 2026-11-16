@@ -2,15 +2,20 @@ package server
 
 import (
 	"context"
+	"time"
 
 	"unisys/internal/gate"
 	"unisys/internal/outbox"
 	"unisys/internal/platform/config"
+	"unisys/internal/platform/health"
 )
 
+// readinessTimeout is the LLD budget for /readyz (DB ping < 200 ms).
+const readinessTimeout = 200 * time.Millisecond
+
 // Build opens pools and builds every service, in dependency order.
-func Build(ctx context.Context, cfg config.Config) (*App, error) {
-	a := &App{cfg: cfg}
+func Build(ctx context.Context, cfg config.Config, service string) (*App, error) {
+	a := &App{cfg: cfg, health: health.New(service, cfg.Version, readinessTimeout)}
 
 	// 1. infrastructure
 	inf, err := buildInfra(ctx, cfg, a)
@@ -19,6 +24,7 @@ func Build(ctx context.Context, cfg config.Config) (*App, error) {
 		return nil, err
 	}
 	a.db = inf.db
+	a.health.Add("database", a.db.Ping)
 
 	// 2. plumbing
 	a.gates = gate.NewRegistry()

@@ -17,8 +17,7 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 	mux := http.NewServeMux()
 
 	// platform (no tenant, no auth)
-	mux.HandleFunc("GET /healthz", a.healthz)
-	mux.HandleFunc("GET /readyz", a.readyz)
+	a.health.Register(mux)
 
 	// API: one generated StrictServerInterface per context, mounted under /v1 (api.go).
 	api := http.NewServeMux()

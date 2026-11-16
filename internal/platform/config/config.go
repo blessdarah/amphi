@@ -68,6 +68,7 @@ type WorkerConfig struct {
 	OutboxBatch int           `env:"OUTBOX_BATCH" default:"100"`
 	OutboxPoll  time.Duration `env:"OUTBOX_POLL" default:"2s"`
 	StopGrace   time.Duration `env:"WORKER_STOP_GRACE" default:"25s"`
+	HealthAddr  string        `env:"WORKER_HEALTH_ADDR" default:":8090"` // /healthz + /readyz for the orchestrator
 }
 
 type CryptoConfig struct {

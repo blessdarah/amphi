@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"syscall"
 
 	"unisys/internal/platform/config"
+	"unisys/internal/platform/health"
 	"unisys/internal/platform/telemetry"
 	"unisys/internal/server"
 )
@@ -18,6 +20,16 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// `api healthcheck` probes this process's own /healthz; used by container
+	// health checks because the distroless image has no curl.
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		addr := cmp.Or(os.Getenv("HTTP_ADDR"), ":8080")
+		if err := health.Probe(ctx, addr, "/healthz"); err != nil {
+			fmt.Fprintf(os.Stderr, "api: healthcheck: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 	for _, v := range config.UnknownAppVars(os.Environ()) {
 		fmt.Fprintf(os.Stderr, "api: warning: unknown variable %s\n", v)
 	}
@@ -40,7 +52,7 @@ func run(ctx context.Context, getenv func(string) string, out io.Writer) error {
 	defer func() { _ = tel.Shutdown(context.Background()) }()
 	slog.Info("starting", "config", cfg.Redacted())
 
-	app, err := server.Build(ctx, cfg)
+	app, err := server.Build(ctx, cfg, "api")
 	if err != nil {
 		return err
 	}

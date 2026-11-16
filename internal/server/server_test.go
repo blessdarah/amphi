@@ -17,7 +17,7 @@ func testApp(t *testing.T) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := Build(context.Background(), cfg)
+	a, err := Build(context.Background(), cfg, "api")
 	if err != nil {
 		t.Fatal(err)
 	}

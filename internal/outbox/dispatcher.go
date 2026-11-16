@@ -2,7 +2,9 @@ package outbox
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"unisys/internal/database"
@@ -20,6 +22,7 @@ type Dispatcher struct {
 	registry *Registry
 	batch    int
 	poll     time.Duration
+	lastLoop atomic.Int64 // unix nanos of the last completed loop
 }
 
 func NewDispatcher(db *database.DB, r *Registry, batch int, poll time.Duration) *Dispatcher {
@@ -34,12 +37,26 @@ func (d *Dispatcher) Run(ctx context.Context) error {
 		if err := d.dispatchOnce(ctx); err != nil && ctx.Err() == nil {
 			slog.ErrorContext(ctx, "outbox dispatch failed", "err", err)
 		}
+		d.lastLoop.Store(time.Now().UnixNano())
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-t.C:
 		}
 	}
+}
+
+var errStalled = errors.New("outbox: dispatcher loop stalled")
+
+// Alive is a readiness check: the loop has completed within 5 poll intervals
+// (min 10 s). A stuck loop means events stop flowing, so the worker is not ready.
+func (d *Dispatcher) Alive(context.Context) error {
+	limit := max(5*d.poll, 10*time.Second)
+	last := d.lastLoop.Load()
+	if last == 0 || time.Since(time.Unix(0, last)) > limit {
+		return errStalled
+	}
+	return nil
 }
 
 // TODO(ADR-004): implement steps 2–5 above, plus LISTEN wake-up and the
