@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -47,6 +48,19 @@ func (r *PGResolver) ByHost(ctx context.Context, host string) (Tenant, error) {
 	r.byHost[host] = cached{t: t, err: err, at: time.Now()}
 	r.mu.Unlock()
 	return t, err
+}
+
+// Forget drops every cached host of this tenant, so the next request reloads it (after a
+// status change such as going live). It only clears this instance's cache: other instances
+// still serve their cached entry until it expires (the TTL, 60 s in internal/server/infra.go).
+func (r *PGResolver) Forget(tenantID uuid.UUID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for host, c := range r.byHost {
+		if c.t.ID == tenantID {
+			delete(r.byHost, host)
+		}
+	}
 }
 
 func (r *PGResolver) load(ctx context.Context, host string) (Tenant, error) {

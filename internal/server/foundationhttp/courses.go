@@ -126,14 +126,12 @@ type DeleteCourseInput struct {
 
 // ---------- operations ----------
 
-const tag = "foundation"
-
 var manageErrors = []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict}
 
 // Register adds the course bank operations to api.
 func Register(api huma.API, courses *course.Service) {
 	huma.Register(api, huma.Operation{
-		OperationID: "createCourse", Method: http.MethodPost, Path: "/v1/courses", Tags: []string{tag},
+		OperationID: "createCourse", Method: http.MethodPost, Path: "/v1/courses", Tags: []string{tagCourses},
 		Summary:       "Create a course (HOD of the department, or registrar)",
 		Description:   "The course starts active. `course.code_taken` (409) also covers codes of deleted courses: codes are never reused.",
 		DefaultStatus: http.StatusCreated,
@@ -153,7 +151,7 @@ func Register(api huma.API, courses *course.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID: "listCourses", Method: http.MethodGet, Path: "/v1/courses", Tags: []string{tag},
+		OperationID: "listCourses", Method: http.MethodGet, Path: "/v1/courses", Tags: []string{tagCourses},
 		Summary: "Search the course bank (anyone signed in)",
 		Errors:  []int{http.StatusUnauthorized},
 	}, func(ctx context.Context, in *ListCoursesInput) (*ListCoursesOutput, error) {
@@ -187,7 +185,7 @@ func Register(api huma.API, courses *course.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID: "getCourse", Method: http.MethodGet, Path: "/v1/courses/{courseId}", Tags: []string{tag},
+		OperationID: "getCourse", Method: http.MethodGet, Path: "/v1/courses/{courseId}", Tags: []string{tagCourses},
 		Summary: "Get one course (anyone signed in)",
 		Errors:  []int{http.StatusUnauthorized, http.StatusNotFound},
 	}, func(ctx context.Context, in *CourseIDInput) (*CourseOutput, error) {
@@ -199,7 +197,7 @@ func Register(api huma.API, courses *course.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID: "updateCourse", Method: http.MethodPatch, Path: "/v1/courses/{courseId}", Tags: []string{tag},
+		OperationID: "updateCourse", Method: http.MethodPatch, Path: "/v1/courses/{courseId}", Tags: []string{tagCourses},
 		Summary:     "Edit an active course; send only the fields that change",
 		Description: "`conflict.stale_version` (409) means someone changed the course since you read it: reload and retry.",
 		Errors:      manageErrors,
@@ -227,7 +225,7 @@ func Register(api huma.API, courses *course.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID: "retireCourse", Method: http.MethodPost, Path: "/v1/courses/{courseId}/retire", Tags: []string{tag},
+		OperationID: "retireCourse", Method: http.MethodPost, Path: "/v1/courses/{courseId}/retire", Tags: []string{tagCourses},
 		Summary: "Retire a course that is no longer taught; it stays on old transcripts",
 		Errors:  manageErrors,
 	}, func(ctx context.Context, in *RetireCourseInput) (*CourseOutput, error) {
@@ -239,7 +237,7 @@ func Register(api huma.API, courses *course.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID: "deleteCourse", Method: http.MethodDelete, Path: "/v1/courses/{courseId}", Tags: []string{tag},
+		OperationID: "deleteCourse", Method: http.MethodDelete, Path: "/v1/courses/{courseId}", Tags: []string{tagCourses},
 		Summary:       "Delete an active course that no curriculum uses",
 		Description:   "`course.in_use` (409) means a curriculum uses it: retire it instead. The code stays reserved.",
 		DefaultStatus: http.StatusNoContent,

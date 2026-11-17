@@ -26,11 +26,43 @@ const specVersion = "1.0.0"
 // newAPI registers every operation on mux. Paths are absolute (/v1/...).
 func newAPI(mux *http.ServeMux, a *App) huma.API {
 	api := humago.New(mux, apiConfig())
+	foundationhttp.RegisterFaculties(api, a.orgunit)
 	foundationhttp.RegisterDepartments(api, a.orgunit)
+	foundationhttp.RegisterInstitution(api, a.institution)
 	foundationhttp.Register(api, a.course)
+	foundationhttp.RegisterImports(api, a.orgunit, a.course)
 	financehttp.Register(api, a.fee)
 	lifecyclehttp.Register(api, a.registration)
+	groupTags(api.OpenAPI(), []tagGroup{
+		{"Foundation", foundationhttp.Tags()},
+		{"Finance", financehttp.Tags()},
+		{"Lifecycle", lifecyclehttp.Tags()},
+	})
 	return api
+}
+
+// tagGroup is one module (bounded context) and its resources.
+type tagGroup struct {
+	name string
+	tags []*huma.Tag
+}
+
+// groupTags lists every resource tag with its description, and groups them by module
+// under x-tagGroups, so docs viewers show Module → Resource → operations.
+func groupTags(oa *huma.OpenAPI, groups []tagGroup) {
+	var list []map[string]any
+	for _, g := range groups {
+		names := make([]string, 0, len(g.tags))
+		for _, t := range g.tags {
+			oa.Tags = append(oa.Tags, t)
+			names = append(names, t.Name)
+		}
+		list = append(list, map[string]any{"name": g.name, "tags": names})
+	}
+	if oa.Extensions == nil {
+		oa.Extensions = map[string]any{}
+	}
+	oa.Extensions["x-tagGroups"] = list
 }
 
 func apiConfig() huma.Config {

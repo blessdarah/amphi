@@ -40,3 +40,7 @@ where tenant_id = $1 and id = $2 and version = $16 - 1;
 
 -- name: CountActiveInDepartment :one
 select count(*)::int from courses where tenant_id = $1 and department_id = $2 and status = 'active';
+
+-- name: ListTakenCodes :many
+-- Codes already used by any course, deleted ones included: codes are never reused.
+select code from courses where tenant_id = sqlc.arg(tenant_id) and code = any(sqlc.arg(codes)::text[]);

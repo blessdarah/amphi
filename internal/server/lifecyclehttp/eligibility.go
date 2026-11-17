@@ -30,7 +30,7 @@ func Register(api huma.API, _ *registration.Service) {
 		OperationID: "getMyEligibility",
 		Method:      http.MethodGet,
 		Path:        "/v1/me/eligibility",
-		Tags:        []string{"lifecycle"},
+		Tags:        []string{tagEligibility},
 		Summary:     "Preview the gates for an action (ADR-008, pattern 1)",
 		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotImplemented},
 	}, func(ctx context.Context, in *EligibilityInput) (*EligibilityOutput, error) {

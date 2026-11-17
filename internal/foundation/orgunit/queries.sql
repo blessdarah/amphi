@@ -1,6 +1,6 @@
 -- name: InsertUnit :exec
-insert into org_units (id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, created_at, updated_at)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10);
+insert into org_units (id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, proposed_by, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11);
 
 -- name: InsertSelfClosure :exec
 -- Every unit is its own ancestor at depth 0.
@@ -23,7 +23,7 @@ select * from org_units where tenant_id = $1 and id = $2 for update;
 -- Keyset pagination on code. q matches a code prefix or part of either name.
 select * from org_units
 where tenant_id = sqlc.arg(tenant_id)
-  and type = sqlc.arg(type)
+  and type = any(sqlc.arg(types)::text[])
   and (sqlc.narg(parent_id)::uuid is null or parent_id = sqlc.narg(parent_id))
   and (sqlc.narg(status)::text is null or status = sqlc.narg(status))
   and (sqlc.narg(q)::text is null
@@ -37,5 +37,15 @@ limit sqlc.arg(row_limit);
 -- name: UpdateUnit :execrows
 -- Optimistic concurrency: only applies when the row is still at the version that was read.
 update org_units set
-  name_en = $3, name_fr = $4, status = $5, archived_at = $6, version = $7, updated_at = $8
-where tenant_id = $1 and id = $2 and version = $7 - 1;
+  name_en = $3, name_fr = $4, status = $5, archived_at = $6, decided_at = $7, version = $8, updated_at = $9
+where tenant_id = $1 and id = $2 and version = $8 - 1;
+
+-- name: CountActiveChildren :one
+select count(*)::int from org_units where tenant_id = $1 and parent_id = $2 and status = 'active';
+
+-- name: ListUnitsByCodes :many
+-- Units holding any of these codes (refused proposals free their code, so they are left out).
+-- For share: a parent found here can't be archived until the importing transaction ends.
+select * from org_units
+where tenant_id = sqlc.arg(tenant_id) and code = any(sqlc.arg(codes)::text[]) and status <> 'refused'
+for share;

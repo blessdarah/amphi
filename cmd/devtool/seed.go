@@ -30,6 +30,9 @@ type tenantSeed struct {
 	Kind     string
 	Students int
 	Logins   []login
+	// Onboarding schools are being set up: no structure, courses or students yet,
+	// just a registrar to load them. Faculties created there are active straight away.
+	Onboarding bool
 }
 
 var tenants = []tenantSeed{
@@ -42,17 +45,25 @@ var tenants = []tenantSeed{
 			{"bursar", "bursar (institution)"},
 			{"hod_csc", "HOD, Computer Science: manages CSC courses"},
 			{"hod_mat", "HOD, Mathematics: manages MAT courses"},
-			{"registrar", "registrar (institution): manages every course"},
+			{"registrar", "registrar (institution): manages every course, proposes faculties"},
+			{"vc", "Vice-Chancellor: approves or refuses proposed faculties"},
 		}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
 		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
 		Logins: []login{{"student01", "paid instalment 1"}}},
+	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000003"), Slug: "newu", Kind: "university",
+		NameEN: "New University", NameFR: "Nouvelle Université", Onboarding: true,
+		Logins: []login{{"registrar", "registrar of a school being set up: faculties are created active"}}},
 }
 
 func seedGlobal(ctx context.Context, pool *pgxpool.Pool) error {
 	for _, t := range tenants {
+		status := "active"
+		if t.Onboarding {
+			status = "onboarding"
+		}
 		if _, err := pool.Exec(ctx, `insert into tenants (id, slug, name_en, name_fr, kind, status)
-			values ($1, $2, $3, $4, $5, 'active') on conflict (id) do nothing`, t.ID, t.Slug, t.NameEN, t.NameFR, t.Kind); err != nil {
+			values ($1, $2, $3, $4, $5, $6) on conflict (id) do nothing`, t.ID, t.Slug, t.NameEN, t.NameFR, t.Kind, status); err != nil {
 			return err
 		}
 		if _, err := pool.Exec(ctx, `insert into tenant_domains (domain, tenant_id, kind)
@@ -83,6 +94,15 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		q := func(sql string, args ...any) { b.Queue(sql, args...) }
 		s := t.Slug
 
+		if t.Onboarding { // only the registrar who will load the structure
+			pid, uid := id(s, "person:registrar"), id(s, "user:registrar")
+			q(`insert into persons (id, tenant_id, family_name, given_names, date_of_birth) values ($1,$2,'Ewane','Clarisse','1979-02-11') on conflict do nothing`, pid, t.ID)
+			q(`insert into users (id, tenant_id, person_id, oidc_subject) values ($1,$2,$3,$4) on conflict do nothing`, uid, t.ID, pid, uid.String())
+			q(`insert into role_assignments (id, tenant_id, user_id, role, scope_type, valid_from, granted_by)
+			   values ($1,$2,$3,'registrar','institution','2026-01-01',$3) on conflict do nothing`, id(s, "grant:registrar"), t.ID, uid)
+			return tx.SendBatch(ctx, b).Close()
+		}
+
 		// calendar + org tree (foundation stubs)
 		year := id(s, "year:2026/27")
 		q(`insert into academic_years (id, tenant_id, code, starts_on, ends_on) values ($1,$2,'2026/27',$3,$4) on conflict do nothing`,
@@ -107,6 +127,12 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 			q(`insert into org_units (id, tenant_id, type, code, name_en, name_fr, parent_id) values ($1,$2,$3,$4,$5,$6,$7)
 			   on conflict do nothing`, u.id, t.ID, u.typ, u.code, u.en, u.fr, u.parent)
 		}
+		// A faculty the registrar proposed, waiting for the VC (State Machines §2.3).
+		med := id(s, "faculty:MED")
+		q(`insert into org_units (id, tenant_id, type, code, name_en, name_fr, status, proposed_by)
+		   values ($1,$2,'faculty','MED','Faculty of Medicine','Faculté de Médecine','proposed',$3) on conflict do nothing`,
+			med, t.ID, id(s, "user:registrar"))
+		q(`insert into org_closure (tenant_id, ancestor_id, descendant_id, depth) values ($1,$2,$2,0) on conflict do nothing`, t.ID, med)
 		for _, row := range [][3]any{{faculty, faculty, 0}, {dept, dept, 0}, {faculty, dept, 1}, {mat, mat, 0}, {faculty, mat, 1},
 			{arts, arts, 0}, {his, his, 0}, {arts, his, 1}} {
 			q(`insert into org_closure (tenant_id, ancestor_id, descendant_id, depth) values ($1,$2,$3,$4) on conflict do nothing`,
@@ -169,6 +195,8 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		grant(hodMAT, "hod", "department", &mat)
 		registrar := user("registrar", person("registrar", "Samuel", "Tanyi", d(1970, 1, 5)))
 		grant(registrar, "registrar", "institution", nil)
+		vc := user("vc", person("vc", "Theresia", "Nkuo", d(1962, 9, 18)))
+		grant(vc, "vice_chancellor", "institution", nil)
 
 		// course bank (M03): three active CSC courses, one retired, one MAT course
 		courses := []struct {

@@ -85,7 +85,7 @@ type ArchiveDepartmentInput struct {
 // RegisterDepartments adds the department operations (M01 structure) to api.
 func RegisterDepartments(api huma.API, units *orgunit.Service) {
 	huma.Register(api, huma.Operation{
-		OperationID: "createDepartment", Method: http.MethodPost, Path: "/v1/departments", Tags: []string{tag},
+		OperationID: "createDepartment", Method: http.MethodPost, Path: "/v1/departments", Tags: []string{tagDepartments},
 		Summary:       "Create a department under an existing faculty or school (registrar)",
 		Description:   "The department starts active: no approval is needed under an existing faculty.",
 		DefaultStatus: http.StatusCreated,
@@ -100,7 +100,7 @@ func RegisterDepartments(api huma.API, units *orgunit.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID: "listDepartments", Method: http.MethodGet, Path: "/v1/departments", Tags: []string{tag},
+		OperationID: "listDepartments", Method: http.MethodGet, Path: "/v1/departments", Tags: []string{tagDepartments},
 		Summary: "Browse departments (anyone signed in)",
 		Errors:  []int{http.StatusUnauthorized},
 	}, func(ctx context.Context, in *ListDepartmentsInput) (*ListDepartmentsOutput, error) {
@@ -131,7 +131,7 @@ func RegisterDepartments(api huma.API, units *orgunit.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID: "getDepartment", Method: http.MethodGet, Path: "/v1/departments/{departmentId}", Tags: []string{tag},
+		OperationID: "getDepartment", Method: http.MethodGet, Path: "/v1/departments/{departmentId}", Tags: []string{tagDepartments},
 		Summary: "Get one department (anyone signed in)",
 		Errors:  []int{http.StatusUnauthorized, http.StatusNotFound},
 	}, func(ctx context.Context, in *DepartmentIDInput) (*DepartmentOutput, error) {
@@ -143,7 +143,7 @@ func RegisterDepartments(api huma.API, units *orgunit.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID: "renameDepartment", Method: http.MethodPatch, Path: "/v1/departments/{departmentId}", Tags: []string{tag},
+		OperationID: "renameDepartment", Method: http.MethodPatch, Path: "/v1/departments/{departmentId}", Tags: []string{tagDepartments},
 		Summary: "Rename an active department; documents already issued keep the old name",
 		Description: "The code can't change. Moving a department to another faculty is a dated change approved by the VC " +
 			"(BR-FND-003) and is not part of this endpoint.",
@@ -157,7 +157,7 @@ func RegisterDepartments(api huma.API, units *orgunit.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID: "archiveDepartment", Method: http.MethodPost, Path: "/v1/departments/{departmentId}/archive", Tags: []string{tag},
+		OperationID: "archiveDepartment", Method: http.MethodPost, Path: "/v1/departments/{departmentId}/archive", Tags: []string{tagDepartments},
 		Summary: "Archive a department that owns no active courses",
 		Description: "Units are archived, never deleted: students, results and documents keep pointing at them. " +
 			"`orgunit.in_use` (409) carries `params.activeCourses`.",

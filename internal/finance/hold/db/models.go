@@ -179,6 +179,8 @@ type OrgUnit struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	ArchivedAt *time.Time
+	ProposedBy *uuid.UUID
+	DecidedAt  *time.Time
 }
 
 type OutboxEvent struct {

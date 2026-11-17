@@ -24,10 +24,11 @@ func (PGStore) Insert(ctx context.Context, u Unit) error {
 	q := db.New(database.Conn(ctx))
 	err = q.InsertUnit(ctx, db.InsertUnitParams{
 		ID: u.ID, TenantID: tid, Type: string(u.Type), Code: u.Code, NameEn: u.NameEN, NameFr: u.NameFR,
-		ParentID: u.ParentID, Status: string(u.Status), Version: int32(u.Version), CreatedAt: u.CreatedAt,
+		ParentID: u.ParentID, Status: string(u.Status), Version: int32(u.Version), ProposedBy: u.ProposedBy,
+		CreatedAt: u.CreatedAt,
 	})
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" { // unique (tenant_id, code)
+	if errors.As(err, &pg) && pg.Code == "23505" { // unique code (refused proposals excepted)
 		return ErrCodeTaken
 	}
 	if err != nil {
@@ -67,7 +68,7 @@ func (PGStore) List(ctx context.Context, f Filter, limit int) ([]Unit, error) {
 	}
 	p := db.ListUnitsParams{
 		TenantID: tid,
-		Type:     string(f.Type),
+		Types:    types(f.Types),
 		ParentID: f.ParentID,
 		After:    f.After,
 		RowLimit: int32(limit),
@@ -104,6 +105,7 @@ func (PGStore) Update(ctx context.Context, u Unit) error {
 			NameFr:     u.NameFR,
 			Status:     string(u.Status),
 			ArchivedAt: u.ArchivedAt,
+			DecidedAt:  u.DecidedAt,
 			Version:    int32(u.Version),
 			UpdatedAt:  u.UpdatedAt,
 		})
@@ -114,6 +116,39 @@ func (PGStore) Update(ctx context.Context, u Unit) error {
 		return ErrStaleVersion
 	}
 	return nil
+}
+
+func (PGStore) CountActiveChildren(ctx context.Context, parent uuid.UUID) (int, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n, err := db.New(database.Conn(ctx)).CountActiveChildren(ctx, db.CountActiveChildrenParams{TenantID: tid, ParentID: &parent})
+	return int(n), err
+}
+
+func (PGStore) ByCodes(ctx context.Context, codes []string) ([]Unit, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).ListUnitsByCodes(ctx, db.ListUnitsByCodesParams{TenantID: tid, Codes: codes})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Unit, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, fromRow(r))
+	}
+	return out, nil
+}
+
+func types(ts []Type) []string {
+	out := make([]string, len(ts))
+	for i, t := range ts {
+		out[i] = string(t)
+	}
+	return out
 }
 
 func one(r db.OrgUnit, err error) (Unit, error) {
@@ -128,7 +163,8 @@ func one(r db.OrgUnit, err error) (Unit, error) {
 
 func fromRow(r db.OrgUnit) Unit {
 	return Unit{ID: r.ID, Type: Type(r.Type), Code: r.Code, NameEN: r.NameEn, NameFR: r.NameFr, ParentID: r.ParentID,
-		Status: Status(r.Status), Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ArchivedAt: r.ArchivedAt}
+		Status: Status(r.Status), Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ArchivedAt: r.ArchivedAt,
+		ProposedBy: r.ProposedBy, DecidedAt: r.DecidedAt}
 }
 
 // escapeLike makes % and _ in a search term match themselves.

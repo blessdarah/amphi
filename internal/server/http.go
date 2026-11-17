@@ -66,11 +66,13 @@ func specHandler(spec *huma.OpenAPI) http.Handler {
 	})
 }
 
-// docsHandler renders /openapi.yaml with Stoplight Elements (the same pinned build huma uses).
+// docsHandler renders /openapi.yaml with Scalar, the same pinned build (and SRI hash) huma
+// ships. Scalar reads x-tagGroups, so the sidebar shows Module → Resource → operations.
 func docsHandler(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; "+
-		"script-src https://unpkg.com/@stoplight/elements@9.0.29/web-components.min.js; "+
-		"style-src 'unsafe-inline' https://unpkg.com/@stoplight/elements@9.0.29/styles.min.css")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; connect-src 'self'; "+
+		"font-src https://fonts.scalar.com; form-action 'none'; frame-ancestors 'none'; "+
+		"script-src https://unpkg.com/@scalar/api-reference@1.76.0/dist/browser/standalone.js; "+
+		"style-src 'unsafe-inline'")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(docsPage))
 }
@@ -82,10 +84,9 @@ const docsPage = `<!doctype html>
     <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>UniSys API</title>
-    <link rel="stylesheet" href="https://unpkg.com/@stoplight/elements@9.0.29/styles.min.css" crossorigin integrity="sha384-iVQBHadsD+eV0M5+ubRCEVXrXEBj+BqcuwjUwPoVJc0Pb1fmrhYSAhL+BFProHdV">
-    <script src="https://unpkg.com/@stoplight/elements@9.0.29/web-components.min.js" crossorigin integrity="sha384-enyjBaVmV00WFIo0D7AIVgtZ/4x0idVNWHotG8WUpvQo9HXgMSGAAW2YEOpiJTpP"></script>
   </head>
-  <body style="height: 100vh;">
-    <elements-api apiDescriptionUrl="/openapi.yaml" router="hash" layout="sidebar" tryItCredentialsPolicy="same-origin"></elements-api>
+  <body>
+    <script id="api-reference" data-url="/openapi.yaml" data-configuration="{&quot;showDeveloperTools&quot;:&quot;never&quot;,&quot;hideClientButton&quot;:true,&quot;agent&quot;:{&quot;disabled&quot;:true},&quot;mcp&quot;:{&quot;disabled&quot;:true}}"></script>
+    <script src="https://unpkg.com/@scalar/api-reference@1.76.0/dist/browser/standalone.js" crossorigin integrity="sha384-oH1C0RwqcwbVXkC+r8A+4qRoyEUQdtxAzOwumkxZtQBBcsy61FOoPt7B50OVJYYQ"></script>
   </body>
 </html>`

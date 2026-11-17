@@ -6,6 +6,7 @@ import (
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/course"
+	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
@@ -23,6 +24,11 @@ func buildModules(a *App, inf *infra) {
 	a.course = course.NewService(course.Deps{
 		Tx: inf.db, Store: course.NewStore(), Usage: courseUsage{}, Departments: courseDepartments{a},
 		Access: inf.access, Clock: inf.clock,
+	})
+
+	a.institution = institution.NewService(institution.Deps{
+		Tx: inf.db, Store: institution.NewStore(), Structure: institutionStructure{orgunit.NewStore()},
+		Cache: institutionCache{inf.tenants}, Access: inf.access, Clock: inf.clock,
 	})
 
 	studentStore := student.NewStore()

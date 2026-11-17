@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/danielgtaylor/huma/v2"
+
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/httpx"
 )
@@ -74,5 +76,27 @@ func TestUnknownBodyFieldIsRejected(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &p)
 	if rec.Code != http.StatusUnprocessableEntity || len(p.Errors) == 0 || p.Errors[0].Location != "body.code" {
 		t.Fatalf("status %d problem %+v", rec.Code, p)
+	}
+}
+
+// Every operation's tag must be a resource listed under a module in x-tagGroups,
+// or the docs show it outside the Module → Resource tree. Add new tags to <context>http/tags.go.
+func TestEveryOperationIsInATagGroup(t *testing.T) {
+	oa := newAPI(http.NewServeMux(), &App{}).OpenAPI()
+	grouped := map[string]bool{}
+	for _, g := range oa.Extensions["x-tagGroups"].([]map[string]any) {
+		for _, name := range g["tags"].([]string) {
+			grouped[name] = true
+		}
+	}
+	for path, item := range oa.Paths {
+		for _, op := range []*huma.Operation{item.Get, item.Post, item.Put, item.Patch, item.Delete} {
+			if op == nil {
+				continue
+			}
+			if len(op.Tags) != 1 || !grouped[op.Tags[0]] {
+				t.Errorf("%s %s: tags %v, want one tag listed in x-tagGroups", op.Method, path, op.Tags)
+			}
+		}
 	}
 }

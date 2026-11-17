@@ -156,6 +156,22 @@
       "id": "fb2763f5-86a1-5fc6-bcb9-d75d7c93ab98",
       "lastName": "uba",
       "username": "registrar"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "vc@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "vc",
+      "id": "150aec01-7c3b-58f6-bccb-7b97f099241a",
+      "lastName": "uba",
+      "username": "vc"
     }
   ]
 }

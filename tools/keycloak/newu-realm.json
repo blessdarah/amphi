@@ -1,0 +1,65 @@
+{
+  "accessTokenLifespan": 900,
+  "clients": [
+    {
+      "clientId": "unisys-dev",
+      "directAccessGrantsEnabled": true,
+      "name": "UniSys local dev",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.custom.audience": "unisys-api"
+          },
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "tenant",
+            "claim.value": "newu",
+            "id.token.claim": "true",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true"
+          },
+          "name": "tenant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper"
+        }
+      ],
+      "publicClient": true,
+      "redirectUris": [
+        "http://localhost:*"
+      ],
+      "standardFlowEnabled": true,
+      "webOrigins": [
+        "+"
+      ]
+    }
+  ],
+  "displayName": "New University",
+  "enabled": true,
+  "realm": "newu",
+  "sslRequired": "none",
+  "users": [
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "registrar@newu.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "registrar",
+      "id": "e06d0627-84c5-5ecc-b337-cd9320a1aed5",
+      "lastName": "newu",
+      "username": "registrar"
+    }
+  ]
+}

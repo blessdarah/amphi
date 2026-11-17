@@ -71,3 +71,12 @@ sql:
         out: internal/foundation/orgunit/db
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/foundation/institution/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/foundation/institution/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true

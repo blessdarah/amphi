@@ -113,6 +113,14 @@ func (PGStore) CountActiveInDepartment(ctx context.Context, department uuid.UUID
 	return int(n), err
 }
 
+func (PGStore) TakenCodes(ctx context.Context, codes []string) ([]string, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return db.New(database.Conn(ctx)).ListTakenCodes(ctx, db.ListTakenCodesParams{TenantID: tid, Codes: codes})
+}
+
 func one(r db.Course, err error) (Course, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Course{}, ErrNotFound

@@ -9,6 +9,8 @@ import (
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/foundation/calendar"
+	"unisys/internal/foundation/orgunit"
+	"unisys/internal/tenancy"
 )
 
 // Tiny adapters where a consumer's port ≠ the provider's method shape.
@@ -59,6 +61,40 @@ type courseDepartments struct{ a *App }
 
 func (d courseDepartments) IsActiveDepartment(ctx context.Context, id uuid.UUID) (bool, error) {
 	return d.a.orgunit.IsActiveDepartment(ctx, id)
+}
+
+func (d courseDepartments) ActiveDepartmentsByCode(ctx context.Context, codes []string) (map[string]uuid.UUID, error) {
+	return d.a.orgunit.ActiveDepartmentsByCode(ctx, codes)
+}
+
+// institutionStructure answers institution.Structure (the go-live checks) from orgunit's
+// store, because orgunit.Service's list methods open their own transaction and these run
+// inside the go-live one. TODO: an orgunit.Service method usable inside a Tx (like
+// IsActiveDepartment) would let this go through the service instead.
+type institutionStructure struct{ units orgunit.Store }
+
+func (s institutionStructure) HasActiveFaculty(ctx context.Context) (bool, error) {
+	return s.anyActive(ctx, orgunit.TypeFaculty, orgunit.TypeSchool)
+}
+
+func (s institutionStructure) HasActiveDepartment(ctx context.Context) (bool, error) {
+	return s.anyActive(ctx, orgunit.TypeDepartment)
+}
+
+func (s institutionStructure) anyActive(ctx context.Context, types ...orgunit.Type) (bool, error) {
+	active := orgunit.StatusActive
+	us, err := s.units.List(ctx, orgunit.Filter{Types: types, Status: &active}, 1)
+	return len(us) > 0, err
+}
+
+// institutionCache adapts the tenant resolver → institution.TenantCache. Only the Postgres
+// resolver caches; any other resolver has nothing to forget.
+type institutionCache struct{ r tenancy.Resolver }
+
+func (c institutionCache) Forget(id uuid.UUID) {
+	if f, ok := c.r.(interface{ Forget(uuid.UUID) }); ok {
+		f.Forget(id)
+	}
 }
 
 // orgunitCourses adapts course.Service → orgunit.CourseCounter.

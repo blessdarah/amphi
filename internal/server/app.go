@@ -17,6 +17,7 @@ import (
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/course"
+	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/gate"
 	"unisys/internal/lifecycle/registration"
@@ -40,6 +41,7 @@ type App struct {
 	calendar     *calendar.Service
 	course       *course.Service
 	orgunit      *orgunit.Service
+	institution  *institution.Service
 	student      *student.Service
 	students     *student.Directory
 	fee          *fee.Service

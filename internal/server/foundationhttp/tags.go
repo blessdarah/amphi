@@ -1,0 +1,22 @@
+package foundationhttp
+
+import "github.com/danielgtaylor/huma/v2"
+
+// Each operation is tagged with its resource. The docs show these tags under one
+// "Foundation" heading (x-tagGroups, built in internal/server/api.go).
+const (
+	tagInstitution = "Institution"
+	tagFaculties   = "Faculties"
+	tagDepartments = "Departments"
+	tagCourses     = "Courses"
+)
+
+// Tags lists this module's resources, in the order the docs show them.
+func Tags() []*huma.Tag {
+	return []*huma.Tag{
+		{Name: tagInstitution, Description: "The school itself: its profile, its set-up checks, and taking it live (M01 A)."},
+		{Name: tagFaculties, Description: "Faculties and schools: proposals, the VC's decision, archiving and spreadsheet import (M01 B)."},
+		{Name: tagDepartments, Description: "Departments under a faculty or school: create, rename, archive and spreadsheet import (M01 B)."},
+		{Name: tagCourses, Description: "The course bank: courses owned by departments, reused by any programme (M03)."},
+	}
+}

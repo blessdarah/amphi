@@ -233,6 +233,36 @@ func (q *Queries) ListCourses(ctx context.Context, arg ListCoursesParams) ([]Cou
 	return items, nil
 }
 
+const listTakenCodes = `-- name: ListTakenCodes :many
+select code from courses where tenant_id = $1 and code = any($2::text[])
+`
+
+type ListTakenCodesParams struct {
+	TenantID uuid.UUID
+	Codes    []string
+}
+
+// Codes already used by any course, deleted ones included: codes are never reused.
+func (q *Queries) ListTakenCodes(ctx context.Context, arg ListTakenCodesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listTakenCodes, arg.TenantID, arg.Codes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var code string
+		if err := rows.Scan(&code); err != nil {
+			return nil, err
+		}
+		items = append(items, code)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateCourse = `-- name: UpdateCourse :execrows
 update courses set
   title_en = $3, title_fr = $4, credits = $5,

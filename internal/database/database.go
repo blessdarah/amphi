@@ -127,14 +127,101 @@ func retryable(err error) bool {
 
 type txKey struct{}
 
-// Conn returns the current transaction from ctx. Panics outside Tx: that is a bug, not a runtime error.
-func Conn(ctx context.Context) pgx.Tx {
+// Executor is what stores, audit and outbox run statements on: the current transaction,
+// or the current batch (see Batch). It matches sqlc's DBTX.
+type Executor interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// Conn returns where statements go: the current batch if there is one, otherwise the
+// current transaction. Panics outside Tx: that is a bug, not a runtime error.
+func Conn(ctx context.Context) Executor {
+	if b, ok := ctx.Value(batchKey{}).(*pgx.Batch); ok {
+		return batchExec{b}
+	}
 	tx, ok := ctx.Value(txKey{}).(pgx.Tx)
 	if !ok {
 		panic("database.Conn called outside database.Tx")
 	}
 	return tx
 }
+
+// ---------- batches ----------
+
+type batchKey struct{}
+
+var (
+	errBatchOutsideTx = errors.New("database: Batch called outside Tx")
+	errNestedBatch    = errors.New("database: nested Batch is not allowed")
+	// ErrReadInBatch: reads need their results straight away, so they can't be queued.
+	// Read before the batch, or after it.
+	ErrReadInBatch = errors.New("database: Query/QueryRow inside Batch")
+)
+
+// Batch runs fn with every Exec on Conn(ctx) queued instead of sent, then sends them all
+// in one round trip inside the current transaction and checks each result in order. Use
+// it for many independent writes, such as an import: stores, audit.Record and
+// outbox.Publish need no changes. Inside fn, Exec always succeeds; a failure surfaces
+// when fn returns, as a *BatchError naming the statement. The transaction then rolls
+// back as usual, so a batch is all or nothing too.
+func (db *DB) Batch(ctx context.Context, fn func(ctx context.Context) error) error {
+	tx, ok := ctx.Value(txKey{}).(pgx.Tx)
+	if !ok {
+		return errBatchOutsideTx
+	}
+	if _, nested := ctx.Value(batchKey{}).(*pgx.Batch); nested {
+		return errNestedBatch
+	}
+	b := &pgx.Batch{}
+	if err := fn(context.WithValue(ctx, batchKey{}, b)); err != nil {
+		return err
+	}
+	if b.Len() == 0 {
+		return nil
+	}
+	br := tx.SendBatch(ctx, b)
+	for i := range b.Len() {
+		if _, err := br.Exec(); err != nil {
+			_ = br.Close()
+			return &BatchError{Index: i, Err: err}
+		}
+	}
+	return br.Close()
+}
+
+// BatchError says which queued statement failed (0-based, in queue order).
+type BatchError struct {
+	Index int
+	Err   error
+}
+
+func (e *BatchError) Error() string {
+	return fmt.Sprintf("database: batch statement %d: %v", e.Index, e.Err)
+}
+func (e *BatchError) Unwrap() error { return e.Err }
+
+// IsUniqueViolation reports whether err (from a statement or a batch) broke a unique constraint.
+func IsUniqueViolation(err error) bool {
+	var pe *pgconn.PgError
+	return errors.As(err, &pe) && pe.Code == "23505"
+}
+
+type batchExec struct{ b *pgx.Batch }
+
+func (e batchExec) Exec(_ context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	e.b.Queue(sql, args...)
+	return pgconn.CommandTag{}, nil
+}
+
+func (batchExec) Query(context.Context, string, ...any) (pgx.Rows, error) { return nil, ErrReadInBatch }
+
+func (batchExec) QueryRow(context.Context, string, ...any) pgx.Row { return errRow{} }
+
+type errRow struct{}
+
+func (errRow) Scan(...any) error { return ErrReadInBatch }
 
 // TenantID returns the tenant of the current request or job; stores pass it to every query.
 func TenantID(ctx context.Context) (uuid.UUID, error) {
