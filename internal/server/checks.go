@@ -12,6 +12,7 @@ import (
 	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/orgunit"
+	"unisys/internal/foundation/programme"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/i18n"
 	"unisys/internal/platform/spreadsheet"
@@ -69,6 +70,7 @@ func i18nKeys(a *App) []string {
 		"hold.registration", "hold.registration.unpaid_instalment", "hold.documents", "hold.results")
 	keys = append(keys, course.ErrorCodes...)
 	keys = append(keys, orgunit.ErrorCodes...)
+	keys = append(keys, programme.ErrorCodes...)
 	keys = append(keys, spreadsheet.ErrorCodes...)
 	keys = append(keys, institution.ErrorCodes...)
 	return append(keys, a.gates.ReasonKeys()...)

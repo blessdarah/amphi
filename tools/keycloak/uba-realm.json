@@ -172,6 +172,38 @@
       "id": "150aec01-7c3b-58f6-bccb-7b97f099241a",
       "lastName": "uba",
       "username": "vc"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "dean_sc@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "dean_sc",
+      "id": "0bd87742-500f-5440-872e-ec6182b2c1ab",
+      "lastName": "uba",
+      "username": "dean_sc"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "vdp_sc@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "vdp_sc",
+      "id": "abecd623-5850-55e1-aa9a-e17f3a5f3011",
+      "lastName": "uba",
+      "username": "vdp_sc"
     }
   ]
 }

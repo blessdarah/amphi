@@ -52,3 +52,12 @@ func (PGStore) IsEnrolledFor(ctx context.Context, id, yearID uuid.UUID) (bool, e
 	}
 	return db.New(database.Conn(ctx)).IsEnrolledFor(ctx, db.IsEnrolledForParams{TenantID: tid, StudentID: id, AcademicYearID: yearID})
 }
+
+func (PGStore) CountCurrentInProgramme(ctx context.Context, programmeID uuid.UUID) (int, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n, err := db.New(database.Conn(ctx)).CountCurrentInProgramme(ctx, db.CountCurrentInProgrammeParams{TenantID: tid, ProgrammeID: programmeID})
+	return int(n), err
+}

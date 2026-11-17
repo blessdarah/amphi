@@ -209,6 +209,45 @@ type Person struct {
 	CreatedAt    time.Time
 }
 
+type Programme struct {
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	DepartmentID       uuid.UUID
+	Code               string
+	NameEn             string
+	NameFr             string
+	Cycle              string
+	QualificationEn    string
+	QualificationFr    string
+	Levels             int32
+	TotalCredits       int32
+	Mode               string
+	MinSemesterCredits *int32
+	MaxSemesterCredits *int32
+	Status             string
+	Version            int32
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	ActivatedAt        *time.Time
+	ClosedAt           *time.Time
+	RetiredAt          *time.Time
+}
+
+type ProgrammeContributor struct {
+	TenantID     uuid.UUID
+	ProgrammeID  uuid.UUID
+	DepartmentID uuid.UUID
+}
+
+type ProgrammeOption struct {
+	TenantID    uuid.UUID
+	ProgrammeID uuid.UUID
+	Code        string
+	NameEn      string
+	NameFr      string
+	FromLevel   int32
+}
+
 type RoleAssignment struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID

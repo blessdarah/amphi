@@ -16,11 +16,12 @@ import (
 )
 
 type Deps struct {
-	Tx      Tx
-	Store   Store
-	Courses CourseCounter
-	Access  access.Authorizer
-	Clock   clock.Clock
+	Tx         Tx
+	Store      Store
+	Courses    CourseCounter
+	Programmes ProgrammeCounter
+	Access     access.Authorizer
+	Clock      clock.Clock
 }
 
 type Service struct{ d Deps }
@@ -170,11 +171,15 @@ func (s *Service) RenameDepartment(ctx context.Context, id uuid.UUID, version in
 func (s *Service) ArchiveDepartment(ctx context.Context, id uuid.UUID, version int, reason string) (Unit, error) {
 	return s.change(ctx, id, version, departments, access.OrgUnitManage, "orgunit.archive", EventArchived, reason,
 		func(ctx context.Context, u *Unit) error {
-			n, err := s.d.Courses.ActiveCourses(ctx, u.ID) // ctx is the transaction's
+			courses, err := s.d.Courses.ActiveCourses(ctx, u.ID) // ctx is the transaction's
 			if err != nil {
 				return err
 			}
-			return u.Archive(Usage{ActiveCourses: n}, s.d.Clock.Now())
+			programmes, err := s.d.Programmes.OpenProgrammes(ctx, u.ID)
+			if err != nil {
+				return err
+			}
+			return u.Archive(Usage{ActiveCourses: courses, OpenProgrammes: programmes}, s.d.Clock.Now())
 		})
 }
 

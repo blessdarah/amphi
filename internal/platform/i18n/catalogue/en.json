@@ -40,7 +40,7 @@
   "orgunit.code_taken": "This code is already used by another unit",
   "orgunit.unknown_faculty": "This faculty or school does not exist or is archived",
   "orgunit.not_active": "Only active units can be changed",
-  "orgunit.in_use": "This unit still has active departments or courses. Archive or retire them first",
+  "orgunit.in_use": "This unit still has active departments, courses or programmes. Archive, retire or move them first",
   "orgunit.invalid_code": "Use 2 to 8 letters or digits, starting with a letter, e.g. CSC",
   "orgunit.not_proposed": "Only a proposed faculty can be approved or refused",
   "orgunit.own_proposal": "You proposed this faculty, so someone else must approve or refuse it",
@@ -58,5 +58,12 @@
   "import.not_a_number": "Enter a whole number",
   "import.invalid_value": "This value is not allowed",
   "institution.not_onboarding": "Only an institution that is still being set up can go live",
-  "institution.not_ready": "Set-up is not finished yet. Complete the checks that failed before going live"
+  "institution.not_ready": "Set-up is not finished yet. Complete the checks that failed before going live",
+  "programme.not_found": "Programme not found",
+  "programme.code_taken": "This programme code is already used",
+  "programme.unknown_department": "This department does not exist or is archived",
+  "programme.invalid_code": "Use letters and digits in up to four parts joined by hyphens, e.g. BSC-CSC",
+  "programme.structure_locked": "Cycle, levels, credits, credit limits and options can only change while the programme is a draft",
+  "programme.wrong_status": "This can't be done in the programme's current status",
+  "programme.has_students": "Students are still studying in this programme"
 }

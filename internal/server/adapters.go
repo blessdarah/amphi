@@ -103,3 +103,17 @@ type orgunitCourses struct{ a *App }
 func (c orgunitCourses) ActiveCourses(ctx context.Context, department uuid.UUID) (int, error) {
 	return c.a.course.CountActiveInDepartment(ctx, department)
 }
+
+// orgunitProgrammes adapts programme.Service → orgunit.ProgrammeCounter.
+type orgunitProgrammes struct{ a *App }
+
+func (c orgunitProgrammes) OpenProgrammes(ctx context.Context, department uuid.UUID) (int, error) {
+	return c.a.programme.CountOpenInDepartment(ctx, department)
+}
+
+// programmeStudents adapts student.Directory → programme.Students.
+type programmeStudents struct{ a *App }
+
+func (s programmeStudents) CurrentInProgramme(ctx context.Context, programmeID uuid.UUID) (int, error) {
+	return s.a.students.CurrentInProgramme(ctx, programmeID)
+}

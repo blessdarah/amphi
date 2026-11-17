@@ -25,6 +25,11 @@ type Store interface {
 	ByCodes(ctx context.Context, codes []string) ([]Unit, error) // units holding these codes, refused ones excepted; locked for share
 }
 
+// ProgrammeCounter answers "how many programmes does this department still own?" (M02).
+type ProgrammeCounter interface {
+	OpenProgrammes(ctx context.Context, departmentID uuid.UUID) (int, error)
+}
+
 // CourseCounter answers "how many active courses does this department own?" (M03).
 type CourseCounter interface {
 	ActiveCourses(ctx context.Context, departmentID uuid.UUID) (int, error)

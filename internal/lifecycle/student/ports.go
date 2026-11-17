@@ -16,6 +16,7 @@ type Store interface {
 	Get(ctx context.Context, id uuid.UUID) (Student, error)
 	IDByPerson(ctx context.Context, personID uuid.UUID) (uuid.UUID, error)
 	IsEnrolledFor(ctx context.Context, id, yearID uuid.UUID) (bool, error)
+	CountCurrentInProgramme(ctx context.Context, programmeID uuid.UUID) (int, error)
 }
 
 // Calendar is what student needs from foundation.

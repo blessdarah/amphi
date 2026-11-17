@@ -11,6 +11,24 @@ import (
 	"github.com/google/uuid"
 )
 
+const countCurrentInProgramme = `-- name: CountCurrentInProgramme :one
+select count(*)::int from students
+where tenant_id = $1 and programme_id = $2 and status in ('active', 'deferred', 'suspended')
+`
+
+type CountCurrentInProgrammeParams struct {
+	TenantID    uuid.UUID
+	ProgrammeID uuid.UUID
+}
+
+// Students still studying in a programme: not withdrawn or graduated.
+func (q *Queries) CountCurrentInProgramme(ctx context.Context, arg CountCurrentInProgrammeParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countCurrentInProgramme, arg.TenantID, arg.ProgrammeID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getStudent = `-- name: GetStudent :one
 select id, person_id, matricule, programme_id, curriculum_version_id, faculty_id, level, category, status, version
 from students

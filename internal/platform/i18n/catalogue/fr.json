@@ -40,7 +40,7 @@
   "orgunit.code_taken": "Ce code est déjà utilisé par une autre unité",
   "orgunit.unknown_faculty": "Cette faculté ou école n'existe pas ou est archivée",
   "orgunit.not_active": "Seules les unités actives peuvent être modifiées",
-  "orgunit.in_use": "Cette unité a encore des départements ou des cours actifs. Archivez-les ou retirez-les d'abord",
+  "orgunit.in_use": "Cette unité a encore des départements, des cours ou des programmes actifs. Archivez-les, retirez-les ou déplacez-les d'abord",
   "orgunit.invalid_code": "Utilisez 2 à 8 lettres ou chiffres, en commençant par une lettre, par ex. CSC",
   "orgunit.not_proposed": "Seule une faculté proposée peut être approuvée ou refusée",
   "orgunit.own_proposal": "Vous avez proposé cette faculté : une autre personne doit l'approuver ou la refuser",
@@ -58,5 +58,12 @@
   "import.not_a_number": "Saisissez un nombre entier",
   "import.invalid_value": "Cette valeur n'est pas autorisée",
   "institution.not_onboarding": "Seul un établissement encore en cours de configuration peut être mis en service",
-  "institution.not_ready": "La configuration n'est pas terminée. Complétez les vérifications en échec avant la mise en service"
+  "institution.not_ready": "La configuration n'est pas terminée. Complétez les vérifications en échec avant la mise en service",
+  "programme.not_found": "Programme introuvable",
+  "programme.code_taken": "Ce code de programme est déjà utilisé",
+  "programme.unknown_department": "Ce département n'existe pas ou est archivé",
+  "programme.invalid_code": "Utilisez des lettres et des chiffres, en quatre parties au plus séparées par des tirets, par ex. BSC-CSC",
+  "programme.structure_locked": "Le cycle, les niveaux, les crédits, les limites de crédits et les options ne changent que tant que le programme est un brouillon",
+  "programme.wrong_status": "Impossible dans le statut actuel du programme",
+  "programme.has_students": "Des étudiants suivent encore ce programme"
 }

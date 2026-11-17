@@ -47,6 +47,8 @@ var tenants = []tenantSeed{
 			{"hod_mat", "HOD, Mathematics: manages MAT courses"},
 			{"registrar", "registrar (institution): manages every course, proposes faculties"},
 			{"vc", "Vice-Chancellor: approves or refuses proposed faculties"},
+			{"dean_sc", "Dean, Faculty of Science: approves, closes and retires its programmes"},
+			{"vdp_sc", "Vice-Dean for programmes, Faculty of Science: edits its programmes"},
 		}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
 		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
@@ -139,6 +141,20 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 				t.ID, row[0], row[1], row[2])
 		}
 		programme, curriculum := id(s, "programme:BSc-CSC"), id(s, "curriculum:BSc-CSC-2024")
+		// programmes (M02): the one the seeded students follow (active, MAT contributes), and a draft for the Dean.
+		q(`insert into programmes (id, tenant_id, department_id, code, name_en, name_fr, cycle, qualification_en, qualification_fr,
+		     levels, total_credits, mode, max_semester_credits, status, activated_at)
+		   values ($1,$2,$3,'BSC-CSC','BSc Computer Science','Licence en Informatique','licence','Bachelor of Science',
+		     'Licence en Sciences',3,180,'full_time',36,'active','2024-06-01') on conflict do nothing`, programme, t.ID, dept)
+		q(`insert into programme_contributors (tenant_id, programme_id, department_id) values ($1,$2,$3) on conflict do nothing`,
+			t.ID, programme, mat)
+		msc := id(s, "programme:MSc-CSC")
+		q(`insert into programmes (id, tenant_id, department_id, code, name_en, name_fr, cycle, qualification_en, qualification_fr,
+		     levels, total_credits, mode, status)
+		   values ($1,$2,$3,'MSC-CSC','MSc Computer Science','Master en Informatique','master','Master of Science',
+		     'Master en Sciences',2,120,'full_time','draft') on conflict do nothing`, msc, t.ID, dept)
+		q(`insert into programme_options (tenant_id, programme_id, code, name_en, name_fr, from_level)
+		   values ($1,$2,'AI','Artificial Intelligence','Intelligence artificielle',2) on conflict do nothing`, t.ID, msc)
 
 		// fee structure: tuition 300 000 + medical 50 000, two instalments, the first blocks registration
 		structure := id(s, "structure:BSc-CSC-200-regular")
@@ -197,6 +213,10 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		grant(registrar, "registrar", "institution", nil)
 		vc := user("vc", person("vc", "Theresia", "Nkuo", d(1962, 9, 18)))
 		grant(vc, "vice_chancellor", "institution", nil)
+		dean := user("dean_sc", person("dean_sc", "Ernest", "Tita", d(1968, 5, 27)))
+		grant(dean, "dean", "faculty", &faculty)
+		vdp := user("vdp_sc", person("vdp_sc", "Pauline", "Asong", d(1974, 12, 3)))
+		grant(vdp, "vice_dean_programmes", "faculty", &faculty)
 
 		// course bank (M03): three active CSC courses, one retired, one MAT course
 		courses := []struct {

@@ -15,6 +15,7 @@ import (
 	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/orgunit"
+	"unisys/internal/foundation/programme"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 	"unisys/internal/outbox"
@@ -23,7 +24,7 @@ import (
 // eventCatalogue is every event type any package publishes.
 func eventCatalogue() map[string]bool {
 	cat := map[string]bool{}
-	for _, list := range [][]string{institution.EventTypes, orgunit.EventTypes, course.EventTypes, student.EventTypes, registration.EventTypes, fee.EventTypes, hold.EventTypes, payment.EventTypes} {
+	for _, list := range [][]string{programme.EventTypes, institution.EventTypes, orgunit.EventTypes, course.EventTypes, student.EventTypes, registration.EventTypes, fee.EventTypes, hold.EventTypes, payment.EventTypes} {
 		for _, t := range list {
 			cat[t] = true
 		}

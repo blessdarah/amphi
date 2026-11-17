@@ -12,6 +12,7 @@ import (
 
 	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/orgunit"
+	"unisys/internal/foundation/programme"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/i18n"
 	"unisys/internal/platform/spreadsheet"
@@ -82,11 +83,11 @@ const importDescription = "Multipart upload, field `file`: a CSV (UTF-8 with or 
 	"`import.unsupported_format` (legacy .xls), `import.unreadable`, `import.duplicate_column`, `import.missing_columns` (params.columns)."
 
 // RegisterImports adds the spreadsheet import operations and their templates to api.
-func RegisterImports(api huma.API, units *orgunit.Service, courses *course.Service) {
+func RegisterImports(api huma.API, units *orgunit.Service, courses *course.Service, programmes *programme.Service) {
 	reportSchema := api.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[ImportReport](), true, "ImportReport")
 	// Imports sit with the resource they create.
 	tags := map[string]string{"/v1/faculties/import": tagFaculties, "/v1/departments/import": tagDepartments,
-		"/v1/courses/import": tagCourses}
+		"/v1/courses/import": tagCourses, "/v1/programmes/import": tagProgrammes}
 	register := func(id, path, summary, extra string, run importFunc, columns []string, example []string) {
 		huma.Register(api, huma.Operation{
 			OperationID: id, Method: http.MethodPost, Path: path, Tags: []string{tags[path]},
@@ -127,6 +128,15 @@ func RegisterImports(api huma.API, units *orgunit.Service, courses *course.Servi
 			"already saved (`orgunit.unknown_faculty` otherwise): import faculties first, in a separate upload.",
 		units.ImportDepartments, orgunit.DepartmentColumns,
 		[]string{"SC", "CSC", "Computer Science", "Informatique"})
+
+	register("importProgrammes", "/v1/programmes/import", "Import programmes from a spreadsheet (HOD of each row's department, or the faculty's Vice-Dean for programmes)",
+		"\n\nColumns: `department_code`, `code`, `name_en`, `name_fr`, `cycle` (`licence`, `master` or `doctorat`), "+
+			"`qualification_en`, `qualification_fr`, `levels`, `total_credits`, and optionally `mode` (`full_time`, `part_time`, "+
+			"`evening` or `distance`, default `full_time`), `min_semester_credits` and `max_semester_credits`. Programmes are drafts "+
+			"for the Dean, or active while the institution is being set up. Options and contributing departments are added "+
+			"afterwards with PATCH. A row in a department you don't manage is a row error (`access.denied`); a file with no row you may import is 403.",
+		programmes.Import, programme.ImportColumns,
+		[]string{"CSC", "BSC-CSC", "BSc Computer Science", "Licence en Informatique", "licence", "Bachelor of Science", "Licence en Sciences", "3", "180", "full_time", "", "36"})
 
 	register("importCourses", "/v1/courses/import", "Import courses from a spreadsheet (HOD of each row's department, or registrar)",
 		"\n\nColumns: `department_code`, `code`, `title_en`, `title_fr`, `credits`, `lecture_hours`, `tutorial_hours`, "+

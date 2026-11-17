@@ -45,3 +45,9 @@ func (d *Directory) IsEnrolledForCurrentYear(ctx context.Context, id uuid.UUID) 
 	}
 	return d.store.IsEnrolledFor(ctx, id, year)
 }
+
+// CurrentInProgramme counts students still studying in a programme (active, deferred or
+// suspended). Offered to programme's retire check. Call inside a Tx.
+func (d *Directory) CurrentInProgramme(ctx context.Context, programmeID uuid.UUID) (int, error) {
+	return d.store.CountCurrentInProgramme(ctx, programmeID)
+}

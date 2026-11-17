@@ -17,4 +17,6 @@ const (
 	OrgUnitManage               Action = "orgunit.manage"      // propose, create, rename, archive (M01)
 	OrgUnitApprove              Action = "orgunit.approve"     // approve or refuse a proposed faculty (M01)
 	InstitutionGoLive           Action = "institution.go_live" // take the school from onboarding to active (M01)
+	ProgrammeManage             Action = "programme.manage"    // create, edit, delete a draft (M02)
+	ProgrammeApprove            Action = "programme.approve"   // activate, close to intake, retire (M02)
 )

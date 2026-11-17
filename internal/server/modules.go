@@ -8,6 +8,7 @@ import (
 	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/orgunit"
+	"unisys/internal/foundation/programme"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 )
@@ -19,7 +20,11 @@ func buildModules(a *App, inf *infra) {
 	// course and orgunit each ask the other one question, so their adapters read the
 	// service from App when called rather than when built.
 	a.orgunit = orgunit.NewService(orgunit.Deps{
-		Tx: inf.db, Store: orgunit.NewStore(), Courses: orgunitCourses{a}, Access: inf.access, Clock: inf.clock,
+		Tx: inf.db, Store: orgunit.NewStore(), Courses: orgunitCourses{a}, Programmes: orgunitProgrammes{a}, Access: inf.access, Clock: inf.clock,
+	})
+	a.programme = programme.NewService(programme.Deps{
+		Tx: inf.db, Store: programme.NewStore(), Departments: courseDepartments{a}, Students: programmeStudents{a},
+		Access: inf.access, Clock: inf.clock,
 	})
 	a.course = course.NewService(course.Deps{
 		Tx: inf.db, Store: course.NewStore(), Usage: courseUsage{}, Departments: courseDepartments{a},

@@ -78,6 +78,7 @@ var ErrorCodes = []string{"orgunit.not_found", "orgunit.code_taken", "orgunit.un
 // Usage is what still depends on a unit when it is archived.
 type Usage struct {
 	ActiveCourses     int // courses the department owns
+	OpenProgrammes    int // programmes the department owns that aren't retired
 	ActiveDepartments int // departments under the faculty or school
 }
 
@@ -85,7 +86,8 @@ type Usage struct {
 // with active departments is refused too, since its departments' courses sit under it.
 func inUse(n Usage) error {
 	return &apperr.Error{Code: "orgunit.in_use", Status: 409,
-		Params: map[string]any{"activeCourses": n.ActiveCourses, "activeDepartments": n.ActiveDepartments}}
+		Params: map[string]any{"activeCourses": n.ActiveCourses, "openProgrammes": n.OpenProgrammes,
+			"activeDepartments": n.ActiveDepartments}}
 }
 
 func invalid(field, rule string) error {
@@ -192,12 +194,11 @@ func (u *Unit) Rename(nameEN, nameFR *string, now time.Time) error {
 }
 
 // Archive takes an active unit out of use. Refused while anything active depends on it (BR-FND-002).
-// TODO(M02): also refuse while it runs active programmes.
 func (u *Unit) Archive(n Usage, now time.Time) error {
 	if u.Status != StatusActive {
 		return ErrNotActive
 	}
-	if n.ActiveCourses > 0 || n.ActiveDepartments > 0 {
+	if n.ActiveCourses > 0 || n.OpenProgrammes > 0 || n.ActiveDepartments > 0 {
 		return inUse(n)
 	}
 	u.Status, u.ArchivedAt, u.Version, u.UpdatedAt = StatusArchived, &now, u.Version+1, now
