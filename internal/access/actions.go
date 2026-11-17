@@ -27,4 +27,6 @@ const (
 	StaffRead                   Action = "staff.read"                  // list and read staff accounts
 	CalendarManage              Action = "calendar.manage"             // years, semesters, institution windows, closures, publish (M01 C)
 	CalendarOverride            Action = "calendar.override"           // a faculty's own windows (BR-FND-005)
+	CampusManage                Action = "campus.manage"               // create, edit, archive campuses (M01 A, A-01)
+	ModuleManage                Action = "module.manage"               // switch the institution's licensed modules on or off (A-01)
 )

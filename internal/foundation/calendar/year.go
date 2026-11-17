@@ -184,10 +184,12 @@ func (y Year) checkHeader() error {
 
 // Copy makes next year's draft from this one (US-M01-11): same semesters, windows (Dean
 // overrides included) and closures, every date shifted by the gap between the two start
-// dates. Public holidays should be checked afterwards: their dates don't move by a fixed gap.
+// dates. Starting on the same day of the year (1 Sep → 1 Sep), the gap is whole years and each
+// date keeps its day and month (A-05 "dates shifted by one year"), leap years or not. Otherwise
+// it is the gap in days. Public holidays should be checked afterwards: they don't all move by
+// a fixed gap.
 func (y Year) Copy(id uuid.UUID, code string, startsOn time.Time, newID func() uuid.UUID, now time.Time) (Year, error) {
-	days := int((startsOn.Unix() - y.StartsOn.Unix()) / 86400) // whole days: a Duration overflows past ~292 years
-	mv := func(t time.Time) time.Time { return t.AddDate(0, 0, days) }
+	mv := shiftBy(y.StartsOn, startsOn)
 	c, err := NewYear(id, code, startsOn, mv(y.EndsOn), now)
 	if err != nil {
 		return Year{}, err
@@ -268,6 +270,23 @@ func (y *Year) Close(today, now time.Time) error {
 	}
 	y.Status, y.ClosedAt, y.Version = YearClosed, &now, y.Version+1
 	return nil
+}
+
+// shiftBy moves dates by the gap from one start date to another: whole years when both fall on
+// the same day and month, whole days otherwise (a Duration would overflow past ~292 years).
+func shiftBy(from, to time.Time) func(time.Time) time.Time {
+	if from.Month() == to.Month() && from.Day() == to.Day() {
+		years := to.Year() - from.Year()
+		return func(t time.Time) time.Time {
+			n := t.AddDate(years, 0, 0)
+			if t.Month() == time.February && t.Day() == 29 && n.Month() == time.March { // no 29 Feb that year
+				n = n.AddDate(0, 0, -1)
+			}
+			return n
+		}
+	}
+	days := int((to.Unix() - from.Unix()) / 86400)
+	return func(t time.Time) time.Time { return t.AddDate(0, 0, days) }
 }
 
 // CanDelete: only a draft, which nothing uses yet.

@@ -64,6 +64,21 @@ type CalendarWindow struct {
 	CreatedAt      time.Time
 }
 
+type Campuse struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	Code       string
+	NameEn     string
+	NameFr     string
+	Town       string
+	TimeZone   string
+	Status     string
+	Version    int32
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	ArchivedAt *time.Time
+}
+
 type Course struct {
 	ID               uuid.UUID
 	TenantID         uuid.UUID
@@ -370,16 +385,19 @@ type StudentYearEnrolment struct {
 }
 
 type Tenant struct {
-	ID            uuid.UUID
-	Slug          string
-	NameEn        string
-	NameFr        string
-	Kind          string
-	Status        string
-	DefaultLocale string
-	TimeZone      string
-	Cell          string
-	CreatedAt     time.Time
+	ID              uuid.UUID
+	Slug            string
+	NameEn          string
+	NameFr          string
+	Kind            string
+	Status          string
+	DefaultLocale   string
+	TimeZone        string
+	Cell            string
+	CreatedAt       time.Time
+	LicensedModules []string
+	EnabledModules  []string
+	ModulesVersion  int32
 }
 
 type TenantDomain struct {
@@ -395,6 +413,7 @@ type TenantLookup struct {
 	DefaultLocale string
 	TimeZone      string
 	Status        string
+	Modules       []string
 }
 
 type TenantSupervision struct {
@@ -403,6 +422,12 @@ type TenantSupervision struct {
 	Scope          string
 	ValidFrom      time.Time
 	ValidTo        *time.Time
+}
+
+type UnitCampuse struct {
+	TenantID uuid.UUID
+	UnitID   uuid.UUID
+	CampusID uuid.UUID
 }
 
 type User struct {

@@ -67,8 +67,8 @@ func (r *PGResolver) load(ctx context.Context, host string) (Tenant, error) {
 	var t Tenant
 	var tz string
 	err := r.pool.QueryRow(ctx,
-		`select id, slug, default_locale, time_zone, status from tenant_lookup where domain = $1`, host).
-		Scan(&t.ID, &t.Slug, &t.Locale, &tz, &t.Status)
+		`select id, slug, default_locale, time_zone, status, modules from tenant_lookup where domain = $1`, host).
+		Scan(&t.ID, &t.Slug, &t.Locale, &tz, &t.Status, &t.Modules)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Tenant{}, ErrUnknownTenant
 	}

@@ -86,6 +86,10 @@ linters:
               desc: "declare a port in course/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/foundation/institution"
               desc: "declare a port in course/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/campus"
+              desc: "declare a port in course/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/module"
+              desc: "declare a port in course/ports.go; server/adapters.go implements it"
         orgunit-no-sibling-imports:
           files: ["**/internal/foundation/orgunit/*.go", "**/internal/foundation/orgunit/**/*.go"]
           deny:
@@ -98,6 +102,10 @@ linters:
             - pkg: "unisys/internal/foundation/calendar"
               desc: "declare a port in orgunit/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/foundation/institution"
+              desc: "declare a port in orgunit/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/campus"
+              desc: "declare a port in orgunit/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/module"
               desc: "declare a port in orgunit/ports.go; server/adapters.go implements it"
         institution-no-sibling-imports:
           files: ["**/internal/foundation/institution/*.go", "**/internal/foundation/institution/**/*.go"]
@@ -112,6 +120,10 @@ linters:
               desc: "declare a port in institution/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/foundation/calendar"
               desc: "declare a port in institution/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/campus"
+              desc: "declare a port in institution/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/module"
+              desc: "declare a port in institution/ports.go; server/adapters.go implements it"
         programme-no-sibling-imports:
           files: ["**/internal/foundation/programme/*.go", "**/internal/foundation/programme/**/*.go"]
           deny:
@@ -124,6 +136,10 @@ linters:
             - pkg: "unisys/internal/foundation/calendar"
               desc: "declare a port in programme/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/foundation/institution"
+              desc: "declare a port in programme/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/campus"
+              desc: "declare a port in programme/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/module"
               desc: "declare a port in programme/ports.go; server/adapters.go implements it"
         roles-no-sibling-imports:
           files: ["**/internal/foundation/roles/*.go", "**/internal/foundation/roles/**/*.go"]
@@ -140,6 +156,10 @@ linters:
               desc: "declare a port in roles/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/foundation/calendar"
               desc: "declare a port in roles/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/campus"
+              desc: "declare a port in roles/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/module"
+              desc: "declare a port in roles/ports.go; server/adapters.go implements it"
         staff-no-sibling-imports:
           files: ["**/internal/foundation/staff/*.go", "**/internal/foundation/staff/**/*.go"]
           deny:
@@ -151,6 +171,10 @@ linters:
               desc: "declare a port in staff/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/platform/keycloak"
               desc: "the identity provider is a port (staff/ports.go); server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/campus"
+              desc: "declare a port in staff/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/module"
+              desc: "declare a port in staff/ports.go; server/adapters.go implements it"
         calendar-no-sibling-imports:
           files: ["**/internal/foundation/calendar/*.go", "**/internal/foundation/calendar/**/*.go"]
           deny:
@@ -166,6 +190,48 @@ linters:
               desc: "declare a port in calendar/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/foundation/staff"
               desc: "declare a port in calendar/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/campus"
+              desc: "declare a port in calendar/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/module"
+              desc: "declare a port in calendar/ports.go; server/adapters.go implements it"
+        campus-no-sibling-imports:
+          files: ["**/internal/foundation/campus/*.go", "**/internal/foundation/campus/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/foundation/orgunit"
+              desc: "declare a port in campus/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/course"
+              desc: "declare a port in campus/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/programme"
+              desc: "declare a port in campus/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/institution"
+              desc: "declare a port in campus/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/roles"
+              desc: "declare a port in campus/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/staff"
+              desc: "declare a port in campus/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/calendar"
+              desc: "declare a port in campus/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/module"
+              desc: "declare a port in campus/ports.go; server/adapters.go implements it"
+        module-no-sibling-imports:
+          files: ["**/internal/foundation/module/*.go", "**/internal/foundation/module/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/foundation/orgunit"
+              desc: "declare a port in module/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/course"
+              desc: "declare a port in module/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/programme"
+              desc: "declare a port in module/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/institution"
+              desc: "declare a port in module/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/roles"
+              desc: "declare a port in module/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/staff"
+              desc: "declare a port in module/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/calendar"
+              desc: "declare a port in module/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/campus"
+              desc: "declare a port in module/ports.go; server/adapters.go implements it"
         payment-no-sibling-imports:
           files: ["**/internal/finance/payment/*.go", "**/internal/finance/payment/**/*.go"]
           deny:

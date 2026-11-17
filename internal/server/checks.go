@@ -10,8 +10,10 @@ import (
 	"unisys/db"
 	"unisys/internal/database"
 	"unisys/internal/foundation/calendar"
+	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/institution"
+	"unisys/internal/foundation/module"
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/programme"
 	"unisys/internal/foundation/roles"
@@ -77,6 +79,8 @@ func i18nKeys(a *App) []string {
 	keys = append(keys, roles.ErrorCodes...)
 	keys = append(keys, staff.ErrorCodes...)
 	keys = append(keys, calendar.ErrorCodes...)
+	keys = append(keys, campus.ErrorCodes...)
+	keys = append(keys, module.ErrorCodes...)
 	keys = append(keys, roles.NameKeys()...)
 	keys = append(keys, spreadsheet.ErrorCodes...)
 	keys = append(keys, institution.ErrorCodes...)

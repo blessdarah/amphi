@@ -118,5 +118,19 @@
   "calendar.window_opened": "This window has already opened: its start can't change and it can't be removed",
   "calendar.reason_required": "Changing a window that has opened needs a reason",
   "calendar.year_not_over": "The academic year hasn't ended yet",
-  "calendar.no_semesters": "Add at least one semester before publishing"
+  "calendar.no_semesters": "Add at least one semester before publishing",
+  "campus.not_found": "Campus not found",
+  "campus.code_taken": "A campus with this code already exists",
+  "campus.invalid_code": "A campus code is 2 to 10 letters or digits, starting with a letter",
+  "campus.invalid_time_zone": "This is not a known time zone (use a name like Africa/Douala)",
+  "campus.wrong_status": "This can't be done in the campus's current status",
+  "campus.in_use": "Units are still on this campus: move them first",
+  "campus.unknown_unit": "No active faculty, school or department has this id",
+  "campus.not_active": "This campus is archived and can't take new units",
+  "module.not_found": "There is no module with this code",
+  "module.core": "Core modules are always on",
+  "module.not_licensed": "The institution hasn't bought this module",
+  "module.needs": "Switch on the modules this one needs first",
+  "module.needed_by": "Other modules that need this one are still on",
+  "module.disabled": "This module is switched off for the institution"
 }

@@ -87,6 +87,8 @@ napi -X POST localhost:8080/v1/institution/go-live | jq '{code, params}'
 
 Expect `"institution.not_ready"` with `"failed": ["active_faculty", "active_department", "academic_year_published"]`.
 
+> Campuses and modules are part of set-up too, but not go-live checks. New University starts with every module licensed and none switched on, so its non-core endpoints answer 403 `module.disabled` until its system administrator switches them on. See [campuses-and-modules.md](campuses-and-modules.md).
+
 ## 3. Get the templates
 
 ```bash

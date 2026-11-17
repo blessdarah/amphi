@@ -8,11 +8,13 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
+	"unisys/internal/foundation/module"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/httpx"
 	"unisys/internal/server/financehttp"
 	"unisys/internal/server/foundationhttp"
 	"unisys/internal/server/lifecyclehttp"
+	"unisys/internal/tenancy"
 )
 
 // The API is code-first: each <context>http package declares its operations and wire
@@ -26,12 +28,15 @@ const specVersion = "1.0.0"
 // newAPI registers every operation on mux. Paths are absolute (/v1/...).
 func newAPI(mux *http.ServeMux, a *App) huma.API {
 	api := humago.New(mux, apiConfig())
+	api.UseMiddleware(moduleGate(api)) // before any Register: huma applies middleware at registration
 	foundationhttp.RegisterFaculties(api, a.orgunit)
 	foundationhttp.RegisterDepartments(api, a.orgunit)
 	foundationhttp.RegisterInstitution(api, a.institution)
 	foundationhttp.RegisterRoles(api, a.roles)
 	foundationhttp.RegisterStaff(api, a.staff)
 	foundationhttp.RegisterCalendar(api, a.calendarAdm, a.calendar)
+	foundationhttp.RegisterCampuses(api, a.campus)
+	foundationhttp.RegisterModules(api, a.modules)
 	foundationhttp.RegisterProgrammes(api, a.programme)
 	foundationhttp.Register(api, a.course)
 	foundationhttp.RegisterImports(api, a.orgunit, a.course, a.programme)
@@ -43,6 +48,21 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 		{"Lifecycle", lifecyclehttp.Tags()},
 	})
 	return api
+}
+
+// moduleGate refuses an operation of a switched-off module (A-01 step 4): one whose Metadata
+// names a module the tenant hasn't enabled answers 403 module.disabled. Operations without a
+// module belong to the core and always run. The tenant's modules come with it from the resolver.
+func moduleGate(api huma.API) func(huma.Context, func(huma.Context)) {
+	return func(hc huma.Context, next func(huma.Context)) {
+		if code, _ := hc.Operation().Metadata["module"].(string); code != "" {
+			if t, ok := tenancy.From(hc.Context()); !ok || !t.HasModule(code) {
+				_ = huma.WriteErr(api, hc, http.StatusForbidden, "", module.Disabled(code))
+				return
+			}
+		}
+		next(hc)
+	}
 }
 
 // tagGroup is one module (bounded context) and its resources.

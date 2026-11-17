@@ -81,6 +81,7 @@ func Register(api huma.API, fees *fee.Service) {
 		Method:      http.MethodGet,
 		Path:        "/v1/me/fees",
 		Tags:        []string{tagFees},
+		Metadata:    map[string]any{"module": "M17"}, // refused while Fees & billing is switched off
 		Summary:     "My invoice, instalments and active holds for the current academic year (S-06)",
 		Description: "`fee.no_invoice` (404) means there is no invoice for the year yet: show the empty state.\n" +
 			"`student.not_found` (404) means the caller has no student record in this institution.",

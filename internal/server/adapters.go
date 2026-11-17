@@ -166,3 +166,11 @@ func (f calendarFaculties) IsActiveFaculty(ctx context.Context, id uuid.UUID) (b
 	t, ok, err := f.a.orgunit.UnitKind(ctx, id)
 	return ok && (t == orgunit.TypeFaculty || t == orgunit.TypeSchool), err
 }
+
+// campusUnits adapts orgunit.Service → campus.Units.
+type campusUnits struct{ a *App }
+
+func (u campusUnits) IsActiveUnit(ctx context.Context, id uuid.UUID) (bool, error) {
+	_, ok, err := u.a.orgunit.UnitKind(ctx, id)
+	return ok, err
+}

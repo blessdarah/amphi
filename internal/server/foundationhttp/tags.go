@@ -14,12 +14,16 @@ const (
 	tagPeople      = "People"
 	tagStaff       = "Staff"
 	tagCalendar    = "Academic calendar"
+	tagCampuses    = "Campuses"
+	tagModules     = "Modules"
 )
 
 // Tags lists this module's resources, in the order the docs show them.
 func Tags() []*huma.Tag {
 	return []*huma.Tag{
 		{Name: tagInstitution, Description: "The school itself: its profile, its set-up checks, and taking it live (M01 A)."},
+		{Name: tagModules, Description: "The modules the institution bought, and switching them on or off (A-01, M30)."},
+		{Name: tagCampuses, Description: "Campuses, and which campuses each faculty, school or department is on (M01 A, A-01)."},
 		{Name: tagFaculties, Description: "Faculties and schools: proposals, the VC's decision, archiving and spreadsheet import (M01 B)."},
 		{Name: tagDepartments, Description: "Departments under a faculty or school: create, rename, archive and spreadsheet import (M01 B)."},
 		{Name: tagProgrammes, Description: "Programmes: what can be studied, owned by a department and approved by the Dean (M02)."},

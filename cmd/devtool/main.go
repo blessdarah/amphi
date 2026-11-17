@@ -26,7 +26,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return errors.New("devtool only runs with APP_ENV=local or test")
 	}
 	if len(args) == 0 {
-		return errors.New("usage: devtool seed | users | keycloak")
+		return errors.New("usage: devtool seed | users | keycloak | licence <slug> [M05 M06 …]")
 	}
 	switch args[0] {
 	case "keycloak":
@@ -34,6 +34,16 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	case "users":
 		printUsers()
 		return nil
+	case "licence":
+		if len(args) < 2 {
+			return errors.New("usage: devtool licence <slug> [M05 M06 …]: the modules the school bought; none lists them")
+		}
+		pool, err := pgxpool.New(ctx, getenv("DATABASE_OWNER_URL"))
+		if err != nil {
+			return err
+		}
+		defer pool.Close()
+		return licence(ctx, pool, args[1], args[2:])
 	case "seed":
 		pool, err := pgxpool.New(ctx, getenv("DATABASE_OWNER_URL"))
 		if err != nil {

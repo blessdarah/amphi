@@ -34,11 +34,18 @@ type tenantSeed struct {
 	// Onboarding schools are being set up: no structure, courses or students yet,
 	// just a registrar to load them. Faculties created there are active straight away.
 	Onboarding bool
+	// Licensed modules (M05–M29) and those switched on (A-01 step 4). Core modules need no row.
+	Licensed, Enabled []string
 }
+
+// allModules are the non-core modules of the catalogue.
+var allModules = []string{"M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17",
+	"M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27", "M28", "M29"}
 
 var tenants = []tenantSeed{
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000001"), Slug: "uba", Kind: "university",
 		NameEN: "University of Bamenda", NameFR: "Université de Bamenda", Students: 50,
+		Licensed: allModules, Enabled: allModules,
 		Logins: []login{
 			{"student01", "paid instalment 1, no hold"},
 			{"student40", "part-paid instalment 1, registration hold"},
@@ -55,9 +62,12 @@ var tenants = []tenantSeed{
 		}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
 		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
+		// bought the student, registration and money modules only
+		Licensed: []string{"M06", "M07", "M17", "M18", "M19"}, Enabled: []string{"M06", "M07", "M17", "M18", "M19"},
 		Logins: []login{{"student01", "paid instalment 1"}}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000003"), Slug: "newu", Kind: "university",
 		NameEN: "New University", NameFR: "Nouvelle Université", Onboarding: true,
+		Licensed: allModules, // bought everything; its system administrator switches modules on during set-up
 		Logins: []login{{"registrar", "registrar of a school being set up: faculties are created active"},
 			{"sysadmin", "system administrator of the school being set up"},
 			{"daa", "Director of Academic Affairs of the school being set up: publishes its first calendar"}}},
@@ -100,6 +110,10 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		b := &pgx.Batch{}
 		q := func(sql string, args ...any) { b.Queue(sql, args...) }
 		s := t.Slug
+
+		// modules (migration 00015), only while none are set, so switches made since are kept
+		q(`update tenants set licensed_modules = $2, enabled_modules = $3 where id = $1 and licensed_modules = '{}'`,
+			t.ID, t.Licensed, append([]string{}, t.Enabled...))
 
 		if t.Onboarding { // only the registrar who will load the structure
 			pid, uid := id(s, "person:registrar"), id(s, "user:registrar")
@@ -156,6 +170,22 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 			q(`insert into org_units (id, tenant_id, type, code, name_en, name_fr, parent_id) values ($1,$2,$3,$4,$5,$6,$7)
 			   on conflict do nothing`, u.id, t.ID, u.typ, u.code, u.en, u.fr, u.parent)
 		}
+		// campuses (A-01 step 2): Science and its departments at Bambili, Arts on both campuses
+		bambili, bamenda := id(s, "campus:BAMBILI"), id(s, "campus:BAMENDA")
+		for _, c := range []struct {
+			id           uuid.UUID
+			code, en, fr string
+			town         string
+		}{{bambili, "BAMBILI", "Bambili campus", "Campus de Bambili", "Bambili"},
+			{bamenda, "BAMENDA", "Bamenda town campus", "Campus de Bamenda-ville", "Bamenda"}} {
+			q(`insert into campuses (id, tenant_id, code, name_en, name_fr, town, time_zone, status, version, created_at, updated_at)
+			   values ($1,$2,$3,$4,$5,$6,'Africa/Douala','active',1,'2026-01-01T08:00:00Z','2026-01-01T08:00:00Z') on conflict do nothing`,
+				c.id, t.ID, c.code, c.en, c.fr, c.town)
+		}
+		for _, uc := range [][2]uuid.UUID{{faculty, bambili}, {dept, bambili}, {mat, bambili}, {arts, bambili}, {arts, bamenda}, {his, bamenda}} {
+			q(`insert into unit_campuses (tenant_id, unit_id, campus_id) values ($1,$2,$3) on conflict do nothing`, t.ID, uc[0], uc[1])
+		}
+
 		// A faculty the registrar proposed, waiting for the VC (State Machines §2.3).
 		med := id(s, "faculty:MED")
 		q(`insert into org_units (id, tenant_id, type, code, name_en, name_fr, status, proposed_by)

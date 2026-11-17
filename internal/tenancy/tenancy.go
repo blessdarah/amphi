@@ -4,6 +4,7 @@ package tenancy
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,7 +25,13 @@ type Tenant struct {
 	Locale   string
 	TimeZone *time.Location
 	Status   Status
+	// Modules are the non-core modules the school has switched on (M05 to M29, migration 00015).
+	// Core modules are always on and never listed.
+	Modules []string
 }
+
+// HasModule reports whether a non-core module is switched on for the school.
+func (t Tenant) HasModule(code string) bool { return slices.Contains(t.Modules, code) }
 
 var ErrUnknownTenant = errors.New("tenancy: unknown host")
 

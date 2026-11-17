@@ -183,6 +183,21 @@ func TestYearLifecycle(t *testing.T) {
 	}
 }
 
+func TestShiftBy(t *testing.T) {
+	// Same day of the year: by years, so 31 July stays 31 July whatever the leap years between.
+	mv := shiftBy(dt(2026, 9, 1), dt(2155, 9, 1))
+	if got := mv(dt(2027, 7, 31)); !got.Equal(dt(2156, 7, 31)) {
+		t.Errorf("by years: %v", got)
+	}
+	if got := shiftBy(dt(2027, 9, 1), dt(2028, 9, 1))(dt(2028, 2, 29)); !got.Equal(dt(2029, 2, 28)) {
+		t.Errorf("29 Feb: %v", got)
+	}
+	// Another day: by days.
+	if got := shiftBy(dt(2026, 9, 1), dt(2027, 9, 6))(dt(2027, 7, 31)); !got.Equal(dt(2028, 8, 4)) {
+		t.Errorf("by days: %v", got)
+	}
+}
+
 func TestCopyShiftsEveryDate(t *testing.T) {
 	y, _, _ := draft(t)
 	fac := uuid.New()

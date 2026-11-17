@@ -157,6 +157,19 @@ components:
       required:
         - version
       type: object
+    ArchiveCampusInputBody:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 500
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
     ArchiveDepartmentInputBody:
       additionalProperties: false
       properties:
@@ -324,6 +337,70 @@ components:
         - startsOn
         - endsOn
         - state
+      type: object
+    Campus:
+      additionalProperties: false
+      properties:
+        archivedAt:
+          format: date-time
+          type: string
+        code:
+          examples:
+            - BAMBILI
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        name:
+          description: In the caller's language
+          type: string
+        nameEn:
+          examples:
+            - Bambili campus
+          type: string
+        nameFr:
+          examples:
+            - Campus de Bambili
+          type: string
+        status:
+          enum:
+            - active
+            - archived
+          type: string
+        timeZone:
+          examples:
+            - Africa/Douala
+          type: string
+        town:
+          examples:
+            - Bambili
+          type: string
+        units:
+          description: Faculties, schools and departments on this campus
+          format: int64
+          type: integer
+        updatedAt:
+          format: date-time
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - code
+        - name
+        - nameEn
+        - nameFr
+        - town
+        - timeZone
+        - status
+        - units
+        - version
+        - createdAt
+        - updatedAt
       type: object
     CatalogueOutputBody:
       additionalProperties: false
@@ -506,6 +583,46 @@ components:
           type: string
       required:
         - items
+      type: object
+    CreateCampusInputBody:
+      additionalProperties: false
+      properties:
+        code:
+          description: 2 to 10 letters or digits, starting with a letter; stored in capitals
+          examples:
+            - BAMBILI
+          maxLength: 10
+          minLength: 2
+          type: string
+        nameEn:
+          examples:
+            - Bambili campus
+          maxLength: 200
+          minLength: 1
+          type: string
+        nameFr:
+          examples:
+            - Campus de Bambili
+          maxLength: 200
+          minLength: 1
+          type: string
+        timeZone:
+          description: "IANA time zone. Default: the institution's"
+          examples:
+            - Africa/Douala
+          maxLength: 64
+          type: string
+        town:
+          examples:
+            - Bambili
+          maxLength: 100
+          minLength: 1
+          type: string
+      required:
+        - code
+        - nameEn
+        - nameFr
+        - town
       type: object
     CreateCourseInputBody:
       additionalProperties: false
@@ -904,6 +1021,28 @@ components:
           type: string
       required:
         - items
+      type: object
+    EditCampusInputBody:
+      additionalProperties: false
+      properties:
+        nameEn:
+          maxLength: 200
+          type: string
+        nameFr:
+          maxLength: 200
+          type: string
+        timeZone:
+          maxLength: 64
+          type: string
+        town:
+          maxLength: 100
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
       type: object
     EditYearInputBody:
       additionalProperties: false
@@ -1440,6 +1579,49 @@ components:
         - email
         - website
       type: object
+    InstitutionModule:
+      additionalProperties: false
+      properties:
+        code:
+          examples:
+            - M17
+          type: string
+        core:
+          description: Always on; can't be switched off
+          type: boolean
+        enabled:
+          description: "Switched on: its screens and endpoints work"
+          type: boolean
+        group:
+          enum:
+            - foundation
+            - student_lifecycle
+            - teaching
+            - assessment
+            - finance
+            - campus_life
+            - people_operations
+          type: string
+        licensed:
+          description: Bought by the institution. Only a licensed module can be switched on
+          type: boolean
+        name:
+          description: In the caller's language
+          type: string
+        needs:
+          description: Modules that must be on for this one to work
+          items:
+            type: string
+          type: array
+      required:
+        - code
+        - name
+        - group
+        - core
+        - licensed
+        - enabled
+        - needs
+      type: object
     InviteStaffInputBody:
       additionalProperties: false
       properties:
@@ -1572,6 +1754,16 @@ components:
         - version
         - createdAt
       type: object
+    ListCampusesOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Campus"
+          type: array
+      required:
+        - items
+      type: object
     ListPeopleOutputBody:
       additionalProperties: false
       properties:
@@ -1612,6 +1804,16 @@ components:
       required:
         - format
         - samples
+      type: object
+    ModulesOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/InstitutionModule"
+          type: array
+      required:
+        - items
       type: object
     NextInstalment:
       additionalProperties: false
@@ -1897,14 +2099,25 @@ components:
       required:
         - version
       type: object
+    ReactivateCampusInputBody:
+      additionalProperties: false
+      properties:
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
     ReadinessCheck:
       additionalProperties: false
       properties:
         name:
-          description: "active_faculty: at least one active faculty or school; active_department: at least one active department"
+          description: "active_faculty: at least one active faculty or school; active_department: at least one active department; academic_year_published: a published academic calendar"
           enum:
             - active_faculty
             - active_department
+            - academic_year_published
           type: string
         ok:
           type: boolean
@@ -2136,6 +2349,18 @@ components:
         - startsOn
         - endsOn
       type: object
+    SetUnitCampusesInputBody:
+      additionalProperties: false
+      properties:
+        campusIds:
+          description: "The whole list: it replaces the current one. Empty takes the unit off every campus"
+          items:
+            type: string
+          maxItems: 20
+          type: array
+      required:
+        - campusIds
+      type: object
     StaffMember:
       additionalProperties: false
       properties:
@@ -2241,6 +2466,32 @@ components:
           type: integer
       required:
         - version
+      type: object
+    SwitchModuleInputBody:
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          description: Kept in the audit log
+          maxLength: 500
+          type: string
+      required:
+        - enabled
+      type: object
+    UnitCampusesOutputBody:
+      additionalProperties: false
+      properties:
+        campuses:
+          items:
+            $ref: "#/components/schemas/Campus"
+          type: array
+        unitId:
+          format: uuid
+          type: string
+      required:
+        - unitId
+        - campuses
       type: object
     UpdateCourseInputBody:
       additionalProperties: false
@@ -3507,6 +3758,331 @@ paths:
       summary: What is open today (anyone signed in, US-M01-15)
       tags:
         - Academic calendar
+  /v1/campuses:
+    get:
+      operationId: listCampuses
+      parameters:
+        - description: "Default: all"
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: "Default: all"
+            enum:
+              - active
+              - archived
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListCampusesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: List campuses by code (anyone signed in)
+      tags:
+        - Campuses
+    post:
+      operationId: createCampus
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCampusInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campus"
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Create a campus (system administrator)
+      tags:
+        - Campuses
+  /v1/campuses/{campusId}:
+    get:
+      operationId: getCampus
+      parameters:
+        - in: path
+          name: campusId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campus"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Get a campus (anyone signed in)
+      tags:
+        - Campuses
+    patch:
+      description: The code can't change. An archived campus is read-only (`campus.wrong_status`). An edit that changes nothing returns the campus as it is, with the same version.
+      operationId: updateCampus
+      parameters:
+        - in: path
+          name: campusId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditCampusInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campus"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Change a campus's names, town or time zone (system administrator)
+      tags:
+        - Campuses
+  /v1/campuses/{campusId}/archive:
+    post:
+      description: Refused while faculties, schools or departments are on it (`campus.in_use`, with `params.units`). The code stays reserved.
+      operationId: archiveCampus
+      parameters:
+        - in: path
+          name: campusId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArchiveCampusInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campus"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Archive a campus with no units on it (system administrator)
+      tags:
+        - Campuses
+  /v1/campuses/{campusId}/reactivate:
+    post:
+      operationId: reactivateCampus
+      parameters:
+        - in: path
+          name: campusId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReactivateCampusInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campus"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Bring an archived campus back (system administrator)
+      tags:
+        - Campuses
   /v1/courses:
     get:
       operationId: listCourses
@@ -5106,6 +5682,97 @@ paths:
       summary: See sample matricules for a format before saving it (anyone signed in)
       tags:
         - Institution
+  /v1/institution/modules:
+    get:
+      description: Every module of the catalogue, in its order, with whether the institution bought it (`licensed`) and switched it on (`enabled`). The console shows only enabled modules. Licences are set by us at provisioning.
+      operationId: listInstitutionModules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModulesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The module catalogue as this institution has it (anyone signed in)
+      tags:
+        - Modules
+  /v1/institution/modules/{code}:
+    put:
+      description: "Only a licensed module can be switched on (`module.not_licensed`), and only when the modules it needs are on (`module.needs`). A module can't be switched off while another that needs it is on (`module.needed_by`), and core modules never (`module.core`). Switching off hides the module: its endpoints answer 403 `module.disabled`, and its data is kept for when it is switched on again. Setting the state it already has changes nothing. Other API instances apply a switch within 60 seconds."
+      operationId: switchInstitutionModule
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema:
+            examples:
+              - M17
+            pattern: ^M[0-9]{2}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SwitchModuleInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstitutionModule"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Switch a module on or off (system administrator)
+      tags:
+        - Modules
   /v1/me/eligibility:
     get:
       operationId: getMyEligibility
@@ -5203,6 +5870,110 @@ paths:
       summary: My invoice, instalments and active holds for the current academic year (S-06)
       tags:
         - Fees
+  /v1/org-units/{unitId}/campuses:
+    get:
+      operationId: getUnitCampuses
+      parameters:
+        - description: A faculty, school or department id
+          in: path
+          name: unitId
+          required: true
+          schema:
+            description: A faculty, school or department id
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitCampusesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The campuses a faculty, school or department is on (anyone signed in)
+      tags:
+        - Campuses
+    put:
+      description: "Replaces the whole list. Each campus must be active (`campus.not_active`), unless the unit is already on it. `campus.unknown_unit` (404): no active unit has this id."
+      operationId: setUnitCampuses
+      parameters:
+        - description: A faculty, school or department id
+          in: path
+          name: unitId
+          required: true
+          schema:
+            description: A faculty, school or department id
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetUnitCampusesInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitCampusesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Set the campuses an active faculty, school or department is on (registrar)
+      tags:
+        - Campuses
   /v1/people:
     get:
       operationId: listPeople
@@ -6763,6 +7534,10 @@ servers:
 tags:
   - description: "The school itself: its profile, its set-up checks, and taking it live (M01 A)."
     name: Institution
+  - description: The modules the institution bought, and switching them on or off (A-01, M30).
+    name: Modules
+  - description: Campuses, and which campuses each faculty, school or department is on (M01 A, A-01).
+    name: Campuses
   - description: "Faculties and schools: proposals, the VC's decision, archiving and spreadsheet import (M01 B)."
     name: Faculties
   - description: "Departments under a faculty or school: create, rename, archive and spreadsheet import (M01 B)."
@@ -6787,6 +7562,8 @@ x-tagGroups:
   - name: Foundation
     tags:
       - Institution
+      - Modules
+      - Campuses
       - Faculties
       - Departments
       - Programmes

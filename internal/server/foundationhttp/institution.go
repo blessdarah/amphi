@@ -14,7 +14,7 @@ import (
 // ---------- wire types ----------
 
 type ReadinessCheck struct {
-	Name string `json:"name" enum:"active_faculty,active_department" doc:"active_faculty: at least one active faculty or school; active_department: at least one active department"`
+	Name string `json:"name" enum:"active_faculty,active_department,academic_year_published" doc:"active_faculty: at least one active faculty or school; active_department: at least one active department; academic_year_published: a published academic calendar"`
 	OK   bool   `json:"ok"`
 }
 
