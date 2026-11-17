@@ -25,4 +25,6 @@ const (
 	RoleRead                    Action = "role.read"                   // see everyone's role assignments and the people list
 	StaffManage                 Action = "staff.manage"                // invite, edit, suspend, reactivate, deactivate staff accounts (M04)
 	StaffRead                   Action = "staff.read"                  // list and read staff accounts
+	CalendarManage              Action = "calendar.manage"             // years, semesters, institution windows, closures, publish (M01 C)
+	CalendarOverride            Action = "calendar.override"           // a faculty's own windows (BR-FND-005)
 )

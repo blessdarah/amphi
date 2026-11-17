@@ -68,8 +68,9 @@ type Check struct {
 
 // Readiness check names, in the order they are shown. Add new ones here and in Service.checks.
 const (
-	CheckActiveFaculty    = "active_faculty"    // at least one active faculty or school
-	CheckActiveDepartment = "active_department" // at least one active department
+	CheckActiveFaculty         = "active_faculty"          // at least one active faculty or school
+	CheckActiveDepartment      = "active_department"       // at least one active department
+	CheckAcademicYearPublished = "academic_year_published" // a published academic calendar (M01 C)
 	// TODO(M01): academic_year_published once the calendar has a published year.
 	// TODO(M01): grading_scale, fee_structure and the other set-up steps as they land.
 )

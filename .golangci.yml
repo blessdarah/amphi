@@ -151,6 +151,21 @@ linters:
               desc: "declare a port in staff/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/platform/keycloak"
               desc: "the identity provider is a port (staff/ports.go); server/adapters.go implements it"
+        calendar-no-sibling-imports:
+          files: ["**/internal/foundation/calendar/*.go", "**/internal/foundation/calendar/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/foundation/orgunit"
+              desc: "declare a port in calendar/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/course"
+              desc: "declare a port in calendar/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/programme"
+              desc: "declare a port in calendar/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/institution"
+              desc: "declare a port in calendar/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/roles"
+              desc: "declare a port in calendar/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/staff"
+              desc: "declare a port in calendar/ports.go; server/adapters.go implements it"
         payment-no-sibling-imports:
           files: ["**/internal/finance/payment/*.go", "**/internal/finance/payment/**/*.go"]
           deny:

@@ -12,11 +12,16 @@ import (
 )
 
 type AcademicYear struct {
-	ID       uuid.UUID
-	TenantID uuid.UUID
-	Code     string
-	StartsOn time.Time
-	EndsOn   time.Time
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Code        string
+	StartsOn    time.Time
+	EndsOn      time.Time
+	Status      string
+	Version     int32
+	PublishedAt *time.Time
+	ClosedAt    *time.Time
+	CreatedAt   time.Time
 }
 
 type AuditLog struct {
@@ -32,6 +37,31 @@ type AuditLog struct {
 	After      []byte
 	RequestID  *string
 	Reason     *string
+}
+
+type CalendarClosure struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	YearID    uuid.UUID
+	Kind      string
+	NameEn    string
+	NameFr    string
+	StartsOn  time.Time
+	EndsOn    time.Time
+	CreatedAt time.Time
+}
+
+type CalendarWindow struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	SemesterID     uuid.UUID
+	Type           string
+	FacultyID      *uuid.UUID
+	StartsOn       time.Time
+	EndsOn         time.Time
+	OriginalEndsOn *time.Time
+	Version        int32
+	CreatedAt      time.Time
 }
 
 type Course struct {
@@ -220,7 +250,7 @@ type Person struct {
 	TenantID     uuid.UUID
 	FamilyName   string
 	GivenNames   string
-	DateOfBirth  pgtype.Date
+	DateOfBirth  *time.Time
 	PlaceOfBirth *string
 	Sex          *string
 	Nationality  *string
@@ -283,6 +313,19 @@ type RoleAssignment struct {
 	RevokedAt    *time.Time
 	RevokedBy    *uuid.UUID
 	RevokeReason *string
+}
+
+type Semester struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	YearID    uuid.UUID
+	Number    int32
+	NameEn    string
+	NameFr    string
+	StartsOn  time.Time
+	EndsOn    time.Time
+	Version   int32
+	CreatedAt time.Time
 }
 
 type StaffMember struct {

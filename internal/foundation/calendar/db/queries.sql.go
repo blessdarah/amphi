@@ -12,10 +12,106 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteClosure = `-- name: DeleteClosure :exec
+delete from calendar_closures where tenant_id = $1 and id = $2
+`
+
+type DeleteClosureParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) DeleteClosure(ctx context.Context, arg DeleteClosureParams) error {
+	_, err := q.db.Exec(ctx, deleteClosure, arg.TenantID, arg.ID)
+	return err
+}
+
+const deleteSemester = `-- name: DeleteSemester :exec
+delete from semesters where tenant_id = $1 and id = $2
+`
+
+type DeleteSemesterParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) DeleteSemester(ctx context.Context, arg DeleteSemesterParams) error {
+	_, err := q.db.Exec(ctx, deleteSemester, arg.TenantID, arg.ID)
+	return err
+}
+
+const deleteWindow = `-- name: DeleteWindow :exec
+delete from calendar_windows where tenant_id = $1 and id = $2
+`
+
+type DeleteWindowParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) DeleteWindow(ctx context.Context, arg DeleteWindowParams) error {
+	_, err := q.db.Exec(ctx, deleteWindow, arg.TenantID, arg.ID)
+	return err
+}
+
+const deleteYear = `-- name: DeleteYear :exec
+delete from academic_years where tenant_id = $1 and id = $2 and status = 'draft'
+`
+
+type DeleteYearParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) DeleteYear(ctx context.Context, arg DeleteYearParams) error {
+	_, err := q.db.Exec(ctx, deleteYear, arg.TenantID, arg.ID)
+	return err
+}
+
+const getYear = `-- name: GetYear :one
+select id, code, starts_on, ends_on, status, version, published_at, closed_at, created_at
+from academic_years where tenant_id = $1 and id = $2
+`
+
+type GetYearParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+type GetYearRow struct {
+	ID          uuid.UUID
+	Code        string
+	StartsOn    time.Time
+	EndsOn      time.Time
+	Status      string
+	Version     int32
+	PublishedAt *time.Time
+	ClosedAt    *time.Time
+	CreatedAt   time.Time
+}
+
+func (q *Queries) GetYear(ctx context.Context, arg GetYearParams) (GetYearRow, error) {
+	row := q.db.QueryRow(ctx, getYear, arg.TenantID, arg.ID)
+	var i GetYearRow
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.StartsOn,
+		&i.EndsOn,
+		&i.Status,
+		&i.Version,
+		&i.PublishedAt,
+		&i.ClosedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getYearOn = `-- name: GetYearOn :one
 select id, code, starts_on, ends_on
 from academic_years
-where tenant_id = $1 and $2::date between starts_on and ends_on
+where tenant_id = $1 and status <> 'draft'
+  and $2::date between starts_on and ends_on
 order by starts_on desc
 limit 1
 `
@@ -32,6 +128,7 @@ type GetYearOnRow struct {
 	EndsOn   time.Time
 }
 
+// The year containing a date. Drafts don't count: nobody else uses a calendar until it is published.
 func (q *Queries) GetYearOn(ctx context.Context, arg GetYearOnParams) (GetYearOnRow, error) {
 	row := q.db.QueryRow(ctx, getYearOn, arg.TenantID, arg.OnDate)
 	var i GetYearOnRow
@@ -42,4 +139,517 @@ func (q *Queries) GetYearOn(ctx context.Context, arg GetYearOnParams) (GetYearOn
 		&i.EndsOn,
 	)
 	return i, err
+}
+
+const hasPublishedYear = `-- name: HasPublishedYear :one
+select exists (select 1 from academic_years where tenant_id = $1 and status = 'published')
+`
+
+func (q *Queries) HasPublishedYear(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasPublishedYear, tenantID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const insertClosure = `-- name: InsertClosure :exec
+
+insert into calendar_closures (id, tenant_id, year_id, kind, name_en, name_fr, starts_on, ends_on)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertClosureParams struct {
+	ID       uuid.UUID
+	TenantID uuid.UUID
+	YearID   uuid.UUID
+	Kind     string
+	NameEn   string
+	NameFr   string
+	StartsOn time.Time
+	EndsOn   time.Time
+}
+
+// ---------- closures ----------
+func (q *Queries) InsertClosure(ctx context.Context, arg InsertClosureParams) error {
+	_, err := q.db.Exec(ctx, insertClosure,
+		arg.ID,
+		arg.TenantID,
+		arg.YearID,
+		arg.Kind,
+		arg.NameEn,
+		arg.NameFr,
+		arg.StartsOn,
+		arg.EndsOn,
+	)
+	return err
+}
+
+const insertSemester = `-- name: InsertSemester :exec
+
+insert into semesters (id, tenant_id, year_id, number, name_en, name_fr, starts_on, ends_on)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertSemesterParams struct {
+	ID       uuid.UUID
+	TenantID uuid.UUID
+	YearID   uuid.UUID
+	Number   int32
+	NameEn   string
+	NameFr   string
+	StartsOn time.Time
+	EndsOn   time.Time
+}
+
+// ---------- semesters ----------
+func (q *Queries) InsertSemester(ctx context.Context, arg InsertSemesterParams) error {
+	_, err := q.db.Exec(ctx, insertSemester,
+		arg.ID,
+		arg.TenantID,
+		arg.YearID,
+		arg.Number,
+		arg.NameEn,
+		arg.NameFr,
+		arg.StartsOn,
+		arg.EndsOn,
+	)
+	return err
+}
+
+const insertWindow = `-- name: InsertWindow :exec
+
+insert into calendar_windows (id, tenant_id, semester_id, type, faculty_id, starts_on, ends_on, original_ends_on)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertWindowParams struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	SemesterID     uuid.UUID
+	Type           string
+	FacultyID      *uuid.UUID
+	StartsOn       time.Time
+	EndsOn         time.Time
+	OriginalEndsOn *time.Time
+}
+
+// ---------- windows ----------
+func (q *Queries) InsertWindow(ctx context.Context, arg InsertWindowParams) error {
+	_, err := q.db.Exec(ctx, insertWindow,
+		arg.ID,
+		arg.TenantID,
+		arg.SemesterID,
+		arg.Type,
+		arg.FacultyID,
+		arg.StartsOn,
+		arg.EndsOn,
+		arg.OriginalEndsOn,
+	)
+	return err
+}
+
+const insertYear = `-- name: InsertYear :exec
+
+insert into academic_years (id, tenant_id, code, starts_on, ends_on, status, version, created_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertYearParams struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Code      string
+	StartsOn  time.Time
+	EndsOn    time.Time
+	Status    string
+	Version   int32
+	CreatedAt time.Time
+}
+
+// ---------- years ----------
+func (q *Queries) InsertYear(ctx context.Context, arg InsertYearParams) error {
+	_, err := q.db.Exec(ctx, insertYear,
+		arg.ID,
+		arg.TenantID,
+		arg.Code,
+		arg.StartsOn,
+		arg.EndsOn,
+		arg.Status,
+		arg.Version,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const listClosures = `-- name: ListClosures :many
+select id, year_id, kind, name_en, name_fr, starts_on, ends_on from calendar_closures
+where tenant_id = $1 and year_id = $2 order by starts_on
+`
+
+type ListClosuresParams struct {
+	TenantID uuid.UUID
+	YearID   uuid.UUID
+}
+
+type ListClosuresRow struct {
+	ID       uuid.UUID
+	YearID   uuid.UUID
+	Kind     string
+	NameEn   string
+	NameFr   string
+	StartsOn time.Time
+	EndsOn   time.Time
+}
+
+func (q *Queries) ListClosures(ctx context.Context, arg ListClosuresParams) ([]ListClosuresRow, error) {
+	rows, err := q.db.Query(ctx, listClosures, arg.TenantID, arg.YearID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListClosuresRow
+	for rows.Next() {
+		var i ListClosuresRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.YearID,
+			&i.Kind,
+			&i.NameEn,
+			&i.NameFr,
+			&i.StartsOn,
+			&i.EndsOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSemesters = `-- name: ListSemesters :many
+select id, year_id, number, name_en, name_fr, starts_on, ends_on from semesters
+where tenant_id = $1 and year_id = $2 order by number
+`
+
+type ListSemestersParams struct {
+	TenantID uuid.UUID
+	YearID   uuid.UUID
+}
+
+type ListSemestersRow struct {
+	ID       uuid.UUID
+	YearID   uuid.UUID
+	Number   int32
+	NameEn   string
+	NameFr   string
+	StartsOn time.Time
+	EndsOn   time.Time
+}
+
+func (q *Queries) ListSemesters(ctx context.Context, arg ListSemestersParams) ([]ListSemestersRow, error) {
+	rows, err := q.db.Query(ctx, listSemesters, arg.TenantID, arg.YearID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSemestersRow
+	for rows.Next() {
+		var i ListSemestersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.YearID,
+			&i.Number,
+			&i.NameEn,
+			&i.NameFr,
+			&i.StartsOn,
+			&i.EndsOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWindows = `-- name: ListWindows :many
+select w.id, w.semester_id, w.type, w.faculty_id, w.starts_on, w.ends_on, w.original_ends_on
+from calendar_windows w join semesters s on s.tenant_id = w.tenant_id and s.id = w.semester_id
+where w.tenant_id = $1 and s.year_id = $2
+order by w.starts_on, w.type, w.faculty_id nulls first
+`
+
+type ListWindowsParams struct {
+	TenantID uuid.UUID
+	YearID   uuid.UUID
+}
+
+type ListWindowsRow struct {
+	ID             uuid.UUID
+	SemesterID     uuid.UUID
+	Type           string
+	FacultyID      *uuid.UUID
+	StartsOn       time.Time
+	EndsOn         time.Time
+	OriginalEndsOn *time.Time
+}
+
+func (q *Queries) ListWindows(ctx context.Context, arg ListWindowsParams) ([]ListWindowsRow, error) {
+	rows, err := q.db.Query(ctx, listWindows, arg.TenantID, arg.YearID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWindowsRow
+	for rows.Next() {
+		var i ListWindowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SemesterID,
+			&i.Type,
+			&i.FacultyID,
+			&i.StartsOn,
+			&i.EndsOn,
+			&i.OriginalEndsOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listYears = `-- name: ListYears :many
+select id, code, starts_on, ends_on, status, version, published_at, closed_at, created_at
+from academic_years
+where tenant_id = $1
+  and ($2::text is null or status = $2)
+  and ($3::boolean or status <> 'draft')
+order by starts_on desc
+`
+
+type ListYearsParams struct {
+	TenantID      uuid.UUID
+	Status        *string
+	IncludeDrafts bool
+}
+
+type ListYearsRow struct {
+	ID          uuid.UUID
+	Code        string
+	StartsOn    time.Time
+	EndsOn      time.Time
+	Status      string
+	Version     int32
+	PublishedAt *time.Time
+	ClosedAt    *time.Time
+	CreatedAt   time.Time
+}
+
+// Newest first. Drafts only when include_drafts.
+func (q *Queries) ListYears(ctx context.Context, arg ListYearsParams) ([]ListYearsRow, error) {
+	rows, err := q.db.Query(ctx, listYears, arg.TenantID, arg.Status, arg.IncludeDrafts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListYearsRow
+	for rows.Next() {
+		var i ListYearsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.StartsOn,
+			&i.EndsOn,
+			&i.Status,
+			&i.Version,
+			&i.PublishedAt,
+			&i.ClosedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockYear = `-- name: LockYear :exec
+select 1 from academic_years where tenant_id = $1 and id = $2 for update
+`
+
+type LockYearParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) LockYear(ctx context.Context, arg LockYearParams) error {
+	_, err := q.db.Exec(ctx, lockYear, arg.TenantID, arg.ID)
+	return err
+}
+
+const openWindows = `-- name: OpenWindows :many
+select w.id, w.semester_id, w.type, w.faculty_id, w.starts_on, w.ends_on, w.original_ends_on
+from calendar_windows w
+join semesters s on s.tenant_id = w.tenant_id and s.id = w.semester_id
+join academic_years y on y.tenant_id = s.tenant_id and y.id = s.year_id
+where w.tenant_id = $1 and y.status = 'published'
+  and ($2::text is null or w.type = $2)
+  and $3::date between w.starts_on and w.ends_on
+  and (w.faculty_id = $4
+       or (w.faculty_id is null and not exists (
+             select 1 from calendar_windows o
+             where o.tenant_id = w.tenant_id and o.semester_id = w.semester_id and o.type = w.type
+               and o.faculty_id = $4)))
+order by w.type
+`
+
+type OpenWindowsParams struct {
+	TenantID  uuid.UUID
+	Type      *string
+	OnDate    time.Time
+	FacultyID *uuid.UUID
+}
+
+type OpenWindowsRow struct {
+	ID             uuid.UUID
+	SemesterID     uuid.UUID
+	Type           string
+	FacultyID      *uuid.UUID
+	StartsOn       time.Time
+	EndsOn         time.Time
+	OriginalEndsOn *time.Time
+}
+
+// The windows open on a day, in published years, as one faculty sees them: a Dean's override
+// for that faculty replaces the institution's window of the same type in the same semester.
+// faculty_id null: the institution's windows only.
+func (q *Queries) OpenWindows(ctx context.Context, arg OpenWindowsParams) ([]OpenWindowsRow, error) {
+	rows, err := q.db.Query(ctx, openWindows,
+		arg.TenantID,
+		arg.Type,
+		arg.OnDate,
+		arg.FacultyID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OpenWindowsRow
+	for rows.Next() {
+		var i OpenWindowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SemesterID,
+			&i.Type,
+			&i.FacultyID,
+			&i.StartsOn,
+			&i.EndsOn,
+			&i.OriginalEndsOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateSemester = `-- name: UpdateSemester :exec
+update semesters set number = $3, name_en = $4, name_fr = $5, starts_on = $6, ends_on = $7, version = version + 1
+where tenant_id = $1 and id = $2
+`
+
+type UpdateSemesterParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+	Number   int32
+	NameEn   string
+	NameFr   string
+	StartsOn time.Time
+	EndsOn   time.Time
+}
+
+func (q *Queries) UpdateSemester(ctx context.Context, arg UpdateSemesterParams) error {
+	_, err := q.db.Exec(ctx, updateSemester,
+		arg.TenantID,
+		arg.ID,
+		arg.Number,
+		arg.NameEn,
+		arg.NameFr,
+		arg.StartsOn,
+		arg.EndsOn,
+	)
+	return err
+}
+
+const updateWindow = `-- name: UpdateWindow :exec
+update calendar_windows set starts_on = $3, ends_on = $4, original_ends_on = $5, version = version + 1
+where tenant_id = $1 and id = $2
+`
+
+type UpdateWindowParams struct {
+	TenantID       uuid.UUID
+	ID             uuid.UUID
+	StartsOn       time.Time
+	EndsOn         time.Time
+	OriginalEndsOn *time.Time
+}
+
+func (q *Queries) UpdateWindow(ctx context.Context, arg UpdateWindowParams) error {
+	_, err := q.db.Exec(ctx, updateWindow,
+		arg.TenantID,
+		arg.ID,
+		arg.StartsOn,
+		arg.EndsOn,
+		arg.OriginalEndsOn,
+	)
+	return err
+}
+
+const updateYear = `-- name: UpdateYear :execrows
+update academic_years set code = $3, starts_on = $4, ends_on = $5, status = $6, published_at = $7, closed_at = $8, version = $9
+where tenant_id = $1 and id = $2 and version = $9 - 1
+`
+
+type UpdateYearParams struct {
+	TenantID    uuid.UUID
+	ID          uuid.UUID
+	Code        string
+	StartsOn    time.Time
+	EndsOn      time.Time
+	Status      string
+	PublishedAt *time.Time
+	ClosedAt    *time.Time
+	Version     int32
+}
+
+func (q *Queries) UpdateYear(ctx context.Context, arg UpdateYearParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateYear,
+		arg.TenantID,
+		arg.ID,
+		arg.Code,
+		arg.StartsOn,
+		arg.EndsOn,
+		arg.Status,
+		arg.PublishedAt,
+		arg.ClosedAt,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

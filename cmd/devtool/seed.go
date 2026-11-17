@@ -51,6 +51,7 @@ var tenants = []tenantSeed{
 			{"dean_sc", "Dean, Faculty of Science: approves, closes and retires its programmes"},
 			{"vdp_sc", "Vice-Dean for programmes, Faculty of Science: edits its programmes"},
 			{"sysadmin", "system administrator: time zone, currency and default language of the institution"},
+			{"daa", "Director of Academic Affairs: the academic calendar (years, semesters, windows, closures)"},
 		}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
 		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
@@ -58,7 +59,8 @@ var tenants = []tenantSeed{
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000003"), Slug: "newu", Kind: "university",
 		NameEN: "New University", NameFR: "Nouvelle Université", Onboarding: true,
 		Logins: []login{{"registrar", "registrar of a school being set up: faculties are created active"},
-			{"sysadmin", "system administrator of the school being set up"}}},
+			{"sysadmin", "system administrator of the school being set up"},
+			{"daa", "Director of Academic Affairs of the school being set up: publishes its first calendar"}}},
 }
 
 func seedGlobal(ctx context.Context, pool *pgxpool.Pool) error {
@@ -111,12 +113,18 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 			q(`insert into users (id, tenant_id, person_id, oidc_subject) values ($1,$2,$3,$4) on conflict do nothing`, suid, t.ID, spid, suid.String())
 			q(`insert into role_assignments (id, tenant_id, user_id, role, scope_type, valid_from, granted_by)
 			   values ($1,$2,$3,'system_admin','institution','2026-01-01',$3) on conflict do nothing`, id(s, "grant:sysadmin"), t.ID, suid)
-			// staff records (A-04), so both appear in GET /v1/staff
+			// and the Director of Academic Affairs, who publishes the first calendar before go-live
+			dpid, duid := id(s, "person:daa"), id(s, "user:daa")
+			q(`insert into persons (id, tenant_id, family_name, given_names, date_of_birth) values ($1,$2,'Fomba','Lydia','1975-10-08') on conflict do nothing`, dpid, t.ID)
+			q(`insert into users (id, tenant_id, person_id, oidc_subject) values ($1,$2,$3,$4) on conflict do nothing`, duid, t.ID, dpid, duid.String())
+			q(`insert into role_assignments (id, tenant_id, user_id, role, scope_type, valid_from, granted_by)
+			   values ($1,$2,$3,'director_academic_affairs','institution','2026-01-01',$3) on conflict do nothing`, id(s, "grant:daa"), t.ID, duid)
+			// staff records (A-04), so they appear in GET /v1/staff
 			for _, st := range []struct {
 				person uuid.UUID
 				number string
 				key    string
-			}{{pid, "NEWU/0001", "registrar"}, {spid, "NEWU/0002", "sysadmin"}} {
+			}{{pid, "NEWU/0001", "registrar"}, {spid, "NEWU/0002", "sysadmin"}, {dpid, "NEWU/0003", "daa"}} {
 				q(`insert into staff_members (tenant_id, person_id, staff_number, contract, email) values ($1,$2,$3,'permanent',$4)
 				   on conflict do nothing`, t.ID, st.person, st.number, st.key+"@"+s+".localhost")
 			}
@@ -125,7 +133,8 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 
 		// calendar + org tree (foundation stubs)
 		year := id(s, "year:2026/27")
-		q(`insert into academic_years (id, tenant_id, code, starts_on, ends_on) values ($1,$2,'2026/27',$3,$4) on conflict do nothing`,
+		q(`insert into academic_years (id, tenant_id, code, starts_on, ends_on, status, version, published_at)
+		   values ($1,$2,'2026/27',$3,$4,'published',1,'2026-08-01T08:00:00Z') on conflict do nothing`,
 			year, t.ID, d(2026, 9, 1), d(2027, 7, 31))
 		faculty, dept, mat := id(s, "faculty:SC"), id(s, "dept:CSC"), id(s, "dept:MAT")
 		arts, his := id(s, "faculty:FA"), id(s, "dept:HIS")
@@ -243,10 +252,62 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		vdp := user("vdp_sc", person("vdp_sc", "Pauline", "Asong", d(1974, 12, 3)))
 		grant(vdp, "vice_dean_programmes", "faculty", &faculty)
 		sysadmin := user("sysadmin", person("sysadmin", "Brice", "Ndifor", d(1986, 7, 22)))
-		for _, key := range []string{"bursar", "cashier", "officer", "hod_csc", "hod_mat", "registrar", "vc", "dean_sc", "vdp_sc", "sysadmin"} {
+		daa := user("daa", person("daa", "Comfort", "Achu", d(1972, 2, 16)))
+		grant(daa, "director_academic_affairs", "institution", nil)
+		for _, key := range []string{"bursar", "cashier", "officer", "hod_csc", "hod_mat", "registrar", "vc", "dean_sc", "vdp_sc", "sysadmin", "daa"} {
 			staffMember(key)
 		}
 		grant(sysadmin, "system_admin", "institution", nil)
+
+		// academic calendar (M01 C) for 2026/27, published. Relative to 17 Nov 2026: registration and
+		// add/drop are over, lectures and CA entry are open (the Faculty of Science has a week more of
+		// CA entry, a Dean's override), exams and semester 2 are scheduled.
+		s1, s2 := id(s, "semester:2026/27:1"), id(s, "semester:2026/27:2")
+		for _, sem := range []struct {
+			id         uuid.UUID
+			n          int
+			en, fr     string
+			start, end time.Time
+		}{{s1, 1, "First semester", "Premier semestre", d(2026, 9, 1), d(2027, 1, 31)},
+			{s2, 2, "Second semester", "Second semestre", d(2027, 2, 1), d(2027, 7, 31)}} {
+			q(`insert into semesters (id, tenant_id, year_id, number, name_en, name_fr, starts_on, ends_on)
+			   values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing`, sem.id, t.ID, year, sem.n, sem.en, sem.fr, sem.start, sem.end)
+		}
+		for _, w := range []struct {
+			sem        uuid.UUID
+			typ        string
+			fac        *uuid.UUID
+			start, end time.Time
+		}{
+			{s1, "course_registration", nil, d(2026, 9, 1), d(2026, 9, 30)},
+			{s1, "add_drop", nil, d(2026, 10, 1), d(2026, 10, 14)},
+			{s1, "lectures", nil, d(2026, 9, 14), d(2026, 12, 18)},
+			{s1, "ca_entry", nil, d(2026, 11, 2), d(2026, 11, 30)},
+			{s1, "ca_entry", &faculty, d(2026, 11, 2), d(2026, 12, 7)},
+			{s1, "exam_period", nil, d(2027, 1, 4), d(2027, 1, 22)},
+			{s1, "marks_deadline", nil, d(2027, 1, 29), d(2027, 1, 29)},
+			{s2, "course_registration", nil, d(2027, 2, 1), d(2027, 2, 21)},
+			{s2, "lectures", nil, d(2027, 2, 15), d(2027, 5, 28)},
+			{s2, "exam_period", nil, d(2027, 6, 7), d(2027, 6, 25)},
+		} {
+			key := "window:" + w.typ + ":" + w.sem.String()
+			if w.fac != nil {
+				key += ":" + w.fac.String()
+			}
+			q(`insert into calendar_windows (id, tenant_id, semester_id, type, faculty_id, starts_on, ends_on)
+			   values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing`, id(s, key), t.ID, w.sem, w.typ, w.fac, w.start, w.end)
+		}
+		for _, c := range []struct {
+			key, kind, en, fr string
+			start, end        time.Time
+		}{
+			{"christmas", "closure", "Christmas break", "Vacances de Noël", d(2026, 12, 21), d(2027, 1, 1)},
+			{"youth", "public_holiday", "Youth Day", "Fête de la Jeunesse", d(2027, 2, 11), d(2027, 2, 11)},
+			{"national", "public_holiday", "National Day", "Fête nationale", d(2027, 5, 20), d(2027, 5, 20)},
+		} {
+			q(`insert into calendar_closures (id, tenant_id, year_id, kind, name_en, name_fr, starts_on, ends_on)
+			   values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing`, id(s, "closure:"+c.key), t.ID, year, c.kind, c.en, c.fr, c.start, c.end)
+		}
 
 		// institution profile (M01 A): the format the seeded matricules (24SC0001…) follow. Students
 		// exist, so it is locked (BR-FND-007).

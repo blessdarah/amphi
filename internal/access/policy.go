@@ -45,6 +45,8 @@ var Policy = map[Action][]Grant{
 	RoleRead:                    {{"system_admin", ScopeInstitution}, {"registrar", ScopeInstitution}, {"vice_chancellor", ScopeInstitution}},
 	StaffManage:                 {{"system_admin", ScopeInstitution}},
 	StaffRead:                   {{"system_admin", ScopeInstitution}, {"registrar", ScopeInstitution}, {"vice_chancellor", ScopeInstitution}, {"director_hr", ScopeInstitution}},
+	CalendarManage:              {{"director_academic_affairs", ScopeInstitution}},
+	CalendarOverride:            {{"dean", ScopeFaculty}, {"director_academic_affairs", ScopeInstitution}},
 	InstitutionGoLive:           {{"registrar", ScopeInstitution}},
 	InstitutionProfileManage:    {{"registrar", ScopeInstitution}},
 	InstitutionSettingsManage:   {{"system_admin", ScopeInstitution}},

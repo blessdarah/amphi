@@ -235,6 +235,22 @@
       "id": "f34dd366-515f-5388-a07b-0f96379ce422",
       "lastName": "uba",
       "username": "sysadmin"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "daa@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "daa",
+      "id": "0fbff1bd-4e35-5eb4-abfb-f0767d51caa3",
+      "lastName": "uba",
+      "username": "daa"
     }
   ]
 }

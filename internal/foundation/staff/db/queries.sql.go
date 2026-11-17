@@ -13,7 +13,13 @@ import (
 )
 
 const emailTaken = `-- name: EmailTaken :one
-select exists (select 1 from staff_members where tenant_id = $1 and lower(email) = lower($2::text) and person_id <> $3)
+SELECT EXISTS (
+    SELECT 1 FROM 
+    staff_members 
+    WHERE tenant_id = $1 AND 
+    LOWER(email) = LOWER($2::text) AND 
+    person_id <> $3
+)
 `
 
 type EmailTakenParams struct {

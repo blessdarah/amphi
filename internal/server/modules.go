@@ -19,6 +19,9 @@ import (
 // a provider is built before any consumer that depends on it.
 func buildModules(a *App, inf *infra) {
 	a.calendar = calendar.NewService(calendar.NewStore(), inf.clock)
+	a.calendarAdm = calendar.NewAdmin(calendar.AdminDeps{
+		Tx: inf.db, Store: calendar.NewStore(), Faculties: calendarFaculties{a}, Access: inf.access, Read: a.calendar,
+	})
 	// course and orgunit each ask the other one question, so their adapters read the
 	// service from App when called rather than when built.
 	a.orgunit = orgunit.NewService(orgunit.Deps{
@@ -41,7 +44,7 @@ func buildModules(a *App, inf *infra) {
 	})
 
 	a.institution = institution.NewService(institution.Deps{
-		Tx: inf.db, Store: institution.NewStore(), Structure: institutionStructure{orgunit.NewStore()},
+		Tx: inf.db, Store: institution.NewStore(), Structure: institutionStructure{units: orgunit.NewStore(), cal: a.calendar},
 		Students: institutionStudents{a}, Cache: institutionCache{inf.tenants}, Access: inf.access, Clock: inf.clock,
 	})
 

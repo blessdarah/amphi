@@ -34,6 +34,7 @@ const (
 )
 
 // InviteLifetime is how long an invite link works (A-04: "expires 7 days").
+// @TODO: This should be an env configuration
 const InviteLifetime = 7 * 24 * time.Hour
 
 type Member struct {

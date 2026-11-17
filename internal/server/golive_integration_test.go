@@ -31,7 +31,7 @@ func TestInstitutionGoLive(t *testing.T) {
 	if st != 200 || b["slug"] != slug || b["status"] != "onboarding" || b["ready"] != false || b["nameFr"] != "École jetable" {
 		t.Fatalf("get: %d %v", st, b)
 	}
-	if got := checks(b); !reflect.DeepEqual(got, map[string]bool{"active_faculty": false, "active_department": false}) {
+	if got := checks(b); !reflect.DeepEqual(got, map[string]bool{"active_faculty": false, "active_department": false, "academic_year_published": false}) {
 		t.Fatalf("checks: %v", got)
 	}
 
@@ -43,7 +43,7 @@ func TestInstitutionGoLive(t *testing.T) {
 	// Not ready: no structure yet.
 	st, b = registrar.do("POST", "/v1/institution/go-live", nil)
 	if st != 409 || b["code"] != "institution.not_ready" ||
-		!reflect.DeepEqual(b["params"].(map[string]any)["failed"], []any{"active_faculty", "active_department"}) {
+		!reflect.DeepEqual(b["params"].(map[string]any)["failed"], []any{"active_faculty", "active_department", "academic_year_published"}) {
 		t.Fatalf("not ready: %d %v", st, b)
 	}
 
@@ -53,12 +53,29 @@ func TestInstitutionGoLive(t *testing.T) {
 		t.Fatalf("faculty: %d %v", st, f)
 	}
 	st, b = registrar.do("POST", "/v1/institution/go-live", nil)
-	if st != 409 || !reflect.DeepEqual(b["params"].(map[string]any)["failed"], []any{"active_department"}) {
+	if st != 409 || !reflect.DeepEqual(b["params"].(map[string]any)["failed"], []any{"active_department", "academic_year_published"}) {
 		t.Fatalf("faculty but no department: %d %v", st, b)
 	}
 	if st, b := registrar.do("POST", "/v1/departments", map[string]any{"facultyId": f["id"], "code": code + "D",
 		"nameEn": "History", "nameFr": "Histoire"}); st != 201 {
 		t.Fatalf("department: %d %v", st, b)
+	}
+	if st, b := bursar.do("GET", "/v1/institution", nil); st != 200 || b["ready"] != false {
+		t.Fatalf("structure but no calendar: %d %v", st, b)
+	}
+	// The Director of Academic Affairs publishes the year's calendar.
+	daa := as(t, a, slug, "daa")
+	st, y := daa.do("POST", "/v1/academic-years", map[string]any{"code": "2026/27", "startsOn": "2026-09-01", "endsOn": "2027-07-31"})
+	if st != 201 {
+		t.Fatalf("year: %d %v", st, y)
+	}
+	st, y = daa.do("POST", "/v1/academic-years/"+y["id"].(string)+"/semesters", map[string]any{"version": y["version"],
+		"number": 1, "nameEn": "First semester", "nameFr": "Premier semestre", "startsOn": "2026-09-01", "endsOn": "2027-01-31"})
+	if st != 200 {
+		t.Fatalf("semester: %d %v", st, y)
+	}
+	if st, b := daa.do("POST", "/v1/academic-years/"+y["id"].(string)+"/publish", map[string]any{"version": y["version"]}); st != 200 {
+		t.Fatalf("publish: %d %v", st, b)
 	}
 	if st, b := bursar.do("GET", "/v1/institution", nil); st != 200 || b["ready"] != true {
 		t.Fatalf("ready now: %d %v", st, b)
@@ -140,7 +157,7 @@ func throwawaySchool(t *testing.T) string {
 		if _, err := tx.Exec(ctx, `select set_config('app.tenant_id', $1, true)`, tid.String()); err != nil {
 			return err
 		}
-		for _, u := range []struct{ login, role string }{{"registrar", "registrar"}, {"bursar", "bursar"}, {"sysadmin", "system_admin"}} {
+		for _, u := range []struct{ login, role string }{{"registrar", "registrar"}, {"bursar", "bursar"}, {"sysadmin", "system_admin"}, {"daa", "director_academic_affairs"}} {
 			pid, uid := seedID(slug, "person:"+u.login), seedID(slug, "user:"+u.login)
 			if _, err := tx.Exec(ctx, `insert into persons (id, tenant_id, family_name, given_names, date_of_birth)
 				values ($1, $2, 'Test', $3, '1980-01-01')`, pid, tid, u.login); err != nil {

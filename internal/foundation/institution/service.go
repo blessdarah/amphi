@@ -231,7 +231,7 @@ func (s *Service) checks(ctx context.Context) ([]Check, error) {
 	}{
 		{CheckActiveFaculty, s.d.Structure.HasActiveFaculty},
 		{CheckActiveDepartment, s.d.Structure.HasActiveDepartment},
-		// TODO(M01): {CheckAcademicYearPublished, s.d.Calendar.HasPublishedYear} once years can be published.
+		{CheckAcademicYearPublished, s.d.Structure.HasPublishedYear},
 	}
 	out := make([]Check, 0, len(list))
 	for _, c := range list {

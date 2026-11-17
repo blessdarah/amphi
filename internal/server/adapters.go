@@ -72,7 +72,14 @@ func (d courseDepartments) ActiveDepartmentsByCode(ctx context.Context, codes []
 // store, because orgunit.Service's list methods open their own transaction and these run
 // inside the go-live one. TODO: an orgunit.Service method usable inside a Tx (like
 // IsActiveDepartment) would let this go through the service instead.
-type institutionStructure struct{ units orgunit.Store }
+type institutionStructure struct {
+	units orgunit.Store
+	cal   *calendar.Service
+}
+
+func (s institutionStructure) HasPublishedYear(ctx context.Context) (bool, error) {
+	return s.cal.HasPublishedYear(ctx)
+}
 
 func (s institutionStructure) HasActiveFaculty(ctx context.Context) (bool, error) {
 	return s.anyActive(ctx, orgunit.TypeFaculty, orgunit.TypeSchool)
@@ -150,4 +157,12 @@ type staffRoles struct{ a *App }
 
 func (r staffRoles) EndAllFor(ctx context.Context, userID uuid.UUID, reason string) (int, error) {
 	return r.a.roles.EndAllFor(ctx, userID, reason)
+}
+
+// calendarFaculties adapts orgunit.Service → calendar.Faculties (Dean overrides).
+type calendarFaculties struct{ a *App }
+
+func (f calendarFaculties) IsActiveFaculty(ctx context.Context, id uuid.UUID) (bool, error) {
+	t, ok, err := f.a.orgunit.UnitKind(ctx, id)
+	return ok && (t == orgunit.TypeFaculty || t == orgunit.TypeSchool), err
 }

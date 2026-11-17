@@ -42,6 +42,7 @@ type App struct {
 
 	// services, for HTTP and worker wiring
 	calendar     *calendar.Service
+	calendarAdm  *calendar.Admin
 	course       *course.Service
 	orgunit      *orgunit.Service
 	programme    *programme.Service

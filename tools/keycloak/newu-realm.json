@@ -91,6 +91,22 @@
       "id": "9ae58fb9-8525-53df-b789-b691d08bbd2d",
       "lastName": "newu",
       "username": "sysadmin"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "daa@newu.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "daa",
+      "id": "6f715461-4bea-5922-a408-903d3437478d",
+      "lastName": "newu",
+      "username": "daa"
     }
   ]
 }

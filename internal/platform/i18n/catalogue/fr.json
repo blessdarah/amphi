@@ -104,5 +104,19 @@
   "staff.identity_provider_unavailable": "Le service de connexion n'a pas répondu. Rien n'a été modifié ; réessayez",
   "staff.deactivated": "Ce compte est désactivé. Réactivez-le d'abord",
   "staff.wrong_status": "Impossible dans le statut actuel du compte",
-  "identity.account_disabled": "Votre compte est suspendu ou fermé. Contactez l'administrateur système"
+  "identity.account_disabled": "Votre compte est suspendu ou fermé. Contactez l'administrateur système",
+  "calendar.year_not_found": "Année académique introuvable",
+  "calendar.code_taken": "Une année académique avec ce code existe déjà",
+  "calendar.semester_not_found": "Semestre introuvable dans cette année académique",
+  "calendar.window_not_found": "Période introuvable dans cette année académique",
+  "calendar.closure_not_found": "Fermeture introuvable dans cette année académique",
+  "calendar.unknown_faculty": "Cette faculté ou école n'existe pas ou est archivée",
+  "calendar.wrong_status": "Impossible dans le statut actuel de l'année académique",
+  "calendar.overlap": "Les semestres ne peuvent ni se chevaucher ni partager un numéro",
+  "calendar.outside": "Ces dates sortent de la période qui doit les contenir",
+  "calendar.window_exists": "Ce semestre a déjà une période de ce type pour cette unité",
+  "calendar.window_opened": "Cette période a déjà commencé : son début ne peut pas changer et elle ne peut pas être supprimée",
+  "calendar.reason_required": "Modifier une période déjà ouverte demande un motif",
+  "calendar.year_not_over": "L'année académique n'est pas encore terminée",
+  "calendar.no_semesters": "Ajoutez au moins un semestre avant de publier"
 }

@@ -104,5 +104,19 @@
   "staff.identity_provider_unavailable": "The sign-in service didn't answer. Nothing was changed; try again",
   "staff.deactivated": "This account is deactivated. Reactivate it first",
   "staff.wrong_status": "This can't be done in the account's current status",
-  "identity.account_disabled": "Your account is suspended or closed. Contact the system administrator"
+  "identity.account_disabled": "Your account is suspended or closed. Contact the system administrator",
+  "calendar.year_not_found": "Academic year not found",
+  "calendar.code_taken": "An academic year with this code already exists",
+  "calendar.semester_not_found": "Semester not found in this academic year",
+  "calendar.window_not_found": "Window not found in this academic year",
+  "calendar.closure_not_found": "Closure not found in this academic year",
+  "calendar.unknown_faculty": "This faculty or school does not exist or is archived",
+  "calendar.wrong_status": "This can't be done in the academic year's current status",
+  "calendar.overlap": "Semesters can't overlap or share a number",
+  "calendar.outside": "These dates fall outside the period that must contain them",
+  "calendar.window_exists": "This semester already has a window of this type for this unit",
+  "calendar.window_opened": "This window has already opened: its start can't change and it can't be removed",
+  "calendar.reason_required": "Changing a window that has opened needs a reason",
+  "calendar.year_not_over": "The academic year hasn't ended yet",
+  "calendar.no_semesters": "Add at least one semester before publishing"
 }

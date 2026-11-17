@@ -1,6 +1,6 @@
 # Manual test: set up a school, then take it live
 
-Load a new school's structure and course bank from spreadsheets, check it's ready, and take it live. It uses the seeded onboarding school **New University** (`newu`), which starts empty with one login, `registrar`.
+Load a new school's structure and course bank from spreadsheets, check it's ready, and take it live. It uses the seeded onboarding school **New University** (`newu`), which starts empty with three logins: `registrar`, `sysadmin` and `daa` (Director of Academic Affairs, who publishes the calendar).
 
 The automated versions are `TestImportFacultiesAndDepartments`, `TestImportAtOnboardingSchool`, `TestImportCourses` and `TestImportTemplates` in `internal/server/imports_integration_test.go`, and `TestInstitutionGoLive` in `internal/server/golive_integration_test.go`.
 
@@ -46,7 +46,7 @@ Failed file (422): a problem with `"code": "import.invalid_rows"` and `params: {
 
 ### How go-live behaves
 - Only from `onboarding`. Any other status → 409 `institution.not_onboarding`. It's one-way: there's no endpoint back.
-- **Checks** (all must pass): `active_faculty` (at least one active faculty or school) and `active_department` (at least one active department). If one fails → 409 `institution.not_ready` with `params.failed`, e.g. `["active_department"]`. More checks will be added (academic year published, grading scale, fee structures).
+- **Checks** (all must pass): `active_faculty` (at least one active faculty or school), `active_department` (at least one active department) and `academic_year_published` (a published academic calendar, see [calendar.md](calendar.md)). If one fails → 409 `institution.not_ready` with `params.failed`, e.g. `["active_department"]`. More checks will be added (grading scale, fee structures).
 - On success: status `active`, one audit row (`institution.go_live`, with your optional reason) and one outbox event (`foundation.InstitutionWentLive.v1`).
 - **From then on, new faculties are proposals for the VC.**
 - The api caches each school's status. The instance that handled the go-live applies it at once; other instances catch up within 60 seconds.
@@ -79,13 +79,13 @@ napi() { curl -s -H 'Host: newu.localhost' -H "Authorization: Bearer $NREG" "$@"
 napi localhost:8080/v1/institution | jq '{name, status, ready, checks}'
 ```
 
-Expect `"status": "onboarding"`, `"ready": false`, and both checks `false`. Going live now fails:
+Expect `"status": "onboarding"`, `"ready": false`, and all three checks `false`. Going live now fails:
 
 ```bash
 napi -X POST localhost:8080/v1/institution/go-live | jq '{code, params}'
 ```
 
-Expect `"institution.not_ready"` with `"failed": ["active_faculty", "active_department"]`.
+Expect `"institution.not_ready"` with `"failed": ["active_faculty", "active_department", "academic_year_published"]`.
 
 ## 3. Get the templates
 
@@ -164,13 +164,39 @@ Expect `"created": 3`. The empty practical-hours cell for `PHL101` counts as 0. 
 
 An XLSX works the same way: open `courses.csv` in a spreadsheet, save as `.xlsx`, and upload that file instead (with new codes, since these are taken now).
 
-## 7. Take the school live
+## 7. Publish the first calendar
+
+The structure is in, but `ready` is still `false`: `academic_year_published` fails. The Director of Academic Affairs publishes a year with at least one semester (the full calendar guide is [calendar.md](calendar.md)):
+
+```bash
+NDAA=$(curl -s -d grant_type=password -d client_id=unisys-dev -d username=daa -d password=password http://localhost:8081/realms/newu/protocol/openid-connect/token | jq -r .access_token)
+```
+
+```bash
+ndaa() { curl -s -H 'Host: newu.localhost' -H "Authorization: Bearer $NDAA" -H 'Content-Type: application/json' "$@"; }
+```
+
+```bash
+Y=$(ndaa -X POST localhost:8080/v1/academic-years -d '{"code":"2026/27","startsOn":"2026-09-01","endsOn":"2027-07-31"}' | jq -r .id); echo $Y
+```
+
+```bash
+ndaa -X POST localhost:8080/v1/academic-years/$Y/semesters -d '{"version":1,"number":1,"nameEn":"First semester","nameFr":"Premier semestre","startsOn":"2026-09-01","endsOn":"2027-01-31"}' | jq '{version, semesters: [.semesters[].name]}'
+```
+
+```bash
+ndaa -X POST localhost:8080/v1/academic-years/$Y/publish -d '{"version":2}' | jq '{status, version}'
+```
+
+Expect `"status": "published"`.
+
+## 8. Take the school live
 
 ```bash
 napi localhost:8080/v1/institution | jq '{status, ready, checks}'
 ```
 
-Expect `"ready": true` and both checks `true`.
+Expect `"ready": true` and all three checks `true`.
 
 ```bash
 napi -X POST localhost:8080/v1/institution/go-live -H 'Content-Type: application/json' -d '{"reason": "Structure and course bank loaded"}' | jq '{status, ready, checks}'
@@ -186,7 +212,7 @@ printf 'code,name_en,name_fr\nMED,Faculty of Medicine,Faculté de Médecine\n' >
 
 Expect `"status": "proposed"`.
 
-## 8. HOD scope (uba, optional)
+## 9. HOD scope (uba, optional)
 
 At uba, `hod_csc` may only import CSC courses:
 
@@ -200,7 +226,7 @@ printf 'department_code,code,title_en,title_fr,credits,lecture_hours,tutorial_ho
 
 Expect one error: row 3, `department_code`, `access.denied`. A file with only MAT rows is refused with 403.
 
-## 9. Audit log
+## 10. Audit log
 
 ```bash
 docker compose exec postgres psql -U postgres -d unisys -c "select action, entity_type, reason, created_at from audit_log where tenant_id = (select id from tenants where slug = 'newu') order by created_at desc limit 15;"

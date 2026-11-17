@@ -31,6 +31,7 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 	foundationhttp.RegisterInstitution(api, a.institution)
 	foundationhttp.RegisterRoles(api, a.roles)
 	foundationhttp.RegisterStaff(api, a.staff)
+	foundationhttp.RegisterCalendar(api, a.calendarAdm, a.calendar)
 	foundationhttp.RegisterProgrammes(api, a.programme)
 	foundationhttp.Register(api, a.course)
 	foundationhttp.RegisterImports(api, a.orgunit, a.course, a.programme)
