@@ -18,7 +18,12 @@ type Store interface {
 	GetForUpdate(ctx context.Context, id uuid.UUID) (Course, error) // locks the row until the Tx ends
 	List(ctx context.Context, f Filter, limit int) ([]Course, error)
 	Update(ctx context.Context, c Course) error // ErrStaleVersion unless the row is still at c.Version-1
-	OrgUnitExists(ctx context.Context, id uuid.UUID) (bool, error)
+	CountActiveInDepartment(ctx context.Context, department uuid.UUID) (int, error)
+}
+
+// Departments answers "can courses be created in this department?" (M01 owns the structure).
+type Departments interface {
+	IsActiveDepartment(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
 // UsageChecker answers "is this course used by an approved curriculum?" (M02 owns curricula).

@@ -53,3 +53,17 @@ func (a studentCalendar) CurrentYearID(ctx context.Context) (uuid.UUID, error) {
 type courseUsage struct{}
 
 func (courseUsage) InUse(context.Context, uuid.UUID) (bool, error) { return false, nil }
+
+// courseDepartments adapts orgunit.Service → course.Departments.
+type courseDepartments struct{ a *App }
+
+func (d courseDepartments) IsActiveDepartment(ctx context.Context, id uuid.UUID) (bool, error) {
+	return d.a.orgunit.IsActiveDepartment(ctx, id)
+}
+
+// orgunitCourses adapts course.Service → orgunit.CourseCounter.
+type orgunitCourses struct{ a *App }
+
+func (c orgunitCourses) ActiveCourses(ctx context.Context, department uuid.UUID) (int, error) {
+	return c.a.course.CountActiveInDepartment(ctx, department)
+}

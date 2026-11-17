@@ -73,6 +73,20 @@ linters:
               desc: "declare a port in hold/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/finance/payment"
               desc: "declare a port in hold/ports.go; server/adapters.go implements it"
+        course-no-sibling-imports:
+          files: ["**/internal/foundation/course/*.go", "**/internal/foundation/course/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/foundation/orgunit"
+              desc: "declare a port in course/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/calendar"
+              desc: "declare a port in course/ports.go; server/adapters.go implements it"
+        orgunit-no-sibling-imports:
+          files: ["**/internal/foundation/orgunit/*.go", "**/internal/foundation/orgunit/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/foundation/course"
+              desc: "declare a port in orgunit/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/calendar"
+              desc: "declare a port in orgunit/ports.go; server/adapters.go implements it"
         payment-no-sibling-imports:
           files: ["**/internal/finance/payment/*.go", "**/internal/finance/payment/**/*.go"]
           deny:

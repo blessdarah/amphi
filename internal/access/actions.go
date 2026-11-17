@@ -13,5 +13,6 @@ const (
 	PaymentApprove              Action = "payment.approve"
 	RegistrationRead            Action = "registration.read"
 	RegistrationSubmit          Action = "registration.submit"
-	CourseManage                Action = "course.manage" // create, edit, retire, delete (M03)
+	CourseManage                Action = "course.manage"  // create, edit, retire, delete (M03)
+	OrgUnitManage               Action = "orgunit.manage" // create, rename, archive (M01)
 )

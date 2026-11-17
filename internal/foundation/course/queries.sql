@@ -38,7 +38,5 @@ update courses set
   status = $14, retired_at = $15, version = $16, updated_at = $17
 where tenant_id = $1 and id = $2 and version = $16 - 1;
 
--- name: OrgUnitExists :one
-select exists (
-  select 1 from org_closure where tenant_id = $1 and ancestor_id = $2 and descendant_id = $2
-);
+-- name: CountActiveInDepartment :one
+select count(*)::int from courses where tenant_id = $1 and department_id = $2 and status = 'active';

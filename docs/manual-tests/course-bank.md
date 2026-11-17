@@ -217,8 +217,12 @@ Open `http://uba.localhost:8080/docs`, pick an operation under **foundation**, p
 
 ## Reset
 
-`make seed` restores missing seeded courses but keeps the ones you created. To empty the course bank and reseed it, roll back the last migration (`00006_courses`) and apply it again:
+`make seed` restores missing seeded courses but keeps the ones you created, and deleted codes stay reserved. To start from a clean, seeded database (this deletes the local database and stored files):
 
 ```bash
-make migrate-down migrate-up seed
+docker compose down -v
+```
+
+```bash
+make dev
 ```

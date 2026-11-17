@@ -31,9 +31,15 @@
   "hold.results": "Blocage des résultats",
   "course.not_found": "Cours introuvable",
   "course.code_taken": "Ce code de cours est déjà utilisé, ou l'a été",
-  "course.unknown_department": "Ce département n'existe pas",
+  "course.unknown_department": "Ce département n'existe pas ou est archivé",
   "course.not_active": "Seuls les cours actifs peuvent être modifiés",
   "course.in_use": "Un programme utilise ce cours. Retirez-le plutôt",
   "course.change_needs_approval": "Un programme utilise ce cours : les crédits et la pondération changent seulement par une modification approuvée",
-  "course.invalid_code": "Le code du cours ne respecte pas le format de l'établissement, par ex. CSC301"
+  "course.invalid_code": "Le code du cours ne respecte pas le format de l'établissement, par ex. CSC301",
+  "orgunit.not_found": "Département introuvable",
+  "orgunit.code_taken": "Ce code est déjà utilisé par une autre unité",
+  "orgunit.unknown_faculty": "Cette faculté ou école n'existe pas ou est archivée",
+  "orgunit.not_active": "Seules les unités actives peuvent être modifiées",
+  "orgunit.in_use": "Cette unité a encore des cours actifs. Retirez-les ou déplacez-les d'abord",
+  "orgunit.invalid_code": "Utilisez 2 à 8 lettres ou chiffres, en commençant par une lettre, par ex. CSC"
 }

@@ -15,11 +15,12 @@ import (
 )
 
 type Deps struct {
-	Tx     Tx
-	Store  Store
-	Usage  UsageChecker
-	Access access.Authorizer
-	Clock  clock.Clock
+	Tx          Tx
+	Store       Store
+	Usage       UsageChecker
+	Departments Departments
+	Access      access.Authorizer
+	Clock       clock.Clock
 }
 
 type Service struct{ d Deps }
@@ -38,7 +39,7 @@ func (s *Service) Create(ctx context.Context, department uuid.UUID, code string,
 			access.Resource{Type: "course", OrgUnit: &department}); err != nil {
 			return err
 		}
-		if ok, err := s.d.Store.OrgUnitExists(ctx, department); err != nil {
+		if ok, err := s.d.Departments.IsActiveDepartment(ctx, department); err != nil {
 			return err
 		} else if !ok {
 			return ErrUnknownDepartment
@@ -67,6 +68,11 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Course, error) {
 		return err
 	})
 	return c, err
+}
+
+// CountActiveInDepartment is offered to other modules (orgunit's archive check). Call inside a Tx.
+func (s *Service) CountActiveInDepartment(ctx context.Context, department uuid.UUID) (int, error) {
+	return s.d.Store.CountActiveInDepartment(ctx, department)
 }
 
 // Filter narrows List. Empty fields match everything.

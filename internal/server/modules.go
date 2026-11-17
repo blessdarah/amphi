@@ -6,6 +6,7 @@ import (
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/course"
+	"unisys/internal/foundation/orgunit"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 )
@@ -14,8 +15,14 @@ import (
 // a provider is built before any consumer that depends on it.
 func buildModules(a *App, inf *infra) {
 	a.calendar = calendar.NewService(calendar.NewStore(), inf.clock)
+	// course and orgunit each ask the other one question, so their adapters read the
+	// service from App when called rather than when built.
+	a.orgunit = orgunit.NewService(orgunit.Deps{
+		Tx: inf.db, Store: orgunit.NewStore(), Courses: orgunitCourses{a}, Access: inf.access, Clock: inf.clock,
+	})
 	a.course = course.NewService(course.Deps{
-		Tx: inf.db, Store: course.NewStore(), Usage: courseUsage{}, Access: inf.access, Clock: inf.clock,
+		Tx: inf.db, Store: course.NewStore(), Usage: courseUsage{}, Departments: courseDepartments{a},
+		Access: inf.access, Clock: inf.clock,
 	})
 
 	studentStore := student.NewStore()

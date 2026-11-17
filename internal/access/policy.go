@@ -33,6 +33,7 @@ type Grant struct {
 // Tests are generated one per row of the matrix in "Roles and Access".
 var Policy = map[Action][]Grant{
 	CourseManage:                {{"hod", ScopeDepartment}, {"registrar", ScopeInstitution}},
+	OrgUnitManage:               {{"registrar", ScopeInstitution}},
 	StudentProfileRead:          {{"student", ScopeSelf}, {"faculty_officer", ScopeFaculty}, {"registrar", ScopeInstitution}, {"adviser", ScopeRelationship}},
 	StudentProfileUpdateContact: {{"student", ScopeSelf}},
 	StudentDocumentUpload:       {{"student", ScopeSelf}},

@@ -88,7 +88,27 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		q(`insert into academic_years (id, tenant_id, code, starts_on, ends_on) values ($1,$2,'2026/27',$3,$4) on conflict do nothing`,
 			year, t.ID, d(2026, 9, 1), d(2027, 7, 31))
 		faculty, dept, mat := id(s, "faculty:SC"), id(s, "dept:CSC"), id(s, "dept:MAT")
-		for _, row := range [][3]any{{faculty, faculty, 0}, {dept, dept, 0}, {faculty, dept, 1}, {mat, mat, 0}, {faculty, mat, 1}} {
+		arts, his := id(s, "faculty:FA"), id(s, "dept:HIS")
+		// org units (M01): two faculties, three departments. HIS owns no courses, so it can be archived.
+		units := []struct {
+			id     uuid.UUID
+			typ    string
+			code   string
+			en, fr string
+			parent *uuid.UUID
+		}{
+			{faculty, "faculty", "SC", "Faculty of Science", "Faculté des Sciences", nil},
+			{arts, "faculty", "FA", "Faculty of Arts", "Faculté des Arts", nil},
+			{dept, "department", "CSC", "Computer Science", "Informatique", &faculty},
+			{mat, "department", "MAT", "Mathematics", "Mathématiques", &faculty},
+			{his, "department", "HIS", "History", "Histoire", &arts},
+		}
+		for _, u := range units {
+			q(`insert into org_units (id, tenant_id, type, code, name_en, name_fr, parent_id) values ($1,$2,$3,$4,$5,$6,$7)
+			   on conflict do nothing`, u.id, t.ID, u.typ, u.code, u.en, u.fr, u.parent)
+		}
+		for _, row := range [][3]any{{faculty, faculty, 0}, {dept, dept, 0}, {faculty, dept, 1}, {mat, mat, 0}, {faculty, mat, 1},
+			{arts, arts, 0}, {his, his, 0}, {arts, his, 1}} {
 			q(`insert into org_closure (tenant_id, ancestor_id, descendant_id, depth) values ($1,$2,$3,$4) on conflict do nothing`,
 				t.ID, row[0], row[1], row[2])
 		}

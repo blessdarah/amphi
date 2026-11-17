@@ -104,12 +104,13 @@ func (PGStore) Update(ctx context.Context, c Course) error {
 	return nil
 }
 
-func (PGStore) OrgUnitExists(ctx context.Context, id uuid.UUID) (bool, error) {
+func (PGStore) CountActiveInDepartment(ctx context.Context, department uuid.UUID) (int, error) {
 	tid, err := database.TenantID(ctx)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
-	return db.New(database.Conn(ctx)).OrgUnitExists(ctx, db.OrgUnitExistsParams{TenantID: tid, AncestorID: id})
+	n, err := db.New(database.Conn(ctx)).CountActiveInDepartment(ctx, db.CountActiveInDepartmentParams{TenantID: tid, DepartmentID: department})
+	return int(n), err
 }
 
 func one(r db.Course, err error) (Course, error) {

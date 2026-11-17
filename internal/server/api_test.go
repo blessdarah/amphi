@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"unisys/internal/platform/apperr"
@@ -56,6 +57,22 @@ func TestValidationErrorIsProblem(t *testing.T) {
 func TestServiceErrorKeepsItsCode(t *testing.T) {
 	rec, p := serveAPI(t, "/v1/me/eligibility?action=registration.submit")
 	if rec.Code != http.StatusNotImplemented || p.Code != apperr.CodeNotImplemented || p.Type != httpx.ErrorTypeBase+"not_implemented" {
+		t.Fatalf("status %d problem %+v", rec.Code, p)
+	}
+}
+
+// Wire types reject fields they don't declare, so e.g. a department's code can't be sent in a rename.
+func TestUnknownBodyFieldIsRejected(t *testing.T) {
+	mux := http.NewServeMux()
+	newAPI(mux, &App{})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPatch, "/v1/departments/019a8000-0000-7000-8000-000000000001",
+		strings.NewReader(`{"version": 1, "code": "NEW"}`))
+	req.Header.Set("Content-Type", "application/json")
+	mux.ServeHTTP(rec, req)
+	var p httpx.Problem
+	_ = json.Unmarshal(rec.Body.Bytes(), &p)
+	if rec.Code != http.StatusUnprocessableEntity || len(p.Errors) == 0 || p.Errors[0].Location != "body.code" {
 		t.Fatalf("status %d problem %+v", rec.Code, p)
 	}
 }

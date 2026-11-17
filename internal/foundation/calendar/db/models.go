@@ -166,6 +166,21 @@ type OrgClosure struct {
 	Depth        int32
 }
 
+type OrgUnit struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	Type       string
+	Code       string
+	NameEn     string
+	NameFr     string
+	ParentID   *uuid.UUID
+	Status     string
+	Version    int32
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	ArchivedAt *time.Time
+}
+
 type OutboxEvent struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID

@@ -12,6 +12,22 @@ import (
 	"github.com/google/uuid"
 )
 
+const countActiveInDepartment = `-- name: CountActiveInDepartment :one
+select count(*)::int from courses where tenant_id = $1 and department_id = $2 and status = 'active'
+`
+
+type CountActiveInDepartmentParams struct {
+	TenantID     uuid.UUID
+	DepartmentID uuid.UUID
+}
+
+func (q *Queries) CountActiveInDepartment(ctx context.Context, arg CountActiveInDepartmentParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countActiveInDepartment, arg.TenantID, arg.DepartmentID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getCourse = `-- name: GetCourse :one
 select id, tenant_id, department_id, code, title_en, title_fr, credits, lecture_hours, tutorial_hours, practical_hours, ca_weight, exam_weight, language, description, learning_outcomes, status, version, created_at, updated_at, retired_at from courses
 where tenant_id = $1 and id = $2 and status <> 'deleted'
@@ -215,24 +231,6 @@ func (q *Queries) ListCourses(ctx context.Context, arg ListCoursesParams) ([]Cou
 		return nil, err
 	}
 	return items, nil
-}
-
-const orgUnitExists = `-- name: OrgUnitExists :one
-select exists (
-  select 1 from org_closure where tenant_id = $1 and ancestor_id = $2 and descendant_id = $2
-)
-`
-
-type OrgUnitExistsParams struct {
-	TenantID   uuid.UUID
-	AncestorID uuid.UUID
-}
-
-func (q *Queries) OrgUnitExists(ctx context.Context, arg OrgUnitExistsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, orgUnitExists, arg.TenantID, arg.AncestorID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const updateCourse = `-- name: UpdateCourse :execrows

@@ -31,9 +31,15 @@
   "hold.results": "Results hold",
   "course.not_found": "Course not found",
   "course.code_taken": "This course code is already used, or was used before",
-  "course.unknown_department": "This department does not exist",
+  "course.unknown_department": "This department does not exist or is archived",
   "course.not_active": "Only active courses can be changed",
   "course.in_use": "A curriculum uses this course. Retire it instead",
   "course.change_needs_approval": "A curriculum uses this course: credits and weighting change only through an approved change",
-  "course.invalid_code": "The course code does not match the institution's pattern, e.g. CSC301"
+  "course.invalid_code": "The course code does not match the institution's pattern, e.g. CSC301",
+  "orgunit.not_found": "Department not found",
+  "orgunit.code_taken": "This code is already used by another unit",
+  "orgunit.unknown_faculty": "This faculty or school does not exist or is archived",
+  "orgunit.not_active": "Only active units can be changed",
+  "orgunit.in_use": "This unit still owns active courses. Retire or move them first",
+  "orgunit.invalid_code": "Use 2 to 8 letters or digits, starting with a letter, e.g. CSC"
 }
