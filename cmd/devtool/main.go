@@ -1,6 +1,8 @@
 // Command devtool is for local development only: seed tenants, users and fake data.
 //
-//	devtool seed
+//	devtool seed      idempotent; safe to run repeatedly
+//	devtool users     print the seeded sign-in accounts
+//	devtool keycloak  write tools/keycloak/<tenant>-realm.json (committed; regenerate after changing logins)
 package main
 
 import (
@@ -20,46 +22,44 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, getenv func(string) string) error {
-	if getenv("APP_ENV") != "local" {
-		return errors.New("devtool only runs with APP_ENV=local")
+	if env := getenv("APP_ENV"); env != "local" && env != "test" {
+		return errors.New("devtool only runs with APP_ENV=local or test")
 	}
-	if len(args) == 0 || args[0] != "seed" {
-		return errors.New("usage: devtool seed")
+	if len(args) == 0 {
+		return errors.New("usage: devtool seed | users | keycloak")
 	}
-	pool, err := pgxpool.New(ctx, getenv("DATABASE_OWNER_URL"))
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
-	return seed(ctx, pool)
-}
-
-// Two tenants, so tenant isolation is visible from day one.
-// TODO(S-06): faculties, programme, fee structure, 50 students, bursar, cashier, faculty officer.
-const (
-	ubaID  = "019a8000-0000-7000-8000-000000000001"
-	instID = "019a8000-0000-7000-8000-000000000002"
-)
-
-func seed(ctx context.Context, pool *pgxpool.Pool) error {
-	stmts := []string{
-		`insert into tenants (id, slug, name_en, name_fr, kind, status) values
-		  ($1, 'uba',  'University of Bamenda', 'Université de Bamenda', 'university', 'active'),
-		  ($2, 'inst', 'Affiliated Institute',  'Institut affilié',      'affiliated_institute', 'active')
-		 on conflict (id) do nothing`,
-		`insert into tenant_domains (domain, tenant_id, kind) values
-		  ('uba.localhost',  $1, 'primary'),
-		  ('inst.localhost', $2, 'primary')
-		 on conflict (domain) do nothing`,
-		`insert into tenant_supervisions (parent_tenant_id, child_tenant_id, scope, valid_from)
-		 select $1, $2, s, now() from unnest(array['programmes.read', 'results.read']) s
-		 where not exists (select 1 from tenant_supervisions where parent_tenant_id = $1 and child_tenant_id = $2 and scope = s)`,
-	}
-	for _, q := range stmts {
-		if _, err := pool.Exec(ctx, q, ubaID, instID); err != nil {
+	switch args[0] {
+	case "keycloak":
+		return writeRealms("tools/keycloak")
+	case "users":
+		printUsers()
+		return nil
+	case "seed":
+		pool, err := pgxpool.New(ctx, getenv("DATABASE_OWNER_URL"))
+		if err != nil {
 			return err
 		}
+		defer pool.Close()
+		if err := seedGlobal(ctx, pool); err != nil {
+			return err
+		}
+		for _, t := range tenants {
+			if err := seedTenant(ctx, pool, t); err != nil {
+				return fmt.Errorf("seed %s: %w", t.Slug, err)
+			}
+		}
+		fmt.Println("seeded: uba.localhost (50 students), inst.localhost (5 students)")
+		printUsers()
+		return nil
 	}
-	fmt.Println("seeded tenants: uba.localhost, inst.localhost")
-	return nil
+	return fmt.Errorf("unknown command %q", args[0])
+}
+
+func printUsers() {
+	fmt.Println("\nSign-in accounts (Keycloak at http://localhost:8081, password: password):")
+	for _, t := range tenants {
+		for _, u := range t.Logins {
+			fmt.Printf("  %-6s %-10s %s\n", t.Slug, u.Username, u.Note)
+		}
+	}
 }

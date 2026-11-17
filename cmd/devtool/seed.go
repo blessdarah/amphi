@@ -1,0 +1,205 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Deterministic IDs: the Keycloak realm files in tools/keycloak use the same user ids
+// as OIDC subjects, so seeded accounts can sign in.
+var ns = uuid.MustParse("6f1c3c56-2f7e-4a43-9d5b-1d1a3b0f7a10")
+
+func id(tenant, name string) uuid.UUID { return uuid.NewSHA1(ns, []byte(tenant+":"+name)) }
+
+type login struct {
+	Username string
+	Note     string
+}
+
+type tenantSeed struct {
+	ID       uuid.UUID
+	Slug     string
+	NameEN   string
+	NameFR   string
+	Kind     string
+	Students int
+	Logins   []login
+}
+
+var tenants = []tenantSeed{
+	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000001"), Slug: "uba", Kind: "university",
+		NameEN: "University of Bamenda", NameFR: "Université de Bamenda", Students: 50,
+		Logins: []login{
+			{"student01", "paid instalment 1, no hold"},
+			{"student40", "part-paid instalment 1, registration hold"},
+			{"student50", "nothing paid, registration hold"},
+			{"bursar", "bursar (institution)"},
+		}},
+	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
+		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
+		Logins: []login{{"student01", "paid instalment 1"}}},
+}
+
+func seedGlobal(ctx context.Context, pool *pgxpool.Pool) error {
+	for _, t := range tenants {
+		if _, err := pool.Exec(ctx, `insert into tenants (id, slug, name_en, name_fr, kind, status)
+			values ($1, $2, $3, $4, $5, 'active') on conflict (id) do nothing`, t.ID, t.Slug, t.NameEN, t.NameFR, t.Kind); err != nil {
+			return err
+		}
+		if _, err := pool.Exec(ctx, `insert into tenant_domains (domain, tenant_id, kind)
+			values ($1, $2, 'primary') on conflict (domain) do nothing`, t.Slug+".localhost", t.ID); err != nil {
+			return err
+		}
+	}
+	_, err := pool.Exec(ctx, `
+		insert into tenant_supervisions (parent_tenant_id, child_tenant_id, scope, valid_from)
+		select $1, $2, s, '2026-01-01' from unnest(array['programmes.read', 'results.read']) s
+		on conflict do nothing`, tenants[0].ID, tenants[1].ID)
+	return err
+}
+
+func d(y int, m time.Month, day int) time.Time { return time.Date(y, m, day, 0, 0, 0, 0, time.UTC) }
+
+var givenNames = []string{"Ngozi", "Emmanuel", "Brenda", "Fon", "Aïcha", "Kevin", "Mireille", "Tabi", "Sandrine", "Ebai"}
+var familyNames = []string{"Achu", "Nkwenti", "Tanyi", "Mbah", "Fomba", "Ngwa", "Eyong", "Bate", "Njoh", "Tambe"}
+
+// seedTenant writes one tenant's data inside a transaction with app.tenant_id set:
+// RLS is forced even for the table owner, so this also exercises the policies.
+func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
+	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `select set_config('app.tenant_id', $1, true)`, t.ID.String()); err != nil {
+			return err
+		}
+		b := &pgx.Batch{}
+		q := func(sql string, args ...any) { b.Queue(sql, args...) }
+		s := t.Slug
+
+		// calendar + org tree (foundation stubs)
+		year := id(s, "year:2026/27")
+		q(`insert into academic_years (id, tenant_id, code, starts_on, ends_on) values ($1,$2,'2026/27',$3,$4) on conflict do nothing`,
+			year, t.ID, d(2026, 9, 1), d(2027, 7, 31))
+		faculty, dept := id(s, "faculty:SC"), id(s, "dept:CSC")
+		for _, row := range [][3]any{{faculty, faculty, 0}, {dept, dept, 0}, {faculty, dept, 1}} {
+			q(`insert into org_closure (tenant_id, ancestor_id, descendant_id, depth) values ($1,$2,$3,$4) on conflict do nothing`,
+				t.ID, row[0], row[1], row[2])
+		}
+		programme, curriculum := id(s, "programme:BSc-CSC"), id(s, "curriculum:BSc-CSC-2024")
+
+		// fee structure: tuition 300 000 + medical 50 000, two instalments, the first blocks registration
+		structure := id(s, "structure:BSc-CSC-200-regular")
+		q(`insert into fee_structures (id, tenant_id, academic_year_id, programme_id, level, category, version, status, published_at)
+		   values ($1,$2,$3,$4,200,'regular',1,'published','2026-08-01') on conflict do nothing`, structure, t.ID, year, programme)
+		items := []struct {
+			code   string
+			amount int64
+		}{{"tuition", 300000}, {"medical", 50000}}
+		for _, it := range items {
+			q(`insert into fee_structure_items (tenant_id, structure_id, item_code, amount) values ($1,$2,$3,$4) on conflict do nothing`,
+				t.ID, structure, it.code, it.amount)
+		}
+		inst := []struct {
+			seq    int
+			amount int64
+			due    time.Time
+			blocks bool
+		}{{1, 150000, d(2026, 10, 15), true}, {2, 200000, d(2027, 1, 15), false}}
+		for _, in := range inst {
+			pct := math.Round(float64(in.amount)/350000*10000) / 100
+			q(`insert into fee_structure_instalments (tenant_id, structure_id, seq, percent, due_on, blocks_registration)
+			   values ($1,$2,$3,$4,$5,$6) on conflict do nothing`, t.ID, structure, in.seq, pct, in.due, in.blocks)
+		}
+
+		person := func(key, given, family string, dob time.Time) uuid.UUID {
+			pid := id(s, "person:"+key)
+			q(`insert into persons (id, tenant_id, family_name, given_names, date_of_birth) values ($1,$2,$3,$4,$5) on conflict do nothing`,
+				pid, t.ID, family, given, dob)
+			return pid
+		}
+		user := func(key string, personID uuid.UUID) uuid.UUID {
+			uid := id(s, "user:"+key)
+			q(`insert into users (id, tenant_id, person_id, oidc_subject) values ($1,$2,$3,$4) on conflict do nothing`,
+				uid, t.ID, personID, uid.String())
+			return uid
+		}
+		grant := func(userID uuid.UUID, role, scope string, scopeID *uuid.UUID) {
+			q(`insert into role_assignments (id, tenant_id, user_id, role, scope_type, scope_id, valid_from, granted_by)
+			   values ($1,$2,$3,$4,$5,$6,'2026-01-01',$3) on conflict do nothing`,
+				id(s, fmt.Sprintf("grant:%s:%s:%s", userID, role, scope)), t.ID, userID, role, scope, scopeID)
+		}
+
+		// staff
+		bursar := user("bursar", person("bursar", "Grace", "Mbuh", d(1980, 3, 2)))
+		grant(bursar, "bursar", "institution", nil)
+		cashier := user("cashier", person("cashier", "Peter", "Ayuk", d(1985, 6, 9)))
+		grant(cashier, "cashier", "institution", nil)
+		officer := user("officer", person("officer", "Delphine", "Nchang", d(1978, 11, 21)))
+		grant(officer, "faculty_officer", "faculty", &faculty)
+
+		for n := 1; n <= t.Students; n++ {
+			key := fmt.Sprintf("student%02d", n)
+			given, family := givenNames[n%len(givenNames)], familyNames[(n/len(givenNames))%len(familyNames)]
+			pid := person(key, given, family, d(2004, time.Month(1+n%12), 1+n%28))
+			uid := user(key, pid)
+			grant(uid, "student", "self", nil)
+
+			sid := id(s, "student:"+key)
+			q(`insert into students (id, tenant_id, person_id, application_id, matricule, programme_id, curriculum_version_id,
+			     faculty_id, level, category, status, email)
+			   values ($1,$2,$3,$4,$5,$6,$7,$8,200,'regular','active',$9) on conflict do nothing`,
+				sid, t.ID, pid, id(s, "application:"+key), fmt.Sprintf("24SC%04d", n), programme, curriculum, faculty,
+				fmt.Sprintf("%s@%s.localhost", key, s))
+			if n <= t.Students-2 || t.Students < 10 { // the last two of a big tenant are not enrolled this year
+				q(`insert into student_year_enrolments (tenant_id, student_id, academic_year_id, level, enrolled_at)
+				   values ($1,$2,$3,200,'2026-09-05') on conflict do nothing`, t.ID, sid, year)
+			}
+
+			inv := id(s, "invoice:"+key)
+			q(`insert into invoices (id, tenant_id, student_id, academic_year_id, kind, structure_id, status, total, issued_at)
+			   values ($1,$2,$3,$4,'tuition',$5,$6,350000,'2026-09-05') on conflict do nothing`,
+				inv, t.ID, sid, year, structure, invoiceStatus(n, t.Students))
+			for _, it := range items {
+				q(`insert into invoice_lines (tenant_id, invoice_id, item_code, amount) values ($1,$2,$3,$4) on conflict do nothing`,
+					t.ID, inv, it.code, it.amount)
+			}
+			for _, in := range inst {
+				q(`insert into invoice_instalments (tenant_id, invoice_id, seq, amount, due_on, blocks_registration)
+				   values ($1,$2,$3,$4,$5,$6) on conflict do nothing`, t.ID, inv, in.seq, in.amount, in.due, in.blocks)
+			}
+			if paid := paidOnFirst(n, t.Students); paid > 0 {
+				q(`insert into invoice_allocations (tenant_id, invoice_id, payment_id, seq, amount, allocated_at)
+				   values ($1,$2,$3,1,$4,'2026-10-01') on conflict do nothing`, t.ID, inv, id(s, "payment:"+key), paid)
+			}
+			if paidOnFirst(n, t.Students) < 150000 {
+				q(`insert into holds (id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at)
+				   values ($1,$2,$3,'registration','invoice_instalment',$4,'active','2026-10-16T00:05:00Z') on conflict do nothing`,
+					id(s, "hold:"+key), t.ID, sid, inv.String()+":1")
+			}
+		}
+		return tx.SendBatch(ctx, b).Close()
+	})
+}
+
+// Students 1–35 paid instalment 1, 36–45 paid part of it, 46–50 paid nothing (small tenants: all paid).
+func paidOnFirst(n, total int) int64 {
+	switch {
+	case total < 10 || n <= 35:
+		return 150000
+	case n <= 45:
+		return 50000
+	default:
+		return 0
+	}
+}
+
+func invoiceStatus(n, total int) string {
+	if paidOnFirst(n, total) > 0 {
+		return "partially_paid"
+	}
+	return "issued"
+}

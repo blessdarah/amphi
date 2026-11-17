@@ -15,6 +15,7 @@ linters:
           files:
             - "**/internal/lifecycle/**/*.go"
             - "**/internal/finance/**/*.go"
+            - "**/internal/foundation/**/*.go"
             - "!**/store.go"
             - "!**/http.go"
             - "!**/subscribers.go"
@@ -26,10 +27,14 @@ linters:
               desc: "only store.go and db/ talk to Postgres"
             - pkg: "net/http"
               desc: "only http.go handles HTTP"
+            - pkg: "github.com/danielgtaylor/huma"
+              desc: "API operations and wire types live in internal/server/<context>http"
         # A feature package never imports another feature package (use ports in ports.go or events).
         lifecycle-isolation:
           files: ["**/internal/lifecycle/**/*.go"]
           deny:
+            - pkg: "unisys/internal/foundation"
+              desc: "talk to foundation through your own ports.go or events"
             - pkg: "unisys/internal/finance"
               desc: "talk to finance through your own ports.go or events"
             - pkg: "unisys/internal/server"
@@ -37,6 +42,8 @@ linters:
         finance-isolation:
           files: ["**/internal/finance/**/*.go"]
           deny:
+            - pkg: "unisys/internal/foundation"
+              desc: "talk to foundation through your own ports.go or events"
             - pkg: "unisys/internal/lifecycle"
               desc: "talk to lifecycle through your own ports.go or events"
             - pkg: "unisys/internal/server"
@@ -73,6 +80,15 @@ linters:
               desc: "declare a port in payment/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/finance/hold"
               desc: "declare a port in payment/ports.go; server/adapters.go implements it"
+        foundation-isolation:
+          files: ["**/internal/foundation/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/lifecycle"
+              desc: "talk to lifecycle through your own ports.go or events"
+            - pkg: "unisys/internal/finance"
+              desc: "talk to finance through your own ports.go or events"
+            - pkg: "unisys/internal/server"
+              desc: "server wires features, never the reverse"
         # Plumbing never imports features.
         plumbing-purity:
           files:
@@ -83,10 +99,13 @@ linters:
             - "**/internal/outbox/*.go"
             - "**/internal/audit/*.go"
             - "**/internal/gate/*.go"
+            - "**/internal/identity/*.go"
           deny:
             - pkg: "unisys/internal/lifecycle"
               desc: "plumbing must not depend on features"
             - pkg: "unisys/internal/finance"
+              desc: "plumbing must not depend on features"
+            - pkg: "unisys/internal/foundation"
               desc: "plumbing must not depend on features"
             - pkg: "unisys/internal/server"
               desc: "plumbing must not depend on wiring"

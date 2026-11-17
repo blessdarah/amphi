@@ -1,0 +1,54 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+)
+
+// writeRealms writes one Keycloak realm per tenant (realm name = tenant slug) for
+// `start-dev --import-realm`. User ids equal the seeded users' oidc_subject.
+func writeRealms(dir string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	for _, t := range tenants {
+		var users []map[string]any
+		for _, l := range t.Logins {
+			users = append(users, map[string]any{
+				"id": id(t.Slug, "user:"+l.Username).String(), "username": l.Username, "enabled": true,
+				"email": l.Username + "@" + t.Slug + ".localhost", "emailVerified": true,
+				"firstName": l.Username, "lastName": t.Slug,
+				"credentials": []map[string]any{{"type": "password", "value": "password", "temporary": false}},
+			})
+		}
+		realm := map[string]any{
+			"realm": t.Slug, "enabled": true, "displayName": t.NameEN,
+			"accessTokenLifespan": 900, "sslRequired": "none",
+			"clients": []map[string]any{{
+				"clientId": "unisys-dev", "name": "UniSys local dev", "publicClient": true,
+				"directAccessGrantsEnabled": true, "standardFlowEnabled": true,
+				"redirectUris": []string{"http://localhost:*"}, "webOrigins": []string{"+"},
+				"protocolMappers": []map[string]any{
+					{"name": "audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+						"config": map[string]string{"included.custom.audience": "unisys-api", "access.token.claim": "true", "id.token.claim": "false"}},
+					{"name": "tenant", "protocol": "openid-connect", "protocolMapper": "oidc-hardcoded-claim-mapper",
+						"config": map[string]string{"claim.name": "tenant", "claim.value": t.Slug, "jsonType.label": "String",
+							"access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true"}},
+				},
+			}},
+			"users": users,
+		}
+		b, err := json.MarshalIndent(realm, "", "  ")
+		if err != nil {
+			return err
+		}
+		p := filepath.Join(dir, t.Slug+"-realm.json")
+		if err := os.WriteFile(p, append(b, '\n'), 0o644); err != nil {
+			return err
+		}
+		fmt.Println("wrote", p)
+	}
+	return nil
+}

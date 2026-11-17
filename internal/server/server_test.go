@@ -12,7 +12,7 @@ import (
 func testApp(t *testing.T) *App {
 	t.Helper()
 	cfg, err := config.Load(func(k string) string {
-		return map[string]string{"DATABASE_URL": "postgres://unisys_app@127.0.0.1:1/unisys", "APP_VERSION": "test"}[k]
+		return map[string]string{"DATABASE_URL": "postgres://unisys_app@127.0.0.1:1/unisys", "APP_VERSION": "test", "OIDC_ISSUER_TEMPLATE": "http://127.0.0.1:1/realms/{tenant}"}[k]
 	})
 	if err != nil {
 		t.Fatal(err)

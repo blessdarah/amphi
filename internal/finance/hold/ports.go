@@ -12,5 +12,5 @@ type Tx interface {
 }
 
 type Store interface {
-	ActiveFor(ctx context.Context, studentID uuid.UUID) ([]Hold, error)
+	ListActive(ctx context.Context, studentID uuid.UUID) ([]Hold, error)
 }

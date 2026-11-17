@@ -14,5 +14,19 @@
   "gate.hold.registration": "Un blocage empêche l'inscription",
   "gate.window.closed": "Cette période est fermée",
   "request.invalid": "La requête est invalide",
-  "not_implemented": "Pas encore disponible"
+  "not_implemented": "Pas encore disponible",
+  "identity.no_account": "Aucun compte à votre nom dans cet établissement",
+  "fee.no_invoice": "Aucune facture pour cette année académique",
+  "student.not_found": "Aucun dossier étudiant trouvé",
+  "calendar.no_current_year": "Aucune année académique n'est ouverte aujourd'hui",
+  "fee.item.tuition": "Frais de scolarité",
+  "fee.item.medical": "Frais médicaux",
+  "fee.item.sports": "Sport",
+  "fee.item.id_card": "Carte d'étudiant",
+  "fee.item.library": "Bibliothèque",
+  "fee.item.registration": "Inscription",
+  "hold.registration": "Blocage d'inscription",
+  "hold.registration.unpaid_instalment": "Une tranche qui bloque l'inscription est en retard",
+  "hold.documents": "Blocage des documents",
+  "hold.results": "Blocage des résultats"
 }

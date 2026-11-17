@@ -10,6 +10,7 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -130,4 +131,13 @@ func Conn(ctx context.Context) pgx.Tx {
 		panic("database.Conn called outside database.Tx")
 	}
 	return tx
+}
+
+// TenantID returns the tenant of the current request or job; stores pass it to every query.
+func TenantID(ctx context.Context) (uuid.UUID, error) {
+	t, ok := tenancy.From(ctx)
+	if !ok {
+		return uuid.Nil, ErrNoTenant
+	}
+	return t.ID, nil
 }

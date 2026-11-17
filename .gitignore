@@ -4,3 +4,9 @@
 *.test
 coverage.out
 Session.vim
+
+# binaries built with plain `go build ./cmd/...`
+/api
+/worker
+/migrate
+/devtool

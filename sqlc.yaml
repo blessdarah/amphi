@@ -1,16 +1,55 @@
-# sqlc: internal/**/queries.sql + db/migrations → internal/**/db/*.go  (make gen-sql)
-# Add a block per feature package once its queries.sql has its first query.
+# sqlc: <package>/queries.sql + db/migrations → <package>/db  (make gen-sql)
+# Every query filters tenant_id = $1 explicitly (indexes), even though RLS also applies.
 version: "2"
+overrides:
+  go:
+    overrides:
+      - db_type: uuid
+        go_type: github.com/google/uuid.UUID
+      - db_type: uuid
+        nullable: true
+        go_type: { import: github.com/google/uuid, type: UUID, pointer: true }
+      - db_type: date
+        go_type: time.Time
+      - db_type: timestamptz
+        go_type: time.Time
+      - db_type: timestamptz
+        nullable: true
+        go_type: { import: time, type: Time, pointer: true }
 sql:
-  # - engine: postgresql
-  #   schema: db/migrations
-  #   queries: internal/finance/fee/queries.sql
-  #   gen:
-  #     go:
-  #       package: db
-  #       out: internal/finance/fee/db
-  #       sql_package: pgx/v5
-  #       emit_interface: false
-  #       overrides:
-  #         - db_type: uuid
-  #           go_type: github.com/google/uuid.UUID
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/foundation/calendar/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/foundation/calendar/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/lifecycle/student/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/lifecycle/student/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/finance/fee/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/finance/fee/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/finance/hold/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/finance/hold/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true

@@ -2,6 +2,7 @@ package fee
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -11,23 +12,37 @@ type Tx interface {
 	ReadTx(ctx context.Context, fn func(context.Context) error) error
 }
 
-type Store interface {
-	InvoicesFor(ctx context.Context, studentID uuid.UUID) ([]Invoice, error)
+// InvoiceRepo loads the Invoice aggregate (store.go).
+type InvoiceRepo interface {
+	CurrentForStudent(ctx context.Context, studentID, yearID uuid.UUID) (*Invoice, error) // ErrNoInvoice if none
 }
 
-// Student is the slice of a student record fee needs.
-type Student struct {
-	ID       uuid.UUID
-	PersonID uuid.UUID
-}
-
-// StudentDirectory is consumer-defined: only the methods fee uses.
-// Implemented in server/adapters.go over student.Directory.
+// StudentDirectory: only what fee uses from lifecycle/student.
 type StudentDirectory interface {
-	CurrentFor(ctx context.Context, personID uuid.UUID) (Student, error)
+	CurrentFor(ctx context.Context, personID uuid.UUID) (uuid.UUID, error)
 }
 
-// Holds is what fee needs from the hold module.
-type Holds interface {
-	ActiveCount(ctx context.Context, studentID uuid.UUID) (int, error)
+// ActiveHold is fee's view of a hold.
+type ActiveHold struct {
+	Kind       string
+	SourceType string
+	SourceRef  string
+	Since      time.Time
+}
+
+// HoldReader: what fee uses from finance/hold.
+type HoldReader interface {
+	ListActive(ctx context.Context, studentID uuid.UUID) ([]ActiveHold, error)
+}
+
+// AcademicYear is fee's view of the calendar's year.
+type AcademicYear struct {
+	ID   uuid.UUID
+	Code string
+}
+
+// CalendarReader: what fee uses from foundation/calendar.
+type CalendarReader interface {
+	CurrentYear(ctx context.Context) (AcademicYear, error)
+	Today(ctx context.Context) time.Time
 }

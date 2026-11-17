@@ -1,0 +1,65 @@
+{
+  "accessTokenLifespan": 900,
+  "clients": [
+    {
+      "clientId": "unisys-dev",
+      "directAccessGrantsEnabled": true,
+      "name": "UniSys local dev",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.custom.audience": "unisys-api"
+          },
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "tenant",
+            "claim.value": "inst",
+            "id.token.claim": "true",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true"
+          },
+          "name": "tenant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper"
+        }
+      ],
+      "publicClient": true,
+      "redirectUris": [
+        "http://localhost:*"
+      ],
+      "standardFlowEnabled": true,
+      "webOrigins": [
+        "+"
+      ]
+    }
+  ],
+  "displayName": "Affiliated Institute",
+  "enabled": true,
+  "realm": "inst",
+  "sslRequired": "none",
+  "users": [
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "student01@inst.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "student01",
+      "id": "21b25764-29a6-579c-98a6-608b4eba08fd",
+      "lastName": "inst",
+      "username": "student01"
+    }
+  ]
+}

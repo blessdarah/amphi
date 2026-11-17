@@ -4,14 +4,11 @@ SHELL := /bin/bash
 export
 
 GOLANGCI      := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-OAPI_CODEGEN  := go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2
 TEMPL         := go run github.com/a-h/templ/cmd/templ@v0.3.1118
 AIR           := go run github.com/air-verse/air@v1.67.4
 GOOSE         := go run github.com/pressly/goose/v3/cmd/goose@v3.30.1
-SQLC          := docker run --rm -v $(CURDIR):/src -w /src sqlc/sqlc:1.30.0
+SQLC          := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1  # needs cgo (pg_query)
 
-CONTEXTS := finance lifecycle
-GEN_SPECS := common $(CONTEXTS)
 
 .PHONY: help dev up down migrate-up migrate-down migrate-status migrate-verify migrate-new seed \
         run-api run-worker gen gen-sql gen-api gen-ts gen-web i18n-check lint test test-int e2e build images clean
@@ -35,7 +32,7 @@ run-api: ## Run the api once (no live reload)
 run-worker: ## Run the worker once (no live reload)
 	go run ./cmd/worker
 
-seed: ## Seed two tenants (uba.localhost, inst.localhost)
+seed: ## Seed two tenants with students, fees and holds (idempotent)
 	go run ./cmd/devtool seed
 
 # ---------- migrations ----------
@@ -63,11 +60,11 @@ gen: gen-sql gen-api gen-web ## All code generation (generated code is committed
 gen-sql: ## sqlc: queries.sql → internal/**/db
 	@if grep -q '^  - engine' sqlc.yaml; then $(SQLC) generate; else echo 'sqlc: no packages configured yet (see sqlc.yaml)'; fi
 
-gen-api: ## oapi-codegen: api/<context>.yaml → internal/server/gen/<context>api
-	@for c in $(GEN_SPECS); do mkdir -p internal/server/gen/$${c}api; $(OAPI_CODEGEN) -config api/oapi-$$c.yaml api/$$c.yaml; done
+gen-api: ## OpenAPI: huma operations in internal/server/*http → api/openapi.yaml
+	go run ./cmd/api openapi > api/openapi.yaml
 
-gen-ts: ## openapi-typescript: api/*.yaml → clients/ts
-	@for c in $(CONTEXTS); do npx --yes openapi-typescript@7 api/$$c.yaml -o clients/ts/$$c.ts; done
+gen-ts: gen-api ## openapi-typescript: api/openapi.yaml → clients/ts/api.ts
+	npx --yes openapi-typescript@7 api/openapi.yaml -o clients/ts/api.ts
 
 gen-web: ## templ: web/student/**/*.templ → *_templ.go
 	$(TEMPL) generate -path web/student
@@ -82,8 +79,8 @@ lint: ## golangci-lint (depguard import rules, vet, staticcheck)
 test: ## Unit tests
 	go test -race ./...
 
-test-int: ## Integration tests against real Postgres (testcontainers), incl. the RLS harness
-	go test -race -tags integration ./...
+test-int: ## Integration tests against the migrated + seeded database (RLS harness, S-06)
+	go test -race -count=1 -tags integration ./...
 
 e2e: ## Flow tests (S-06, S-07…) against api + worker + fake aggregator
 	go test -tags e2e ./e2e/...

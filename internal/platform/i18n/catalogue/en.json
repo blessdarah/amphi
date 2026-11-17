@@ -14,5 +14,19 @@
   "gate.hold.registration": "A hold is blocking registration",
   "gate.window.closed": "This window is closed",
   "request.invalid": "The request is invalid",
-  "not_implemented": "Not available yet"
+  "not_implemented": "Not available yet",
+  "identity.no_account": "No account for you at this institution",
+  "fee.no_invoice": "No invoice for this academic year yet",
+  "student.not_found": "No student record found",
+  "calendar.no_current_year": "No academic year is open today",
+  "fee.item.tuition": "Tuition",
+  "fee.item.medical": "Medical",
+  "fee.item.sports": "Sports",
+  "fee.item.id_card": "ID card",
+  "fee.item.library": "Library",
+  "fee.item.registration": "Registration",
+  "hold.registration": "Registration hold",
+  "hold.registration.unpaid_instalment": "An instalment that blocks registration is overdue",
+  "hold.documents": "Documents hold",
+  "hold.results": "Results hold"
 }

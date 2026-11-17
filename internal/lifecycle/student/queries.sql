@@ -1,2 +1,13 @@
--- sqlc queries for lifecycle/student → ./db (make gen-sql).
--- Always filter on tenant_id = $1 explicitly (indexes), even though RLS also applies.
+-- name: GetStudent :one
+select id, person_id, matricule, programme_id, curriculum_version_id, faculty_id, level, category, status, version
+from students
+where tenant_id = $1 and id = $2;
+
+-- name: GetStudentIDByPerson :one
+select id from students where tenant_id = $1 and person_id = $2;
+
+-- name: IsEnrolledFor :one
+select exists (
+  select 1 from student_year_enrolments
+  where tenant_id = $1 and student_id = $2 and academic_year_id = $3
+);

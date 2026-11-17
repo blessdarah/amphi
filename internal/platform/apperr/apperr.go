@@ -23,6 +23,7 @@ const (
 	CodeIdempotencyReused Code = "idempotency.key_reused"
 	CodeBadRequest        Code = "request.invalid"
 	CodeNotImplemented    Code = "not_implemented"
+	CodeNoAccount         Code = "identity.no_account"
 )
 
 type Error struct {
@@ -46,16 +47,19 @@ func (e *Error) Unwrap() error { return e.Err }
 func (e *Error) Wrap(err error) *Error { c := *e; c.Err = err; return &c }
 
 // Gate is defined here (not in package gate) so that gate imports apperr, never the reverse.
+// The struct tags also describe Gate in the generated OpenAPI document: it is the
+// shape clients share between holds and eligibility.
 type Gate struct {
-	Code    string       `json:"code"`   // "hold.registration"
-	Reason  string       `json:"reason"` // i18n key
+	Code    string       `json:"code" example:"hold.registration"`
+	Reason  string       `json:"reason" example:"hold.registration.unpaid_instalment" doc:"i18n key"`
 	OpensAt *time.Time   `json:"opensAt,omitempty"`
 	Clear   *ClearAction `json:"clear,omitempty"`
 }
 
+// ClearAction is what the student can do to clear the gate.
 type ClearAction struct {
-	Type   string         `json:"type"`             // "pay_instalment", "open_request", "return_books"
-	Params map[string]any `json:"params,omitempty"` // e.g. instalmentId, amount
+	Type   string         `json:"type" example:"pay_instalment" doc:"pay_instalment, open_request, return_books, ..."`
+	Params map[string]any `json:"params,omitempty" doc:"e.g. seq and amount for pay_instalment"`
 }
 
 func NotFound(c Code) *Error                  { return &Error{Code: c, Status: 404} }

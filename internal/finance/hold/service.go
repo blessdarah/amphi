@@ -18,7 +18,7 @@ type Service struct{ d Deps }
 
 func NewService(d Deps) *Service { return &Service{d: d} }
 
-// ActiveFor is offered to other modules (fee, the gate provider). Call inside a Tx.
-func (s *Service) ActiveFor(ctx context.Context, studentID uuid.UUID) ([]Hold, error) {
-	return s.d.Store.ActiveFor(ctx, studentID)
+// ListActive is offered to other modules (fee's HoldReader) and the gate provider. Call inside a Tx.
+func (s *Service) ListActive(ctx context.Context, studentID uuid.UUID) ([]Hold, error) {
+	return s.d.Store.ListActive(ctx, studentID)
 }

@@ -1,0 +1,113 @@
+{
+  "accessTokenLifespan": 900,
+  "clients": [
+    {
+      "clientId": "unisys-dev",
+      "directAccessGrantsEnabled": true,
+      "name": "UniSys local dev",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.custom.audience": "unisys-api"
+          },
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "tenant",
+            "claim.value": "uba",
+            "id.token.claim": "true",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true"
+          },
+          "name": "tenant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper"
+        }
+      ],
+      "publicClient": true,
+      "redirectUris": [
+        "http://localhost:*"
+      ],
+      "standardFlowEnabled": true,
+      "webOrigins": [
+        "+"
+      ]
+    }
+  ],
+  "displayName": "University of Bamenda",
+  "enabled": true,
+  "realm": "uba",
+  "sslRequired": "none",
+  "users": [
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "student01@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "student01",
+      "id": "ff35e65a-0737-5d06-983a-29be4da1212f",
+      "lastName": "uba",
+      "username": "student01"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "student40@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "student40",
+      "id": "09e5139f-4c98-5c35-bf84-ce47f26d630e",
+      "lastName": "uba",
+      "username": "student40"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "student50@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "student50",
+      "id": "12a5f667-f361-57f1-88fc-97bd8ed24b10",
+      "lastName": "uba",
+      "username": "student50"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "bursar@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "bursar",
+      "id": "5497f114-3e48-5aa3-aae8-502079367e24",
+      "lastName": "uba",
+      "username": "bursar"
+    }
+  ]
+}

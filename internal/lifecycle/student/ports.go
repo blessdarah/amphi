@@ -6,14 +6,19 @@ import (
 	"github.com/google/uuid"
 )
 
-// Tx runs a use case in one transaction (implemented by *database.DB).
 type Tx interface {
 	Tx(ctx context.Context, fn func(context.Context) error) error
 	ReadTx(ctx context.Context, fn func(context.Context) error) error
 }
 
-// Store is the repository for the Student aggregate (implemented in store.go).
+// Store is the repository for the Student aggregate (store.go).
 type Store interface {
 	Get(ctx context.Context, id uuid.UUID) (Student, error)
-	ByPerson(ctx context.Context, personID uuid.UUID) (Student, error)
+	IDByPerson(ctx context.Context, personID uuid.UUID) (uuid.UUID, error)
+	IsEnrolledFor(ctx context.Context, id, yearID uuid.UUID) (bool, error)
+}
+
+// Calendar is what student needs from foundation.
+type Calendar interface {
+	CurrentYearID(ctx context.Context) (uuid.UUID, error)
 }

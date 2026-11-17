@@ -26,7 +26,10 @@ services:
   # OIDC provider is an ADR-006 spike (Zitadel vs Keycloak). Keycloak shown here.
   idp:
     image: quay.io/keycloak/keycloak:26.0
-    command: start-dev
+    # One realm per tenant, imported on first start (tools/keycloak, from `devtool keycloak`).
+    command: start-dev --import-realm
+    volumes:
+      - ./tools/keycloak:/opt/keycloak/data/import:ro
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin

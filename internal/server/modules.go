@@ -4,6 +4,7 @@ import (
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
+	"unisys/internal/foundation/calendar"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 )
@@ -11,17 +12,20 @@ import (
 // buildModules constructs each feature service, passing ports. Order matters:
 // a provider is built before any consumer that depends on it.
 func buildModules(a *App, inf *infra) {
+	a.calendar = calendar.NewService(calendar.NewStore(), inf.clock)
+
 	studentStore := student.NewStore()
-	a.students = student.NewDirectory(studentStore)
+	studentCal := studentCalendar{a.calendar}
+	a.students = student.NewDirectory(studentStore, studentCal)
 	a.student = student.NewService(student.Deps{
-		Tx: inf.db, Store: studentStore, Access: inf.access, Clock: inf.clock,
+		Tx: inf.db, Store: studentStore, Calendar: studentCal, Access: inf.access, Clock: inf.clock,
 	})
 
 	a.hold = hold.NewService(hold.Deps{Tx: inf.db, Store: hold.NewStore(), Clock: inf.clock})
 
 	a.fee = fee.NewService(fee.Deps{
-		Tx: inf.db, Store: fee.NewStore(),
-		Students: feeStudents{a.students}, Holds: feeHolds{a.hold},
+		Tx: inf.db, Invoices: fee.NewStore(),
+		Students: a.students, Holds: feeHolds{a.hold}, Calendar: feeCalendar{a.calendar},
 		Access: inf.access, Clock: inf.clock,
 	})
 

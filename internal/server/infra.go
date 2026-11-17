@@ -6,6 +6,7 @@ import (
 
 	"unisys/internal/access"
 	"unisys/internal/database"
+	"unisys/internal/identity"
 	"unisys/internal/platform/clock"
 	"unisys/internal/platform/config"
 	"unisys/internal/tenancy"
@@ -17,10 +18,15 @@ type infra struct {
 	tenants tenancy.Resolver
 	access  *access.PGAuthorizer
 	clock   clock.Clock
-	// TODO: object store (files.NewS3), OIDC verifier, River client, tenant secrets (KMS).
+	auth    identity.Verifier
+	// TODO: object store (files.NewS3), River client, tenant secrets (KMS).
 }
 
 func buildInfra(ctx context.Context, cfg config.Config, a *App) (*infra, error) {
+	verifier, err := identity.NewOIDCVerifier(cfg.OIDC.IssuerTemplate, cfg.OIDC.Audience)
+	if err != nil {
+		return nil, err
+	}
 	db, err := database.Open(ctx, cfg.DB)
 	if err != nil {
 		return nil, err
@@ -29,7 +35,8 @@ func buildInfra(ctx context.Context, cfg config.Config, a *App) (*infra, error) 
 	return &infra{
 		db:      db,
 		tenants: tenancy.NewResolver(db.Platform(), 60*time.Second),
-		access:  access.New(db),
+		access:  access.New(),
 		clock:   clock.System{},
+		auth:    verifier,
 	}, nil
 }

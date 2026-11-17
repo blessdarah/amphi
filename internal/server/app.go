@@ -15,6 +15,7 @@ import (
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
+	"unisys/internal/foundation/calendar"
 	"unisys/internal/gate"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
@@ -26,6 +27,7 @@ import (
 type App struct {
 	cfg      config.Config
 	db       *database.DB
+	inf      *infra
 	handler  http.Handler
 	registry *outbox.Registry
 	gates    *gate.Registry
@@ -33,6 +35,7 @@ type App struct {
 	closers  []func() error
 
 	// services, for HTTP and worker wiring
+	calendar     *calendar.Service
 	student      *student.Service
 	students     *student.Directory
 	fee          *fee.Service

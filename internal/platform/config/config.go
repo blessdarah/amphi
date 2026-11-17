@@ -54,7 +54,7 @@ type StorageConfig struct {
 }
 
 type OIDCConfig struct {
-	IssuerTemplate string `env:"OIDC_ISSUER_TEMPLATE"` // https://auth.unisys.cm/{tenant}
+	IssuerTemplate string `env:"OIDC_ISSUER_TEMPLATE" required:"true"` // https://auth.unisys.cm/realms/{tenant}
 	Audience       string `env:"OIDC_AUDIENCE" default:"unisys-api"`
 }
 

@@ -1,4 +1,5 @@
 // Command api serves the HTTP API (/v1), provider callbacks and the student web portal.
+// `api healthcheck` probes a running instance; `api openapi` prints the API contract.
 package main
 
 import (
@@ -28,6 +29,16 @@ func main() {
 			fmt.Fprintf(os.Stderr, "api: healthcheck: %v\n", err)
 			os.Exit(1)
 		}
+		return
+	}
+	// `api openapi` prints the generated OpenAPI document (make gen-api writes it to api/openapi.yaml).
+	if len(os.Args) > 1 && os.Args[1] == "openapi" {
+		b, err := server.OpenAPISpec()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "api: openapi: %v\n", err)
+			os.Exit(1)
+		}
+		_, _ = os.Stdout.Write(b)
 		return
 	}
 	for _, v := range config.UnknownAppVars(os.Environ()) {

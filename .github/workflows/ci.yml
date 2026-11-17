@@ -32,6 +32,8 @@ jobs:
       APP_ENV: test
       DATABASE_URL: postgres://unisys_app:app@localhost:5432/unisys?sslmode=disable
       DATABASE_OWNER_URL: postgres://unisys_owner:owner@localhost:5432/unisys?sslmode=disable
+      DATABASE_PLATFORM_URL: postgres://unisys_platform:platform@localhost:5432/unisys?sslmode=disable
+      OIDC_ISSUER_TEMPLATE: http://localhost:8081/realms/{tenant}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -40,7 +42,9 @@ jobs:
         run: PGPASSWORD=postgres psql -h localhost -U postgres -f db/init/01-roles.sql
       - name: Migrate + verify (RLS forced, audit append-only)
         run: make migrate-up
-      - name: Integration tests (RLS harness)
+      - name: Seed two tenants
+        run: make seed
+      - name: Integration tests (RLS harness, S-06)
         run: make test-int
 
   openapi-diff:
@@ -49,12 +53,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - name: Breaking-change check
+      - name: Breaking-change check (generated api/openapi.yaml vs the base branch)
         run: |
-          for c in finance lifecycle; do
-            git show origin/${{ github.base_ref }}:api/$c.yaml > /tmp/base-$c.yaml 2>/dev/null || continue
-            docker run --rm -v /tmp:/base -v $PWD/api:/head tufin/oasdiff breaking /base/base-$c.yaml /head/$c.yaml --fail-on ERR
-          done
+          git show origin/${{ github.base_ref }}:api/openapi.yaml > /tmp/base-openapi.yaml 2>/dev/null || exit 0
+          docker run --rm -v /tmp:/base -v $PWD/api:/head tufin/oasdiff breaking /base/base-openapi.yaml /head/openapi.yaml --fail-on ERR
 
   images:
     needs: [integration]

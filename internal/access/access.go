@@ -15,7 +15,7 @@ type Action string
 type Resource struct {
 	Type    string // "student", "invoice", "registration"
 	ID      uuid.UUID
-	OwnerID *uuid.UUID // the student the resource belongs to (self scope)
+	OwnerID *uuid.UUID // person the resource belongs to (self scope compares it to actor.PersonID)
 	OrgUnit *uuid.UUID // department/faculty the resource sits in (closure check)
 }
 

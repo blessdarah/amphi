@@ -16,7 +16,7 @@ func TestLoadMissingRequired(t *testing.T) {
 }
 
 func TestLoadDefaultsAndValidation(t *testing.T) {
-	c, err := Load(env(map[string]string{"DATABASE_URL": "postgres://x", "HTTP_TRUSTED_PROXIES": "10.0.0.1, 10.0.0.2"}))
+	c, err := Load(env(map[string]string{"DATABASE_URL": "postgres://x", "OIDC_ISSUER_TEMPLATE": "https://auth/{tenant}", "HTTP_TRUSTED_PROXIES": "10.0.0.1, 10.0.0.2"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,13 +26,13 @@ func TestLoadDefaultsAndValidation(t *testing.T) {
 	if len(c.HTTP.TrustedProxies) != 2 || c.HTTP.TrustedProxies[1] != "10.0.0.2" {
 		t.Fatalf("slice parse: %v", c.HTTP.TrustedProxies)
 	}
-	if _, err := Load(env(map[string]string{"DATABASE_URL": "x", "APP_ENV": "prod"})); err == nil {
+	if _, err := Load(env(map[string]string{"DATABASE_URL": "x", "OIDC_ISSUER_TEMPLATE": "https://auth/{tenant}", "APP_ENV": "prod"})); err == nil {
 		t.Fatal("want oneof error for APP_ENV=prod")
 	}
 }
 
 func TestRedactedMasksSecrets(t *testing.T) {
-	c, _ := Load(env(map[string]string{"DATABASE_URL": "postgres://user:pw@h/db"}))
+	c, _ := Load(env(map[string]string{"DATABASE_URL": "postgres://user:pw@h/db", "OIDC_ISSUER_TEMPLATE": "https://auth/{tenant}"}))
 	if got := c.Redacted()["DATABASE_URL"]; got != "******" {
 		t.Fatalf("secret leaked: %q", got)
 	}

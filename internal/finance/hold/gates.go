@@ -9,7 +9,7 @@ import (
 	"unisys/internal/platform/apperr"
 )
 
-// RegistrationGate provides hold.registration.
+// RegistrationGate provides hold.registration: any active registration hold blocks.
 type RegistrationGate struct{ s *Service }
 
 func NewRegistrationGate(s *Service) RegistrationGate { return RegistrationGate{s: s} }
@@ -17,7 +17,7 @@ func NewRegistrationGate(s *Service) RegistrationGate { return RegistrationGate{
 func (RegistrationGate) Code() gate.Code { return gate.HoldRegistration }
 
 func (g RegistrationGate) Check(ctx context.Context, studentID uuid.UUID, _ gate.StudentAction) (*apperr.Gate, error) {
-	holds, err := g.s.ActiveFor(ctx, studentID)
+	holds, err := g.s.ListActive(ctx, studentID)
 	if err != nil {
 		return nil, err
 	}

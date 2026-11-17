@@ -24,6 +24,7 @@ func Build(ctx context.Context, cfg config.Config, service string) (*App, error)
 		return nil, err
 	}
 	a.db = inf.db
+	a.inf = inf
 	a.health.Add("database", a.db.Ping)
 
 	// 2. plumbing

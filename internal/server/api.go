@@ -2,76 +2,112 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
-	"unisys/internal/finance/fee"
-	"unisys/internal/finance/hold"
-	"unisys/internal/finance/payment"
-	"unisys/internal/lifecycle/registration"
-	"unisys/internal/lifecycle/student"
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
+
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/httpx"
-	"unisys/internal/platform/money"
-	"unisys/internal/server/gen/financeapi"
-	"unisys/internal/server/gen/lifecycleapi"
+	"unisys/internal/server/financehttp"
+	"unisys/internal/server/lifecyclehttp"
 )
 
-// Generated StrictServerInterface implementations, one per bounded context.
-// They only translate between generated types and service calls: no business rules here.
+// The API is code-first: each <context>http package declares its operations and wire
+// types with huma, and the OpenAPI document is generated from them (api/openapi.yaml,
+// written by `make gen-api` and checked by TestOpenAPISpecIsCurrent).
 
-// mountAPI mounts every context's generated routes on mux (paths relative to /v1).
-func mountAPI(mux *http.ServeMux, a *App) {
-	finance := financeapi.NewStrictHandlerWithOptions(financeHTTP{a.fee, a.hold, a.payment}, nil, strictErrors())
-	financeapi.HandlerWithOptions(finance, financeapi.StdHTTPServerOptions{BaseURL: "/v1", BaseRouter: mux})
+// specVersion is the contract version in the OpenAPI document. It is not the build
+// version, so the committed spec only changes when the API does.
+const specVersion = "1.0.0"
 
-	lifecycle := lifecycleapi.NewStrictHandlerWithOptions(lifecycleHTTP{a.student, a.registration}, nil, lifecycleErrors())
-	lifecycleapi.HandlerWithOptions(lifecycle, lifecycleapi.StdHTTPServerOptions{BaseURL: "/v1", BaseRouter: mux})
+// newAPI registers every operation on mux. Paths are absolute (/v1/...).
+func newAPI(mux *http.ServeMux, a *App) huma.API {
+	api := humago.New(mux, apiConfig())
+	financehttp.Register(api, a.fee)
+	lifecyclehttp.Register(api, a.registration)
+	return api
 }
 
-// Every error leaving a handler becomes RFC 9457 Problem Details.
-func strictErrors() financeapi.StrictHTTPServerOptions {
-	return financeapi.StrictHTTPServerOptions{RequestErrorHandlerFunc: badRequest, ResponseErrorHandlerFunc: httpx.WriteError}
-}
-func lifecycleErrors() lifecycleapi.StrictHTTPServerOptions {
-	return lifecycleapi.StrictHTTPServerOptions{RequestErrorHandlerFunc: badRequest, ResponseErrorHandlerFunc: httpx.WriteError}
-}
-func badRequest(w http.ResponseWriter, r *http.Request, err error) {
-	httpx.WriteError(w, r, (&apperr.Error{Code: apperr.CodeBadRequest, Status: http.StatusBadRequest}).Wrap(err))
-}
-
-// ---------- finance ----------
-
-type financeHTTP struct {
-	fee     *fee.Service
-	hold    *hold.Service
-	payment *payment.Service
-}
-
-func (h financeHTTP) GetMyFees(ctx context.Context, _ financeapi.GetMyFeesRequestObject) (financeapi.GetMyFeesResponseObject, error) {
-	v, err := h.fee.MyFees(ctx)
-	if err != nil {
-		return nil, err
+func apiConfig() huma.Config {
+	cfg := huma.DefaultConfig("UniSys API", specVersion)
+	// No $schema field or Link header in responses: clients get exactly the documented shape.
+	cfg.CreateHooks = nil
+	// The spec and docs are served by http.go outside the tenant and auth chain.
+	cfg.OpenAPIPath, cfg.DocsPath, cfg.SchemasPath = "", "", ""
+	cfg.Info.Description = "Code-first: generated from internal/server/*http. Every error is RFC 9457 Problem Details."
+	cfg.Servers = []*huma.Server{{
+		URL:       "https://{tenant}.unisys.cm",
+		Variables: map[string]*huma.ServerVariable{"tenant": {Default: "uba"}},
+	}}
+	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
+		"bearer": {Type: "http", Scheme: "bearer", BearerFormat: "JWT"},
 	}
-	out := financeapi.GetMyFees200JSONResponse{ActiveHolds: v.ActiveHolds, Invoices: []financeapi.Invoice{}}
-	var total money.XAF
-	for _, inv := range v.Invoices {
-		out.Invoices = append(out.Invoices, financeapi.Invoice{
-			Id: inv.ID, Total: int64(inv.Total), Paid: int64(inv.Paid), Balance: int64(inv.Balance()),
-		})
-		total = total.Add(inv.Balance())
+	cfg.Security = []map[string][]string{{"bearer": {}}}
+	return cfg
+}
+
+// OpenAPISpec returns the generated OpenAPI 3.1 document as YAML. It needs no
+// services or database: registering operations only reads their types.
+func OpenAPISpec() ([]byte, error) {
+	return newAPI(http.NewServeMux(), &App{}).OpenAPI().YAML()
+}
+
+// ---------- errors ----------
+
+// Problem is the body of every API error: httpx.Problem, made usable by huma.
+type Problem httpx.Problem
+
+func (p *Problem) Error() string             { return string(p.Code) }
+func (p *Problem) GetStatus() int            { return p.Status }
+func (p *Problem) ContentType(string) string { return "application/problem+json" }
+
+func init() {
+	// Handlers always send arrays (never null), so document them that way.
+	huma.DefaultArrayNullable = false
+
+	// huma calls these for its own errors (validation, unknown content type) and for
+	// any error a handler returns. Both become our Problem in the caller's locale.
+	huma.NewErrorWithContext = func(hc huma.Context, status int, msg string, errs ...error) huma.StatusError {
+		ctx := context.Background()
+		if hc != nil {
+			ctx = hc.Context()
+		}
+		return problemFor(ctx, status, errs)
 	}
-	out.Balance = int64(total)
-	return out, nil
+	huma.NewError = func(status int, msg string, errs ...error) huma.StatusError {
+		return problemFor(context.Background(), status, errs)
+	}
 }
 
-// ---------- lifecycle ----------
-
-type lifecycleHTTP struct {
-	student      *student.Service
-	registration *registration.Service
-}
-
-// TODO(M07): registration.Service.MyEligibility → gate.Registry.Check for the actor's student.
-func (h lifecycleHTTP) GetMyEligibility(context.Context, lifecycleapi.GetMyEligibilityRequestObject) (lifecycleapi.GetMyEligibilityResponseObject, error) {
-	return nil, apperr.NotImplemented()
+func problemFor(ctx context.Context, status int, errs []error) *Problem {
+	// A service error carries its own code and status.
+	for _, err := range errs {
+		var e *apperr.Error
+		if errors.As(err, &e) {
+			p := Problem(httpx.NewProblem(ctx, e))
+			return &p
+		}
+	}
+	var e *apperr.Error
+	switch {
+	case status >= 500:
+		e = apperr.Internal(errors.Join(errs...))
+	case status == http.StatusUnauthorized:
+		e = apperr.Unauthorized()
+	case status == http.StatusNotFound:
+		e = apperr.NotFound(apperr.CodeNotFound)
+	default: // 400, 406, 413, 415, 422: the request itself is wrong
+		e = &apperr.Error{Code: apperr.CodeBadRequest, Status: status}
+	}
+	p := Problem(httpx.NewProblem(ctx, e))
+	for _, err := range errs {
+		var d huma.ErrorDetailer
+		if errors.As(err, &d) {
+			det := d.ErrorDetail()
+			p.Errors = append(p.Errors, httpx.FieldError{Location: det.Location, Message: det.Message})
+		}
+	}
+	return &p
 }

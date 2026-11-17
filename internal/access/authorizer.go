@@ -2,22 +2,157 @@ package access
 
 import (
 	"context"
+	"sync"
+
+	"github.com/google/uuid"
 
 	"unisys/internal/database"
+	"unisys/internal/platform/actor"
+	"unisys/internal/tenancy"
 )
 
-// PGAuthorizer loads the actor's active role assignments (cached per request) and
-// checks Policy + scope: self, institution, org-unit ancestry via org_closure,
-// relationships, offerings.
-type PGAuthorizer struct{ db *database.DB }
+// Assignment is one active role_assignments row for the actor.
+type Assignment struct {
+	Role    string
+	Scope   ScopeType
+	ScopeID *uuid.UUID
+}
 
-func New(db *database.DB) *PGAuthorizer { return &PGAuthorizer{db: db} }
+// PGAuthorizer loads the actor's active role assignments (once per request, see WithCache)
+// and evaluates Policy + scope. Can must be called inside database.Tx.
+type PGAuthorizer struct{}
 
-// Can fails closed until the role-assignment store lands with the S-06 slice.
-// TODO(S-06): load role_assignments via database.Conn(ctx) and evaluate Policy.
+func New() *PGAuthorizer { return &PGAuthorizer{} }
+
 func (a *PGAuthorizer) Can(ctx context.Context, action Action, r Resource) (Decision, error) {
-	if _, ok := Policy[action]; !ok {
+	grants, ok := Policy[action]
+	if !ok {
 		return Decision{Reason: "unknown_action"}, nil
 	}
-	return Decision{Reason: "not_implemented"}, nil
+	act, ok := actor.From(ctx)
+	if !ok {
+		return Decision{Reason: "no_actor"}, nil
+	}
+	// System and job actors run use cases triggered by events and schedules, never by a request.
+	if act.Kind == actor.KindSystem || act.Kind == actor.KindJob {
+		return Decision{Allowed: true, Reason: "system"}, nil
+	}
+	as, err := assignments(ctx, act.UserID)
+	if err != nil {
+		return Decision{}, err
+	}
+	return Decide(ctx, grants, as, act, r, inOrgUnit)
+}
+
+// OrgCheck reports whether descendant sits under ancestor in the org tree.
+type OrgCheck func(ctx context.Context, ancestor, descendant uuid.UUID) (bool, error)
+
+// Decide is the pure policy evaluation: the first assignment whose role is granted the
+// action and whose scope covers the resource allows it. Deny by default.
+func Decide(ctx context.Context, grants []Grant, as []Assignment, act actor.Actor, r Resource, inOrg OrgCheck) (Decision, error) {
+	for _, g := range grants {
+		for _, a := range as {
+			if a.Role != g.Role || a.Scope != g.Scope {
+				continue
+			}
+			ok, err := covers(ctx, a, act, r, inOrg)
+			if err != nil {
+				return Decision{}, err
+			}
+			if ok {
+				return Decision{Allowed: true, Reason: g.Role + "@" + string(g.Scope)}, nil
+			}
+		}
+	}
+	return Decision{Reason: "no_matching_role"}, nil
+}
+
+func covers(ctx context.Context, a Assignment, act actor.Actor, r Resource, inOrg OrgCheck) (bool, error) {
+	switch a.Scope {
+	case ScopeInstitution:
+		return true, nil
+	case ScopeSelf:
+		return r.OwnerID != nil && *r.OwnerID == act.PersonID, nil
+	case ScopeFaculty, ScopeDepartment:
+		if a.ScopeID == nil || r.OrgUnit == nil {
+			return false, nil
+		}
+		if *a.ScopeID == *r.OrgUnit {
+			return true, nil
+		}
+		return inOrg(ctx, *a.ScopeID, *r.OrgUnit)
+	default:
+		// TODO: relationship (advisers, ADR-001) and office (cashiers) scopes. Deny until built.
+		return false, nil
+	}
+}
+
+// ---------- per-request cache ----------
+
+type cacheKey struct{}
+
+type cache struct {
+	mu     sync.Mutex
+	loaded bool
+	as     []Assignment
+}
+
+// WithCache installs a per-request cache so role assignments are read once per request.
+func WithCache(ctx context.Context) context.Context {
+	return context.WithValue(ctx, cacheKey{}, &cache{})
+}
+
+func assignments(ctx context.Context, userID uuid.UUID) ([]Assignment, error) {
+	c, _ := ctx.Value(cacheKey{}).(*cache)
+	if c != nil {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.loaded {
+			return c.as, nil
+		}
+	}
+	as, err := loadAssignments(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if c != nil {
+		c.as, c.loaded = as, true
+	}
+	return as, nil
+}
+
+func loadAssignments(ctx context.Context, userID uuid.UUID) ([]Assignment, error) {
+	t, ok := tenancy.From(ctx)
+	if !ok {
+		return nil, database.ErrNoTenant
+	}
+	rows, err := database.Conn(ctx).Query(ctx,
+		`select role, scope_type, scope_id from role_assignments
+		 where tenant_id = $1 and user_id = $2
+		   and valid_from <= now() and (valid_to is null or valid_to > now())`, t.ID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Assignment
+	for rows.Next() {
+		var a Assignment
+		if err := rows.Scan(&a.Role, &a.Scope, &a.ScopeID); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+func inOrgUnit(ctx context.Context, ancestor, descendant uuid.UUID) (bool, error) {
+	t, ok := tenancy.From(ctx)
+	if !ok {
+		return false, database.ErrNoTenant
+	}
+	var ok2 bool
+	err := database.Conn(ctx).QueryRow(ctx,
+		`select exists (select 1 from org_closure where tenant_id = $1 and ancestor_id = $2 and descendant_id = $3)`,
+		t.ID, ancestor, descendant).Scan(&ok2)
+	return ok2, err
 }
