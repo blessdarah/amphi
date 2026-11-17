@@ -3,6 +3,6 @@ tmp_dir = "tmp"
 [build]
   cmd = "go build -o ./tmp/api ./cmd/api"
   bin = "./tmp/api"
-  include_ext = ["go", "sql", "json", "templ"]
+  include_ext = ["go", "sql", "json", "templ", "css", "js"]
   exclude_dir = ["tmp", "bin", "clients", "node_modules"]
   exclude_regex = ["_test\\.go$", "_templ\\.go$"]

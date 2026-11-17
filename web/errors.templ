@@ -1,0 +1,9 @@
+package web
+
+templ notFound(v View) {
+	<section class="card">
+		<h1>{ v.T("web.not_found.title") }</h1>
+		<p class="muted">{ v.T("web.not_found.body") }</p>
+		<p><a href="/">{ v.T("web.not_found.home") }</a></p>
+	</section>
+}

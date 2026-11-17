@@ -135,5 +135,10 @@
   "module.disabled": "This module is switched off for the institution",
   "role.name.student": "Student",
   "role.name.adviser": "Academic adviser",
-  "role.name.lecturer": "Lecturer"
+  "role.name.lecturer": "Lecturer",
+  "web.student.home.title": "Student portal",
+  "web.student.home.body": "Your fees, registration and results will be here. Sign-in comes next.",
+  "web.not_found.title": "Page not found",
+  "web.not_found.body": "This page doesn't exist or has moved.",
+  "web.not_found.home": "Back to the home page"
 }

@@ -135,5 +135,10 @@
   "module.disabled": "Ce module est désactivé pour l'établissement",
   "role.name.student": "Étudiant",
   "role.name.adviser": "Conseiller pédagogique",
-  "role.name.lecturer": "Enseignant"
+  "role.name.lecturer": "Enseignant",
+  "web.student.home.title": "Portail étudiant",
+  "web.student.home.body": "Vos frais, votre inscription et vos résultats seront ici. La connexion arrive bientôt.",
+  "web.not_found.title": "Page introuvable",
+  "web.not_found.body": "Cette page n'existe pas ou a été déplacée.",
+  "web.not_found.home": "Retour à l'accueil"
 }

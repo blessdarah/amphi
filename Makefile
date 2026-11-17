@@ -66,8 +66,8 @@ gen-api: ## OpenAPI: huma operations in internal/server/*http → api/openapi.ya
 gen-ts: gen-api ## openapi-typescript: api/openapi.yaml → clients/ts/api.ts
 	npx --yes openapi-typescript@7 api/openapi.yaml -o clients/ts/api.ts
 
-gen-web: ## templ: web/student/**/*.templ → *_templ.go
-	$(TEMPL) generate -path web/student
+gen-web: ## templ: web/**/*.templ → *_templ.go
+	$(TEMPL) generate -path web
 
 i18n-check: ## Every error code and gate reason exists in EN and FR
 	go test ./internal/platform/i18n/ -run TestCataloguesHaveSameKeys

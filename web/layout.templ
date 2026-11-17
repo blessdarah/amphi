@@ -1,0 +1,27 @@
+package web
+
+// page is the shell of every full page. htmx requests that target part of a page get only
+// the content (see render.go), so nothing in here may be needed by a fragment.
+templ page(v View, content templ.Component) {
+	<!DOCTYPE html>
+	<html lang={ v.Locale }>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<!-- htmx would inject its indicator styles inline, which the CSP blocks; they are in app.css -->
+			<meta name="htmx-config" content='{"includeIndicatorStyles":false}'/>
+			<title>{ v.Title } · { v.School }</title>
+			<link rel="stylesheet" href={ v.asset("tokens.css") }/>
+			<link rel="stylesheet" href={ v.asset("app.css") }/>
+			<script src={ v.asset("htmx.min.js") } defer></script>
+		</head>
+		<body hx-boost="true">
+			<header class="topbar">
+				<a class="brand" href="/">{ v.School }</a>
+			</header>
+			<main id="main" class="container">
+				@content
+			</main>
+		</body>
+	</html>
+}

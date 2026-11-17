@@ -1,0 +1,10 @@
+package student
+
+import "unisys/web"
+
+templ home(v web.View) {
+	<section class="card">
+		<h1>{ v.T("web.student.home.title") }</h1>
+		<p class="muted">{ v.T("web.student.home.body") }</p>
+	</section>
+}

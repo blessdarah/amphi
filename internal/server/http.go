@@ -11,6 +11,8 @@ import (
 	"unisys/internal/platform/config"
 	"unisys/internal/platform/httpx"
 	"unisys/internal/tenancy"
+	"unisys/web"
+	"unisys/web/student"
 )
 
 // newRouter builds the route table and middleware chain (outermost first):
@@ -43,8 +45,10 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 	mux.Handle("POST /v1/payment-callbacks/{provider}", httpx.Chain(payment.CallbackHandler(a.payment),
 		tenancy.Middleware(inf.tenants), RateLimit()))
 
-	// student web portal (templ + htmx) on the same services.
-	// TODO(ADR-003 §9): portal.Routes(a.fee, a.registration, a.student) behind Tenant → Auth → Actor → Locale.
+	// student web portal (templ + htmx, ADR-003 §9) on the same services, on each school's host.
+	// TODO: sign-in (OIDC code flow, session cookie) → Actor, with the first private page.
+	mux.Handle("/", httpx.Chain(web.Routes(web.Deps{Version: cfg.Version}, student.Pages(student.Deps{})),
+		tenancy.Middleware(inf.tenants), Locale()))
 
 	return httpx.Chain(mux,
 		httpx.Recover(), httpx.RequestID(), httpx.RealIP(cfg.HTTP.TrustedProxies),
