@@ -108,6 +108,54 @@
       "id": "5497f114-3e48-5aa3-aae8-502079367e24",
       "lastName": "uba",
       "username": "bursar"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "hod_csc@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "hod_csc",
+      "id": "ba7b74e8-bf2b-5fae-acbd-9110dca20f9b",
+      "lastName": "uba",
+      "username": "hod_csc"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "hod_mat@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "hod_mat",
+      "id": "7621d4dd-64c2-504d-a8e9-8f6f7e98848f",
+      "lastName": "uba",
+      "username": "hod_mat"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "registrar@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "registrar",
+      "id": "fb2763f5-86a1-5fc6-bcb9-d75d7c93ab98",
+      "lastName": "uba",
+      "username": "registrar"
     }
   ]
 }

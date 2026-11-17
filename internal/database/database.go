@@ -73,9 +73,12 @@ func (db *DB) Tx(ctx context.Context, fn func(ctx context.Context) error) error 
 	return db.run(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, fn)
 }
 
-// ReadTx is Tx with READ ONLY; used by queries.
+// ReadTx is a READ ONLY transaction for queries. REPEATABLE READ gives every statement
+// in it the same snapshot, so a view built from several queries (an invoice and its
+// holds, say) never mixes data from before and after a concurrent commit. Read-only
+// transactions take no locks and never block writers at this level.
 func (db *DB) ReadTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	return db.run(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted, AccessMode: pgx.ReadOnly}, fn)
+	return db.run(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, fn)
 }
 
 var ErrNoTenant = errors.New("database: no tenant in context")

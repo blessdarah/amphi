@@ -11,6 +11,7 @@ import (
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/httpx"
 	"unisys/internal/server/financehttp"
+	"unisys/internal/server/foundationhttp"
 	"unisys/internal/server/lifecyclehttp"
 )
 
@@ -25,6 +26,7 @@ const specVersion = "1.0.0"
 // newAPI registers every operation on mux. Paths are absolute (/v1/...).
 func newAPI(mux *http.ServeMux, a *App) huma.API {
 	api := humago.New(mux, apiConfig())
+	foundationhttp.Register(api, a.course)
 	financehttp.Register(api, a.fee)
 	lifecyclehttp.Register(api, a.registration)
 	return api

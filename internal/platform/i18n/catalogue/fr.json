@@ -28,5 +28,12 @@
   "hold.registration": "Blocage d'inscription",
   "hold.registration.unpaid_instalment": "Une tranche qui bloque l'inscription est en retard",
   "hold.documents": "Blocage des documents",
-  "hold.results": "Blocage des résultats"
+  "hold.results": "Blocage des résultats",
+  "course.not_found": "Cours introuvable",
+  "course.code_taken": "Ce code de cours est déjà utilisé, ou l'a été",
+  "course.unknown_department": "Ce département n'existe pas",
+  "course.not_active": "Seuls les cours actifs peuvent être modifiés",
+  "course.in_use": "Un programme utilise ce cours. Retirez-le plutôt",
+  "course.change_needs_approval": "Un programme utilise ce cours : les crédits et la pondération changent seulement par une modification approuvée",
+  "course.invalid_code": "Le code du cours ne respecte pas le format de l'établissement, par ex. CSC301"
 }

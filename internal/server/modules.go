@@ -5,6 +5,7 @@ import (
 	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
+	"unisys/internal/foundation/course"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 )
@@ -13,6 +14,9 @@ import (
 // a provider is built before any consumer that depends on it.
 func buildModules(a *App, inf *infra) {
 	a.calendar = calendar.NewService(calendar.NewStore(), inf.clock)
+	a.course = course.NewService(course.Deps{
+		Tx: inf.db, Store: course.NewStore(), Usage: courseUsage{}, Access: inf.access, Clock: inf.clock,
+	})
 
 	studentStore := student.NewStore()
 	studentCal := studentCalendar{a.calendar}

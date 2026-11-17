@@ -16,6 +16,7 @@ import (
 	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
+	"unisys/internal/foundation/course"
 	"unisys/internal/gate"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
@@ -36,6 +37,7 @@ type App struct {
 
 	// services, for HTTP and worker wiring
 	calendar     *calendar.Service
+	course       *course.Service
 	student      *student.Service
 	students     *student.Directory
 	fee          *fee.Service

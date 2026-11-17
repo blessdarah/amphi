@@ -40,6 +40,9 @@ var tenants = []tenantSeed{
 			{"student40", "part-paid instalment 1, registration hold"},
 			{"student50", "nothing paid, registration hold"},
 			{"bursar", "bursar (institution)"},
+			{"hod_csc", "HOD, Computer Science: manages CSC courses"},
+			{"hod_mat", "HOD, Mathematics: manages MAT courses"},
+			{"registrar", "registrar (institution): manages every course"},
 		}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
 		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
@@ -84,8 +87,8 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		year := id(s, "year:2026/27")
 		q(`insert into academic_years (id, tenant_id, code, starts_on, ends_on) values ($1,$2,'2026/27',$3,$4) on conflict do nothing`,
 			year, t.ID, d(2026, 9, 1), d(2027, 7, 31))
-		faculty, dept := id(s, "faculty:SC"), id(s, "dept:CSC")
-		for _, row := range [][3]any{{faculty, faculty, 0}, {dept, dept, 0}, {faculty, dept, 1}} {
+		faculty, dept, mat := id(s, "faculty:SC"), id(s, "dept:CSC"), id(s, "dept:MAT")
+		for _, row := range [][3]any{{faculty, faculty, 0}, {dept, dept, 0}, {faculty, dept, 1}, {mat, mat, 0}, {faculty, mat, 1}} {
 			q(`insert into org_closure (tenant_id, ancestor_id, descendant_id, depth) values ($1,$2,$3,$4) on conflict do nothing`,
 				t.ID, row[0], row[1], row[2])
 		}
@@ -140,6 +143,33 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		grant(cashier, "cashier", "institution", nil)
 		officer := user("officer", person("officer", "Delphine", "Nchang", d(1978, 11, 21)))
 		grant(officer, "faculty_officer", "faculty", &faculty)
+		hodCSC := user("hod_csc", person("hod_csc", "Emmanuel", "Fon", d(1975, 4, 14)))
+		grant(hodCSC, "hod", "department", &dept)
+		hodMAT := user("hod_mat", person("hod_mat", "Judith", "Ngwa", d(1977, 8, 30)))
+		grant(hodMAT, "hod", "department", &mat)
+		registrar := user("registrar", person("registrar", "Samuel", "Tanyi", d(1970, 1, 5)))
+		grant(registrar, "registrar", "institution", nil)
+
+		// course bank (M03): three active CSC courses, one retired, one MAT course
+		courses := []struct {
+			code, en, fr string
+			dept         uuid.UUID
+			credits      int
+			status       string
+		}{
+			{"CSC201", "Data Structures", "Structures de données", dept, 6, "active"},
+			{"CSC202", "Object-Oriented Programming", "Programmation orientée objet", dept, 6, "active"},
+			{"CSC301", "Databases", "Bases de données", dept, 5, "active"},
+			{"CSC199", "Introduction to Pascal", "Introduction au Pascal", dept, 4, "retired"},
+			{"MAT101", "Calculus I", "Analyse I", mat, 6, "active"},
+		}
+		for _, c := range courses {
+			q(`insert into courses (id, tenant_id, department_id, code, title_en, title_fr, credits,
+			     lecture_hours, tutorial_hours, practical_hours, ca_weight, exam_weight, language, status, retired_at)
+			   values ($1,$2,$3,$4,$5,$6,$7,30,15,15,30,70,'en',$8, case when $8 = 'retired' then now() end)
+			   on conflict do nothing`,
+				id(s, "course:"+c.code), t.ID, c.dept, c.code, c.en, c.fr, c.credits, c.status)
+		}
 
 		for n := 1; n <= t.Students; n++ {
 			key := fmt.Sprintf("student%02d", n)

@@ -46,3 +46,10 @@ func (a studentCalendar) CurrentYearID(ctx context.Context) (uuid.UUID, error) {
 	y, err := a.c.CurrentYear(ctx)
 	return y.ID, err
 }
+
+// courseUsage answers course.UsageChecker. Curricula (M02) don't exist yet, so no course
+// is in use and every active course can still be deleted or have its credits changed.
+// TODO(M02): true when an approved curriculum version references the course.
+type courseUsage struct{}
+
+func (courseUsage) InUse(context.Context, uuid.UUID) (bool, error) { return false, nil }

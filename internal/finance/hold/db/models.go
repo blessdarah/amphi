@@ -34,6 +34,29 @@ type AuditLog struct {
 	Reason     *string
 }
 
+type Course struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	DepartmentID     uuid.UUID
+	Code             string
+	TitleEn          string
+	TitleFr          string
+	Credits          int32
+	LectureHours     int32
+	TutorialHours    int32
+	PracticalHours   int32
+	CaWeight         int32
+	ExamWeight       int32
+	Language         string
+	Description      string
+	LearningOutcomes []string
+	Status           string
+	Version          int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	RetiredAt        *time.Time
+}
+
 type FeeStructure struct {
 	ID             uuid.UUID
 	TenantID       uuid.UUID

@@ -9,6 +9,7 @@ import (
 
 	"unisys/db"
 	"unisys/internal/database"
+	"unisys/internal/foundation/course"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/i18n"
 )
@@ -63,5 +64,6 @@ func i18nKeys(a *App) []string {
 	keys = append(keys, string(apperr.CodeNoAccount),
 		"fee.no_invoice", "student.not_found", "calendar.no_current_year",
 		"hold.registration", "hold.registration.unpaid_instalment", "hold.documents", "hold.results")
+	keys = append(keys, course.ErrorCodes...)
 	return append(keys, a.gates.ReasonKeys()...)
 }
