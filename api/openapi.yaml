@@ -1805,6 +1805,220 @@ components:
         - format
         - samples
       type: object
+    MeInstitution:
+      additionalProperties: false
+      properties:
+        defaultLocale:
+          enum:
+            - en
+            - fr
+          type: string
+        slug:
+          examples:
+            - uba
+          type: string
+        status:
+          enum:
+            - onboarding
+            - active
+            - suspended
+            - offboarded
+          type: string
+        timeZone:
+          examples:
+            - Africa/Douala
+          type: string
+      required:
+        - slug
+        - status
+        - defaultLocale
+        - timeZone
+      type: object
+    MeOutputBody:
+      additionalProperties: false
+      properties:
+        displayName:
+          examples:
+            - Samuel Tanyi
+          type: string
+        familyName:
+          type: string
+        givenNames:
+          type: string
+        institution:
+          $ref: "#/components/schemas/MeInstitution"
+        locale:
+          description: "The user's preferred language, else the institution's default: the language to start the app in. Names in this response follow Accept-Language, as everywhere"
+          enum:
+            - en
+            - fr
+          type: string
+        modules:
+          description: "Modules switched on for the institution, core included: build the menu from these"
+          examples:
+            - - M01
+              - M02
+              - M03
+              - M04
+              - M17
+              - M30
+          items:
+            type: string
+          type: array
+        personId:
+          format: uuid
+          type: string
+        roles:
+          description: Roles held today, for the active-role switcher, appointed ones (hod over CSC) and those from a record (student)
+          items:
+            $ref: "#/components/schemas/MeRole"
+          type: array
+        staff:
+          $ref: "#/components/schemas/MeStaff"
+          description: Present for staff members
+        student:
+          $ref: "#/components/schemas/MeStudent"
+          description: Present for students
+        userId:
+          format: uuid
+          type: string
+      required:
+        - userId
+        - personId
+        - givenNames
+        - familyName
+        - displayName
+        - locale
+        - institution
+        - roles
+        - modules
+      type: object
+    MeRole:
+      additionalProperties: false
+      properties:
+        acting:
+          description: Standing in for someone, until validTo
+          type: boolean
+        assignmentId:
+          format: uuid
+          type: string
+        role:
+          examples:
+            - hod
+          type: string
+        roleName:
+          description: In the caller's language
+          type: string
+        scope:
+          description: "self: a role that comes from a record, e.g. student"
+          enum:
+            - institution
+            - faculty
+            - department
+            - level
+            - course
+            - offering
+            - relationship
+            - session
+            - office
+            - hall
+            - clinic
+            - self
+          type: string
+        unit:
+          $ref: "#/components/schemas/MeUnit"
+          description: The unit the role is over; absent for institution-wide roles
+        validFrom:
+          format: date-time
+          type: string
+        validTo:
+          format: date-time
+          type: string
+      required:
+        - assignmentId
+        - role
+        - roleName
+        - scope
+        - validFrom
+        - acting
+      type: object
+    MeStaff:
+      additionalProperties: false
+      properties:
+        contract:
+          enum:
+            - permanent
+            - part_time
+            - visiting
+          type: string
+        email:
+          type: string
+        staffNumber:
+          examples:
+            - UBA/0007
+          type: string
+      required:
+        - staffNumber
+        - contract
+        - email
+      type: object
+    MeStudent:
+      additionalProperties: false
+      properties:
+        facultyId:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        level:
+          examples:
+            - 200
+          format: int64
+          type: integer
+        matricule:
+          examples:
+            - 24SC0001
+          type: string
+        programmeId:
+          format: uuid
+          type: string
+        status:
+          type: string
+      required:
+        - id
+        - matricule
+        - status
+        - level
+        - programmeId
+        - facultyId
+      type: object
+    MeUnit:
+      additionalProperties: false
+      properties:
+        code:
+          examples:
+            - CSC
+          type: string
+        id:
+          format: uuid
+          type: string
+        name:
+          description: In the caller's language
+          type: string
+        type:
+          enum:
+            - faculty
+            - school
+            - department
+            - centre
+          type: string
+      required:
+        - id
+        - type
+        - code
+        - name
+      type: object
     ModulesOutputBody:
       additionalProperties: false
       properties:
@@ -5773,6 +5987,38 @@ paths:
       summary: Switch a module on or off (system administrator)
       tags:
         - Modules
+  /v1/me:
+    get:
+      description: Call once after sign-in. Sign-in and sign-out themselves happen at the identity provider (the institution's Keycloak realm); this API only checks the bearer token. A suspended or deactivated account gets 403 `identity.account_disabled`.
+      operationId: getMe
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Who am I here: account, roles held today, staff or student record, modules switched on"
+      tags:
+        - Me
   /v1/me/eligibility:
     get:
       operationId: getMyEligibility
@@ -7532,6 +7778,8 @@ servers:
       tenant:
         default: uba
 tags:
+  - description: "The signed-in user: account, roles held today, staff or student record, modules switched on. Sign-in itself is at the identity provider."
+    name: Me
   - description: "The school itself: its profile, its set-up checks, and taking it live (M01 A)."
     name: Institution
   - description: The modules the institution bought, and switching them on or off (A-01, M30).
@@ -7561,6 +7809,7 @@ tags:
 x-tagGroups:
   - name: Foundation
     tags:
+      - Me
       - Institution
       - Modules
       - Campuses

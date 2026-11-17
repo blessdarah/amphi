@@ -8,6 +8,7 @@ import (
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/institution"
+	"unisys/internal/foundation/me"
 	"unisys/internal/foundation/module"
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/programme"
@@ -37,6 +38,10 @@ func buildModules(a *App, inf *infra) {
 	})
 	a.modules = module.NewService(module.Deps{
 		Tx: inf.db, Store: module.NewStore(), Access: inf.access, Cache: institutionCache{inf.tenants},
+	})
+	a.me = me.NewService(me.Deps{
+		Tx: inf.db, Accounts: me.NewStore(), Roles: meRoles{}, Units: meUnits{}, Staff: meStaff{},
+		Students: meStudents{}, Modules: meModules{}, Clock: inf.clock,
 	})
 	a.staff = staff.NewService(staff.Deps{
 		Tx: inf.db, Store: staff.NewStore(), Identity: inf.identityProvider, Roles: staffRoles{a},

@@ -132,5 +132,8 @@
   "module.not_licensed": "The institution hasn't bought this module",
   "module.needs": "Switch on the modules this one needs first",
   "module.needed_by": "Other modules that need this one are still on",
-  "module.disabled": "This module is switched off for the institution"
+  "module.disabled": "This module is switched off for the institution",
+  "role.name.student": "Student",
+  "role.name.adviser": "Academic adviser",
+  "role.name.lecturer": "Lecturer"
 }

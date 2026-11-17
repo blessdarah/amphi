@@ -19,6 +19,7 @@ import (
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/institution"
+	"unisys/internal/foundation/me"
 	"unisys/internal/foundation/module"
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/programme"
@@ -47,6 +48,7 @@ type App struct {
 	calendarAdm  *calendar.Admin
 	campus       *campus.Service
 	modules      *module.Service
+	me           *me.Service
 	course       *course.Service
 	orgunit      *orgunit.Service
 	programme    *programme.Service

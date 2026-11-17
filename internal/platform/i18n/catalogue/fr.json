@@ -132,5 +132,8 @@
   "module.not_licensed": "L'établissement n'a pas acheté ce module",
   "module.needs": "Activez d'abord les modules dont celui-ci a besoin",
   "module.needed_by": "D'autres modules qui en ont besoin sont encore activés",
-  "module.disabled": "Ce module est désactivé pour l'établissement"
+  "module.disabled": "Ce module est désactivé pour l'établissement",
+  "role.name.student": "Étudiant",
+  "role.name.adviser": "Conseiller pédagogique",
+  "role.name.lecturer": "Enseignant"
 }

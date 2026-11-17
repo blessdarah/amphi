@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -9,8 +10,12 @@ import (
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/foundation/calendar"
+	"unisys/internal/foundation/me"
+	"unisys/internal/foundation/module"
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/roles"
+	"unisys/internal/foundation/staff"
+	"unisys/internal/lifecycle/student"
 	"unisys/internal/tenancy"
 )
 
@@ -173,4 +178,96 @@ type campusUnits struct{ a *App }
 func (u campusUnits) IsActiveUnit(ctx context.Context, id uuid.UUID) (bool, error) {
 	_, ok, err := u.a.orgunit.UnitKind(ctx, id)
 	return ok, err
+}
+
+// ---------- GET /v1/me ----------
+
+// meRoles adapts roles.Store → me.Roles. Reading one's own roles needs no permission, so it
+// goes to the store, not the service.
+type meRoles struct{}
+
+func (meRoles) ActiveFor(ctx context.Context, userID uuid.UUID, at time.Time) ([]me.Role, error) {
+	items, err := roles.NewStore().List(ctx, roles.Filter{UserID: &userID, State: "active"}, at, 200)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]me.Role, 0, len(items))
+	for _, a := range items {
+		r := me.Role{AssignmentID: a.ID, Role: a.Role, Scope: string(a.Scope), ValidFrom: a.ValidFrom, ValidTo: a.ValidTo, Acting: a.Acting}
+		if a.ScopeID != nil {
+			r.Unit = &me.Unit{ID: *a.ScopeID}
+		}
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+// meUnits adapts orgunit.Store → me.Units.
+type meUnits struct{}
+
+func (meUnits) Units(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]me.Unit, error) {
+	out := make(map[uuid.UUID]me.Unit, len(ids))
+	st := orgunit.NewStore()
+	for _, id := range ids {
+		if _, seen := out[id]; seen {
+			continue
+		}
+		u, err := st.Get(ctx, id)
+		if errors.Is(err, orgunit.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[id] = me.Unit{ID: u.ID, Type: string(u.Type), Code: u.Code, NameEN: u.NameEN, NameFR: u.NameFR}
+	}
+	return out, nil
+}
+
+// meStaff adapts staff.Store → me.StaffRecords.
+type meStaff struct{}
+
+func (meStaff) ForUser(ctx context.Context, userID uuid.UUID) (*me.Staff, error) {
+	m, err := staff.NewStore().Get(ctx, userID)
+	if errors.Is(err, staff.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &me.Staff{StaffNumber: m.StaffNumber, Contract: string(m.Contract), Email: m.Email}, nil
+}
+
+// meStudents adapts student.Store → me.Students.
+type meStudents struct{}
+
+func (meStudents) ForPerson(ctx context.Context, personID uuid.UUID) (*me.Student, error) {
+	st := student.NewStore()
+	id, err := st.IDByPerson(ctx, personID)
+	if errors.Is(err, student.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	s, err := st.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &me.Student{ID: s.ID, Matricule: s.Matricule, Status: string(s.Status), Level: s.Level,
+		ProgrammeID: s.ProgrammeID, FacultyID: s.FacultyID}, nil
+}
+
+// meModules: core modules plus those the tenant has switched on (from the resolver).
+type meModules struct{}
+
+func (meModules) On(ctx context.Context) []string {
+	t, _ := tenancy.From(ctx)
+	var out []string
+	for _, m := range module.Catalogue {
+		if m.Core || t.HasModule(m.Code) {
+			out = append(out, m.Code)
+		}
+	}
+	return out
 }

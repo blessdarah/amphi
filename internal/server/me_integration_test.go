@@ -1,0 +1,68 @@
+//go:build integration
+
+package server
+
+import (
+	"testing"
+)
+
+// GET /v1/me for a staff member, a student and someone at a school with only core modules.
+func TestMe(t *testing.T) {
+	a := integrationApp(t)
+
+	// The HOD of Computer Science: one department role, a staff record, every module on.
+	st, b := as(t, a, "uba", "hod_csc").do("GET", "/v1/me", nil)
+	if st != 200 || b["givenNames"] != "Emmanuel" || b["displayName"] != "Emmanuel Fon" || b["student"] != nil {
+		t.Fatalf("hod: %d %v", st, b)
+	}
+	inst := b["institution"].(map[string]any)
+	if inst["slug"] != "uba" || inst["status"] != "active" || inst["timeZone"] != "Africa/Douala" {
+		t.Fatalf("institution: %v", inst)
+	}
+	roles := b["roles"].([]any)
+	if len(roles) != 1 {
+		t.Fatalf("roles: %v", roles)
+	}
+	r := roles[0].(map[string]any)
+	u, _ := r["unit"].(map[string]any)
+	if r["role"] != "hod" || r["scope"] != "department" || r["roleName"] == "" || r["roleName"] == "role.name.hod" ||
+		u == nil || u["code"] != "CSC" || u["id"] != seedID("uba", "dept:CSC").String() || u["name"] != "Computer Science" {
+		t.Fatalf("hod role: %v", r)
+	}
+	if s, _ := b["staff"].(map[string]any); s == nil || s["contract"] != "permanent" || s["email"] != "hod_csc@uba.localhost" {
+		t.Fatalf("staff: %v", b["staff"])
+	}
+	if n := len(b["modules"].([]any)); n != 30 {
+		t.Fatalf("modules: %d", n)
+	}
+
+	// French: role and unit names follow the language.
+	fr := as(t, a, "uba", "hod_csc")
+	fr.locale = "fr"
+	_, b = fr.do("GET", "/v1/me", nil)
+	if r := b["roles"].([]any)[0].(map[string]any); r["unit"].(map[string]any)["name"] != "Informatique" || r["roleName"] == roles[0].(map[string]any)["roleName"] {
+		t.Fatalf("french: %v", r)
+	}
+
+	// A student: the student role (from the record), a student record, no staff record.
+	st, b = as(t, a, "uba", "student01").do("GET", "/v1/me", nil)
+	s, _ := b["student"].(map[string]any)
+	if st != 200 || b["staff"] != nil || s == nil || s["matricule"] != "24SC0001" || s["level"] != 200.0 {
+		t.Fatalf("student: %d %v", st, b)
+	}
+	if rs := b["roles"].([]any); len(rs) != 1 || rs[0].(map[string]any)["scope"] != "self" || rs[0].(map[string]any)["roleName"] != "Student" {
+		t.Fatalf("student role: %v", rs)
+	}
+
+	// An institution-wide role has no unit.
+	_, b = as(t, a, "uba", "registrar").do("GET", "/v1/me", nil)
+	if r := b["roles"].([]any)[0].(map[string]any); r["scope"] != "institution" || r["unit"] != nil {
+		t.Fatalf("registrar: %v", r)
+	}
+
+	// A school still being set up has only the core modules on.
+	st, b = as(t, a, "newu", "sysadmin").do("GET", "/v1/me", nil)
+	if st != 200 || len(b["modules"].([]any)) != 5 || b["institution"].(map[string]any)["status"] != "onboarding" {
+		t.Fatalf("newu: %d %v", st, b)
+	}
+}

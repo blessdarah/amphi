@@ -24,10 +24,11 @@ var seedNS = uuid.MustParse("6f1c3c56-2f7e-4a43-9d5b-1d1a3b0f7a10")
 func seedID(tenant, name string) uuid.UUID { return uuid.NewSHA1(seedNS, []byte(tenant+":"+name)) }
 
 type caller struct {
-	t     *testing.T
-	a     *App
-	host  string
-	token string
+	t      *testing.T
+	a      *App
+	host   string
+	token  string
+	locale string // Accept-Language when set
 }
 
 func (c caller) do(method, path string, body any) (int, map[string]any) {
@@ -39,6 +40,9 @@ func (c caller) do(method, path string, body any) (int, map[string]any) {
 	req := httptest.NewRequest(method, path, &buf)
 	req.Host = c.host
 	req.Header.Set("Authorization", "Bearer "+c.token)
+	if c.locale != "" {
+		req.Header.Set("Accept-Language", c.locale)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
