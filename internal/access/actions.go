@@ -23,4 +23,6 @@ const (
 	ProgrammeApprove            Action = "programme.approve"           // activate, close to intake, retire (M02)
 	RoleAssign                  Action = "role.assign"                 // grant, change, revoke any role (M04): system administrator only
 	RoleRead                    Action = "role.read"                   // see everyone's role assignments and the people list
+	StaffManage                 Action = "staff.manage"                // invite, edit, suspend, reactivate, deactivate staff accounts (M04)
+	StaffRead                   Action = "staff.read"                  // list and read staff accounts
 )

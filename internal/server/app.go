@@ -21,6 +21,7 @@ import (
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/programme"
 	"unisys/internal/foundation/roles"
+	"unisys/internal/foundation/staff"
 	"unisys/internal/gate"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
@@ -45,6 +46,7 @@ type App struct {
 	orgunit      *orgunit.Service
 	programme    *programme.Service
 	roles        *roles.Service
+	staff        *staff.Service
 	institution  *institution.Service
 	student      *student.Service
 	students     *student.Directory

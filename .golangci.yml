@@ -128,6 +128,8 @@ linters:
         roles-no-sibling-imports:
           files: ["**/internal/foundation/roles/*.go", "**/internal/foundation/roles/**/*.go"]
           deny:
+            - pkg: "unisys/internal/foundation/staff"
+              desc: "declare a port in roles/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/foundation/orgunit"
               desc: "declare a port in roles/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/foundation/course"
@@ -138,6 +140,17 @@ linters:
               desc: "declare a port in roles/ports.go; server/adapters.go implements it"
             - pkg: "unisys/internal/foundation/calendar"
               desc: "declare a port in roles/ports.go; server/adapters.go implements it"
+        staff-no-sibling-imports:
+          files: ["**/internal/foundation/staff/*.go", "**/internal/foundation/staff/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/foundation/roles"
+              desc: "declare a port in staff/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/orgunit"
+              desc: "declare a port in staff/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/foundation/institution"
+              desc: "declare a port in staff/ports.go; server/adapters.go implements it"
+            - pkg: "unisys/internal/platform/keycloak"
+              desc: "the identity provider is a port (staff/ports.go); server/adapters.go implements it"
         payment-no-sibling-imports:
           files: ["**/internal/finance/payment/*.go", "**/internal/finance/payment/**/*.go"]
           deny:

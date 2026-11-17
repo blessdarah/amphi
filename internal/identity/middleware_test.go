@@ -25,8 +25,11 @@ func (f fakeVerifier) Verify(_ context.Context, _ tenancy.Tenant, raw string) (C
 type fakeTx struct{}
 
 func (fakeTx) ReadTx(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) }
+func (fakeTx) Tx(ctx context.Context, fn func(context.Context) error) error     { return fn(ctx) }
 
 type fakeUsers map[string]User
+
+func (f fakeUsers) Activate(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 
 func (f fakeUsers) BySubject(_ context.Context, _ uuid.UUID, sub string) (User, error) {
 	if u, ok := f[sub]; ok {

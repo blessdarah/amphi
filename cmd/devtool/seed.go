@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -110,6 +111,15 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 			q(`insert into users (id, tenant_id, person_id, oidc_subject) values ($1,$2,$3,$4) on conflict do nothing`, suid, t.ID, spid, suid.String())
 			q(`insert into role_assignments (id, tenant_id, user_id, role, scope_type, valid_from, granted_by)
 			   values ($1,$2,$3,'system_admin','institution','2026-01-01',$3) on conflict do nothing`, id(s, "grant:sysadmin"), t.ID, suid)
+			// staff records (A-04), so both appear in GET /v1/staff
+			for _, st := range []struct {
+				person uuid.UUID
+				number string
+				key    string
+			}{{pid, "NEWU/0001", "registrar"}, {spid, "NEWU/0002", "sysadmin"}} {
+				q(`insert into staff_members (tenant_id, person_id, staff_number, contract, email) values ($1,$2,$3,'permanent',$4)
+				   on conflict do nothing`, t.ID, st.person, st.number, st.key+"@"+s+".localhost")
+			}
 			return tx.SendBatch(ctx, b).Close()
 		}
 
@@ -200,6 +210,13 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 				uid, t.ID, personID, uid.String())
 			return uid
 		}
+		staffNo := 0
+		// staffMember gives a seeded staff user a staff record (A-04), so they appear in GET /v1/staff.
+		staffMember := func(key string) {
+			staffNo++
+			q(`insert into staff_members (tenant_id, person_id, staff_number, contract, email) values ($1,$2,$3,'permanent',$4)
+			   on conflict do nothing`, t.ID, id(s, "person:"+key), fmt.Sprintf("%s/%04d", strings.ToUpper(s), staffNo), key+"@"+s+".localhost")
+		}
 		grant := func(userID uuid.UUID, role, scope string, scopeID *uuid.UUID) {
 			q(`insert into role_assignments (id, tenant_id, user_id, role, scope_type, scope_id, valid_from, granted_by)
 			   values ($1,$2,$3,$4,$5,$6,'2026-01-01',$3) on conflict do nothing`,
@@ -226,6 +243,9 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		vdp := user("vdp_sc", person("vdp_sc", "Pauline", "Asong", d(1974, 12, 3)))
 		grant(vdp, "vice_dean_programmes", "faculty", &faculty)
 		sysadmin := user("sysadmin", person("sysadmin", "Brice", "Ndifor", d(1986, 7, 22)))
+		for _, key := range []string{"bursar", "cashier", "officer", "hod_csc", "hod_mat", "registrar", "vc", "dean_sc", "vdp_sc", "sysadmin"} {
+			staffMember(key)
+		}
 		grant(sysadmin, "system_admin", "institution", nil)
 
 		// institution profile (M01 A): the format the seeded matricules (24SC0001…) follow. Students

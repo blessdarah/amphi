@@ -19,12 +19,14 @@ import (
 
 // Tx is the transaction runner (implemented by *database.DB).
 type Tx interface {
+	Tx(ctx context.Context, fn func(context.Context) error) error
 	ReadTx(ctx context.Context, fn func(context.Context) error) error
 }
 
 // UserLookup finds the tenant's account for a verified subject (implemented by Users).
 type UserLookup interface {
 	BySubject(ctx context.Context, tenantID uuid.UUID, subject string) (User, error)
+	Activate(ctx context.Context, tenantID, userID uuid.UUID) error
 }
 
 // Middleware authenticates the bearer token and puts the actor in the context.
@@ -72,9 +74,18 @@ func Middleware(v Verifier, tx Tx, users UserLookup) httpx.Middleware {
 			if errors.Is(err, ErrNoAccount) {
 				httpx.WriteError(w, r, &apperr.Error{Code: apperr.CodeNoAccount, Status: http.StatusForbidden})
 				return
+			} else if errors.Is(err, ErrAccountDisabled) {
+				httpx.WriteError(w, r, &apperr.Error{Code: apperr.CodeAccountDisabled, Status: http.StatusForbidden})
+				return
 			} else if err != nil {
 				httpx.WriteError(w, r, apperr.Internal(err))
 				return
+			}
+			if u.Invited { // first sign-in after accepting the invite (A-04)
+				if err := tx.Tx(ctx, func(ctx context.Context) error { return users.Activate(ctx, t.ID, u.ID) }); err != nil {
+					httpx.WriteError(w, r, apperr.Internal(err))
+					return
+				}
 			}
 
 			locale := i18n.LocaleFrom(ctx)

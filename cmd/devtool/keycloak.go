@@ -38,6 +38,13 @@ func writeRealms(dir string) error {
 							"access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true"}},
 				},
 			}},
+			// Lets the "locale" user attribute stick, so invite emails go out in the user's language.
+			"internationalizationEnabled": true, "supportedLocales": []string{"en", "fr"}, "defaultLocale": "en",
+			// Invite / actions emails go to Mailpit in docker-compose (web UI http://localhost:8025).
+			"smtpServer": map[string]string{
+				"host": "mailpit", "port": "1025", "from": "noreply@" + t.Slug + ".localhost",
+				"fromDisplayName": t.NameEN, "auth": "false", "ssl": "false", "starttls": "false",
+			},
 			"users": users,
 		}
 		b, err := json.MarshalIndent(realm, "", "  ")

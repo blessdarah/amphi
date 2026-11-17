@@ -35,7 +35,7 @@ type Person struct {
 	PersonID   uuid.UUID
 	GivenNames string
 	FamilyName string
-	Active     bool // account not disabled
+	Active     bool // invited or active: can be given roles
 }
 
 // Units answers what kind of org unit an id is (M01).

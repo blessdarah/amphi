@@ -164,6 +164,40 @@ func (s *Service) Revoke(ctx context.Context, id uuid.UUID, version int, reason 
 	})
 }
 
+// EndAllFor revokes every current assignment of a user whose account is being deactivated
+// (A-02: "person leaves → all assignments end the same day"). Offered to the staff module;
+// call inside its transaction, after it checked staff.manage. Refuses with role.last_holder
+// when the person is the last current holder of a critical role: appoint someone else first.
+func (s *Service) EndAllFor(ctx context.Context, user uuid.UUID, reason string) (int, error) {
+	now := s.d.Clock.Now()
+	current, err := s.d.Store.List(ctx, Filter{UserID: &user, State: "current"}, now, 1000)
+	if err != nil {
+		return 0, err
+	}
+	for _, a := range current {
+		before := a
+		if r, ok := Lookup(a.Role); ok && r.Critical && a.StateAt(now) == StateActive {
+			n, err := s.d.Store.CountOtherCurrentHolders(ctx, a.Role, a.ID, now)
+			if err != nil {
+				return 0, err
+			}
+			if n == 0 {
+				return 0, &apperr.Error{Code: ErrLastHolder.Code, Status: ErrLastHolder.Status, Params: map[string]any{"role": a.Role}}
+			}
+		}
+		if err := a.Revoke(userID(ctx), reason, now); err != nil {
+			return 0, err
+		}
+		if err := s.d.Store.Update(ctx, a); err != nil {
+			return 0, err
+		}
+		if err := s.record(ctx, "role.revoke", EventRevoked, &before, a, reason); err != nil {
+			return 0, err
+		}
+	}
+	return len(current), nil
+}
+
 // People lists people with an account, for choosing whom to appoint. Needs role.read.
 func (s *Service) People(ctx context.Context, query string, after *uuid.UUID, limit int) ([]Person, *uuid.UUID, error) {
 	if err := signedIn(ctx); err != nil {

@@ -40,10 +40,25 @@
       ]
     }
   ],
+  "defaultLocale": "en",
   "displayName": "University of Bamenda",
   "enabled": true,
+  "internationalizationEnabled": true,
   "realm": "uba",
+  "smtpServer": {
+    "auth": "false",
+    "from": "noreply@uba.localhost",
+    "fromDisplayName": "University of Bamenda",
+    "host": "mailpit",
+    "port": "1025",
+    "ssl": "false",
+    "starttls": "false"
+  },
   "sslRequired": "none",
+  "supportedLocales": [
+    "en",
+    "fr"
+  ],
   "users": [
     {
       "credentials": [

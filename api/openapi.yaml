@@ -443,6 +443,89 @@ components:
         - levels
         - totalCredits
       type: object
+    DeactivateStaffOutputBody:
+      additionalProperties: false
+      properties:
+        activatedAt:
+          description: First sign-in
+          format: date-time
+          type: string
+        contract:
+          enum:
+            - permanent
+            - part_time
+            - visiting
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        deactivatedAt:
+          format: date-time
+          type: string
+        email:
+          format: email
+          type: string
+        familyName:
+          type: string
+        givenNames:
+          type: string
+        inviteExpired:
+          description: "Invited and the link has run out: resend it"
+          type: boolean
+        inviteExpiresAt:
+          format: date-time
+          type: string
+        invitedAt:
+          format: date-time
+          type: string
+        locale:
+          description: "Absent: the institution's default language"
+          enum:
+            - en
+            - fr
+          type: string
+        personId:
+          format: uuid
+          type: string
+        phone:
+          type: string
+        rolesEnded:
+          description: Role assignments ended with the account
+          format: int64
+          type: integer
+        staffNumber:
+          examples:
+            - UBA/2026/0142
+          type: string
+        status:
+          enum:
+            - invited
+            - active
+            - suspended
+            - deactivated
+          type: string
+        userId:
+          description: The account; use it to give the person roles (POST /v1/role-assignments)
+          format: uuid
+          type: string
+        version:
+          description: Send this back when you change the account
+          format: int64
+          type: integer
+      required:
+        - rolesEnded
+        - userId
+        - personId
+        - givenNames
+        - familyName
+        - staffNumber
+        - contract
+        - email
+        - status
+        - inviteExpired
+        - version
+        - createdAt
+      type: object
     Department:
       additionalProperties: false
       properties:
@@ -1019,6 +1102,138 @@ components:
         - email
         - website
       type: object
+    InviteStaffInputBody:
+      additionalProperties: false
+      properties:
+        contract:
+          enum:
+            - permanent
+            - part_time
+            - visiting
+          type: string
+        email:
+          description: The invite goes here; it is also the login
+          format: email
+          maxLength: 254
+          type: string
+        familyName:
+          examples:
+            - Mbuh
+          maxLength: 100
+          minLength: 1
+          type: string
+        givenNames:
+          examples:
+            - Grace
+          maxLength: 100
+          minLength: 1
+          type: string
+        locale:
+          enum:
+            - en
+            - fr
+          type: string
+        phone:
+          examples:
+            - "+237677123456"
+          maxLength: 20
+          type: string
+        staffNumber:
+          description: Unique in the institution; upper-cased
+          examples:
+            - UBA/2026/0142
+          maxLength: 20
+          minLength: 2
+          type: string
+      required:
+        - givenNames
+        - familyName
+        - email
+        - staffNumber
+        - contract
+      type: object
+    InviteStaffOutputBody:
+      additionalProperties: false
+      properties:
+        activatedAt:
+          description: First sign-in
+          format: date-time
+          type: string
+        contract:
+          enum:
+            - permanent
+            - part_time
+            - visiting
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        deactivatedAt:
+          format: date-time
+          type: string
+        email:
+          format: email
+          type: string
+        familyName:
+          type: string
+        givenNames:
+          type: string
+        inviteExpired:
+          description: "Invited and the link has run out: resend it"
+          type: boolean
+        inviteExpiresAt:
+          format: date-time
+          type: string
+        inviteSent:
+          description: "False when the invite email couldn't be sent: the account exists, resend the invite"
+          type: boolean
+        invitedAt:
+          format: date-time
+          type: string
+        locale:
+          description: "Absent: the institution's default language"
+          enum:
+            - en
+            - fr
+          type: string
+        personId:
+          format: uuid
+          type: string
+        phone:
+          type: string
+        staffNumber:
+          examples:
+            - UBA/2026/0142
+          type: string
+        status:
+          enum:
+            - invited
+            - active
+            - suspended
+            - deactivated
+          type: string
+        userId:
+          description: The account; use it to give the person roles (POST /v1/role-assignments)
+          format: uuid
+          type: string
+        version:
+          description: Send this back when you change the account
+          format: int64
+          type: integer
+      required:
+        - inviteSent
+        - userId
+        - personId
+        - givenNames
+        - familyName
+        - staffNumber
+        - contract
+        - email
+        - status
+        - inviteExpired
+        - version
+        - createdAt
+      type: object
     ListPeopleOutputBody:
       additionalProperties: false
       properties:
@@ -1515,6 +1730,112 @@ components:
       required:
         - items
       type: object
+    StaffMember:
+      additionalProperties: false
+      properties:
+        activatedAt:
+          description: First sign-in
+          format: date-time
+          type: string
+        contract:
+          enum:
+            - permanent
+            - part_time
+            - visiting
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        deactivatedAt:
+          format: date-time
+          type: string
+        email:
+          format: email
+          type: string
+        familyName:
+          type: string
+        givenNames:
+          type: string
+        inviteExpired:
+          description: "Invited and the link has run out: resend it"
+          type: boolean
+        inviteExpiresAt:
+          format: date-time
+          type: string
+        invitedAt:
+          format: date-time
+          type: string
+        locale:
+          description: "Absent: the institution's default language"
+          enum:
+            - en
+            - fr
+          type: string
+        personId:
+          format: uuid
+          type: string
+        phone:
+          type: string
+        staffNumber:
+          examples:
+            - UBA/2026/0142
+          type: string
+        status:
+          enum:
+            - invited
+            - active
+            - suspended
+            - deactivated
+          type: string
+        userId:
+          description: The account; use it to give the person roles (POST /v1/role-assignments)
+          format: uuid
+          type: string
+        version:
+          description: Send this back when you change the account
+          format: int64
+          type: integer
+      required:
+        - userId
+        - personId
+        - givenNames
+        - familyName
+        - staffNumber
+        - contract
+        - email
+        - status
+        - inviteExpired
+        - version
+        - createdAt
+      type: object
+    StaffPage:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/StaffMember"
+          type: array
+        next:
+          description: Pass as ?after= for the next page; absent on the last page
+          type: string
+      required:
+        - items
+      type: object
+    StaffVersionInputBody:
+      additionalProperties: false
+      properties:
+        reason:
+          description: Kept in the audit log
+          maxLength: 500
+          type: string
+        version:
+          description: The version you last read
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
     UpdateCourseInputBody:
       additionalProperties: false
       properties:
@@ -1693,6 +2014,50 @@ components:
           maximum: 600
           minimum: 1
           type: integer
+        version:
+          description: The version you last read
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    UpdateStaffInputBody:
+      additionalProperties: false
+      properties:
+        contract:
+          enum:
+            - permanent
+            - part_time
+            - visiting
+          type: string
+        email:
+          description: Also changes the login
+          format: email
+          maxLength: 254
+          type: string
+        familyName:
+          maxLength: 100
+          minLength: 1
+          type: string
+        givenNames:
+          maxLength: 100
+          minLength: 1
+          type: string
+        locale:
+          enum:
+            - en
+            - fr
+            - ""
+          type: string
+        phone:
+          description: "\"\" removes it"
+          maxLength: 20
+          type: string
+        staffNumber:
+          maxLength: 20
+          minLength: 2
+          type: string
         version:
           description: The version you last read
           format: int64
@@ -4456,6 +4821,544 @@ paths:
       summary: "The role catalogue: which roles can be granted, and over what (anyone signed in)"
       tags:
         - Roles
+  /v1/staff:
+    get:
+      description: "Ordered by family name. Pending invites: `?status=invited` (each says whether its link has expired)."
+      operationId: listStaff
+      parameters:
+        - description: "Default: all"
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: "Default: all"
+            enum:
+              - invited
+              - active
+              - suspended
+              - deactivated
+            type: string
+        - explode: false
+          in: query
+          name: contract
+          schema:
+            enum:
+              - permanent
+              - part_time
+              - visiting
+            type: string
+        - description: Part of a name or email, or the start of a staff number
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Part of a name or email, or the start of a staff number
+            maxLength: 100
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            format: int64
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: next from the previous page
+          explode: false
+          in: query
+          name: after
+          schema:
+            description: next from the previous page
+            maxLength: 300
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPage"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Find staff by status, contract or name (system administrator, registrar, VC, Director of HR)
+      tags:
+        - Staff
+    post:
+      description: Creates the person, their account and their login at the sign-in service, then emails an invite link that works for 7 days. The account is `invited` until the person signs in for the first time. Give them roles with POST /v1/role-assignments straight away (using `userId`). `staff.login_taken` (409) means the sign-in service already has a login with that email; `staff.identity_provider_unavailable` (502) means it didn't answer and nothing was created.
+      operationId: inviteStaff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteStaffInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteStaffOutputBody"
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Gateway
+      summary: Invite a staff member (system administrator)
+      tags:
+        - Staff
+  /v1/staff/{userId}:
+    get:
+      operationId: getStaff
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Get one staff member
+      tags:
+        - Staff
+    patch:
+      description: Names, email and language also change the login at the sign-in service. A deactivated account can't be edited (reactivate it first).
+      operationId: updateStaff
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStaffInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Gateway
+      summary: Edit a staff member's details; send only what changes (system administrator)
+      tags:
+        - Staff
+  /v1/staff/{userId}/deactivate:
+    post:
+      description: "Every current role assignment is revoked in the same transaction. Refused with `role.last_holder` (409) when the person is the last holder of a critical role (system administrator, VC, registrar, bursar): appoint someone else first. Not your own account. Accounts are never deleted."
+      operationId: deactivateStaff
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeactivateStaffOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Gateway
+      summary: Close the account of someone who left; their roles end the same day
+      tags:
+        - Staff
+  /v1/staff/{userId}/invite:
+    post:
+      description: Only for accounts still `invited`.
+      operationId: resendStaffInvite
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Gateway
+      summary: Send an invited staff member a fresh invite link (7 days)
+      tags:
+        - Staff
+  /v1/staff/{userId}/reactivate:
+    post:
+      description: "A re-hire gets their old account back, with its history. Roles ended at deactivation are not restored: grant them again."
+      operationId: reactivateStaff
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Gateway
+      summary: Let a suspended or deactivated account sign in again
+      tags:
+        - Staff
+  /v1/staff/{userId}/suspend:
+    post:
+      description: Not your own account (`staff.self`).
+      operationId: suspendStaff
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Gateway
+      summary: Stop an active account from signing in for now; roles are kept
+      tags:
+        - Staff
 security:
   - bearer: []
 servers:
@@ -4474,6 +5377,8 @@ tags:
     name: Programmes
   - description: "Role assignments: who holds which position, over which unit, from when to when (M04, A-02)."
     name: Roles
+  - description: "Staff accounts: invite, edit, suspend, reactivate and deactivate (M04, A-04). Sign-in itself is at the identity provider."
+    name: Staff
   - description: People with an account, to choose whom to appoint (M04).
     name: People
   - description: "The course bank: courses owned by departments, reused by any programme (M03)."
@@ -4490,6 +5395,7 @@ x-tagGroups:
       - Departments
       - Programmes
       - Roles
+      - Staff
       - People
       - Courses
   - name: Finance

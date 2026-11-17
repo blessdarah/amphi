@@ -43,6 +43,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.Crypto.LocalMasterKey != "" && c.Env != "local" && c.Env != "test" {
 		problems = append(problems, "LOCAL_MASTER_KEY is only allowed when APP_ENV is local or test")
 	}
+	problems = append(problems, c.Keycloak.problems(c.Env)...)
 	if len(problems) > 0 {
 		return c, errors.New("config: " + strings.Join(problems, "; "))
 	}
@@ -127,4 +128,24 @@ func set(v reflect.Value, raw string) error {
 		return fmt.Errorf("unsupported config type %s", v.Type())
 	}
 	return nil
+}
+
+// problems checks the admin-API credentials: a client id needs its secret,
+// the password grant is refused outside local/test, and a configured URL needs
+// one of the two.
+func (k KeycloakConfig) problems(env string) []string {
+	var p []string
+	if k.ClientID != "" && k.ClientSecret == "" {
+		p = append(p, "KEYCLOAK_ADMIN_CLIENT_SECRET is required with KEYCLOAK_ADMIN_CLIENT_ID")
+	}
+	if (k.Username != "" || k.Password != "") && env != "local" && env != "test" {
+		p = append(p, "KEYCLOAK_ADMIN_USERNAME/KEYCLOAK_ADMIN_PASSWORD are only allowed when APP_ENV is local or test; use KEYCLOAK_ADMIN_CLIENT_ID/KEYCLOAK_ADMIN_CLIENT_SECRET")
+	}
+	if k.Username != "" && k.Password == "" {
+		p = append(p, "KEYCLOAK_ADMIN_PASSWORD is required with KEYCLOAK_ADMIN_USERNAME")
+	}
+	if k.AdminURL != "" && k.ClientID == "" && k.Username == "" {
+		p = append(p, "KEYCLOAK_ADMIN_URL needs KEYCLOAK_ADMIN_CLIENT_ID/KEYCLOAK_ADMIN_CLIENT_SECRET (or, locally, KEYCLOAK_ADMIN_USERNAME/KEYCLOAK_ADMIN_PASSWORD)")
+	}
+	return p
 }

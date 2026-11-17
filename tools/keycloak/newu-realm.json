@@ -40,10 +40,25 @@
       ]
     }
   ],
+  "defaultLocale": "en",
   "displayName": "New University",
   "enabled": true,
+  "internationalizationEnabled": true,
   "realm": "newu",
+  "smtpServer": {
+    "auth": "false",
+    "from": "noreply@newu.localhost",
+    "fromDisplayName": "New University",
+    "host": "mailpit",
+    "port": "1025",
+    "ssl": "false",
+    "starttls": "false"
+  },
   "sslRequired": "none",
+  "supportedLocales": [
+    "en",
+    "fr"
+  ],
   "users": [
     {
       "credentials": [

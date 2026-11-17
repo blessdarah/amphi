@@ -43,6 +43,8 @@ var Policy = map[Action][]Grant{
 	ProgrammeApprove:            {{"dean", ScopeFaculty}},
 	RoleAssign:                  {{"system_admin", ScopeInstitution}},
 	RoleRead:                    {{"system_admin", ScopeInstitution}, {"registrar", ScopeInstitution}, {"vice_chancellor", ScopeInstitution}},
+	StaffManage:                 {{"system_admin", ScopeInstitution}},
+	StaffRead:                   {{"system_admin", ScopeInstitution}, {"registrar", ScopeInstitution}, {"vice_chancellor", ScopeInstitution}, {"director_hr", ScopeInstitution}},
 	InstitutionGoLive:           {{"registrar", ScopeInstitution}},
 	InstitutionProfileManage:    {{"registrar", ScopeInstitution}},
 	InstitutionSettingsManage:   {{"system_admin", ScopeInstitution}},

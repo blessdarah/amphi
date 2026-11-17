@@ -120,7 +120,7 @@ func (PGStore) User(ctx context.Context, id uuid.UUID) (Person, error) {
 	if err != nil {
 		return Person{}, err
 	}
-	return Person{UserID: r.ID, PersonID: r.PersonID, GivenNames: r.GivenNames, FamilyName: r.FamilyName, Active: r.Status == "active"}, nil
+	return Person{UserID: r.ID, PersonID: r.PersonID, GivenNames: r.GivenNames, FamilyName: r.FamilyName, Active: appointable(r.Status)}, nil
 }
 
 func (PGStore) Users(ctx context.Context, query string, after *uuid.UUID, limit int) ([]Person, error) {
@@ -139,7 +139,7 @@ func (PGStore) Users(ctx context.Context, query string, after *uuid.UUID, limit 
 	}
 	out := make([]Person, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Person{UserID: r.ID, PersonID: r.PersonID, GivenNames: r.GivenNames, FamilyName: r.FamilyName, Active: r.Status == "active"})
+		out = append(out, Person{UserID: r.ID, PersonID: r.PersonID, GivenNames: r.GivenNames, FamilyName: r.FamilyName, Active: appointable(r.Status)})
 	}
 	return out, nil
 }
@@ -188,3 +188,7 @@ func escapeLike(s string) string {
 	}
 	return string(r)
 }
+
+// appointable: invited people can be given roles before they first sign in (A-04: initial
+// roles are chosen when inviting); suspended and deactivated accounts can't.
+func appointable(status string) bool { return status == "active" || status == "invited" }

@@ -220,7 +220,7 @@ type Person struct {
 	TenantID     uuid.UUID
 	FamilyName   string
 	GivenNames   string
-	DateOfBirth  time.Time
+	DateOfBirth  pgtype.Date
 	PlaceOfBirth *string
 	Sex          *string
 	Nationality  *string
@@ -283,6 +283,17 @@ type RoleAssignment struct {
 	RevokedAt    *time.Time
 	RevokedBy    *uuid.UUID
 	RevokeReason *string
+}
+
+type StaffMember struct {
+	TenantID    uuid.UUID
+	PersonID    uuid.UUID
+	StaffNumber string
+	Contract    string
+	Email       string
+	Phone       string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type Student struct {
@@ -352,13 +363,18 @@ type TenantSupervision struct {
 }
 
 type User struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	PersonID    uuid.UUID
-	OidcSubject string
-	Locale      *string
-	Status      string
-	CreatedAt   time.Time
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	PersonID        uuid.UUID
+	OidcSubject     string
+	Locale          *string
+	Status          string
+	CreatedAt       time.Time
+	Version         int32
+	InvitedAt       *time.Time
+	InviteExpiresAt *time.Time
+	ActivatedAt     *time.Time
+	DeactivatedAt   *time.Time
 }
 
 type Waiver struct {

@@ -22,6 +22,7 @@ type Config struct {
 	Telemetry TelemetryConfig
 	Worker    WorkerConfig
 	Crypto    CryptoConfig
+	Keycloak  KeycloakConfig
 }
 
 type HTTPConfig struct {
@@ -75,6 +76,22 @@ type CryptoConfig struct {
 	KMSKeyID       string `env:"KMS_KEY_ID"`
 	LocalMasterKey string `env:"LOCAL_MASTER_KEY" secret:"true"` // local only
 }
+
+// KeycloakConfig reaches the Keycloak admin REST API (staff invitations).
+// Empty AdminURL means not configured. Production authenticates with a
+// confidential client (client-credentials grant); the admin username/password
+// grant (client admin-cli) is for local and test only.
+type KeycloakConfig struct {
+	AdminURL     string `env:"KEYCLOAK_ADMIN_URL"`                    // http://localhost:8081
+	AdminRealm   string `env:"KEYCLOAK_ADMIN_REALM" default:"master"` // realm the admin credentials live in
+	ClientID     string `env:"KEYCLOAK_ADMIN_CLIENT_ID"`
+	ClientSecret string `env:"KEYCLOAK_ADMIN_CLIENT_SECRET" secret:"true"`
+	Username     string `env:"KEYCLOAK_ADMIN_USERNAME"`               // local/test only
+	Password     string `env:"KEYCLOAK_ADMIN_PASSWORD" secret:"true"` // local/test only
+}
+
+// Configured reports whether the admin API URL is set.
+func (k KeycloakConfig) Configured() bool { return k.AdminURL != "" }
 
 // IsLocal reports whether the app runs on a developer machine.
 func (c Config) IsLocal() bool { return c.Env == "local" }

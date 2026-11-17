@@ -144,3 +144,10 @@ func (u rolesUnits) ActiveUnitScope(ctx context.Context, id uuid.UUID) (roles.Sc
 	}
 	return "", false, nil
 }
+
+// staffRoles adapts roles.Service → staff.Roles.
+type staffRoles struct{ a *App }
+
+func (r staffRoles) EndAllFor(ctx context.Context, userID uuid.UUID, reason string) (int, error) {
+	return r.a.roles.EndAllFor(ctx, userID, reason)
+}

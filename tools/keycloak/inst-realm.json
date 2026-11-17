@@ -40,10 +40,25 @@
       ]
     }
   ],
+  "defaultLocale": "en",
   "displayName": "Affiliated Institute",
   "enabled": true,
+  "internationalizationEnabled": true,
   "realm": "inst",
+  "smtpServer": {
+    "auth": "false",
+    "from": "noreply@inst.localhost",
+    "fromDisplayName": "Affiliated Institute",
+    "host": "mailpit",
+    "port": "1025",
+    "ssl": "false",
+    "starttls": "false"
+  },
   "sslRequired": "none",
+  "supportedLocales": [
+    "en",
+    "fr"
+  ],
   "users": [
     {
       "credentials": [

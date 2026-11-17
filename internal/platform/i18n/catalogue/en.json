@@ -95,5 +95,14 @@
   "role.name.vice_dean_research": "Vice-Dean, research and cooperation",
   "role.name.vice_dean_student_records": "Vice-Dean, student records",
   "role.name.faculty_exams_officer": "Faculty exams officer",
-  "role.name.department_secretary": "Department secretary"
+  "role.name.department_secretary": "Department secretary",
+  "staff.not_found": "Staff member not found",
+  "staff.staff_number_taken": "This staff number is already used",
+  "staff.email_taken": "Another staff member already uses this email address",
+  "staff.login_taken": "A login with this email address already exists at the sign-in service",
+  "staff.self": "You can't suspend, reactivate or deactivate your own account",
+  "staff.identity_provider_unavailable": "The sign-in service didn't answer. Nothing was changed; try again",
+  "staff.deactivated": "This account is deactivated. Reactivate it first",
+  "staff.wrong_status": "This can't be done in the account's current status",
+  "identity.account_disabled": "Your account is suspended or closed. Contact the system administrator"
 }

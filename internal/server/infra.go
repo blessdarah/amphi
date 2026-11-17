@@ -6,6 +6,7 @@ import (
 
 	"unisys/internal/access"
 	"unisys/internal/database"
+	"unisys/internal/foundation/staff"
 	"unisys/internal/identity"
 	"unisys/internal/platform/clock"
 	"unisys/internal/platform/config"
@@ -19,6 +20,8 @@ type infra struct {
 	access  *access.PGAuthorizer
 	clock   clock.Clock
 	auth    identity.Verifier
+	// identityProvider manages logins at the OIDC provider (staff invites, ADR-006).
+	identityProvider staff.IdentityProvider
 	// TODO: object store (files.NewS3), River client, tenant secrets (KMS).
 }
 
@@ -38,5 +41,7 @@ func buildInfra(ctx context.Context, cfg config.Config, a *App) (*infra, error) 
 		access:  access.New(),
 		clock:   clock.System{},
 		auth:    verifier,
+
+		identityProvider: newIdentityProvider(cfg),
 	}, nil
 }

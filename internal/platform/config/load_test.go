@@ -44,3 +44,36 @@ func TestUnknownAppVars(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func TestKeycloakAdminCredentials(t *testing.T) {
+	base := func(extra map[string]string) map[string]string {
+		m := map[string]string{"DATABASE_URL": "x", "OIDC_ISSUER_TEMPLATE": "https://auth/{tenant}", "KEYCLOAK_ADMIN_URL": "http://kc"}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+	c, err := Load(env(base(map[string]string{"KEYCLOAK_ADMIN_USERNAME": "admin", "KEYCLOAK_ADMIN_PASSWORD": "admin"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Keycloak.AdminRealm != "master" || !c.Keycloak.Configured() {
+		t.Fatalf("keycloak defaults: %+v", c.Keycloak)
+	}
+	if got := c.Redacted()["KEYCLOAK_ADMIN_PASSWORD"]; got != "******" {
+		t.Fatalf("password leaked: %q", got)
+	}
+	_, err = Load(env(base(map[string]string{"APP_ENV": "production", "KEYCLOAK_ADMIN_USERNAME": "admin", "KEYCLOAK_ADMIN_PASSWORD": "admin"})))
+	if err == nil || !strings.Contains(err.Error(), "only allowed when APP_ENV is local or test") {
+		t.Fatalf("want password grant refused in production, got %v", err)
+	}
+	if _, err := Load(env(base(map[string]string{"APP_ENV": "production", "KEYCLOAK_ADMIN_CLIENT_ID": "unisys-admin", "KEYCLOAK_ADMIN_CLIENT_SECRET": "s"}))); err != nil {
+		t.Fatalf("client credentials in production: %v", err)
+	}
+	if _, err := Load(env(base(map[string]string{"KEYCLOAK_ADMIN_CLIENT_ID": "unisys-admin"}))); err == nil {
+		t.Fatal("want error for client id without secret")
+	}
+	if _, err := Load(env(base(nil))); err == nil {
+		t.Fatal("want error for URL without credentials")
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/programme"
 	"unisys/internal/foundation/roles"
+	"unisys/internal/foundation/staff"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/i18n"
 	"unisys/internal/platform/spreadsheet"
@@ -66,13 +67,14 @@ func i18nKeys(a *App) []string {
 		string(apperr.CodeTenantMismatch), string(apperr.CodeTenantUnavailable), string(apperr.CodeIdempotencyReused),
 		string(apperr.CodeBadRequest), string(apperr.CodeNotImplemented),
 	}
-	keys = append(keys, string(apperr.CodeNoAccount),
+	keys = append(keys, string(apperr.CodeNoAccount), string(apperr.CodeAccountDisabled),
 		"fee.no_invoice", "student.not_found", "calendar.no_current_year",
 		"hold.registration", "hold.registration.unpaid_instalment", "hold.documents", "hold.results")
 	keys = append(keys, course.ErrorCodes...)
 	keys = append(keys, orgunit.ErrorCodes...)
 	keys = append(keys, programme.ErrorCodes...)
 	keys = append(keys, roles.ErrorCodes...)
+	keys = append(keys, staff.ErrorCodes...)
 	keys = append(keys, roles.NameKeys()...)
 	keys = append(keys, spreadsheet.ErrorCodes...)
 	keys = append(keys, institution.ErrorCodes...)

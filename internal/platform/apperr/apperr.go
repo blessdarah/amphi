@@ -24,6 +24,7 @@ const (
 	CodeBadRequest        Code = "request.invalid"
 	CodeNotImplemented    Code = "not_implemented"
 	CodeNoAccount         Code = "identity.no_account"
+	CodeAccountDisabled   Code = "identity.account_disabled"
 )
 
 type Error struct {
