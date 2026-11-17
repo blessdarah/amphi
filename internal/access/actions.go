@@ -13,10 +13,14 @@ const (
 	PaymentApprove              Action = "payment.approve"
 	RegistrationRead            Action = "registration.read"
 	RegistrationSubmit          Action = "registration.submit"
-	CourseManage                Action = "course.manage"       // create, edit, retire, delete (M03)
-	OrgUnitManage               Action = "orgunit.manage"      // propose, create, rename, archive (M01)
-	OrgUnitApprove              Action = "orgunit.approve"     // approve or refuse a proposed faculty (M01)
-	InstitutionGoLive           Action = "institution.go_live" // take the school from onboarding to active (M01)
-	ProgrammeManage             Action = "programme.manage"    // create, edit, delete a draft (M02)
-	ProgrammeApprove            Action = "programme.approve"   // activate, close to intake, retire (M02)
+	CourseManage                Action = "course.manage"               // create, edit, retire, delete (M03)
+	OrgUnitManage               Action = "orgunit.manage"              // propose, create, rename, archive (M01)
+	OrgUnitApprove              Action = "orgunit.approve"             // approve or refuse a proposed faculty (M01)
+	InstitutionGoLive           Action = "institution.go_live"         // take the school from onboarding to active (M01)
+	InstitutionProfileManage    Action = "institution.profile.manage"  // names, contact, matricule format (M01 A)
+	InstitutionSettingsManage   Action = "institution.settings.manage" // time zone, currency, default language (M01 A)
+	ProgrammeManage             Action = "programme.manage"            // create, edit, delete a draft (M02)
+	ProgrammeApprove            Action = "programme.approve"           // activate, close to intake, retire (M02)
+	RoleAssign                  Action = "role.assign"                 // grant, change, revoke any role (M04): system administrator only
+	RoleRead                    Action = "role.read"                   // see everyone's role assignments and the people list
 )

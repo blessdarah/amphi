@@ -61,3 +61,11 @@ func (PGStore) CountCurrentInProgramme(ctx context.Context, programmeID uuid.UUI
 	n, err := db.New(database.Conn(ctx)).CountCurrentInProgramme(ctx, db.CountCurrentInProgrammeParams{TenantID: tid, ProgrammeID: programmeID})
 	return int(n), err
 }
+
+func (PGStore) AnyStudents(ctx context.Context) (bool, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return false, err
+	}
+	return db.New(database.Conn(ctx)).AnyStudents(ctx, tid)
+}

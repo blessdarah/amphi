@@ -10,6 +10,8 @@ const (
 	tagDepartments = "Departments"
 	tagCourses     = "Courses"
 	tagProgrammes  = "Programmes"
+	tagRoles       = "Roles"
+	tagPeople      = "People"
 )
 
 // Tags lists this module's resources, in the order the docs show them.
@@ -19,6 +21,8 @@ func Tags() []*huma.Tag {
 		{Name: tagFaculties, Description: "Faculties and schools: proposals, the VC's decision, archiving and spreadsheet import (M01 B)."},
 		{Name: tagDepartments, Description: "Departments under a faculty or school: create, rename, archive and spreadsheet import (M01 B)."},
 		{Name: tagProgrammes, Description: "Programmes: what can be studied, owned by a department and approved by the Dean (M02)."},
+		{Name: tagRoles, Description: "Role assignments: who holds which position, over which unit, from when to when (M04, A-02)."},
+		{Name: tagPeople, Description: "People with an account, to choose whom to appoint (M04)."},
 		{Name: tagCourses, Description: "The course bank: courses owned by departments, reused by any programme (M03)."},
 	}
 }

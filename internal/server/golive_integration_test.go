@@ -110,7 +110,7 @@ func checks(b map[string]any) map[string]bool {
 	return out
 }
 
-// throwawaySchool creates an onboarding tenant with users "registrar" and "bursar" (ids from
+// throwawaySchool creates an onboarding tenant with users "registrar", "bursar" and "sysadmin" (ids from
 // seedID, like the seed, so `as` works) and deletes it, with everything it wrote, at the end.
 func throwawaySchool(t *testing.T) string {
 	t.Helper()
@@ -140,7 +140,7 @@ func throwawaySchool(t *testing.T) string {
 		if _, err := tx.Exec(ctx, `select set_config('app.tenant_id', $1, true)`, tid.String()); err != nil {
 			return err
 		}
-		for _, u := range []struct{ login, role string }{{"registrar", "registrar"}, {"bursar", "bursar"}} {
+		for _, u := range []struct{ login, role string }{{"registrar", "registrar"}, {"bursar", "bursar"}, {"sysadmin", "system_admin"}} {
 			pid, uid := seedID(slug, "person:"+u.login), seedID(slug, "user:"+u.login)
 			if _, err := tx.Exec(ctx, `insert into persons (id, tenant_id, family_name, given_names, date_of_birth)
 				values ($1, $2, 'Test', $3, '1980-01-01')`, pid, tid, u.login); err != nil {
@@ -186,10 +186,7 @@ func dropTenant(ctx context.Context, pool *pgxpool.Pool, tid uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		for pass := 0; len(tables) > 0; pass++ {
-			if pass == len(tables)+1 {
-				return fmt.Errorf("foreign keys still block %v", tables)
-			}
+		for len(tables) > 0 {
 			var left []string
 			for _, tbl := range tables {
 				err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error { // savepoint: a failed delete doesn't abort tx
@@ -202,6 +199,9 @@ func dropTenant(ctx context.Context, pool *pgxpool.Pool, tid uuid.UUID) error {
 				} else if err != nil {
 					return err
 				}
+			}
+			if len(left) == len(tables) { // a whole pass deleted nothing: a cycle, or a table outside the list
+				return fmt.Errorf("foreign keys still block %v", tables)
 			}
 			tables = left
 		}

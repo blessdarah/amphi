@@ -25,8 +25,12 @@ const (
 
 // Profile is the current school's record. tenants is a global table, so it is read through
 // a function that only ever returns the caller's own tenant (migration 00009).
+//
+// Names, default language and time zone live on tenants; the rest is the institution_profiles
+// row (migration 00011), which doesn't exist until the first save: ProfileID is zero and
+// Version 0 until then.
 type Profile struct {
-	ID        uuid.UUID
+	ID        uuid.UUID // the tenant
 	Slug      string
 	NameEN    string
 	NameFR    string
@@ -35,6 +39,17 @@ type Profile struct {
 	Locale    string
 	TimeZone  string
 	CreatedAt time.Time
+
+	ProfileID       uuid.UUID // outbox aggregate of profile edits
+	ShortNameEN     string
+	ShortNameFR     string
+	Acronym         string
+	Contact         Contact
+	BrandColour     string // #rrggbb or ""
+	Currency        string // XAF
+	MatriculeFormat string // "" until set, e.g. {YY}{FAC}{SEQ:4}
+	Version         int    // send back when editing; 0 = never edited
+	UpdatedAt       *time.Time
 }
 
 // Name is the institution name in the given locale.
@@ -82,7 +97,8 @@ func notReady(failed []string) error {
 }
 
 // ErrorCodes are the i18n keys this package can return (checked at start-up).
-var ErrorCodes = []string{"institution.not_onboarding", "institution.not_ready"}
+var ErrorCodes = []string{"institution.not_onboarding", "institution.not_ready",
+	"institution.matricule_format_locked", "institution.matricule_format_invalid"}
 
 // ---------- rules ----------
 
@@ -102,9 +118,12 @@ func (p Profile) GoLive(checks []Check) (Profile, error) {
 
 // ---------- events (outbox) ----------
 
-const EventWentLive = "foundation.InstitutionWentLive.v1"
+const (
+	EventWentLive       = "foundation.InstitutionWentLive.v1"
+	EventProfileUpdated = "foundation.InstitutionProfileUpdated.v1"
+)
 
-var EventTypes = []string{EventWentLive}
+var EventTypes = []string{EventWentLive, EventProfileUpdated}
 
 // WentLive is published once, when the school goes live.
 type WentLive struct {
@@ -115,3 +134,15 @@ type WentLive struct {
 
 func (e WentLive) EventType() string      { return EventWentLive }
 func (e WentLive) AggregateID() uuid.UUID { return e.TenantID }
+
+// ProfileUpdated is published on every saved profile edit, with the fields that changed
+// (e.g. document templates re-render when names or contact details change).
+type ProfileUpdated struct {
+	TenantID  uuid.UUID `json:"tenantId"`
+	ProfileID uuid.UUID `json:"profileId"`
+	Version   int       `json:"version"`
+	Changed   []string  `json:"changed"`
+}
+
+func (e ProfileUpdated) EventType() string      { return EventProfileUpdated }
+func (e ProfileUpdated) AggregateID() uuid.UUID { return e.ProfileID }

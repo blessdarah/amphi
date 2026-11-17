@@ -60,6 +60,22 @@
       "id": "e06d0627-84c5-5ecc-b337-cd9320a1aed5",
       "lastName": "newu",
       "username": "registrar"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "sysadmin@newu.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "sysadmin",
+      "id": "9ae58fb9-8525-53df-b789-b691d08bbd2d",
+      "lastName": "newu",
+      "username": "sysadmin"
     }
   ]
 }

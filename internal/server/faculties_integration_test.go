@@ -87,7 +87,7 @@ func TestFacultyCRUD(t *testing.T) {
 	}
 
 	// refusal: needs a reason, and frees the code
-	other := map[string]any{"type": "school", "code": code[:3] + "S", "nameEn": "School of Mining", "nameFr": "École des Mines"}
+	other := map[string]any{"type": "school", "code": "S" + letters(5), "nameEn": "School of Mining", "nameFr": "École des Mines"}
 	st, s := registrar.do("POST", "/v1/faculties", other)
 	if st != 201 || s["type"] != "school" {
 		t.Fatalf("propose school: %d %v", st, s)

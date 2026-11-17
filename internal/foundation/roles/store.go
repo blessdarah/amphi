@@ -1,0 +1,190 @@
+package roles
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"unisys/internal/database"
+	"unisys/internal/foundation/roles/db"
+)
+
+type PGStore struct{}
+
+func NewStore() PGStore { return PGStore{} }
+
+func (PGStore) Insert(ctx context.Context, a Assignment) error {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return err
+	}
+	return db.New(database.Conn(ctx)).InsertAssignment(ctx, db.InsertAssignmentParams{
+		ID: a.ID, TenantID: tid, UserID: a.UserID, Role: a.Role, ScopeType: string(a.Scope), ScopeID: a.ScopeID,
+		ValidFrom: a.ValidFrom, ValidTo: a.ValidTo, GrantedBy: a.GrantedBy, Acting: a.Acting, Reason: strp(a.Reason),
+		Version: int32(a.Version), CreatedAt: a.CreatedAt,
+	})
+}
+
+func (PGStore) Get(ctx context.Context, id uuid.UUID) (Assignment, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return Assignment{}, err
+	}
+	r, err := db.New(database.Conn(ctx)).GetAssignment(ctx, db.GetAssignmentParams{TenantID: tid, ID: id})
+	return one(r, err)
+}
+
+func (PGStore) GetForUpdate(ctx context.Context, id uuid.UUID) (Assignment, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return Assignment{}, err
+	}
+	r, err := db.New(database.Conn(ctx)).GetAssignmentForUpdate(ctx, db.GetAssignmentForUpdateParams{TenantID: tid, ID: id})
+	return one(r, err)
+}
+
+func (PGStore) List(ctx context.Context, f Filter, at time.Time, limit int) ([]Assignment, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p := db.ListAssignmentsParams{TenantID: tid, UserID: f.UserID, ScopeID: f.ScopeID, Before: f.Before, At: at, RowLimit: int32(limit)}
+	if f.Role != "" {
+		p.Role = &f.Role
+	}
+	if f.State != "" {
+		s := f.State
+		p.State = &s
+	}
+	rows, err := db.New(database.Conn(ctx)).ListAssignments(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Assignment, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, fromRow(r))
+	}
+	return out, nil
+}
+
+func (PGStore) Update(ctx context.Context, a Assignment) error {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return err
+	}
+	n, err := db.New(database.Conn(ctx)).UpdateAssignment(ctx, db.UpdateAssignmentParams{
+		TenantID: tid, ID: a.ID, ValidTo: a.ValidTo, Reason: strp(a.Reason), RevokedAt: a.RevokedAt,
+		RevokedBy: a.RevokedBy, RevokeReason: strp(a.RevokeReason), Version: int32(a.Version),
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrStaleVersion
+	}
+	return nil
+}
+
+func (PGStore) CountOtherCurrentHolders(ctx context.Context, role string, except uuid.UUID, at time.Time) (int, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n, err := db.New(database.Conn(ctx)).CountCurrentHolders(ctx, db.CountCurrentHoldersParams{TenantID: tid, Role: role, ID: except, At: at})
+	return int(n), err
+}
+
+func (PGStore) Overlaps(ctx context.Context, a Assignment) (bool, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return false, err
+	}
+	return db.New(database.Conn(ctx)).OverlappingAssignment(ctx, db.OverlappingAssignmentParams{
+		TenantID: tid, UserID: a.UserID, Role: a.Role, ScopeType: string(a.Scope), ScopeID: a.ScopeID,
+		ValidFrom: &a.ValidFrom, ValidTo: a.ValidTo,
+	})
+}
+
+func (PGStore) User(ctx context.Context, id uuid.UUID) (Person, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return Person{}, err
+	}
+	r, err := db.New(database.Conn(ctx)).GetUser(ctx, db.GetUserParams{TenantID: tid, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Person{}, ErrUnknownUser
+	}
+	if err != nil {
+		return Person{}, err
+	}
+	return Person{UserID: r.ID, PersonID: r.PersonID, GivenNames: r.GivenNames, FamilyName: r.FamilyName, Active: r.Status == "active"}, nil
+}
+
+func (PGStore) Users(ctx context.Context, query string, after *uuid.UUID, limit int) ([]Person, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p := db.ListUsersParams{TenantID: tid, After: after, RowLimit: int32(limit)}
+	if query != "" {
+		q := escapeLike(query)
+		p.Q = &q
+	}
+	rows, err := db.New(database.Conn(ctx)).ListUsers(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Person, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Person{UserID: r.ID, PersonID: r.PersonID, GivenNames: r.GivenNames, FamilyName: r.FamilyName, Active: r.Status == "active"})
+	}
+	return out, nil
+}
+
+func one(r db.RoleAssignment, err error) (Assignment, error) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Assignment{}, ErrNotFound
+	}
+	if err != nil {
+		return Assignment{}, err
+	}
+	return fromRow(r), nil
+}
+
+func fromRow(r db.RoleAssignment) Assignment {
+	return Assignment{
+		ID: r.ID, UserID: r.UserID, Role: r.Role, Scope: Scope(r.ScopeType), ScopeID: r.ScopeID,
+		ValidFrom: r.ValidFrom, ValidTo: r.ValidTo, Acting: r.Acting, Reason: deref(r.Reason), GrantedBy: r.GrantedBy,
+		RevokedAt: r.RevokedAt, RevokedBy: r.RevokedBy, RevokeReason: deref(r.RevokeReason),
+		Version: int(r.Version), CreatedAt: r.CreatedAt,
+	}
+}
+
+func strp(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// escapeLike makes % and _ in a search term match themselves.
+func escapeLike(s string) string {
+	r := []rune{}
+	for _, c := range s {
+		if c == '%' || c == '_' || c == '\\' {
+			r = append(r, '\\')
+		}
+		r = append(r, c)
+	}
+	return string(r)
+}

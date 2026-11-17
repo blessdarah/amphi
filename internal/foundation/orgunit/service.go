@@ -192,6 +192,19 @@ func (s *Service) IsActiveDepartment(ctx context.Context, id uuid.UUID) (bool, e
 	return err == nil && u.Type == TypeDepartment && u.Status == StatusActive, err
 }
 
+// UnitKind is offered to other modules (roles' scope check): the type of an active unit,
+// and false when the id is not an active unit. Call inside a Tx.
+func (s *Service) UnitKind(ctx context.Context, id uuid.UUID) (Type, bool, error) {
+	u, err := s.d.Store.Get(ctx, id)
+	if err == ErrNotFound {
+		return "", false, nil
+	}
+	if err != nil || u.Status != StatusActive {
+		return "", false, err
+	}
+	return u.Type, true, nil
+}
+
 // ---------- shared ----------
 
 // Filter narrows List. Empty fields match everything.

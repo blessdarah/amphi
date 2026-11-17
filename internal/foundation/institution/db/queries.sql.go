@@ -25,24 +25,53 @@ func (q *Queries) ActivateCurrent(ctx context.Context) (bool, error) {
 
 const getCurrentProfile = `-- name: GetCurrentProfile :one
 
-select id, slug, name_en, name_fr, kind, status, default_locale, time_zone, created_at
-from current_tenant_profile()
+select t.id, t.slug, t.name_en, t.name_fr, t.kind, t.status, t.default_locale, t.time_zone, t.created_at,
+       p.id as profile_id,
+       coalesce(p.short_name_en, '')::text    as short_name_en,
+       coalesce(p.short_name_fr, '')::text    as short_name_fr,
+       coalesce(p.acronym, '')::text          as acronym,
+       coalesce(p.address, '')::text          as address,
+       coalesce(p.phone, '')::text            as phone,
+       coalesce(p.email, '')::text            as email,
+       coalesce(p.website, '')::text          as website,
+       coalesce(p.brand_colour, '')::text     as brand_colour,
+       coalesce(p.currency, 'XAF')::text      as currency,
+       coalesce(p.matricule_format, '')::text as matricule_format,
+       coalesce(p.version, 0)::int            as profile_version,
+       p.updated_at                           as profile_updated_at
+from current_tenant_profile() t
+left join institution_profiles p on p.tenant_id = t.id
 `
 
 type GetCurrentProfileRow struct {
-	ID            uuid.UUID
-	Slug          string
-	NameEn        string
-	NameFr        string
-	Kind          string
-	Status        string
-	DefaultLocale string
-	TimeZone      string
-	CreatedAt     time.Time
+	ID               uuid.UUID
+	Slug             string
+	NameEn           string
+	NameFr           string
+	Kind             string
+	Status           string
+	DefaultLocale    string
+	TimeZone         string
+	CreatedAt        time.Time
+	ProfileID        *uuid.UUID
+	ShortNameEn      string
+	ShortNameFr      string
+	Acronym          string
+	Address          string
+	Phone            string
+	Email            string
+	Website          string
+	BrandColour      string
+	Currency         string
+	MatriculeFormat  string
+	ProfileVersion   int32
+	ProfileUpdatedAt *time.Time
 }
 
-// Both functions act only on the tenant in app.tenant_id (migration 00009): tenants is a
-// global table the app role can't read or write directly.
+// The tenant functions act only on the tenant in app.tenant_id (migrations 00009, 00011):
+// tenants is a global table the app role can't read or write directly.
+// The tenant's own record plus its profile row, which doesn't exist until the first save
+// (profile_version 0, defaults for the rest).
 func (q *Queries) GetCurrentProfile(ctx context.Context) (GetCurrentProfileRow, error) {
 	row := q.db.QueryRow(ctx, getCurrentProfile)
 	var i GetCurrentProfileRow
@@ -56,6 +85,101 @@ func (q *Queries) GetCurrentProfile(ctx context.Context) (GetCurrentProfileRow, 
 		&i.DefaultLocale,
 		&i.TimeZone,
 		&i.CreatedAt,
+		&i.ProfileID,
+		&i.ShortNameEn,
+		&i.ShortNameFr,
+		&i.Acronym,
+		&i.Address,
+		&i.Phone,
+		&i.Email,
+		&i.Website,
+		&i.BrandColour,
+		&i.Currency,
+		&i.MatriculeFormat,
+		&i.ProfileVersion,
+		&i.ProfileUpdatedAt,
 	)
 	return i, err
+}
+
+const saveProfile = `-- name: SaveProfile :execrows
+insert into institution_profiles (id, tenant_id, short_name_en, short_name_fr, acronym, address, phone, email,
+                                  website, brand_colour, currency, matricule_format, version, updated_at, updated_by)
+values ($1, $2, $3, $4, $5, $6, $7, $8,
+        $9, $10, $11, $12, $13::int, $14, $15)
+on conflict (tenant_id) do update
+set short_name_en = excluded.short_name_en, short_name_fr = excluded.short_name_fr, acronym = excluded.acronym,
+    address = excluded.address, phone = excluded.phone, email = excluded.email, website = excluded.website,
+    brand_colour = excluded.brand_colour, currency = excluded.currency, matricule_format = excluded.matricule_format,
+    version = excluded.version, updated_at = excluded.updated_at, updated_by = excluded.updated_by
+where institution_profiles.tenant_id = $2 and institution_profiles.version = $16::int
+`
+
+type SaveProfileParams struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	ShortNameEn     string
+	ShortNameFr     string
+	Acronym         string
+	Address         string
+	Phone           string
+	Email           string
+	Website         string
+	BrandColour     string
+	Currency        string
+	MatriculeFormat string
+	NewVersion      int32
+	UpdatedAt       time.Time
+	UpdatedBy       *uuid.UUID
+	OldVersion      int32
+}
+
+// Insert on the first save (old_version 0, new_version 1), otherwise update only if nobody saved in
+// between. A first save racing another first save finds version 1 ≠ 0 and changes nothing.
+func (q *Queries) SaveProfile(ctx context.Context, arg SaveProfileParams) (int64, error) {
+	result, err := q.db.Exec(ctx, saveProfile,
+		arg.ID,
+		arg.TenantID,
+		arg.ShortNameEn,
+		arg.ShortNameFr,
+		arg.Acronym,
+		arg.Address,
+		arg.Phone,
+		arg.Email,
+		arg.Website,
+		arg.BrandColour,
+		arg.Currency,
+		arg.MatriculeFormat,
+		arg.NewVersion,
+		arg.UpdatedAt,
+		arg.UpdatedBy,
+		arg.OldVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateCurrentTenant = `-- name: UpdateCurrentTenant :one
+select update_current_tenant($1::text, $2::text, $3::text, $4::text)::boolean as changed
+`
+
+type UpdateCurrentTenantParams struct {
+	NameEn        string
+	NameFr        string
+	DefaultLocale string
+	TimeZone      string
+}
+
+func (q *Queries) UpdateCurrentTenant(ctx context.Context, arg UpdateCurrentTenantParams) (bool, error) {
+	row := q.db.QueryRow(ctx, updateCurrentTenant,
+		arg.NameEn,
+		arg.NameFr,
+		arg.DefaultLocale,
+		arg.TimeZone,
+	)
+	var changed bool
+	err := row.Scan(&changed)
+	return changed, err
 }

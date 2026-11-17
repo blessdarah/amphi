@@ -25,6 +25,7 @@ const (
 	RoleViceChancellor Role = "vice_chancellor"
 	RoleDean           Role = "dean"
 	RoleViceDeanProgs  Role = "vice_dean_programmes"
+	RoleSystemAdmin    Role = "system_admin"
 )
 
 type Grant struct {
@@ -40,7 +41,11 @@ var Policy = map[Action][]Grant{
 	OrgUnitApprove:              {{"vice_chancellor", ScopeInstitution}},
 	ProgrammeManage:             {{"hod", ScopeDepartment}, {"vice_dean_programmes", ScopeFaculty}},
 	ProgrammeApprove:            {{"dean", ScopeFaculty}},
+	RoleAssign:                  {{"system_admin", ScopeInstitution}},
+	RoleRead:                    {{"system_admin", ScopeInstitution}, {"registrar", ScopeInstitution}, {"vice_chancellor", ScopeInstitution}},
 	InstitutionGoLive:           {{"registrar", ScopeInstitution}},
+	InstitutionProfileManage:    {{"registrar", ScopeInstitution}},
+	InstitutionSettingsManage:   {{"system_admin", ScopeInstitution}},
 	StudentProfileRead:          {{"student", ScopeSelf}, {"faculty_officer", ScopeFaculty}, {"registrar", ScopeInstitution}, {"adviser", ScopeRelationship}},
 	StudentProfileUpdateContact: {{"student", ScopeSelf}},
 	StudentDocumentUpload:       {{"student", ScopeSelf}},

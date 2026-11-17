@@ -9,6 +9,7 @@ import (
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/programme"
+	"unisys/internal/foundation/roles"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 )
@@ -22,6 +23,9 @@ func buildModules(a *App, inf *infra) {
 	a.orgunit = orgunit.NewService(orgunit.Deps{
 		Tx: inf.db, Store: orgunit.NewStore(), Courses: orgunitCourses{a}, Programmes: orgunitProgrammes{a}, Access: inf.access, Clock: inf.clock,
 	})
+	a.roles = roles.NewService(roles.Deps{
+		Tx: inf.db, Store: roles.NewStore(), Units: rolesUnits{a}, Access: inf.access, Clock: inf.clock,
+	})
 	a.programme = programme.NewService(programme.Deps{
 		Tx: inf.db, Store: programme.NewStore(), Departments: courseDepartments{a}, Students: programmeStudents{a},
 		Access: inf.access, Clock: inf.clock,
@@ -33,7 +37,7 @@ func buildModules(a *App, inf *infra) {
 
 	a.institution = institution.NewService(institution.Deps{
 		Tx: inf.db, Store: institution.NewStore(), Structure: institutionStructure{orgunit.NewStore()},
-		Cache: institutionCache{inf.tenants}, Access: inf.access, Clock: inf.clock,
+		Students: institutionStudents{a}, Cache: institutionCache{inf.tenants}, Access: inf.access, Clock: inf.clock,
 	})
 
 	studentStore := student.NewStore()

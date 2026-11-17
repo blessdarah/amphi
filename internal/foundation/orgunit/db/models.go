@@ -114,6 +114,24 @@ type InboxHandled struct {
 	HandledAt  time.Time
 }
 
+type InstitutionProfile struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	ShortNameEn     string
+	ShortNameFr     string
+	Acronym         string
+	Address         string
+	Phone           string
+	Email           string
+	Website         string
+	BrandColour     string
+	Currency        string
+	MatriculeFormat string
+	Version         int32
+	UpdatedAt       time.Time
+	UpdatedBy       *uuid.UUID
+}
+
 type Invoice struct {
 	ID             uuid.UUID
 	TenantID       uuid.UUID
@@ -249,16 +267,22 @@ type ProgrammeOption struct {
 }
 
 type RoleAssignment struct {
-	ID        uuid.UUID
-	TenantID  uuid.UUID
-	UserID    uuid.UUID
-	Role      string
-	ScopeType string
-	ScopeID   *uuid.UUID
-	ValidFrom time.Time
-	ValidTo   *time.Time
-	GrantedBy uuid.UUID
-	CreatedAt time.Time
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	UserID       uuid.UUID
+	Role         string
+	ScopeType    string
+	ScopeID      *uuid.UUID
+	ValidFrom    time.Time
+	ValidTo      *time.Time
+	GrantedBy    uuid.UUID
+	CreatedAt    time.Time
+	Version      int32
+	Acting       bool
+	Reason       *string
+	RevokedAt    *time.Time
+	RevokedBy    *uuid.UUID
+	RevokeReason *string
 }
 
 type Student struct {

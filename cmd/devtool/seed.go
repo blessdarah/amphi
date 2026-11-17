@@ -49,13 +49,15 @@ var tenants = []tenantSeed{
 			{"vc", "Vice-Chancellor: approves or refuses proposed faculties"},
 			{"dean_sc", "Dean, Faculty of Science: approves, closes and retires its programmes"},
 			{"vdp_sc", "Vice-Dean for programmes, Faculty of Science: edits its programmes"},
+			{"sysadmin", "system administrator: time zone, currency and default language of the institution"},
 		}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
 		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
 		Logins: []login{{"student01", "paid instalment 1"}}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000003"), Slug: "newu", Kind: "university",
 		NameEN: "New University", NameFR: "Nouvelle Université", Onboarding: true,
-		Logins: []login{{"registrar", "registrar of a school being set up: faculties are created active"}}},
+		Logins: []login{{"registrar", "registrar of a school being set up: faculties are created active"},
+			{"sysadmin", "system administrator of the school being set up"}}},
 }
 
 func seedGlobal(ctx context.Context, pool *pgxpool.Pool) error {
@@ -102,6 +104,12 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 			q(`insert into users (id, tenant_id, person_id, oidc_subject) values ($1,$2,$3,$4) on conflict do nothing`, uid, t.ID, pid, uid.String())
 			q(`insert into role_assignments (id, tenant_id, user_id, role, scope_type, valid_from, granted_by)
 			   values ($1,$2,$3,'registrar','institution','2026-01-01',$3) on conflict do nothing`, id(s, "grant:registrar"), t.ID, uid)
+			// and the system administrator who sets the technical settings (M01 A)
+			spid, suid := id(s, "person:sysadmin"), id(s, "user:sysadmin")
+			q(`insert into persons (id, tenant_id, family_name, given_names, date_of_birth) values ($1,$2,'Mua','Joel','1988-04-03') on conflict do nothing`, spid, t.ID)
+			q(`insert into users (id, tenant_id, person_id, oidc_subject) values ($1,$2,$3,$4) on conflict do nothing`, suid, t.ID, spid, suid.String())
+			q(`insert into role_assignments (id, tenant_id, user_id, role, scope_type, valid_from, granted_by)
+			   values ($1,$2,$3,'system_admin','institution','2026-01-01',$3) on conflict do nothing`, id(s, "grant:sysadmin"), t.ID, suid)
 			return tx.SendBatch(ctx, b).Close()
 		}
 
@@ -217,6 +225,14 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		grant(dean, "dean", "faculty", &faculty)
 		vdp := user("vdp_sc", person("vdp_sc", "Pauline", "Asong", d(1974, 12, 3)))
 		grant(vdp, "vice_dean_programmes", "faculty", &faculty)
+		sysadmin := user("sysadmin", person("sysadmin", "Brice", "Ndifor", d(1986, 7, 22)))
+		grant(sysadmin, "system_admin", "institution", nil)
+
+		// institution profile (M01 A): the format the seeded matricules (24SC0001…) follow. Students
+		// exist, so it is locked (BR-FND-007).
+		q(`insert into institution_profiles (id, tenant_id, acronym, email, website, matricule_format)
+		   values ($1,$2,upper($3),$4,$5,'{YY}{FAC}{SEQ:4}') on conflict do nothing`,
+			id(s, "institution-profile"), t.ID, s, "registrar@"+s+".localhost", "https://"+s+".localhost")
 
 		// course bank (M03): three active CSC courses, one retired, one MAT course
 		courses := []struct {

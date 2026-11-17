@@ -10,6 +10,7 @@ import (
 	"unisys/internal/finance/hold"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/orgunit"
+	"unisys/internal/foundation/roles"
 	"unisys/internal/tenancy"
 )
 
@@ -111,9 +112,35 @@ func (c orgunitProgrammes) OpenProgrammes(ctx context.Context, department uuid.U
 	return c.a.programme.CountOpenInDepartment(ctx, department)
 }
 
+// institutionStudents adapts student.Directory → institution.Students (the matricule format
+// locks once students exist). Lazy: students are built after institution.
+type institutionStudents struct{ a *App }
+
+func (s institutionStudents) AnyStudents(ctx context.Context) (bool, error) {
+	return s.a.students.AnyStudents(ctx)
+}
+
 // programmeStudents adapts student.Directory → programme.Students.
 type programmeStudents struct{ a *App }
 
 func (s programmeStudents) CurrentInProgramme(ctx context.Context, programmeID uuid.UUID) (int, error) {
 	return s.a.students.CurrentInProgramme(ctx, programmeID)
+}
+
+// rolesUnits adapts orgunit.Service → roles.Units: faculties and schools carry faculty
+// roles, departments carry department roles.
+type rolesUnits struct{ a *App }
+
+func (u rolesUnits) ActiveUnitScope(ctx context.Context, id uuid.UUID) (roles.Scope, bool, error) {
+	t, ok, err := u.a.orgunit.UnitKind(ctx, id)
+	if err != nil || !ok {
+		return "", false, err
+	}
+	switch t {
+	case orgunit.TypeFaculty, orgunit.TypeSchool:
+		return roles.ScopeFaculty, true, nil
+	case orgunit.TypeDepartment:
+		return roles.ScopeDepartment, true, nil
+	}
+	return "", false, nil
 }

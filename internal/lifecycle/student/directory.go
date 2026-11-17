@@ -51,3 +51,9 @@ func (d *Directory) IsEnrolledForCurrentYear(ctx context.Context, id uuid.UUID) 
 func (d *Directory) CurrentInProgramme(ctx context.Context, programmeID uuid.UUID) (int, error) {
 	return d.store.CountCurrentInProgramme(ctx, programmeID)
 }
+
+// AnyStudents is true once any student holds a matricule. Offered to institution, whose
+// matricule format then locks (BR-FND-007). Call inside a Tx.
+func (d *Directory) AnyStudents(ctx context.Context) (bool, error) {
+	return d.store.AnyStudents(ctx)
+}

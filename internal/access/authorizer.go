@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -121,6 +122,10 @@ func assignments(ctx context.Context, userID uuid.UUID) ([]Assignment, error) {
 	return as, nil
 }
 
+// loadAssignments reads the user's assignments that are in force now. "Now" is the api's
+// clock, not the database's now(): assignments are stamped with the api's clock (granting
+// "from now", revoking "now"), and a database whose clock runs a little behind (a Docker VM)
+// would otherwise treat a role granted a moment ago as not started yet.
 func loadAssignments(ctx context.Context, userID uuid.UUID) ([]Assignment, error) {
 	t, ok := tenancy.From(ctx)
 	if !ok {
@@ -129,7 +134,7 @@ func loadAssignments(ctx context.Context, userID uuid.UUID) ([]Assignment, error
 	rows, err := database.Conn(ctx).Query(ctx,
 		`select role, scope_type, scope_id from role_assignments
 		 where tenant_id = $1 and user_id = $2
-		   and valid_from <= now() and (valid_to is null or valid_to > now())`, t.ID, userID)
+		   and valid_from <= $3 and (valid_to is null or valid_to > $3)`, t.ID, userID, time.Now())
 	if err != nil {
 		return nil, err
 	}

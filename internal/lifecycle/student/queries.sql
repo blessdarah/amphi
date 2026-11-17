@@ -16,3 +16,7 @@ select exists (
 -- Students still studying in a programme: not withdrawn or graduated.
 select count(*)::int from students
 where tenant_id = $1 and programme_id = $2 and status in ('active', 'deferred', 'suspended');
+
+-- name: AnyStudents :one
+-- Whether any student record exists (a matricule was issued): locks the matricule format (BR-FND-007).
+select exists (select 1 from students where tenant_id = $1)::boolean;

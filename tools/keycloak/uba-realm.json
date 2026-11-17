@@ -204,6 +204,22 @@
       "id": "abecd623-5850-55e1-aa9a-e17f3a5f3011",
       "lastName": "uba",
       "username": "vdp_sc"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "sysadmin@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "sysadmin",
+      "id": "f34dd366-515f-5388-a07b-0f96379ce422",
+      "lastName": "uba",
+      "username": "sysadmin"
     }
   ]
 }

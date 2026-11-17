@@ -16,6 +16,17 @@ type Store interface {
 	Profile(ctx context.Context) (Profile, error)
 	// Activate flips onboarding → active; false when the school was not onboarding.
 	Activate(ctx context.Context) (bool, error)
+	// SaveProfile writes the institution_profiles row if its version is still oldVersion
+	// (0: no row yet); false when someone saved in between.
+	SaveProfile(ctx context.Context, p Profile, oldVersion int, by *uuid.UUID) (bool, error)
+	// UpdateTenant writes the fields kept on tenants: names, default language, time zone.
+	UpdateTenant(ctx context.Context, p Profile) error
+}
+
+// Students answers whether any student holds a matricule yet (lifecycle/student, M06), which
+// locks the matricule format (BR-FND-007). Call inside a Tx.
+type Students interface {
+	AnyStudents(ctx context.Context) (bool, error)
 }
 
 // Structure answers the go-live checks about the org structure (orgunit, M01). Call inside a Tx.

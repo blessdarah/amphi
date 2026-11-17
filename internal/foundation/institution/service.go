@@ -4,18 +4,23 @@ import (
 	"context"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"unisys/internal/access"
 	"unisys/internal/audit"
 	"unisys/internal/outbox"
 	"unisys/internal/platform/actor"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/clock"
+	"unisys/internal/platform/ids"
+	"unisys/internal/tenancy"
 )
 
 type Deps struct {
 	Tx        Tx
 	Store     Store
 	Structure Structure
+	Students  Students
 	Cache     TenantCache // may be nil
 	Access    access.Authorizer
 	Clock     clock.Clock
@@ -29,6 +34,9 @@ func NewService(d Deps) *Service { return &Service{d: d} }
 type View struct {
 	Profile Profile
 	Checks  []Check
+	// MatriculeLocked: a format is set and students already hold matricules in it, so it
+	// can't change any more (BR-FND-007).
+	MatriculeLocked bool
 }
 
 // Get returns the current school's profile and, while it is onboarding, the readiness checks.
@@ -40,13 +48,130 @@ func (s *Service) Get(ctx context.Context) (View, error) {
 	var v View
 	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		var err error
-		if v.Profile, err = s.d.Store.Profile(ctx); err != nil || v.Profile.Status != StatusOnboarding {
-			return err // the checklist only matters until the school goes live
+		if v.Profile, err = s.d.Store.Profile(ctx); err != nil {
+			return err
+		}
+		if v.MatriculeLocked, err = s.matriculeLocked(ctx, v.Profile); err != nil {
+			return err
+		}
+		if v.Profile.Status != StatusOnboarding {
+			return nil // the checklist only matters until the school goes live
 		}
 		v.Checks, err = s.checks(ctx)
 		return err
 	})
 	return v, err
+}
+
+// Update edits the profile (US-M01-01, 02, 04). Registrar fields need institution.profile.manage,
+// technical settings institution.settings.manage (system administrator); an edit touching both
+// needs both. version is the profile's version as last read (0 before the first edit). An edit
+// that changes nothing writes nothing and returns the profile as it is.
+func (s *Service) Update(ctx context.Context, version int, c Changes) (View, error) {
+	if !c.HasProfileFields() && !c.HasSettings() {
+		return View{}, ErrNoChanges
+	}
+	var v View
+	var tenantChanged bool
+	err := s.d.Tx.Tx(ctx, func(ctx context.Context) error {
+		res := access.Resource{Type: "tenant"}
+		if c.HasProfileFields() {
+			if err := access.Require(ctx, s.d.Access, access.InstitutionProfileManage, res); err != nil {
+				return err
+			}
+		}
+		if c.HasSettings() {
+			if err := access.Require(ctx, s.d.Access, access.InstitutionSettingsManage, res); err != nil {
+				return err
+			}
+		}
+		before, err := s.d.Store.Profile(ctx)
+		if err != nil {
+			return err
+		}
+		if before.Version != version {
+			return ErrStaleVersion
+		}
+		locked := false
+		if c.MatriculeFormat != nil {
+			if locked, err = s.matriculeLocked(ctx, before); err != nil {
+				return err
+			}
+		}
+		after, changed, err := before.Edit(c, locked, s.d.Clock.Now())
+		if err != nil {
+			return err
+		}
+		if len(changed) > 0 {
+			if after.ProfileID == uuid.Nil { // first edit: the profile row is created now
+				after.ProfileID = ids.New()
+			}
+			var by *uuid.UUID
+			if a, ok := actor.From(ctx); ok && a.Kind == actor.KindUser {
+				by = &a.UserID
+			}
+			if ok, err := s.d.Store.SaveProfile(ctx, after, before.Version, by); err != nil {
+				return err
+			} else if !ok {
+				return ErrStaleVersion
+			}
+			if tenantChanged = TenantFieldsChanged(changed); tenantChanged {
+				if err := s.d.Store.UpdateTenant(ctx, after); err != nil {
+					return err
+				}
+			}
+			if err := audit.Record(ctx, "institution.update", "tenant", after.ID, before, after, ""); err != nil {
+				return err
+			}
+			ev := ProfileUpdated{TenantID: after.ID, ProfileID: after.ProfileID, Version: after.Version, Changed: changed}
+			if err := outbox.Publish(ctx, ev, int64(after.Version)); err != nil {
+				return err
+			}
+		}
+		v.Profile = after
+		if v.MatriculeLocked, err = s.matriculeLocked(ctx, after); err != nil {
+			return err
+		}
+		if after.Status == StatusOnboarding {
+			v.Checks, err = s.checks(ctx)
+		}
+		return err
+	})
+	if err != nil {
+		return View{}, err
+	}
+	if tenantChanged && s.d.Cache != nil { // names, language and time zone are cached per tenant
+		s.d.Cache.Forget(v.Profile.ID)
+	}
+	return v, nil
+}
+
+// PreviewMatricule shows what a format gives before it is saved (US-M01-02): the first,
+// second and 412th student of a faculty entering this year (in the institution's time
+// zone). Example codes are used unless the caller passes real ones. Anyone signed in.
+func (s *Service) PreviewMatricule(ctx context.Context, format, facultyCode, programmeCode string) (string, []string, error) {
+	if a, ok := actor.From(ctx); !ok || a.Kind != actor.KindUser {
+		return "", nil, apperr.Unauthorized()
+	}
+	if facultyCode == "" {
+		facultyCode = "SC"
+	}
+	if programmeCode == "" {
+		programmeCode = "BSC-CSC"
+	}
+	now := s.d.Clock.Now()
+	if t, ok := tenancy.From(ctx); ok && t.TimeZone != nil {
+		now = now.In(t.TimeZone)
+	}
+	return SampleMatricules(format, now.Year(), facultyCode, programmeCode)
+}
+
+// matriculeLocked: a format is set and some student already holds a matricule. Call inside a Tx.
+func (s *Service) matriculeLocked(ctx context.Context, p Profile) (bool, error) {
+	if p.MatriculeFormat == "" || s.d.Students == nil {
+		return false, nil
+	}
+	return s.d.Students.AnyStudents(ctx)
 }
 
 // GoLive takes the school from onboarding to active (one way). From then on structural

@@ -11,6 +11,18 @@ import (
 	"github.com/google/uuid"
 )
 
+const anyStudents = `-- name: AnyStudents :one
+select exists (select 1 from students where tenant_id = $1)::boolean
+`
+
+// Whether any student record exists (a matricule was issued): locks the matricule format (BR-FND-007).
+func (q *Queries) AnyStudents(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, anyStudents, tenantID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countCurrentInProgramme = `-- name: CountCurrentInProgramme :one
 select count(*)::int from students
 where tenant_id = $1 and programme_id = $2 and status in ('active', 'deferred', 'suspended')
