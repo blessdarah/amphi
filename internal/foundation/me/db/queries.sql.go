@@ -45,3 +45,24 @@ func (q *Queries) GetAccount(ctx context.Context, arg GetAccountParams) (GetAcco
 	)
 	return i, err
 }
+
+const updateLocale = `-- name: UpdateLocale :one
+update users set locale = $1, version = version + 1
+where tenant_id = $2 and id = $3
+returning version
+`
+
+type UpdateLocaleParams struct {
+	Locale   *string
+	TenantID uuid.UUID
+	UserID   uuid.UUID
+}
+
+// null clears the preference: the institution's default applies. Bumps the account's version,
+// so an administrator editing the same account at once gets a stale-version conflict.
+func (q *Queries) UpdateLocale(ctx context.Context, arg UpdateLocaleParams) (int32, error) {
+	row := q.db.QueryRow(ctx, updateLocale, arg.Locale, arg.TenantID, arg.UserID)
+	var version int32
+	err := row.Scan(&version)
+	return version, err
+}

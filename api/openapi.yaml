@@ -2813,6 +2813,20 @@ components:
       required:
         - version
       type: object
+    UpdateMeInputBody:
+      additionalProperties: false
+      properties:
+        locale:
+          description: en, fr, or null for the institution's default
+          enum:
+            - en
+            - fr
+          type:
+            - string
+            - "null"
+      required:
+        - locale
+      type: object
     UpdateProgrammeInputBody:
       additionalProperties: false
       properties:
@@ -6017,6 +6031,49 @@ paths:
                 $ref: "#/components/schemas/Problem"
           description: Internal Server Error
       summary: "Who am I here: account, roles held today, staff or student record, modules switched on"
+      tags:
+        - Me
+    patch:
+      description: "`locale` is `en`, `fr`, or `null` to go back to the institution's default. Returns the same view as GET /v1/me. Saving the language already set changes nothing. The preference is kept here; the sign-in pages and emails at the identity provider keep their own language setting for now."
+      operationId: updateMe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMeInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Set my preferred language (anyone signed in)
       tags:
         - Me
   /v1/me/eligibility:

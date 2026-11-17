@@ -16,6 +16,19 @@ type PGStore struct{}
 
 func NewStore() PGStore { return PGStore{} }
 
+func (PGStore) SetLocale(ctx context.Context, userID uuid.UUID, locale string) error {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return err
+	}
+	p := db.UpdateLocaleParams{TenantID: tid, UserID: userID}
+	if locale != "" {
+		p.Locale = &locale
+	}
+	_, err = db.New(database.Conn(ctx)).UpdateLocale(ctx, p)
+	return err
+}
+
 func (PGStore) Account(ctx context.Context, userID uuid.UUID) (Me, error) {
 	tid, err := database.TenantID(ctx)
 	if err != nil {

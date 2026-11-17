@@ -3,6 +3,7 @@
 package server
 
 import (
+	"context"
 	"testing"
 )
 
@@ -64,5 +65,45 @@ func TestMe(t *testing.T) {
 	st, b = as(t, a, "newu", "sysadmin").do("GET", "/v1/me", nil)
 	if st != 200 || len(b["modules"].([]any)) != 5 || b["institution"].(map[string]any)["status"] != "onboarding" {
 		t.Fatalf("newu: %d %v", st, b)
+	}
+}
+
+// PATCH /v1/me: anyone sets their own language, and null goes back to the institution's.
+func TestMeSetLocale(t *testing.T) {
+	a := integrationApp(t)
+	slug := throwawaySchool(t) // its own users, so the seeded ones keep their language
+	bursar := as(t, a, slug, "bursar")
+
+	if st, b := bursar.do("GET", "/v1/me", nil); st != 200 || b["locale"] != "en" {
+		t.Fatalf("before: %d %v", st, b)
+	}
+	if st, b := bursar.do("PATCH", "/v1/me", map[string]any{"locale": "de"}); st != 422 {
+		t.Fatalf("de: %d %v", st, b)
+	}
+	if st, b := bursar.do("PATCH", "/v1/me", map[string]any{}); st != 422 {
+		t.Fatalf("missing: %d %v", st, b)
+	}
+	st, b := bursar.do("PATCH", "/v1/me", map[string]any{"locale": "fr"})
+	if st != 200 || b["locale"] != "fr" {
+		t.Fatalf("fr: %d %v", st, b)
+	}
+	// The API now answers this user in French without an Accept-Language header.
+	if st, b := bursar.do("PATCH", "/v1/me", map[string]any{"locale": "de"}); st != 422 || b["title"] == "The request is invalid" {
+		t.Fatalf("errors in French: %d %v", st, b)
+	}
+	if _, b := bursar.do("PATCH", "/v1/me", map[string]any{"locale": "fr"}); b["locale"] != "fr" { // no change
+		t.Fatalf("again: %v", b)
+	}
+	if st, b := bursar.do("PATCH", "/v1/me", map[string]any{"locale": nil}); st != 200 || b["locale"] != "en" {
+		t.Fatalf("null: %d %v", st, b)
+	}
+
+	// Two real changes, two audit rows.
+	var n int
+	err := a.db.ReadTx(asTenant(t, a, slug), func(ctx context.Context) error {
+		return connQueryRow(ctx, `select count(*) from audit_log where action = 'user.locale'`).Scan(&n)
+	})
+	if err != nil || n != 2 {
+		t.Fatalf("audit: %d %v", n, err)
 	}
 }

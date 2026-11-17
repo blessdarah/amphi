@@ -1,6 +1,6 @@
-# Manual test: who am I (GET /v1/me)
+# Manual test: who am I (GET and PATCH /v1/me)
 
-What a front end calls once after sign-in to build its menu and active-role switcher. The automated version is `TestMe` in `internal/server/me_integration_test.go`.
+What a front end calls once after sign-in to build its menu and active-role switcher. The automated versions are `TestMe` and `TestMeSetLocale` in `internal/server/me_integration_test.go`.
 
 ## Sign-in and sign-out
 
@@ -60,3 +60,17 @@ me sysadmin newu | jq '{institution, modules}'
 Expect `"status": "onboarding"` and only the core modules M01–M04 and M30.
 
 Without a token → 401. With a suspended account → 403 `identity.account_disabled`.
+
+## Set my language (PATCH /v1/me)
+
+The body is `{"locale": "en" | "fr" | null}`. `null` goes back to the institution's default. The response is the same view as GET. Anyone signed in can change their own language, and each change is audited (`user.locale`). Saving the language already set changes nothing.
+
+```bash
+T=$(tok bursar); curl -s -X PATCH -H 'Host: uba.localhost' -H "Authorization: Bearer $T" -H 'Content-Type: application/json' localhost:8080/v1/me -d '{"locale":"fr"}' | jq '{locale, roles: [.roles[].roleName]}'
+```
+
+Expect `"locale": "fr"`. This response's names are still in English, because the request started before the change. From the next request on, the API answers this user in French when no `Accept-Language` is sent, error messages included. Run `me bursar | jq '.roles[0].roleName'` and expect *Économe*. Then:
+- `{"locale":"de"}` or `{}` → 422.
+- `{"locale":null}` → back to `"en"`, the institution's default.
+
+The preference is kept in this API only. Keycloak's sign-in pages and emails keep their own language setting for now. For staff, the system administrator's staff edit (`PATCH /v1/staff/{userId}`) sets both.

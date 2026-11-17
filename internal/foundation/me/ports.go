@@ -8,12 +8,14 @@ import (
 )
 
 type Tx interface {
+	Tx(ctx context.Context, fn func(context.Context) error) error
 	ReadTx(ctx context.Context, fn func(context.Context) error) error
 }
 
 // Accounts reads the caller's account and person (store.go). Call inside a Tx.
 type Accounts interface {
 	Account(ctx context.Context, userID uuid.UUID) (Me, error)
+	SetLocale(ctx context.Context, userID uuid.UUID, locale string) error // "" clears it
 }
 
 // Roles lists the role assignments a user holds at a moment (roles, M04). Call inside a Tx.
