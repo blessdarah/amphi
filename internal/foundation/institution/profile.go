@@ -35,6 +35,7 @@ type Changes struct {
 	Email, Website           *string
 	BrandColour              *string
 	MatriculeFormat          *string
+	Motto, Country, Region   *string
 	// System administrator (institution.settings.manage)
 	Locale   *string
 	TimeZone *string
@@ -45,7 +46,7 @@ type Changes struct {
 func (c Changes) HasProfileFields() bool {
 	return c.NameEN != nil || c.NameFR != nil || c.ShortNameEN != nil || c.ShortNameFR != nil || c.Acronym != nil ||
 		c.Address != nil || c.Phone != nil || c.Email != nil || c.Website != nil || c.BrandColour != nil ||
-		c.MatriculeFormat != nil
+		c.MatriculeFormat != nil || c.Motto != nil || c.Country != nil || c.Region != nil
 }
 
 // HasSettings is true when the edit touches a system administrator field.
@@ -82,6 +83,7 @@ var (
 	acronymPattern = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,9}$`)
 	phonePattern   = regexp.MustCompile(`^\+?[0-9][0-9 ]{5,19}$`)
 	colourPattern  = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+	countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
 )
 
 // Edit applies c and returns the profile after it, with the names of the fields that
@@ -135,6 +137,9 @@ func (p Profile) Edit(c Changes, matriculeLocked bool, now time.Time) (Profile, 
 		optional(c.Phone, "phone", 20, phonePattern.MatchString, nil, "digits and spaces, optionally starting with +", &n.Contact.Phone),
 		optional(c.Email, "email", 254, validEmail, nil, "an email address", &n.Contact.Email),
 		optional(c.Website, "website", 200, validWebsite, nil, "an http or https address", &n.Contact.Website),
+		text(c.Motto, "motto", 0, 200, &n.Motto),
+		optional(c.Country, "country", 2, countryPattern.MatchString, strings.ToUpper, "a two-letter country code, e.g. CM", &n.Country),
+		text(c.Region, "region", 0, 100, &n.Region),
 		optional(c.BrandColour, "brandColour", 7, colourPattern.MatchString, strings.ToLower, "#rrggbb", &n.BrandColour),
 		oneOf(c.Locale, "defaultLocale", Locales, set, &n.Locale),
 		oneOf(c.Currency, "currency", Currencies, set, &n.Currency),

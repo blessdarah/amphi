@@ -1,0 +1,63 @@
+package components
+
+// StepState is how a step shows in the step panel.
+type StepState string
+
+const (
+	StepTodo    StepState = "todo"    // grey ring with the number
+	StepCurrent StepState = "current" // lifted white row, cobalt number
+	StepDone    StepState = "done"    // green tick, the step's summary underneath
+	StepError   StepState = "error"   // red "!", what's wrong underneath
+)
+
+type Step struct {
+	Number int
+	Title  string
+	Sub    string // what the step covers, or its summary once done
+	Mono   bool   // Sub is an ID (HU25-CS-0142)
+	State  StepState
+	Href   string // empty: not a link (a step not reached yet)
+}
+
+// Stepper is the recessed list of steps in the wizard's step panel (P0-01).
+templ Stepper(label string, steps []Step) {
+	<nav class="c-stepper" aria-label={ label }>
+		<ol>
+			for _, s := range steps {
+				<li>
+					if s.Href != "" && s.State != StepCurrent {
+						<a class={ classes("c-step", "c-step--"+string(s.State)) } href={ templ.SafeURL(s.Href) }>
+							@stepInner(s)
+						</a>
+					} else {
+						<span
+							class={ classes("c-step", "c-step--"+string(s.State)) }
+							if s.State == StepCurrent {
+								aria-current="step"
+							}
+						>
+							@stepInner(s)
+						</span>
+					}
+				</li>
+			}
+		</ol>
+	</nav>
+}
+
+templ stepInner(s Step) {
+	<span class="c-step__mark" aria-hidden="true">
+		switch s.State {
+			case StepDone:
+				@Icon(IconCheck, 13)
+			case StepError:
+				!
+			default:
+				{ itoa(s.Number) }
+		}
+	</span>
+	<span class="c-step__text">
+		<span class="c-step__title">{ s.Title }</span>
+		<span class={ classes("c-step__sub", when("c-mono", s.Mono)) }>{ s.Sub }</span>
+	</span>
+}

@@ -24,6 +24,7 @@ type Campus struct {
 	TimeZone   string     `json:"timeZone" example:"Africa/Douala"`
 	Status     string     `json:"status" enum:"active,archived"`
 	Units      int        `json:"units" doc:"Faculties, schools and departments on this campus"`
+	IsMain     bool       `json:"isMain" doc:"The main campus: its address prints on official documents. One per institution; the first campus created"`
 	Version    int        `json:"version"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	UpdatedAt  time.Time  `json:"updatedAt"`
@@ -189,6 +190,16 @@ func RegisterCampuses(api huma.API, svc *campus.Service) {
 		return one(ctx, c, err)
 	})
 
+	huma.Register(api, huma.Operation{
+		OperationID: "makeMainCampus", Method: http.MethodPost, Path: "/v1/campuses/{campusId}/make-main", Tags: []string{tagCampuses},
+		Summary:     "Make this campus the main one (system administrator)",
+		Description: "The campus that was main stops being main. Only an active campus can be main; the main campus can't be archived (`campus.is_main`).",
+		Errors:      manageErrors,
+	}, func(ctx context.Context, in *ReactivateCampusInput) (*CampusOutput, error) {
+		c, err := svc.MakeMain(ctx, uuid.MustParse(in.CampusID), in.Body.Version)
+		return one(ctx, c, err)
+	})
+
 	unitOut := func(ctx context.Context, unit string, cs []campus.Campus, err error) (*UnitCampusesOutput, error) {
 		if err != nil {
 			return nil, err
@@ -232,6 +243,6 @@ func RegisterCampuses(api huma.API, svc *campus.Service) {
 
 func toCampus(locale string, c campus.Campus) Campus {
 	return Campus{ID: c.ID.String(), Code: c.Code, Name: c.Name(locale), NameEN: c.NameEN, NameFR: c.NameFR, Town: c.Town,
-		TimeZone: c.TimeZone, Status: string(c.Status), Units: c.Units, Version: c.Version,
+		TimeZone: c.TimeZone, Status: string(c.Status), Units: c.Units, IsMain: c.IsMain, Version: c.Version,
 		CreatedAt: c.CreatedAt.UTC(), UpdatedAt: c.UpdatedAt.UTC(), ArchivedAt: utc(c.ArchivedAt)}
 }

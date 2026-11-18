@@ -37,6 +37,23 @@ func writeRealms(dir string) error {
 						"config": map[string]string{"claim.name": "tenant", "claim.value": t.Slug, "jsonType.label": "String",
 							"access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true"}},
 				},
+			}, {
+				// The web app (templ + htmx, ADR-003 §9): authorization-code flow with PKCE from
+				// the server. Public locally; staging and production use a confidential client.
+				"clientId": "unisys-web", "name": "UniSys web app", "publicClient": true,
+				"standardFlowEnabled": true, "directAccessGrantsEnabled": false,
+				// Any local port, so a second copy of the API (another port) can sign in too.
+				"redirectUris": []string{"http://" + t.Slug + ".localhost:*"},
+				"webOrigins":   []string{"+"},
+				"attributes": map[string]string{
+					"pkce.code.challenge.method": "S256",
+					"post.logout.redirect.uris":  "http://" + t.Slug + ".localhost:*",
+				},
+				"protocolMappers": []map[string]any{
+					{"name": "tenant", "protocol": "openid-connect", "protocolMapper": "oidc-hardcoded-claim-mapper",
+						"config": map[string]string{"claim.name": "tenant", "claim.value": t.Slug, "jsonType.label": "String",
+							"access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true"}},
+				},
 			}},
 			// Lets the "locale" user attribute stick, so invite emails go out in the user's language.
 			"internationalizationEnabled": true, "supportedLocales": []string{"en", "fr"}, "defaultLocale": "en",

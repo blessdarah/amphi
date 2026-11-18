@@ -7,9 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Editing the institution profile (M01 A). Writes go to a throwaway school; the seeded uba is
@@ -26,15 +29,15 @@ func TestInstitutionProfileEdit(t *testing.T) {
 		t.Fatalf("get: %d %v", st, b)
 	}
 
-	// Who may edit what.
+	// Who may edit what. (The system administrator may edit registrar fields too while the school
+	// is onboarding: TestSysadminSetsProfileWhileOnboarding.)
 	for _, c := range []struct {
 		who  caller
 		body map[string]any
 	}{
 		{bursar, map[string]any{"version": 0, "acronym": "TS"}},
-		{registrar, map[string]any{"version": 0, "timeZone": "Africa/Lagos"}},                 // a technical setting
-		{sysadmin, map[string]any{"version": 0, "nameEn": "Renamed"}},                         // a registrar field
-		{sysadmin, map[string]any{"version": 0, "timeZone": "Africa/Lagos", "acronym": "TS"}}, // both: needs both
+		{registrar, map[string]any{"version": 0, "timeZone": "Africa/Lagos"}},                  // a technical setting
+		{registrar, map[string]any{"version": 0, "timeZone": "Africa/Lagos", "acronym": "TS"}}, // both: needs both
 	} {
 		if st, b := c.who.do("PATCH", "/v1/institution", c.body); st != 403 || b["code"] != "access.denied" {
 			t.Fatalf("%v: %d %v", c.body, st, b)
@@ -149,5 +152,29 @@ func TestInstitutionMatriculeFormatLocked(t *testing.T) {
 	if st, b := registrar.do("PATCH", "/v1/institution", map[string]any{"version": v, "matriculeFormat": "{yy}{fac}{seq:4}"}); st != 200 ||
 		b["version"] != v {
 		t.Fatalf("same format: %d %v", st, b)
+	}
+}
+
+// The set-up wizard: while onboarding, the system administrator sets the profile too; once the
+// school is live, profile fields are the registrar's again.
+func TestSysadminSetsProfileWhileOnboarding(t *testing.T) {
+	a := integrationApp(t)
+	slug := throwawaySchool(t)
+	sysadmin := as(t, a, slug, "sysadmin")
+	st, b := sysadmin.do("PATCH", "/v1/institution", map[string]any{"version": 0, "nameEn": "Highlands University",
+		"acronym": "HU", "motto": "Knowledge for service", "country": "cm", "region": "North-West", "defaultLocale": "fr"})
+	if st != 200 || b["acronym"] != "HU" || b["country"] != "CM" || b["motto"] != "Knowledge for service" || b["defaultLocale"] != "fr" {
+		t.Fatalf("onboarding: %d %v", st, b)
+	}
+	pool, err := pgxpool.New(context.Background(), os.Getenv("DATABASE_OWNER_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(context.Background(), `update tenants set status = 'active' where slug = $1`, slug); err != nil {
+		t.Fatal(err)
+	}
+	if st, b := sysadmin.do("PATCH", "/v1/institution", map[string]any{"version": 1, "motto": "x"}); st != 403 || b["code"] != "access.denied" {
+		t.Fatalf("live: %d %v", st, b)
 	}
 }

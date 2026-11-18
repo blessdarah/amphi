@@ -1,9 +1,22 @@
 package web
 
 templ notFound(v View) {
-	<section class="card">
-		<h1>{ v.T("web.not_found.title") }</h1>
-		<p class="muted">{ v.T("web.not_found.body") }</p>
-		<p><a href="/">{ v.T("web.not_found.home") }</a></p>
-	</section>
+	@Frame(v) {
+		<section class="card">
+			<h1>{ v.T("web.not_found.title") }</h1>
+			<p class="muted">{ v.T("web.not_found.body") }</p>
+			<p><a href="/">{ v.T("web.not_found.home") }</a></p>
+		</section>
+	}
+}
+
+// signInProblem explains why sign-in didn't work: web.auth.problem.<code>.
+templ signInProblem(v View, code string) {
+	@Frame(v) {
+		<section class="card">
+			<h1>{ v.T("web.auth.problem." + code + ".title") }</h1>
+			<p class="muted">{ v.T("web.auth.problem." + code + ".body") }</p>
+			<p><a href={ templ.SafeURL("/auth/login") } hx-boost="false">{ v.T("web.auth.try_again") }</a></p>
+		</section>
+	}
 }

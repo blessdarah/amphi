@@ -17,6 +17,7 @@ import (
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/programme"
 	"unisys/internal/foundation/roles"
+	"unisys/internal/foundation/setup"
 	"unisys/internal/foundation/staff"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/i18n"
@@ -84,5 +85,6 @@ func i18nKeys(a *App) []string {
 	keys = append(keys, roles.NameKeys()...)
 	keys = append(keys, spreadsheet.ErrorCodes...)
 	keys = append(keys, institution.ErrorCodes...)
+	keys = append(keys, setup.ErrorCodes...)
 	return append(keys, a.gates.ReasonKeys()...)
 }

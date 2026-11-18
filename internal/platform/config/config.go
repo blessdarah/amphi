@@ -57,6 +57,10 @@ type StorageConfig struct {
 type OIDCConfig struct {
 	IssuerTemplate string `env:"OIDC_ISSUER_TEMPLATE" required:"true"` // https://auth.unisys.cm/realms/{tenant}
 	Audience       string `env:"OIDC_AUDIENCE" default:"unisys-api"`
+	// The web app's sign-in client in each realm. No secret: a public client with PKCE, as
+	// locally; staging and production use a confidential client.
+	WebClientID     string `env:"OIDC_WEB_CLIENT_ID" default:"unisys-web"`
+	WebClientSecret string `env:"OIDC_WEB_CLIENT_SECRET" secret:"true"`
 }
 
 type TelemetryConfig struct {

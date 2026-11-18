@@ -42,6 +42,9 @@ type Institution struct {
 	TimeZone        string             `json:"timeZone" example:"Africa/Douala"`
 	Currency        string             `json:"currency" enum:"XAF"`
 	MatriculeFormat string             `json:"matriculeFormat" example:"{YY}{FAC}{SEQ:4}" doc:"Empty until set"`
+	Motto           string             `json:"motto" example:"Knowledge for service"`
+	Country         string             `json:"country" example:"CM" doc:"ISO 3166-1 alpha-2, or empty"`
+	Region          string             `json:"region" example:"North-West"`
 	MatriculeLocked bool               `json:"matriculeFormatLocked" doc:"Students already hold matricules in this format, so it can't change (BR-FND-007)"`
 	Version         int                `json:"version" doc:"Send this back when editing; 0 until the profile is first edited"`
 	UpdatedAt       *time.Time         `json:"updatedAt,omitempty"`
@@ -65,6 +68,9 @@ type UpdateInstitutionInput struct {
 		Website         *string `json:"website,omitempty" maxLength:"200"`
 		BrandColour     *string `json:"brandColour,omitempty" maxLength:"7" doc:"#rrggbb; empty clears it"`
 		MatriculeFormat *string `json:"matriculeFormat,omitempty" maxLength:"40" example:"{YY}{FAC}{SEQ:4}"`
+		Motto           *string `json:"motto,omitempty" maxLength:"200"`
+		Country         *string `json:"country,omitempty" maxLength:"2" doc:"Two letters, e.g. CM; empty clears it"`
+		Region          *string `json:"region,omitempty" maxLength:"100"`
 		// System administrator
 		Locale   *string `json:"defaultLocale,omitempty" enum:"en,fr"`
 		TimeZone *string `json:"timeZone,omitempty" maxLength:"64" example:"Africa/Douala"`
@@ -113,8 +119,9 @@ func RegisterInstitution(api huma.API, svc *institution.Service) {
 		OperationID: "updateInstitution", Method: http.MethodPatch, Path: "/v1/institution", Tags: []string{tagInstitution},
 		Summary: "Edit the institution's profile (registrar) or technical settings (system administrator)",
 		Description: "Partial: only the fields sent change; an empty string clears an optional field. " +
-			"Names, short names, acronym, contact, brand colour and matricule format need the registrar " +
-			"(`institution.profile.manage`); default language, time zone and currency need the system administrator " +
+			"Names, short names, acronym, contact, motto, country, region, brand colour and matricule format need the " +
+			"registrar (`institution.profile.manage`), or, while the institution is still onboarding, the system " +
+			"administrator (the set-up wizard); default language, time zone and currency need the system administrator " +
 			"(`institution.settings.manage`); an edit touching both needs both. " +
 			"`institution.matricule_format_invalid` (422): `params.rule` says what is wrong (e.g. `seq_missing`, " +
 			"`faculty_missing`, `unknown_token` with `params.token`). `institution.matricule_format_locked` (409): " +
@@ -126,7 +133,7 @@ func RegisterInstitution(api huma.API, svc *institution.Service) {
 		v, err := svc.Update(ctx, b.Version, institution.Changes{
 			NameEN: b.NameEN, NameFR: b.NameFR, ShortNameEN: b.ShortNameEN, ShortNameFR: b.ShortNameFR,
 			Acronym: b.Acronym, Address: b.Address, Phone: b.Phone, Email: b.Email, Website: b.Website,
-			BrandColour: b.BrandColour, MatriculeFormat: b.MatriculeFormat,
+			BrandColour: b.BrandColour, MatriculeFormat: b.MatriculeFormat, Motto: b.Motto, Country: b.Country, Region: b.Region,
 			Locale: b.Locale, TimeZone: b.TimeZone, Currency: b.Currency,
 		})
 		if err != nil {
@@ -181,6 +188,7 @@ func toInstitution(ctx context.Context, v institution.View) Institution {
 			Website: p.Contact.Website},
 		BrandColour: p.BrandColour, Status: string(p.Status), Locale: p.Locale, TimeZone: p.TimeZone,
 		Currency: p.Currency, MatriculeFormat: p.MatriculeFormat, MatriculeLocked: v.MatriculeLocked, Version: p.Version,
+		Motto: p.Motto, Country: p.Country, Region: p.Region,
 		CreatedAt: p.CreatedAt.UTC(), Ready: institution.Ready(v.Checks), Checks: make([]ReadinessCheck, 0, len(v.Checks)),
 	}
 	if p.UpdatedAt != nil {

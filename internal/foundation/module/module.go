@@ -120,7 +120,7 @@ var ErrNotFound = apperr.NotFound("module.not_found")
 
 // ErrorCodes are the i18n keys this package can return (checked at start-up).
 var ErrorCodes = []string{"module.not_found", "module.core", "module.not_licensed", "module.needs",
-	"module.needed_by", "module.disabled"}
+	"module.needed_by", "module.disabled", "module.group_needs", "module.group_not_found"}
 
 // Disabled is returned for a request to a switched-off module's endpoint.
 func Disabled(code string) error {

@@ -1,4 +1,4 @@
-/* Portal styles on top of tokens.css. Mobile first; keep it small (NFR-PERF-02). */
+/* Page layouts on top of tokens.css and components.css. Mobile first; keep it small (NFR-PERF-02). */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -14,6 +14,7 @@ h1 { font-family: var(--font-display); font-size: 1.5rem; margin: 0 0 0.5rem; }
 .topbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   padding: 0.75rem 1rem;
   background: var(--color-bg);
   border-bottom: 1px solid var(--color-border);
@@ -35,3 +36,133 @@ h1 { font-family: var(--font-display); font-size: 1.5rem; margin: 0 0 0.5rem; }
 /* htmx's own indicator styles (switched off in the page head, since the CSP allows no inline style) */
 .htmx-indicator { opacity: 0; }
 .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; transition: opacity 200ms ease-in; }
+
+/* ---------- Set-up wizard (Paper P0-01): step panel 360 wide, step on the right ---------- */
+.wizard { display: flex; min-height: 100vh; background: var(--color-bg); }
+.wizard__panel {
+  display: flex; flex-direction: column; gap: 24px; flex-shrink: 0; width: 360px; padding: 32px 28px;
+  background: var(--color-surface); border-right: 1px solid var(--color-border);
+}
+.wizard__brand { display: flex; align-items: center; gap: 12px; }
+.wizard__brand p { margin: 0; }
+.wizard__mark {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px;
+  border-radius: 12px; background: var(--cobalt-600); color: #FFFFFF; font: 600 14px/18px var(--font-sans);
+}
+.wizard__mark--lg { width: 72px; height: 72px; border-radius: 14px; font-size: 26px; line-height: 32px; }
+.wizard__logo { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; }
+.wizard__brand-title { font: 600 15px/22px var(--font-sans); color: var(--color-text); }
+.wizard__brand-sub { font: 12px/16px var(--font-sans); color: var(--color-text-subtle); }
+.wizard__spacer { flex: 1; }
+.wizard__aside-card { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-bg); }
+.wizard__aside-card p { margin: 0; }
+.wizard__aside-title { font: 600 13px/16px var(--font-sans); color: var(--color-text); }
+.wizard__aside-body { font: 12px/18px var(--font-sans); color: var(--color-text-muted); }
+.wizard__help { display: flex; align-items: center; gap: 8px; margin: 0; font: 13px/16px var(--font-sans); color: var(--color-text-muted); }
+
+.wizard__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wizard__form { flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+.wizard__content { flex: 1; display: flex; flex-direction: column; gap: 28px; padding: 72px 96px 40px; }
+.wizard__content > * { width: 100%; max-width: 640px; }
+.wizard__head { display: flex; flex-direction: column; gap: 10px; }
+.wizard__head p, .wizard__head h1 { margin: 0; }
+.wizard__eyebrow { font: 600 13px/16px var(--font-sans); color: var(--cobalt-700); }
+.wizard__title { font: 600 32px/38px var(--font-display); letter-spacing: -0.025em; color: var(--color-text); }
+.wizard__title--lg { font-size: 36px; line-height: 42px; }
+.wizard__intro { font: 14px/20px var(--font-sans); color: var(--color-text-muted); }
+.wizard__fields { display: flex; flex-direction: column; gap: 20px; }
+.wizard__row { display: flex; gap: 16px; }
+.wizard__grow { flex: 1; }
+.wizard__narrow { flex: 0 0 220px; }
+.wizard__sr-label .c-field__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.wizard__note { margin: 0; font: 13px/18px var(--font-sans); color: var(--color-text-subtle); }
+.wizard__needs { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.wizard__needs li { flex: 1; display: flex; gap: 10px; font: 13px/19px var(--font-sans); color: var(--color-text-muted); }
+.wizard__needs .c-icon { color: var(--color-text-muted); stroke-width: 1.75; }
+
+.wizard__footer {
+  position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 16px 96px; background: var(--color-bg); border-top: 1px solid var(--color-border);
+}
+.wizard__footer-right { display: flex; align-items: center; gap: 10px; }
+.wizard__footer .c-btn--primary { padding: 0 18px; }
+.wizard__default { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.wizard__blocked { font: 13px/16px var(--font-sans); color: var(--red-700); text-align: right; }
+
+/* step 2 · logo */
+.wizard__logo-card { display: flex; align-items: center; gap: 20px; padding: 16px; border: 1px dashed var(--sand-300); border-radius: 16px; background: var(--color-surface); }
+.wizard__logo-lg { width: 72px; height: 72px; border-radius: 14px; object-fit: cover; }
+.wizard__logo-text { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.wizard__logo-text p { margin: 0; }
+.wizard__logo-name { font: 600 14px/18px var(--font-sans); color: var(--color-text); }
+.wizard__logo-hint { font: 13px/16px var(--font-sans); color: var(--color-text-subtle); }
+.wizard__file { position: relative; overflow: hidden; }
+.wizard__file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+/* step 3 · campuses */
+.wizard__campuses { margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: 16px; background: #FFFFFF; overflow: hidden; }
+.wizard__campus { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--color-border); }
+.wizard__campus:last-child { border-bottom: 0; }
+.wizard__campus-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; background: var(--sand-100); color: var(--color-text-muted); }
+.wizard__campus-icon--main { background: var(--cobalt-50); color: var(--cobalt-700); }
+.wizard__campus-text { flex: 1; min-width: 0; }
+.wizard__campus-text p { margin: 0; }
+.wizard__campus-name { display: flex; align-items: center; gap: 8px; font: 600 15px/22px var(--font-sans); color: var(--color-text); }
+.wizard__campus-town { font: 13px/18px var(--font-sans); color: var(--color-text-muted); }
+.wizard__tag { padding: 2px 8px; border-radius: 999px; background: var(--cobalt-50); font: 600 11px/16px var(--font-sans); color: var(--cobalt-700); }
+.wizard__campus-actions { display: flex; align-items: center; gap: 16px; }
+.wizard__textbtn { padding: 0; border: 0; background: none; cursor: pointer; font: 600 13px/16px var(--font-sans); color: var(--color-text-muted); }
+.wizard__textbtn:hover { color: var(--color-text); }
+.wizard__link, .wizard__textlink { font: 600 13px/16px var(--font-sans); color: var(--cobalt-700); text-decoration: none; }
+.wizard__textlink { color: var(--color-text-muted); }
+.wizard__link:hover, .wizard__textlink:hover { text-decoration: underline; }
+.wizard__campus-edit { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.wizard__inline-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.wizard__add { font: 600 14px/18px var(--font-sans); color: var(--cobalt-700); text-decoration: none; }
+
+/* step 4 · matricule */
+.wizard__tokens { margin: 0; font: 12px/18px var(--font-sans); color: var(--color-text-subtle); }
+.wizard__tokens code { font: 12px/18px var(--font-mono); color: var(--cobalt-700); margin-left: 6px; }
+.wizard__preview { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border-radius: 12px; background: var(--sand-100); }
+.wizard__preview p { margin: 0; }
+.wizard__preview-label { font: 12px/16px var(--font-sans); color: var(--color-text-muted); }
+.wizard__preview-value { margin-top: 4px; font: 500 22px/28px var(--font-mono); color: var(--color-text); }
+.wizard__preview-cap { font: 12px/16px var(--font-sans); color: var(--color-text-muted); }
+
+/* step 5 · modules */
+.wizard__modules { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* resume and done */
+.wizard__progress-head { display: flex; justify-content: space-between; gap: 12px; }
+.wizard__progress-head p { margin: 0; }
+.wizard__progress-title { font: 600 14px/18px var(--font-sans); color: var(--color-text); }
+.wizard__progress-meta { font: 13px/18px var(--font-sans); color: var(--color-text-muted); }
+.wizard__bar { display: flex; gap: 4px; }
+.wizard__bar-seg { flex: 1; height: 6px; border-radius: 999px; background: var(--sand-200); }
+.wizard__bar-seg--done { background: var(--leaf-500); }
+.wizard__bar-seg--now { background: var(--cobalt-200); }
+.wizard__saved { display: grid; grid-template-columns: 132px 1fr; gap: 8px 0; margin: 0; }
+.wizard__saved div { display: contents; }
+.wizard__saved dt { font: 13px/18px var(--font-sans); color: var(--color-text-subtle); }
+.wizard__saved dd { margin: 0; font: 13px/18px var(--font-sans); color: var(--color-text); }
+.wizard__next { margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: 16px; background: #FFFFFF; }
+.wizard__next-item { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--color-border); }
+.wizard__next-item:last-child { border-bottom: 0; }
+.wizard__check { flex-shrink: 0; width: 20px; height: 20px; border: 1.5px solid var(--sand-300); border-radius: 6px; }
+.wizard__next-text { flex: 1; }
+.wizard__next-text p { margin: 0; }
+.wizard__next-title { font: 600 15px/22px var(--font-sans); color: var(--color-text); }
+.wizard__next-body { font: 13px/18px var(--font-sans); color: var(--color-text-muted); }
+.wizard__next-time { font: 12px/16px var(--font-sans); color: var(--color-text-subtle); }
+
+@media (max-width: 900px) {
+  .wizard { flex-direction: column; }
+  .wizard__panel { width: auto; padding: 16px; border-right: 0; border-bottom: 1px solid var(--color-border); gap: 16px; }
+  .wizard__spacer, .wizard__aside-card, .wizard__help { display: none; }
+  .wizard__content { padding: 24px 16px; }
+  .wizard__footer { padding: 12px 16px; }
+  .wizard__row, .wizard__needs { flex-direction: column; }
+  .wizard__narrow { flex-basis: auto; }
+  .wizard__modules { grid-template-columns: 1fr; }
+  .wizard__form { min-height: 0; }
+}

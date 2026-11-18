@@ -1,0 +1,74 @@
+package components
+
+// Variant is a button's colour, from Paper "03 Buttons · Rich · B Family".
+type Variant string
+
+const (
+	Primary     Variant = "primary"     // cobalt: the one main action
+	Secondary   Variant = "secondary"   // white: Back, Cancel, Keep as draft
+	Destructive Variant = "destructive" // red: Withdraw student
+	Ink         Variant = "ink"         // black: bulk-action bars
+	Ghost       Variant = "ghost"       // text only: Save and exit, Dismiss
+)
+
+// Size is a button's height: 40 by default, 32 small, 48 on mobile.
+type Size string
+
+const (
+	Medium Size = ""
+	Small  Size = "sm"
+	Large  Size = "lg"
+)
+
+type ButtonProps struct {
+	Label    string
+	Variant  Variant // default Primary
+	Size     Size
+	Type     string // submit (default), button or reset
+	Name     string // form field sent with the click, e.g. "action"
+	Value    string
+	Disabled bool
+	Attrs    templ.Attributes // hx-*, form, aria-*
+}
+
+func btnClass(v Variant, s Size) string {
+	if v == "" {
+		v = Primary
+	}
+	size := ""
+	if s != "" {
+		size = "c-btn--" + string(s)
+	}
+	return classes("c-btn", "c-btn--"+string(v), size)
+}
+
+// Button is a <button>. Use LinkButton to go somewhere.
+templ Button(p ButtonProps) {
+	<button
+		class={ btnClass(p.Variant, p.Size) }
+		if p.Type != "" {
+			type={ p.Type }
+		} else {
+			type="submit"
+		}
+		if p.Name != "" {
+			name={ p.Name }
+			value={ p.Value }
+		}
+		disabled?={ p.Disabled }
+		{ p.Attrs... }
+	>{ p.Label }</button>
+}
+
+type LinkButtonProps struct {
+	Label   string
+	Href    string
+	Variant Variant // default Primary
+	Size    Size
+	Attrs   templ.Attributes
+}
+
+// LinkButton is a link that looks like a button.
+templ LinkButton(p LinkButtonProps) {
+	<a class={ btnClass(p.Variant, p.Size) } href={ templ.SafeURL(p.Href) } { p.Attrs... }>{ p.Label }</a>
+}

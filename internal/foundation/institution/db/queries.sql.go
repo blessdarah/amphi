@@ -37,6 +37,9 @@ select t.id, t.slug, t.name_en, t.name_fr, t.kind, t.status, t.default_locale, t
        coalesce(p.brand_colour, '')::text     as brand_colour,
        coalesce(p.currency, 'XAF')::text      as currency,
        coalesce(p.matricule_format, '')::text as matricule_format,
+       coalesce(p.motto, '')::text            as motto,
+       coalesce(p.country, '')::text          as country,
+       coalesce(p.region, '')::text           as region,
        coalesce(p.version, 0)::int            as profile_version,
        p.updated_at                           as profile_updated_at
 from current_tenant_profile() t
@@ -64,6 +67,9 @@ type GetCurrentProfileRow struct {
 	BrandColour      string
 	Currency         string
 	MatriculeFormat  string
+	Motto            string
+	Country          string
+	Region           string
 	ProfileVersion   int32
 	ProfileUpdatedAt *time.Time
 }
@@ -96,23 +102,85 @@ func (q *Queries) GetCurrentProfile(ctx context.Context) (GetCurrentProfileRow, 
 		&i.BrandColour,
 		&i.Currency,
 		&i.MatriculeFormat,
+		&i.Motto,
+		&i.Country,
+		&i.Region,
 		&i.ProfileVersion,
 		&i.ProfileUpdatedAt,
 	)
 	return i, err
 }
 
+const getLogo = `-- name: GetLogo :one
+select content_type, file_name, bytes, sha256, updated_at from institution_logos where tenant_id = $1
+`
+
+type GetLogoRow struct {
+	ContentType string
+	FileName    string
+	Bytes       []byte
+	Sha256      []byte
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) GetLogo(ctx context.Context, tenantID uuid.UUID) (GetLogoRow, error) {
+	row := q.db.QueryRow(ctx, getLogo, tenantID)
+	var i GetLogoRow
+	err := row.Scan(
+		&i.ContentType,
+		&i.FileName,
+		&i.Bytes,
+		&i.Sha256,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const saveLogo = `-- name: SaveLogo :exec
+insert into institution_logos (tenant_id, content_type, file_name, bytes, sha256, updated_at, updated_by)
+values ($1, $2, $3, $4, $5, $6, $7)
+on conflict (tenant_id) do update
+set content_type = excluded.content_type, file_name = excluded.file_name, bytes = excluded.bytes,
+    sha256 = excluded.sha256, updated_at = excluded.updated_at, updated_by = excluded.updated_by
+`
+
+type SaveLogoParams struct {
+	TenantID    uuid.UUID
+	ContentType string
+	FileName    string
+	Bytes       []byte
+	Sha256      []byte
+	UpdatedAt   time.Time
+	UpdatedBy   *uuid.UUID
+}
+
+func (q *Queries) SaveLogo(ctx context.Context, arg SaveLogoParams) error {
+	_, err := q.db.Exec(ctx, saveLogo,
+		arg.TenantID,
+		arg.ContentType,
+		arg.FileName,
+		arg.Bytes,
+		arg.Sha256,
+		arg.UpdatedAt,
+		arg.UpdatedBy,
+	)
+	return err
+}
+
 const saveProfile = `-- name: SaveProfile :execrows
 insert into institution_profiles (id, tenant_id, short_name_en, short_name_fr, acronym, address, phone, email,
-                                  website, brand_colour, currency, matricule_format, version, updated_at, updated_by)
+                                  website, brand_colour, currency, matricule_format, motto, country, region,
+                                  version, updated_at, updated_by)
 values ($1, $2, $3, $4, $5, $6, $7, $8,
-        $9, $10, $11, $12, $13::int, $14, $15)
+        $9, $10, $11, $12, $13, $14, $15,
+        $16::int, $17, $18)
 on conflict (tenant_id) do update
 set short_name_en = excluded.short_name_en, short_name_fr = excluded.short_name_fr, acronym = excluded.acronym,
     address = excluded.address, phone = excluded.phone, email = excluded.email, website = excluded.website,
     brand_colour = excluded.brand_colour, currency = excluded.currency, matricule_format = excluded.matricule_format,
+    motto = excluded.motto, country = excluded.country, region = excluded.region,
     version = excluded.version, updated_at = excluded.updated_at, updated_by = excluded.updated_by
-where institution_profiles.tenant_id = $2 and institution_profiles.version = $16::int
+where institution_profiles.tenant_id = $2 and institution_profiles.version = $19::int
 `
 
 type SaveProfileParams struct {
@@ -128,6 +196,9 @@ type SaveProfileParams struct {
 	BrandColour     string
 	Currency        string
 	MatriculeFormat string
+	Motto           string
+	Country         string
+	Region          string
 	NewVersion      int32
 	UpdatedAt       time.Time
 	UpdatedBy       *uuid.UUID
@@ -150,6 +221,9 @@ func (q *Queries) SaveProfile(ctx context.Context, arg SaveProfileParams) (int64
 		arg.BrandColour,
 		arg.Currency,
 		arg.MatriculeFormat,
+		arg.Motto,
+		arg.Country,
+		arg.Region,
 		arg.NewVersion,
 		arg.UpdatedAt,
 		arg.UpdatedBy,

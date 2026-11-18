@@ -50,6 +50,10 @@ func (s *Service) Create(ctx context.Context, code string, in Input) (Campus, er
 		if c, err = New(ids.New(), code, in, tz, s.d.Clock.Now()); err != nil {
 			return err
 		}
+		if c.IsMain, err = s.d.Store.HasMain(ctx); err != nil { // the first campus is the main one
+			return err
+		}
+		c.IsMain = !c.IsMain
 		if err := s.d.Store.Insert(ctx, c); err != nil {
 			return err
 		}
@@ -95,6 +99,36 @@ func (s *Service) Reactivate(ctx context.Context, id uuid.UUID, version int) (Ca
 	return s.change(ctx, id, version, "campus.reactivate", EventReactivated, "", func(c *Campus) (bool, error) {
 		return true, c.Reactivate()
 	})
+}
+
+// MakeMain makes a campus the main one (A-01 step 3); the one that was main stops being main.
+func (s *Service) MakeMain(ctx context.Context, id uuid.UUID, version int) (Campus, error) {
+	var c Campus
+	err := s.d.Tx.Tx(ctx, func(ctx context.Context) error {
+		var err error
+		if c, err = s.d.Store.Get(ctx, id, true); err != nil {
+			return err
+		}
+		if err := s.require(ctx, access.CampusManage); err != nil {
+			return err
+		}
+		if c.Version != version {
+			return ErrStaleVersion
+		}
+		if c.IsMain {
+			return nil
+		}
+		if err := c.CanBeMain(); err != nil {
+			return err
+		}
+		before := c
+		if _, err := s.d.Store.MakeMain(ctx, c); err != nil {
+			return err
+		}
+		c.IsMain, c.Version = true, c.Version+1
+		return s.record(ctx, "campus.make_main", EventChanged, &before, c, "")
+	})
+	return c, err
 }
 
 // UnitCampuses lists the campuses a unit is on.

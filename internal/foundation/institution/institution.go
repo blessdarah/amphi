@@ -48,6 +48,9 @@ type Profile struct {
 	BrandColour     string // #rrggbb or ""
 	Currency        string // XAF
 	MatriculeFormat string // "" until set, e.g. {YY}{FAC}{SEQ:4}
+	Motto           string // optional, on transcripts and the portal
+	Country         string // ISO 3166-1 alpha-2, e.g. CM
+	Region          string // e.g. North-West
 	Version         int    // send back when editing; 0 = never edited
 	UpdatedAt       *time.Time
 }
@@ -99,6 +102,7 @@ func notReady(failed []string) error {
 
 // ErrorCodes are the i18n keys this package can return (checked at start-up).
 var ErrorCodes = []string{"institution.not_onboarding", "institution.not_ready",
+	"institution.no_logo", "institution.logo_too_large", "institution.logo_type",
 	"institution.matricule_format_locked", "institution.matricule_format_invalid"}
 
 // ---------- rules ----------

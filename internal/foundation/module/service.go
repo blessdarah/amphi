@@ -2,6 +2,7 @@ package module
 
 import (
 	"context"
+	"slices"
 
 	"unisys/internal/access"
 	"unisys/internal/audit"
@@ -98,4 +99,76 @@ func find(all []Setting, code string) Setting {
 		}
 	}
 	return Setting{}
+}
+
+// Groups is the school's view of the wizard's module groups (A-01 step 5).
+func (s *Service) Groups(ctx context.Context) ([]GroupSetting, error) {
+	if a, ok := actor.From(ctx); !ok || a.Kind != actor.KindUser {
+		return nil, apperr.Unauthorized()
+	}
+	var out []GroupSetting
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		st, err := s.d.Store.State(ctx)
+		out = GroupSettings(st)
+		return err
+	})
+	return out, err
+}
+
+// SetGroups switches the wizard's groups so exactly those in on are on (required ones always).
+// Every module switch is audited and announced like a single Switch; all or nothing.
+func (s *Service) SetGroups(ctx context.Context, on []string, reason string) ([]GroupSetting, error) {
+	var out []GroupSetting
+	var changed bool
+	err := s.d.Tx.Tx(ctx, func(ctx context.Context) error {
+		if err := access.Require(ctx, s.d.Access, access.ModuleManage, access.Resource{Type: "tenant"}); err != nil {
+			return err
+		}
+		if err := s.d.Store.Lock(ctx); err != nil {
+			return err
+		}
+		st, err := s.d.Store.State(ctx)
+		if err != nil {
+			return err
+		}
+		plan, err := PlanGroups(st, on)
+		if err != nil {
+			return err
+		}
+		t, _ := tenancy.From(ctx)
+		for _, c := range plan {
+			before := find(Settings(st), c.Module)
+			v, err := s.d.Store.SetEnabled(ctx, c.Module, c.On)
+			if err != nil {
+				return err
+			}
+			if v == 0 {
+				return apperr.Conflict(apperr.CodeConflict)
+			}
+			after := before
+			after.Enabled = c.On
+			action := "module.disable"
+			if c.On {
+				action = "module.enable"
+				st.Enabled = append(st.Enabled, c.Module)
+			} else {
+				st.Enabled = slices.DeleteFunc(st.Enabled, func(x string) bool { return x == c.Module })
+			}
+			if err := audit.Record(ctx, action, "module", AggregateID(t.ID, c.Module), before, after, reason); err != nil {
+				return err
+			}
+			if err := outbox.Publish(ctx, SwitchedEvent{TenantID: t.ID, Module: c.Module, Enabled: c.On, Version: v}, int64(v)); err != nil {
+				return err
+			}
+			changed = true
+		}
+		out = GroupSettings(st)
+		return nil
+	})
+	if err == nil && changed && s.d.Cache != nil {
+		if t, ok := tenancy.From(ctx); ok {
+			s.d.Cache.Forget(t.ID)
+		}
+	}
+	return out, err
 }

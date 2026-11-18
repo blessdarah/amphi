@@ -22,7 +22,7 @@ func (PGStore) Insert(ctx context.Context, c Campus) error {
 	}
 	err = db.New(database.Conn(ctx)).InsertCampus(ctx, db.InsertCampusParams{ID: c.ID, TenantID: tid, Code: c.Code,
 		NameEn: c.NameEN, NameFr: c.NameFR, Town: c.Town, TimeZone: c.TimeZone, Status: string(c.Status),
-		Version: int32(c.Version), CreatedAt: c.CreatedAt})
+		IsMain: c.IsMain, Version: int32(c.Version), CreatedAt: c.CreatedAt})
 	if database.IsUniqueViolation(err) {
 		return ErrCodeTaken
 	}
@@ -124,5 +124,39 @@ func (PGStore) SetUnitCampuses(ctx context.Context, unit uuid.UUID, campuses []u
 func from(r db.ListCampusesRow) Campus {
 	return Campus{ID: r.ID, Code: r.Code, NameEN: r.NameEn, NameFR: r.NameFr, Town: r.Town, TimeZone: r.TimeZone,
 		Status: Status(r.Status), Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
-		ArchivedAt: r.ArchivedAt, Units: int(r.Units)}
+		ArchivedAt: r.ArchivedAt, IsMain: r.IsMain, Units: int(r.Units)}
+}
+
+func (PGStore) HasMain(ctx context.Context) (bool, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return false, err
+	}
+	return db.New(database.Conn(ctx)).HasMainCampus(ctx, tid)
+}
+
+// MakeMain makes c (at c.Version, not yet bumped) the main campus. It returns the campus that
+// stopped being main, if any.
+func (PGStore) MakeMain(ctx context.Context, c Campus) (*uuid.UUID, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := db.New(database.Conn(ctx))
+	var old *uuid.UUID
+	id, err := q.ClearMainCampus(ctx, db.ClearMainCampusParams{TenantID: tid, Keep: c.ID})
+	switch {
+	case err == nil:
+		old = &id
+	case !errors.Is(err, pgx.ErrNoRows):
+		return nil, err
+	}
+	n, err := q.SetMainCampus(ctx, db.SetMainCampusParams{TenantID: tid, ID: c.ID, Version: int32(c.Version)})
+	if err != nil {
+		return nil, err
+	}
+	if n == 0 {
+		return nil, ErrStaleVersion
+	}
+	return old, nil
 }

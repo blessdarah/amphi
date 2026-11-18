@@ -12,6 +12,7 @@ import (
 	"unisys/internal/platform/httpx"
 	"unisys/internal/tenancy"
 	"unisys/web"
+	"unisys/web/admin"
 	"unisys/web/student"
 )
 
@@ -45,10 +46,11 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 	mux.Handle("POST /v1/payment-callbacks/{provider}", httpx.Chain(payment.CallbackHandler(a.payment),
 		tenancy.Middleware(inf.tenants), RateLimit()))
 
-	// student web portal (templ + htmx, ADR-003 §9) on the same services, on each school's host.
-	// TODO: sign-in (OIDC code flow, session cookie) → Actor, with the first private page.
-	mux.Handle("/", httpx.Chain(web.Routes(web.Deps{Version: cfg.Version}, student.Pages(student.Deps{})),
-		tenancy.Middleware(inf.tenants), Locale()))
+	// web app (templ + htmx, ADR-003 §9) on the same services, on each school's host. Signed in
+	// through the school's realm (identity.Web), a page runs as the user, like /v1.
+	mux.Handle("/", httpx.Chain(web.Routes(web.Deps{Version: cfg.Version},
+		inf.webAuth.Register, student.Pages(student.Deps{}), admin.Pages(adminDeps(a))),
+		tenancy.Middleware(inf.tenants), Locale(), inf.webAuth.Session))
 
 	return httpx.Chain(mux,
 		httpx.Recover(), httpx.RequestID(), httpx.RealIP(cfg.HTTP.TrustedProxies),
@@ -94,3 +96,8 @@ const docsPage = `<!doctype html>
     <script src="https://unpkg.com/@scalar/api-reference@1.76.0/dist/browser/standalone.js" crossorigin integrity="sha384-oH1C0RwqcwbVXkC+r8A+4qRoyEUQdtxAzOwumkxZtQBBcsy61FOoPt7B50OVJYYQ"></script>
   </body>
 </html>`
+
+// adminDeps are the services the admin area of the web app calls.
+func adminDeps(a *App) admin.Deps {
+	return admin.Deps{Institution: a.institution, Campuses: a.campus, Modules: a.modules, Setup: a.setup, Clock: a.inf.clock}
+}

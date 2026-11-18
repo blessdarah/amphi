@@ -1,0 +1,157 @@
+package components
+
+// FieldProps is the label, hint and error around one control (Paper "04 Inputs · Soft well").
+type FieldProps struct {
+	ID       string // the control's id, for the label
+	Label    string
+	Optional string // e.g. "Optional", shown muted after the label
+	Hint     string // under the control
+	Error    string // replaces the hint and marks the field invalid
+	Class    string // layout from the page, e.g. "c-field--narrow"
+}
+
+// Field wraps a control: Field(FieldProps{…}) { @TextInput(…) }.
+templ Field(p FieldProps) {
+	<div class={ classes("c-field", p.Class) }>
+		<label class="c-field__label" for={ p.ID }>
+			{ p.Label }
+			if p.Optional != "" {
+				<span class="c-field__optional">{ p.Optional }</span>
+			}
+		</label>
+		{ children... }
+		if p.Error != "" {
+			@Inline(InlineProps{Tone: Danger, Text: p.Error, ID: p.ID + "-error"})
+		} else if p.Hint != "" {
+			<p class="c-field__hint" id={ p.ID + "-hint" }>{ p.Hint }</p>
+		}
+	</div>
+}
+
+type InputProps struct {
+	ID          string
+	Name        string
+	Value       string
+	Type        string // text (default), email, tel, url, number
+	Placeholder string
+	Prefix      string // fixed text before the value, e.g. "+237"
+	Mono        bool   // codes and IDs in Geist Mono
+	Invalid     bool
+	Required    bool
+	Disabled    bool
+	MaxLength   int
+	Attrs       templ.Attributes // autofocus, autocomplete, hx-*
+}
+
+func inputType(t string) string {
+	if t == "" {
+		return "text"
+	}
+	return t
+}
+
+// TextInput is the soft-well text field. A prefix sits inside the well, before the value.
+templ TextInput(p InputProps) {
+	<div class={ classes("c-input", when("c-input--invalid", p.Invalid), when("c-input--disabled", p.Disabled)) }>
+		if p.Prefix != "" {
+			<span class="c-input__prefix">{ p.Prefix }</span>
+		}
+		<input
+			class={ classes("c-input__control", when("c-input__control--mono", p.Mono)) }
+			id={ p.ID }
+			name={ p.Name }
+			type={ inputType(p.Type) }
+			value={ p.Value }
+			if p.Placeholder != "" {
+				placeholder={ p.Placeholder }
+			}
+			if p.MaxLength > 0 {
+				maxlength={ itoa(p.MaxLength) }
+			}
+			if p.Invalid {
+				aria-invalid="true"
+				aria-describedby={ p.ID + "-error" }
+			}
+			required?={ p.Required }
+			disabled?={ p.Disabled }
+			{ p.Attrs... }
+		/>
+	</div>
+}
+
+// Option is one choice of a Select or Segmented.
+type Option struct {
+	Value string
+	Label string
+}
+
+type SelectProps struct {
+	ID       string
+	Name     string
+	Options  []Option
+	Selected string
+	Invalid  bool
+	Disabled bool
+	Attrs    templ.Attributes
+}
+
+// Select is a native <select> in the soft well, with the chevron drawn by CSS.
+templ Select(p SelectProps) {
+	<div class={ classes("c-input", "c-input--select", when("c-input--invalid", p.Invalid), when("c-input--disabled", p.Disabled)) }>
+		<select class="c-input__control" id={ p.ID } name={ p.Name } disabled?={ p.Disabled } { p.Attrs... }>
+			for _, o := range p.Options {
+				<option value={ o.Value } selected?={ o.Value == p.Selected }>{ o.Label }</option>
+			}
+		</select>
+		@Icon(IconChevronDown, 14)
+	</div>
+}
+
+type SegmentedProps struct {
+	ID       string // the group's id; each option is <ID>-<value>
+	Name     string
+	Label    string // for screen readers, when the Field label isn't enough
+	Options  []Option
+	Selected string
+	Attrs    templ.Attributes
+}
+
+// Segmented is a recessed track of radio buttons; the chosen one lifts (Default language).
+templ Segmented(p SegmentedProps) {
+	<div class="c-segmented" role="radiogroup" id={ p.ID } aria-label={ p.Label } { p.Attrs... }>
+		for _, o := range p.Options {
+			<label class="c-segmented__item">
+				<input type="radio" name={ p.Name } value={ o.Value } checked?={ o.Value == p.Selected }/>
+				<span>{ o.Label }</span>
+			</label>
+		}
+	</div>
+}
+
+type ToggleProps struct {
+	ID       string
+	Name     string
+	Value    string // sent when on; default "on"
+	Label    string // for screen readers: what it switches
+	Checked  bool
+	Disabled bool
+	Attrs    templ.Attributes
+}
+
+// Toggle is a switch: a checkbox drawn as a 36×20 track.
+templ Toggle(p ToggleProps) {
+	<input
+		class="c-toggle"
+		type="checkbox"
+		role="switch"
+		id={ p.ID }
+		name={ p.Name }
+		if p.Value != "" {
+			value={ p.Value }
+		}
+		aria-label={ p.Label }
+		checked?={ p.Checked }
+		disabled?={ p.Disabled }
+		{ p.Attrs... }
+	/>
+}

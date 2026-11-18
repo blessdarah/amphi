@@ -22,6 +22,15 @@ overrides:
 sql:
   - engine: postgresql
     schema: db/migrations
+    queries: internal/foundation/setup/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/foundation/setup/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema: db/migrations
     queries: internal/foundation/module/queries.sql
     gen:
       go:

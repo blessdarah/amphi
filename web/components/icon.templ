@@ -1,0 +1,61 @@
+package components
+
+// IconName picks one of the line icons drawn on the Paper boards (24×24 grid, round caps).
+type IconName string
+
+const (
+	IconCheck       IconName = "check"
+	IconCross       IconName = "cross"
+	IconInfo        IconName = "info"
+	IconInfoCircle  IconName = "info-circle" // in a ring, for quiet notes
+	IconExclaim     IconName = "exclaim"
+	IconChevronDown IconName = "chevron-down"
+	IconChevronRight IconName = "chevron-right"
+	IconHelp        IconName = "help"
+	IconImage       IconName = "image"
+	IconPin         IconName = "pin"
+	IconIDCard      IconName = "id-card"
+	IconCampus      IconName = "campus"
+	IconBuilding    IconName = "building"
+)
+
+// Icon draws in currentColor, so its colour comes from the surrounding text.
+templ Icon(name IconName, size int) {
+	<svg class="c-icon" width={ itoa(size) } height={ itoa(size) } viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+		switch name {
+			case IconCheck:
+				<path d="M5 12l5 5L20 7"></path>
+			case IconCross:
+				<path d="M8 8l8 8M16 8l-8 8"></path>
+			case IconInfo:
+				<path d="M12 11v7M12 6h.01"></path>
+			case IconInfoCircle:
+				<circle cx="12" cy="12" r="9"></circle>
+				<path d="M12 8h.01M11 12h1v4h1"></path>
+			case IconExclaim:
+				<path d="M12 6v7M12 18h.01"></path>
+			case IconChevronDown:
+				<path d="m6 9 6 6 6-6"></path>
+			case IconChevronRight:
+				<path d="m9 6 6 6-6 6"></path>
+			case IconHelp:
+				<circle cx="12" cy="12" r="9"></circle>
+				<path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6M12 16.5v.5"></path>
+			case IconImage:
+				<rect x="3" y="3" width="18" height="18" rx="4"></rect>
+				<circle cx="9" cy="9" r="2"></circle>
+				<path d="m21 15-4-4L5 21"></path>
+			case IconPin:
+				<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"></path>
+				<circle cx="12" cy="9" r="2.5"></circle>
+			case IconIDCard:
+				<rect x="3" y="5" width="18" height="14" rx="3"></rect>
+				<path d="M7 10h4M7 14h10"></path>
+			case IconCampus:
+				<path d="M3 10 12 4l9 6M5 10v9h14v-9M10 19v-5h4v5"></path>
+			case IconBuilding:
+				<rect x="5" y="3" width="14" height="18" rx="2"></rect>
+				<path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4"></path>
+		}
+	</svg>
+}

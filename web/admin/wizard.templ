@@ -1,0 +1,508 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/foundation/setup"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// shell is the wizard's page (Paper P0-01): the step panel on the left, the step on the right.
+templ shell(v web.View, ws wizard) {
+	<div class="wizard">
+		<aside class="wizard__panel">
+			<div class="wizard__brand">
+				if ws.HasLogo {
+					<img class="wizard__logo" src="/institution/logo" alt="" width="40" height="40"/>
+				} else {
+					<span class="wizard__mark" aria-hidden="true">{ initials(ws) }</span>
+				}
+				<div>
+					<p class="wizard__brand-title">{ v.T("web.setup.panel.title") }</p>
+					<p class="wizard__brand-sub">{ v.T("web.setup.panel.sub") }</p>
+				</div>
+			</div>
+			@c.Stepper(v.T("web.setup.panel.steps"), ws.steps())
+			<div class="wizard__spacer"></div>
+			<div class="wizard__aside-card">
+				<p class="wizard__aside-title">{ v.T("web.setup.panel.later.title") }</p>
+				<p class="wizard__aside-body">{ v.T("web.setup.panel.later.body") }</p>
+			</div>
+			<p class="wizard__help">
+				@c.Icon(c.IconHelp, 16)
+				<span>{ v.T("web.setup.panel.help") }</span>
+			</p>
+		</aside>
+		<main class="wizard__main" id="main">
+			{ children... }
+		</main>
+	</div>
+}
+
+func initials(ws wizard) string {
+	if ws.Profile.Acronym != "" {
+		r := []rune(ws.Profile.Acronym)
+		return string(r[:min(len(r), 3)])
+	}
+	return "··"
+}
+
+// stepForm is one step: heading, the fields (children), then the footer bar. The footer's
+// buttons submit the same form with do=exit, back or next (not "action", which would shadow
+// form.action in the DOM).
+templ stepForm(v web.View, ws wizard, f form, title, intro, next string) {
+	@shell(v, ws) {
+		<form class="wizard__form" method="post" action={ templ.SafeURL(stepPath(ws.Step)) } novalidate>
+			@web.CSRFField(v)
+			<!-- Enter submits a form with its first submit button: make that Continue, not Save and exit. -->
+			<button class="wizard__default" type="submit" name="do" value="next" tabindex="-1" aria-hidden="true"></button>
+			<div class="wizard__content">
+				<header class="wizard__head">
+					<p class="wizard__eyebrow">{ stepOf(v, ws.Step) }</p>
+					<h1 class={ "wizard__title", templ.KV("wizard__title--lg", ws.Step == setup.StepWelcome) }>{ title }</h1>
+					if intro != "" {
+						<p class="wizard__intro">{ intro }</p>
+					}
+				</header>
+				if f.alert != "" {
+					@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.alert, Role: "alert"})
+				}
+				{ children... }
+			</div>
+			<footer class="wizard__footer">
+				@c.Button(c.ButtonProps{Label: v.T("web.setup.save_exit"), Variant: c.Ghost, Name: "do", Value: "exit"})
+				<div class="wizard__footer-right">
+					if ws.Step == setup.StepReview {
+						if n := len(reviewIssues(ws)); n > 0 {
+							<span class="wizard__blocked">{ count(v.T(plural(n, "web.setup.review.fix_n_one", "web.setup.review.fix_n")), n) }</span>
+						}
+					}
+					if ws.Step > setup.StepWelcome {
+						@c.Button(c.ButtonProps{Label: v.T("web.setup.back"), Variant: c.Secondary, Name: "do", Value: "back",
+							Attrs: templ.Attributes{"formnovalidate": true}})
+					}
+					@c.Button(c.ButtonProps{Label: next, Name: "do", Value: "next",
+						Disabled: ws.Step == setup.StepReview && len(reviewIssues(ws)) > 0})
+				</div>
+			</footer>
+		</form>
+	}
+}
+
+func stepOf(v web.View, step int) string {
+	return strconvReplace(v.T("web.setup.step_of"), "{n}", strconv.Itoa(step), "{all}", "6")
+}
+
+// ---------- 1 · Welcome ----------
+
+templ welcomeStep(v web.View, ws wizard, f form) {
+	@stepForm(v, ws, f, v.T("web.setup.welcome.title"), v.T("web.setup.welcome.intro"), v.T("web.setup.welcome.next")) {
+		<div class="wizard__fields">
+			@c.Field(c.FieldProps{ID: "nameEn", Label: v.T("web.setup.welcome.name"), Hint: v.T("web.setup.welcome.name_hint"), Error: f.err("nameEn")}) {
+				@c.TextInput(c.InputProps{ID: "nameEn", Name: "nameEn", Value: f.value("nameEn", ws.Profile.NameEN), Required: true,
+					MaxLength: 200, Invalid: f.err("nameEn") != "", Attrs: templ.Attributes{"autofocus": true, "autocomplete": "organization"}})
+			}
+			<div class="wizard__row">
+				@c.Field(c.FieldProps{ID: "acronym", Label: v.T("web.setup.welcome.code"), Hint: v.T("web.setup.welcome.code_hint"),
+					Error: f.err("acronym"), Class: "wizard__narrow"}) {
+					@c.TextInput(c.InputProps{ID: "acronym", Name: "acronym", Value: f.value("acronym", ws.Profile.Acronym), Mono: true,
+						MaxLength: 10, Invalid: f.err("acronym") != "", Attrs: templ.Attributes{"autocapitalize": "characters", "spellcheck": "false"}})
+				}
+				@c.Field(c.FieldProps{ID: "defaultLocale", Label: v.T("web.setup.welcome.language"), Hint: v.T("web.setup.welcome.language_hint"),
+					Error: f.err("defaultLocale"), Class: "wizard__grow"}) {
+					@c.Segmented(c.SegmentedProps{ID: "defaultLocale", Name: "defaultLocale", Label: v.T("web.setup.welcome.language"),
+						Selected: f.value("defaultLocale", ws.Profile.Locale), Options: []c.Option{{Value: "en", Label: "English"}, {Value: "fr", Label: "Français"}}})
+				}
+			</div>
+		</div>
+		@c.Card(c.CardProps{Title: v.T("web.setup.welcome.need"), Muted: true}) {
+			<ul class="wizard__needs">
+				<li>
+					@c.Icon(c.IconImage, 18)
+					{ v.T("web.setup.welcome.need_logo") }
+				</li>
+				<li>
+					@c.Icon(c.IconPin, 18)
+					{ v.T("web.setup.welcome.need_campuses") }
+				</li>
+				<li>
+					@c.Icon(c.IconIDCard, 18)
+					{ v.T("web.setup.welcome.need_matricules") }
+				</li>
+			</ul>
+		}
+	}
+}
+
+// ---------- 2 · Identity ----------
+
+templ identityStep(v web.View, ws wizard, f form) {
+	@stepForm(v, ws, f, v.T("web.setup.identity.title"), v.T("web.setup.identity.intro"), v.T("web.setup.continue")) {
+		@logoCard(v, ws, f)
+		<div class="wizard__fields">
+			<div class="wizard__row">
+				@c.Field(c.FieldProps{ID: "nameEn", Label: v.T("web.setup.identity.name_en"), Error: f.err("nameEn"), Class: "wizard__grow"}) {
+					@c.TextInput(c.InputProps{ID: "nameEn", Name: "nameEn", Value: f.value("nameEn", ws.Profile.NameEN), MaxLength: 200, Invalid: f.err("nameEn") != ""})
+				}
+				@c.Field(c.FieldProps{ID: "nameFr", Label: v.T("web.setup.identity.name_fr"), Error: f.err("nameFr"), Class: "wizard__grow"}) {
+					@c.TextInput(c.InputProps{ID: "nameFr", Name: "nameFr", Value: f.value("nameFr", ws.Profile.NameFR), MaxLength: 200, Invalid: f.err("nameFr") != "",
+						Attrs: templ.Attributes{"lang": "fr"}})
+				}
+			</div>
+			@c.Field(c.FieldProps{ID: "motto", Label: v.T("web.setup.identity.motto"), Optional: v.T("web.optional"), Error: f.err("motto")}) {
+				@c.TextInput(c.InputProps{ID: "motto", Name: "motto", Value: f.value("motto", ws.Profile.Motto), MaxLength: 200,
+					Placeholder: v.T("web.setup.identity.motto_placeholder"), Invalid: f.err("motto") != ""})
+			}
+			<div class="wizard__row">
+				@c.Field(c.FieldProps{ID: "country", Label: v.T("web.setup.identity.country"), Error: f.err("country"), Class: "wizard__grow"}) {
+					@c.Select(c.SelectProps{ID: "country", Name: "country", Selected: or(f.value("country", ws.Profile.Country), "CM"),
+						Options: countries(v), Invalid: f.err("country") != ""})
+				}
+				@c.Field(c.FieldProps{ID: "region", Label: v.T("web.setup.identity.region"), Error: f.err("region"), Class: "wizard__grow"}) {
+					@c.Select(c.SelectProps{ID: "region", Name: "region", Selected: f.value("region", ws.Profile.Region),
+						Options: regions(v), Invalid: f.err("region") != ""})
+				}
+			</div>
+			<div class="wizard__row">
+				@c.Field(c.FieldProps{ID: "email", Label: v.T("web.setup.identity.email"), Error: f.err("email"), Class: "wizard__grow"}) {
+					@c.TextInput(c.InputProps{ID: "email", Name: "email", Type: "email", Value: f.value("email", ws.Profile.Contact.Email),
+						MaxLength: 254, Invalid: f.err("email") != "", Attrs: templ.Attributes{"autocomplete": "email"}})
+				}
+				@c.Field(c.FieldProps{ID: "phone", Label: v.T("web.setup.identity.phone"), Error: f.err("phone"), Class: "wizard__grow"}) {
+					@c.TextInput(c.InputProps{ID: "phone", Name: "phone", Type: "tel", Prefix: "+237", Value: f.value("phone", localPhone(ws.Profile.Contact.Phone)),
+						MaxLength: 20, Invalid: f.err("phone") != "", Attrs: templ.Attributes{"autocomplete": "tel-national"}})
+				}
+			</div>
+		</div>
+	}
+}
+
+// logoCard is swapped in place by htmx after an upload. Without JavaScript, the Upload button
+// posts the file to the same address.
+templ logoCard(v web.View, ws wizard, f form) {
+	<div class="wizard__logo-card" id="logo-card">
+		if ws.HasLogo {
+			<img class="wizard__logo-lg" src={ "/institution/logo?v=" + strconv.FormatInt(ws.Now.UnixNano(), 36) } alt={ v.T("web.setup.identity.logo_alt") } width="72" height="72"/>
+		} else {
+			<span class="wizard__mark wizard__mark--lg" aria-hidden="true">{ initials(ws) }</span>
+		}
+		<div class="wizard__logo-text">
+			<p class="wizard__logo-name">
+				if ws.HasLogo {
+					{ v.T("web.setup.identity.logo_set") }
+				} else {
+					{ v.T("web.setup.identity.logo_none") }
+				}
+			</p>
+			<p class="wizard__logo-hint">{ v.T("web.setup.identity.logo_hint") }</p>
+			if e := f.err("logo"); e != "" {
+				@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+			}
+		</div>
+		<label class="c-btn c-btn--secondary c-btn--sm wizard__file">
+			if ws.HasLogo {
+				{ v.T("web.setup.identity.replace") }
+			} else {
+				{ v.T("web.setup.identity.upload") }
+			}
+			<input
+				type="file"
+				name="logo"
+				accept="image/png,image/jpeg,image/webp"
+				hx-post="/setup/identity/logo"
+				hx-encoding="multipart/form-data"
+				hx-trigger="change"
+				hx-target="#logo-card"
+				hx-swap="outerHTML"
+				hx-include="this"
+			/>
+		</label>
+		<noscript>
+			<button class="c-btn c-btn--secondary c-btn--sm" type="submit" formaction="/setup/identity/logo" formenctype="multipart/form-data">{ v.T("web.setup.identity.upload") }</button>
+		</noscript>
+	</div>
+}
+
+// ---------- 3 · Campuses ----------
+
+templ campusesStep(v web.View, ws wizard, f form) {
+	@stepForm(v, ws, f, v.T("web.setup.campuses.title"), v.T("web.setup.campuses.intro"), v.T("web.setup.continue")) {
+		if len(ws.Campuses) > 0 {
+			<ul class="wizard__campuses">
+				for _, cp := range ws.Campuses {
+					<li class="wizard__campus">
+						if f.editing == cp.ID {
+							<div class="wizard__campus-edit">
+								<input type="hidden" name="version" value={ strconv.Itoa(cp.Version) } form={ "edit-" + cp.ID.String() }/>
+								<div class="wizard__row">
+									@c.Field(c.FieldProps{ID: "edit-name", Label: v.T("web.setup.campuses.name"), Error: f.err("name"), Class: "wizard__grow"}) {
+										@c.TextInput(c.InputProps{ID: "edit-name", Name: "name", Value: f.value("name", cp.NameEN), Invalid: f.err("name") != "",
+											Attrs: templ.Attributes{"form": "edit-" + cp.ID.String()}})
+									}
+									@c.Field(c.FieldProps{ID: "edit-town", Label: v.T("web.setup.campuses.town"), Error: f.err("town"), Class: "wizard__grow"}) {
+										@c.TextInput(c.InputProps{ID: "edit-town", Name: "town", Value: f.value("town", cp.Town), Invalid: f.err("town") != "",
+											Attrs: templ.Attributes{"form": "edit-" + cp.ID.String()}})
+									}
+								</div>
+								<div class="wizard__inline-actions">
+									@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: "/setup/campuses", Variant: c.Ghost, Size: c.Small})
+									@c.Button(c.ButtonProps{Label: v.T("web.save"), Variant: c.Secondary, Size: c.Small, Attrs: templ.Attributes{"form": "edit-" + cp.ID.String()}})
+								</div>
+							</div>
+						} else {
+							<span class={ "wizard__campus-icon", templ.KV("wizard__campus-icon--main", cp.IsMain) } aria-hidden="true">
+								if cp.IsMain {
+									@c.Icon(c.IconCampus, 18)
+								} else {
+									@c.Icon(c.IconBuilding, 18)
+								}
+							</span>
+							<div class="wizard__campus-text">
+								<p class="wizard__campus-name">
+									{ cp.NameEN }
+									if cp.IsMain {
+										<span class="wizard__tag">{ v.T("web.setup.campuses.main") }</span>
+									}
+								</p>
+								<p class="wizard__campus-town">{ cp.Town }</p>
+							</div>
+							<div class="wizard__campus-actions">
+								if !cp.IsMain {
+									<button class="wizard__textbtn" type="submit" form={ "main-" + cp.ID.String() }>{ v.T("web.setup.campuses.make_main") }</button>
+								}
+								<a class="wizard__link" href={ templ.SafeURL("/setup/campuses?edit=" + cp.ID.String()) }>{ v.T("web.edit") }</a>
+							</div>
+						}
+					</li>
+				}
+			</ul>
+		}
+		if f.adding || len(ws.Campuses) == 0 {
+			@c.Card(c.CardProps{Title: v.T("web.setup.campuses.add"), Muted: true}) {
+				<div class="wizard__row">
+					@c.Field(c.FieldProps{ID: "campus-name", Label: v.T("web.setup.campuses.name"), Error: f.err("name"), Class: "wizard__grow"}) {
+						@c.TextInput(c.InputProps{ID: "campus-name", Name: "name", Value: f.get("name"), MaxLength: 200, Invalid: f.err("name") != "",
+							Placeholder: v.T("web.setup.campuses.name_placeholder"), Attrs: templ.Attributes{"form": "add-campus"}})
+					}
+					@c.Field(c.FieldProps{ID: "campus-town", Label: v.T("web.setup.campuses.town"), Error: f.err("town"), Class: "wizard__grow"}) {
+						@c.TextInput(c.InputProps{ID: "campus-town", Name: "town", Value: f.get("town"), MaxLength: 100, Invalid: f.err("town") != "",
+							Placeholder: v.T("web.setup.campuses.town_placeholder"), Attrs: templ.Attributes{"form": "add-campus"}})
+					}
+				</div>
+				<div class="wizard__inline-actions">
+					if len(ws.Campuses) > 0 {
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: "/setup/campuses", Variant: c.Ghost, Size: c.Small})
+					}
+					@c.Button(c.ButtonProps{Label: v.T("web.setup.campuses.add_button"), Variant: c.Secondary, Size: c.Small, Attrs: templ.Attributes{"form": "add-campus"}})
+				</div>
+			}
+		} else {
+			<a class="wizard__add" href="/setup/campuses?add=1">+ { v.T("web.setup.campuses.add") }</a>
+		}
+		<p class="wizard__note">{ v.T("web.setup.campuses.main_note") }</p>
+	}
+	// Forms for the campus actions sit outside the step's form (forms can't nest); their fields
+	// point at them with form="…".
+	<form id="add-campus" method="post" action="/setup/campuses/add" hidden>
+		@web.CSRFField(v)
+	</form>
+	for _, cp := range ws.Campuses {
+		<form id={ "main-" + cp.ID.String() } method="post" action={ templ.SafeURL("/setup/campuses/" + cp.ID.String() + "/main") } hidden>
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(cp.Version) }/>
+		</form>
+		<form id={ "edit-" + cp.ID.String() } method="post" action={ templ.SafeURL("/setup/campuses/" + cp.ID.String() + "/edit") } hidden>
+			@web.CSRFField(v)
+		</form>
+	}
+}
+
+// ---------- 4 · IDs and conventions ----------
+
+templ idsStep(v web.View, ws wizard, f form) {
+	@stepForm(v, ws, f, v.T("web.setup.ids.title"), v.T("web.setup.ids.intro"), v.T("web.setup.continue")) {
+		@c.Card(c.CardProps{Title: v.T("web.setup.ids.format")}) {
+			@c.Field(c.FieldProps{ID: "matriculeFormat", Label: v.T("web.setup.ids.format_label"), Error: f.err("matriculeFormat"), Class: "wizard__sr-label"}) {
+				@c.TextInput(c.InputProps{ID: "matriculeFormat", Name: "matriculeFormat", Mono: true, MaxLength: 40,
+					Value: f.value("matriculeFormat", or(ws.Profile.MatriculeFormat, ws.Profile.Acronym+"{YY}-{FAC}-{SEQ:4}")),
+					Invalid: f.err("matriculeFormat") != "",
+					Attrs: templ.Attributes{"spellcheck": "false", "autocapitalize": "characters",
+						"hx-get": "/setup/ids/preview", "hx-trigger": "input changed delay:300ms", "hx-target": "#matricule-preview", "hx-swap": "outerHTML"}})
+			}
+			<p class="wizard__tokens">
+				{ v.T("web.setup.ids.insert") }
+				<code>{ "{YY}" }</code> { v.T("web.setup.ids.token_yy") }
+				<code>{ "{YYYY}" }</code> { v.T("web.setup.ids.token_yyyy") }
+				<code>{ "{FAC}" }</code> { v.T("web.setup.ids.token_fac") }
+				<code>{ "{PROG}" }</code> { v.T("web.setup.ids.token_prog") }
+				<code>{ "{SEQ:4}" }</code> { v.T("web.setup.ids.token_seq") }
+			</p>
+			@matriculePreview(v, ws.Preview)
+		}
+		<div class="wizard__fields">
+			<div class="wizard__row">
+				@c.Field(c.FieldProps{ID: "firstYear", Label: v.T("web.setup.ids.year"), Error: f.err("firstYear"), Class: "wizard__grow"}) {
+					@c.Select(c.SelectProps{ID: "firstYear", Name: "firstYear", Selected: f.value("firstYear", or(ws.Progress.FirstYear, ws.Years[0])),
+						Options: options(ws.Years), Invalid: f.err("firstYear") != ""})
+				}
+				@c.Field(c.FieldProps{ID: "currency", Label: v.T("web.setup.ids.currency"), Error: f.err("currency"), Class: "wizard__grow"}) {
+					@c.Select(c.SelectProps{ID: "currency", Name: "currency", Selected: f.value("currency", ws.Profile.Currency),
+						Options: []c.Option{{Value: "XAF", Label: v.T("web.setup.ids.xaf")}}})
+				}
+			</div>
+			<div class="wizard__row">
+				@c.Field(c.FieldProps{ID: "timeZone", Label: v.T("web.setup.ids.time_zone"), Error: f.err("timeZone"), Class: "wizard__grow"}) {
+					@c.Select(c.SelectProps{ID: "timeZone", Name: "timeZone", Selected: f.value("timeZone", ws.Profile.TimeZone),
+						Options: timeZones(), Invalid: f.err("timeZone") != ""})
+				}
+				@c.Field(c.FieldProps{ID: "amounts", Label: v.T("web.setup.ids.amounts"), Class: "wizard__grow"}) {
+					@c.TextInput(c.InputProps{ID: "amounts", Value: "125 000 XAF", Disabled: true})
+				}
+			</div>
+		</div>
+	}
+}
+
+templ matriculePreview(v web.View, p preview) {
+	<div class="wizard__preview" id="matricule-preview" aria-live="polite">
+		if p.Err != "" {
+			@c.Inline(c.InlineProps{Tone: c.Danger, Text: p.Err})
+		} else if len(p.Samples) > 0 {
+			<div>
+				<p class="wizard__preview-label">{ v.T("web.setup.ids.preview") }</p>
+				<p class="wizard__preview-value">{ p.Samples[len(p.Samples)-1] }</p>
+			</div>
+			<p class="wizard__preview-cap">{ v.T("web.setup.ids.preview_cap") }</p>
+		} else {
+			<p class="wizard__preview-label">{ v.T("web.setup.ids.preview_empty") }</p>
+		}
+	</div>
+}
+
+// ---------- 5 · Modules ----------
+
+templ modulesStep(v web.View, ws wizard, f form) {
+	@stepForm(v, ws, f, v.T("web.setup.modules.title"), v.T("web.setup.modules.intro"), v.T("web.setup.continue")) {
+		<div class="wizard__modules">
+			for _, g := range ws.Groups {
+				@c.ToggleCard(c.ToggleCardProps{
+					Title: v.T("web.setup.modules." + g.ID),
+					Body:  v.T("web.setup.modules." + g.ID + ".body"),
+					Foot:  groupFoot(v, g),
+					Toggle: c.ToggleProps{ID: "group-" + g.ID, Name: "groups", Value: g.ID, Label: v.T("web.setup.modules." + g.ID),
+						Checked: groupChecked(f, g), Disabled: g.Required || !g.Available},
+				})
+				if g.Required && g.Available {
+					<input type="hidden" name="groups" value={ g.ID }/>
+				}
+			}
+		</div>
+		@c.Note(v.T("web.setup.modules.note"))
+	}
+}
+
+// ---------- 6 · Review ----------
+
+templ reviewStep(v web.View, ws wizard, f form) {
+	@stepForm(v, ws, f, v.T("web.setup.review.title"), "", v.T("web.setup.review.finish")) {
+		if issues := reviewIssues(ws); len(issues) > 0 {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Role: "alert",
+				Title: count(v.T(plural(len(issues), "web.setup.review.fix_title_one", "web.setup.review.fix_title")), len(issues)),
+				Body: v.T(issues[0].Long), Action: v.T("web.setup.review.fix_it"), Href: stepPath(issues[0].Step) + "#" + issues[0].Field})
+		}
+		@c.Summary(reviewRows(v, ws))
+		<p class="wizard__note">{ v.T("web.setup.review.note") }</p>
+	}
+}
+
+// ---------- resume, done, problems ----------
+
+templ resumePage(v web.View, ws wizard) {
+	@shell(v, ws) {
+		<div class="wizard__form">
+			<div class="wizard__content">
+				<header class="wizard__head">
+					<p class="wizard__eyebrow">{ v.T("web.setup.resume.eyebrow") }</p>
+					<h1 class="wizard__title">{ v.T("web.setup.resume.title") }</h1>
+					<p class="wizard__intro">{ strconvReplace(v.T("web.setup.resume.intro"), "{step}", v.T("web.setup.step."+slugOf(ws.Progress.Reached)+".title")) }</p>
+				</header>
+				@c.Card(c.CardProps{}) {
+					<div class="wizard__progress-head">
+						<p class="wizard__progress-title">{ strconvReplace(v.T("web.setup.resume.done_of"), "{n}", strconv.Itoa(ws.Progress.Reached-1), "{all}", "6") }</p>
+						if ws.Progress.UpdatedAt != nil {
+							<p class="wizard__progress-meta">{ strconvReplace(v.T("web.setup.resume.saved"), "{when}", ws.date(*ws.Progress.UpdatedAt), "{who}", ws.Progress.UpdatedByName) }</p>
+						}
+					</div>
+					<div class="wizard__bar" role="img" aria-label={ strconvReplace(v.T("web.setup.resume.done_of"), "{n}", strconv.Itoa(ws.Progress.Reached-1), "{all}", "6") }>
+						for i := 1; i <= 6; i++ {
+							<span class={ "wizard__bar-seg", templ.KV("wizard__bar-seg--done", i < ws.Progress.Reached), templ.KV("wizard__bar-seg--now", i == ws.Progress.Reached) }></span>
+						}
+					</div>
+					<dl class="wizard__saved">
+						for _, row := range reviewRows(v, ws)[:min(ws.Progress.Reached-1, 5)] {
+							<div><dt>{ row.Label }</dt><dd>{ row.Value }</dd></div>
+						}
+					</dl>
+				}
+				if ed := ws.Progress.EditorName; ed != "" && ws.Progress.EditorUntil != nil && ws.Now.Before(*ws.Progress.EditorUntil) {
+					@c.Note(strconvReplace(v.T("web.setup.resume.editing"), "{who}", ed))
+				} else {
+					@c.Note(v.T("web.setup.resume.one_editor"))
+				}
+				<a class="wizard__textlink" href="/setup/welcome">{ v.T("web.setup.resume.start_over") }</a>
+			</div>
+			<footer class="wizard__footer">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.setup.resume.not_now"), Href: "/", Variant: c.Ghost})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.setup.resume.resume"), Href: stepPath(ws.Progress.Reached)})
+			</footer>
+		</div>
+	}
+}
+
+templ donePage(v web.View, ws wizard) {
+	@shell(v, ws) {
+		<div class="wizard__form">
+			<div class="wizard__content">
+				<header class="wizard__head">
+					@c.Inline(c.InlineProps{Tone: c.Success, Text: v.T("web.setup.done.saved")})
+					<h1 class="wizard__title">{ strconvReplace(v.T("web.setup.done.title_named"), "{name}", ws.Profile.NameEN) }</h1>
+					<p class="wizard__intro">{ v.T("web.setup.done.intro") }</p>
+				</header>
+				<ul class="wizard__next">
+					for _, k := range []string{"roles", "faculties", "staff", "calendar"} {
+						<li class="wizard__next-item">
+							<span class="wizard__check" aria-hidden="true"></span>
+							<div class="wizard__next-text">
+								<p class="wizard__next-title">{ v.T("web.setup.done." + k) }</p>
+								<p class="wizard__next-body">{ strconvReplace(v.T("web.setup.done."+k+".body"), "{year}", ws.Progress.FirstYear) }</p>
+							</div>
+							<span class="wizard__next-time">{ v.T("web.setup.done." + k + ".time") }</span>
+						</li>
+					}
+				</ul>
+				<p class="wizard__note">{ v.T("web.setup.done.note") }</p>
+			</div>
+			<footer class="wizard__footer">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.setup.done.review"), Href: "/setup/review", Variant: c.Ghost})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.setup.done.dashboard"), Href: "/"})
+			</footer>
+		</div>
+	}
+}
+
+templ problemPage(v web.View, status int, msg string) {
+	@web.Frame(v) {
+		<section class="card">
+			<h1>
+				if status == 403 {
+					{ v.T("web.setup.problem.forbidden") }
+				} else {
+					{ v.T("web.setup.problem.title") }
+				}
+			</h1>
+			<p class="muted">{ msg }</p>
+			<p><a href="/">{ v.T("web.not_found.home") }</a></p>
+		</section>
+	}
+}

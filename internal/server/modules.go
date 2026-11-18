@@ -13,6 +13,7 @@ import (
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/programme"
 	"unisys/internal/foundation/roles"
+	"unisys/internal/foundation/setup"
 	"unisys/internal/foundation/staff"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
@@ -56,6 +57,7 @@ func buildModules(a *App, inf *infra) {
 		Access: inf.access, Clock: inf.clock,
 	})
 
+	a.setup = setup.NewService(setup.Deps{Tx: inf.db, Store: setup.NewStore(), Access: inf.access, Clock: inf.clock})
 	a.institution = institution.NewService(institution.Deps{
 		Tx: inf.db, Store: institution.NewStore(), Structure: institutionStructure{units: orgunit.NewStore(), cal: a.calendar},
 		Students: institutionStudents{a}, Cache: institutionCache{inf.tenants}, Access: inf.access, Clock: inf.clock,

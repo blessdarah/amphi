@@ -1,27 +1,61 @@
 package web
 
-// page is the shell of every full page. htmx requests that target part of a page get only
-// the content (see render.go), so nothing in here may be needed by a fragment.
+import (
+	"unisys/internal/identity"
+	"unisys/web/components"
+)
+
+// page is the document around every full page: head, styles, htmx. Each page brings its own
+// frame (Frame for the top-bar pages, the wizard's step panel for set-up). htmx requests that
+// target part of a page get only the content (see render.go), so nothing in here may be needed
+// by a fragment.
 templ page(v View, content templ.Component) {
 	<!DOCTYPE html>
 	<html lang={ v.Locale }>
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<!-- htmx would inject its indicator styles inline, which the CSP blocks; they are in app.css -->
-			<meta name="htmx-config" content='{"includeIndicatorStyles":false}'/>
+			<!-- includeIndicatorStyles: htmx would inject them inline, which the CSP blocks; they are in app.css.
+			     responseHandling: swap every HTML answer, errors included (a form with mistakes comes back
+			     422, a refused page 403), as a browser without htmx would show them. -->
+			<meta name="htmx-config" content='{"includeIndicatorStyles":false,"responseHandling":[{"code":"204","swap":false},{"code":"...","swap":true}]}'/>
 			<title>{ v.Title } · { v.School }</title>
 			<link rel="stylesheet" href={ v.asset("tokens.css") }/>
+			<link rel="stylesheet" href={ v.asset("components.css") }/>
 			<link rel="stylesheet" href={ v.asset("app.css") }/>
 			<script src={ v.asset("htmx.min.js") } defer></script>
 		</head>
-		<body hx-boost="true">
-			<header class="topbar">
-				<a class="brand" href="/">{ v.School }</a>
-			</header>
-			<main id="main" class="container">
-				@content
-			</main>
+		<body
+			hx-boost="true"
+			if v.CSRF != "" {
+				hx-headers={ v.csrfHeaders() }
+			}
+		>
+			@content
 		</body>
 	</html>
+}
+
+// Frame is the top-bar layout: school name, sign in or out, then the page in <main>.
+templ Frame(v View) {
+	<header class="topbar">
+		<a class="brand" href="/">{ v.School }</a>
+		if v.SignedIn {
+			<form method="post" action="/auth/logout" hx-boost="false">
+				@CSRFField(v)
+				@components.Button(components.ButtonProps{Label: v.T("web.auth.sign_out"), Variant: components.Ghost, Size: components.Small})
+			</form>
+		} else {
+			@components.LinkButton(components.LinkButtonProps{Label: v.T("web.auth.sign_in"), Href: v.SignInHref(),
+				Variant: components.Secondary, Size: components.Small, Attrs: templ.Attributes{"hx-boost": "false"}})
+		}
+	</header>
+	<main id="main" class="container">
+		{ children... }
+	</main>
+}
+
+// CSRFField goes in every form that posts without htmx.
+templ CSRFField(v View) {
+	<input type="hidden" name={ identity.CSRFField } value={ v.CSRF }/>
 }

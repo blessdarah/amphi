@@ -20,6 +20,7 @@ type infra struct {
 	access  *access.PGAuthorizer
 	clock   clock.Clock
 	auth    identity.Verifier
+	webAuth *identity.Web // web app sign-in and sessions (ADR-003 §9)
 	// identityProvider manages logins at the OIDC provider (staff invites, ADR-006).
 	identityProvider staff.IdentityProvider
 	// TODO: object store (files.NewS3), River client, tenant secrets (KMS).
@@ -41,6 +42,10 @@ func buildInfra(ctx context.Context, cfg config.Config, a *App) (*infra, error) 
 		access:  access.New(),
 		clock:   clock.System{},
 		auth:    verifier,
+		webAuth: identity.NewWeb(identity.WebConfig{
+			IssuerTemplate: cfg.OIDC.IssuerTemplate, ClientID: cfg.OIDC.WebClientID, ClientSecret: cfg.OIDC.WebClientSecret,
+			Secure: cfg.Env == "staging" || cfg.Env == "production",
+		}, db, identity.Users{}, identity.WebSessions{}),
 
 		identityProvider: newIdentityProvider(cfg),
 	}, nil

@@ -12,6 +12,7 @@ Create campuses, put faculties and departments on them, and switch the modules a
 | `PATCH` | `/v1/campuses/{id}` | System administrator | Names, town, time zone |
 | `POST` | `/v1/campuses/{id}/archive` | System administrator | Only with no units on it |
 | `POST` | `/v1/campuses/{id}/reactivate` | System administrator | Archived → active |
+| `POST` | `/v1/campuses/{id}/make-main` | System administrator | `{"version"}`: this campus becomes the main one |
 | `GET` | `/v1/org-units/{unitId}/campuses` | Anyone signed in | The campuses a faculty, school or department is on |
 | `PUT` | `/v1/org-units/{unitId}/campuses` | Registrar | Replaces the whole list |
 | `GET` | `/v1/institution/modules` | Anyone signed in | All 30 modules, with `licensed` and `enabled` |
@@ -23,6 +24,7 @@ Campus rules:
 - A **unit can be on several campuses**. Only active units, and only active campuses, unless the unit is already on that campus.
 - **Archiving** is refused while units are on the campus (`campus.in_use`, with `params.units`). An archived campus can't be edited (`campus.wrong_status`) until it is reactivated.
 - A campus has a `version`, the same optimistic check as everywhere else.
+- **Main campus:** one per school (`isMain`), the first one created. Its address prints on official documents. Another campus can be made main. The main campus can't be archived (`campus.is_main`).
 
 Module rules:
 - **Core modules** (M01–M04 and M30) are always on (`module.core`).

@@ -32,7 +32,8 @@ type Campus struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	ArchivedAt *time.Time
-	Units      int // units on this campus (read only)
+	IsMain     bool // the main campus: its address prints on official documents (one per school)
+	Units      int  // units on this campus (read only)
 }
 
 // Name is the campus name in the given locale.
@@ -50,11 +51,13 @@ var (
 	ErrCodeTaken    = apperr.Conflict("campus.code_taken")
 	ErrStaleVersion = apperr.Conflict(apperr.CodeConflict)
 	ErrUnknownUnit  = apperr.NotFound("campus.unknown_unit")
+	// ErrIsMain: the main campus can't be archived; make another one main first.
+	ErrIsMain = apperr.Conflict("campus.is_main")
 )
 
 // ErrorCodes are the i18n keys this package can return (checked at start-up).
 var ErrorCodes = []string{"campus.not_found", "campus.code_taken", "campus.invalid_code", "campus.invalid_time_zone",
-	"campus.wrong_status", "campus.in_use", "campus.unknown_unit", "campus.not_active"}
+	"campus.wrong_status", "campus.in_use", "campus.unknown_unit", "campus.not_active", "campus.is_main"}
 
 func invalid(field, rule string) error {
 	return apperr.Invalid(apperr.CodeBadRequest, map[string]any{"field": field, "rule": rule})
@@ -116,10 +119,21 @@ func (c *Campus) Archive(now time.Time) error {
 	if c.Status != StatusActive {
 		return wrongStatus(c.Status)
 	}
+	if c.IsMain {
+		return ErrIsMain
+	}
 	if c.Units > 0 {
 		return &apperr.Error{Code: "campus.in_use", Status: 409, Params: map[string]any{"units": c.Units}}
 	}
 	c.Status, c.ArchivedAt, c.Version = StatusArchived, &now, c.Version+1
+	return nil
+}
+
+// CanBeMain: only an active campus can be the main one.
+func (c Campus) CanBeMain() error {
+	if c.Status != StatusActive {
+		return wrongStatus(c.Status)
+	}
 	return nil
 }
 

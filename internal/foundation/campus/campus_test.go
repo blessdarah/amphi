@@ -82,3 +82,17 @@ func TestCheckForUnit(t *testing.T) {
 		t.Fatalf("archived kept: %v", err)
 	}
 }
+
+func TestMainCampusCantBeArchived(t *testing.T) {
+	c := Campus{Status: StatusActive, IsMain: true, Version: 3}
+	if err := c.Archive(time.Now()); err != ErrIsMain {
+		t.Fatalf("archive main: %v", err)
+	}
+	c.IsMain = false
+	if err := c.Archive(time.Now()); err != nil {
+		t.Fatalf("archive other: %v", err)
+	}
+	if err := c.CanBeMain(); err == nil {
+		t.Fatal("an archived campus can't be main")
+	}
+}

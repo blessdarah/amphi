@@ -1,0 +1,73 @@
+package components
+
+type CardProps struct {
+	Title string // optional heading inside the card
+	Muted bool   // surface grey instead of white ("What you'll need to hand")
+	Class string
+}
+
+// Card is the bordered white panel, radius 16.
+templ Card(p CardProps) {
+	<section class={ classes("c-card", when("c-card--muted", p.Muted), p.Class) }>
+		if p.Title != "" {
+			<h2 class="c-card__title">{ p.Title }</h2>
+		}
+		{ children... }
+	</section>
+}
+
+type ToggleCardProps struct {
+	Toggle ToggleProps
+	Title  string
+	Body   string
+	Foot   string // "Needs Students", "Required · everything builds on this"
+}
+
+// ToggleCard is a module card: title and switch on top, what it covers, then what it needs.
+// Off, the card greys out like Halls on the Modules step.
+templ ToggleCard(p ToggleCardProps) {
+	<label class={ classes("c-togglecard", when("c-togglecard--off", !p.Toggle.Checked)) } for={ p.Toggle.ID }>
+		<span class="c-togglecard__head">
+			<span class="c-togglecard__title">{ p.Title }</span>
+			@Toggle(p.Toggle)
+		</span>
+		<span class="c-togglecard__body">{ p.Body }</span>
+		if p.Foot != "" {
+			<span class="c-togglecard__foot">{ p.Foot }</span>
+		}
+	</label>
+}
+
+// SummaryRow is one line of a Summary: a label, the value (children) and an Edit link.
+type SummaryRow struct {
+	Label  string
+	Value  string
+	Detail string // a second line, muted
+	Mono   bool   // value in Geist Mono (an ID)
+	Error  string // a red line, and the row tints red
+	Edit   string // link text, e.g. "Edit"
+	Href   string
+}
+
+// Summary is the review list: label column, value, Edit on the right (P0-01 · 6 Review).
+templ Summary(rows []SummaryRow) {
+	<dl class="c-summary">
+		for _, r := range rows {
+			<div class={ classes("c-summary__row", when("c-summary__row--error", r.Error != "")) }>
+				<dt class="c-summary__label">{ r.Label }</dt>
+				<dd class="c-summary__value">
+					<span class={ when("c-mono", r.Mono) }>{ r.Value }</span>
+					if r.Detail != "" {
+						<span class="c-summary__detail">{ r.Detail }</span>
+					}
+					if r.Error != "" {
+						<span class="c-summary__error">{ r.Error }</span>
+					}
+				</dd>
+				if r.Edit != "" {
+					<dd class="c-summary__edit"><a href={ templ.SafeURL(r.Href) }>{ r.Edit }</a></dd>
+				}
+			</div>
+		}
+	</dl>
+}

@@ -1,0 +1,109 @@
+package components
+
+// Tone is an alert's colour, from Paper "05 Alerts · tinted well, lit badge".
+type Tone string
+
+const (
+	Info    Tone = "info"
+	Success Tone = "success"
+	Warning Tone = "warning"
+	Danger  Tone = "danger"
+)
+
+func toneIcon(t Tone) IconName {
+	switch t {
+	case Success:
+		return IconCheck
+	case Warning:
+		return IconExclaim
+	case Danger:
+		return IconCross
+	}
+	return IconInfo
+}
+
+// badge is the lit round icon: 32 in alerts, 26 in banners, 16 inline.
+templ badge(t Tone, size string) {
+	<span class={ classes("c-badge", "c-badge--"+string(t), "c-badge--"+size) } aria-hidden="true">
+		@Icon(toneIcon(t), 16)
+	</span>
+}
+
+type AlertProps struct {
+	Tone    Tone
+	Title   string
+	Body    string
+	Action  string // a text link on the right, e.g. "Fix it"
+	Href    string // where Action goes
+	ID      string
+	Role    string // alert for errors the user must act on; default status
+}
+
+// Alert is the tinted well with a title, body and optional actions below (children).
+templ Alert(p AlertProps) {
+	<div
+		class={ classes("c-alert", "c-alert--"+string(p.Tone)) }
+		if p.ID != "" {
+			id={ p.ID }
+		}
+		if p.Role != "" {
+			role={ p.Role }
+		} else {
+			role="status"
+		}
+	>
+		@badge(p.Tone, "md")
+		<div class="c-alert__text">
+			<p class="c-alert__title">{ p.Title }</p>
+			if p.Body != "" {
+				<p class="c-alert__body">{ p.Body }</p>
+			}
+			{ children... }
+		</div>
+		if p.Action != "" {
+			<a class="c-alert__action" href={ templ.SafeURL(p.Href) }>{ p.Action }</a>
+		}
+	</div>
+}
+
+type BannerProps struct {
+	Tone  Tone
+	Title string
+	Body  string
+}
+
+// Banner is the one-line pill across the top of a page; an action button goes in children.
+templ Banner(p BannerProps) {
+	<div class={ classes("c-banner", "c-alert--"+string(p.Tone)) } role="status">
+		@badge(p.Tone, "sm")
+		<p class="c-banner__text"><strong class="c-alert__title">{ p.Title }</strong> { p.Body }</p>
+		{ children... }
+	</div>
+}
+
+type InlineProps struct {
+	Tone Tone
+	Text string
+	ID   string
+}
+
+// Inline is the small message under a field or in a row: "Code already exists".
+templ Inline(p InlineProps) {
+	<p
+		class={ classes("c-inline", "c-inline--"+string(p.Tone)) }
+		if p.ID != "" {
+			id={ p.ID }
+		}
+	>
+		@badge(p.Tone, "xs")
+		<span>{ p.Text }</span>
+	</p>
+}
+
+// Note is the quiet grey note with an info icon (Modules · dependency note).
+templ Note(text string) {
+	<p class="c-note">
+		@Icon(IconInfoCircle, 16)
+		<span>{ text }</span>
+	</p>
+}

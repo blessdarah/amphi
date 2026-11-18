@@ -354,6 +354,9 @@ components:
         id:
           format: uuid
           type: string
+        isMain:
+          description: "The main campus: its address prints on official documents. One per institution; the first campus created"
+          type: boolean
         name:
           description: In the caller's language
           type: string
@@ -398,6 +401,7 @@ components:
         - timeZone
         - status
         - units
+        - isMain
         - version
         - createdAt
         - updatedAt
@@ -1463,6 +1467,11 @@ components:
           type: array
         contact:
           $ref: "#/components/schemas/InstitutionContact"
+        country:
+          description: ISO 3166-1 alpha-2, or empty
+          examples:
+            - CM
+          type: string
         createdAt:
           format: date-time
           type: string
@@ -1491,6 +1500,10 @@ components:
         matriculeFormatLocked:
           description: Students already hold matricules in this format, so it can't change (BR-FND-007)
           type: boolean
+        motto:
+          examples:
+            - Knowledge for service
+          type: string
         name:
           description: In the caller's language
           type: string
@@ -1501,6 +1514,10 @@ components:
         ready:
           description: Every readiness check passed. Only meaningful while onboarding
           type: boolean
+        region:
+          examples:
+            - North-West
+          type: string
         shortNameEn:
           examples:
             - UBa
@@ -1548,6 +1565,9 @@ components:
         - timeZone
         - currency
         - matriculeFormat
+        - motto
+        - country
+        - region
         - matriculeFormatLocked
         - version
         - createdAt
@@ -2765,6 +2785,10 @@ components:
           description: "#rrggbb; empty clears it"
           maxLength: 7
           type: string
+        country:
+          description: Two letters, e.g. CM; empty clears it
+          maxLength: 2
+          type: string
         currency:
           enum:
             - XAF
@@ -2782,6 +2806,9 @@ components:
             - "{YY}{FAC}{SEQ:4}"
           maxLength: 40
           type: string
+        motto:
+          maxLength: 200
+          type: string
         nameEn:
           maxLength: 200
           type: string
@@ -2790,6 +2817,9 @@ components:
           type: string
         phone:
           maxLength: 20
+          type: string
+        region:
+          maxLength: 100
           type: string
         shortNameEn:
           maxLength: 50
@@ -4247,6 +4277,69 @@ paths:
                 $ref: "#/components/schemas/Problem"
           description: Internal Server Error
       summary: Archive a campus with no units on it (system administrator)
+      tags:
+        - Campuses
+  /v1/campuses/{campusId}/make-main:
+    post:
+      description: The campus that was main stops being main. Only an active campus can be main; the main campus can't be archived (`campus.is_main`).
+      operationId: makeMainCampus
+      parameters:
+        - in: path
+          name: campusId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReactivateCampusInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campus"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Make this campus the main one (system administrator)
       tags:
         - Campuses
   /v1/campuses/{campusId}/reactivate:
@@ -5755,7 +5848,7 @@ paths:
       tags:
         - Institution
     patch:
-      description: "Partial: only the fields sent change; an empty string clears an optional field. Names, short names, acronym, contact, brand colour and matricule format need the registrar (`institution.profile.manage`); default language, time zone and currency need the system administrator (`institution.settings.manage`); an edit touching both needs both. `institution.matricule_format_invalid` (422): `params.rule` says what is wrong (e.g. `seq_missing`, `faculty_missing`, `unknown_token` with `params.token`). `institution.matricule_format_locked` (409): students already hold matricules in the current format (BR-FND-007). A stale `version` → 409 `conflict.stale_version`. Logo and signatories are not editable yet."
+      description: "Partial: only the fields sent change; an empty string clears an optional field. Names, short names, acronym, contact, motto, country, region, brand colour and matricule format need the registrar (`institution.profile.manage`), or, while the institution is still onboarding, the system administrator (the set-up wizard); default language, time zone and currency need the system administrator (`institution.settings.manage`); an edit touching both needs both. `institution.matricule_format_invalid` (422): `params.rule` says what is wrong (e.g. `seq_missing`, `faculty_missing`, `unknown_token` with `params.token`). `institution.matricule_format_locked` (409): students already hold matricules in the current format (BR-FND-007). A stale `version` → 409 `conflict.stale_version`. Logo and signatories are not editable yet."
       operationId: updateInstitution
       requestBody:
         content:

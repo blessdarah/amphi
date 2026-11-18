@@ -88,3 +88,14 @@ func TestMiddlewareNeedsTenant(t *testing.T) {
 		t.Fatalf("got %d", rec.Code)
 	}
 }
+
+func TestSafeNext(t *testing.T) {
+	for in, want := range map[string]string{
+		"/setup": "/setup", "/setup?x=1": "/setup?x=1", "": "/", "setup": "/",
+		"//evil.example": "/", "/\\evil.example": "/", "https://evil.example": "/",
+	} {
+		if got := SafeNext(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}

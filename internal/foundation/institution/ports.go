@@ -19,6 +19,8 @@ type Store interface {
 	// SaveProfile writes the institution_profiles row if its version is still oldVersion
 	// (0: no row yet); false when someone saved in between.
 	SaveProfile(ctx context.Context, p Profile, oldVersion int, by *uuid.UUID) (bool, error)
+	SaveLogo(ctx context.Context, tenant uuid.UUID, l Logo) error
+	Logo(ctx context.Context, tenant uuid.UUID) (Logo, error) // ErrNoLogo when none
 	// UpdateTenant writes the fields kept on tenants: names, default language, time zone.
 	UpdateTenant(ctx context.Context, p Profile) error
 }

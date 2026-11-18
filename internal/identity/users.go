@@ -61,3 +61,31 @@ func (Users) Activate(ctx context.Context, tenantID, userID uuid.UUID) error {
 		 where tenant_id = $1 and id = $2 and status = 'invited'`, tenantID, userID)
 	return err
 }
+
+// ByID finds an account by id, for web sessions: the same status rules as BySubject.
+// Must run inside database.Tx.
+func (Users) ByID(ctx context.Context, tenantID, userID uuid.UUID) (User, error) {
+	var u User
+	var locale *string
+	var status string
+	err := database.Conn(ctx).QueryRow(ctx,
+		`select id, person_id, locale, status from users where tenant_id = $1 and id = $2`, tenantID, userID).
+		Scan(&u.ID, &u.PersonID, &locale, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, ErrNoAccount
+	}
+	if err != nil {
+		return User{}, err
+	}
+	switch status {
+	case "active":
+	case "invited":
+		u.Invited = true
+	default:
+		return User{}, ErrAccountDisabled
+	}
+	if locale != nil {
+		u.Locale = *locale
+	}
+	return u, nil
+}

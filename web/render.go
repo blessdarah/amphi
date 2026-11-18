@@ -2,22 +2,29 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/a-h/templ"
 
+	"unisys/internal/identity"
+	"unisys/internal/platform/actor"
 	"unisys/internal/platform/i18n"
 	"unisys/internal/tenancy"
 )
 
 // View is what every page and fragment can read: the request's language and school.
 type View struct {
-	Title   string
-	Locale  string
-	School  string
-	version string // added to asset URLs so a new build is never served from a stale cache
+	Title    string
+	Locale   string
+	School   string
+	SignedIn bool
+	CSRF     string // the session's token: forms post it as _csrf, htmx sends it as X-CSRF-Token
+	Path     string // the request path, e.g. to come back to after signing in
+	version  string // assetVersion, added to asset URLs
 }
 
 // T is the catalogue text for key in the page's language.
@@ -29,7 +36,9 @@ type versionKey struct{}
 
 // NewView is the view for a request, its title from the catalogue key titleKey.
 func NewView(r *http.Request, titleKey string) View {
-	return newView(r.Context(), titleKey)
+	v := newView(r.Context(), titleKey)
+	v.Path = r.URL.RequestURI()
+	return v
 }
 
 func newView(ctx context.Context, titleKey string) View {
@@ -41,6 +50,8 @@ func newView(ctx context.Context, titleKey string) View {
 	if t, ok := tenancy.From(ctx); ok {
 		v.School = strings.ToUpper(t.Slug)
 	}
+	_, v.SignedIn = actor.From(ctx)
+	v.CSRF = identity.CSRF(ctx)
 	v.Title = v.T(titleKey)
 	return v
 }
@@ -58,5 +69,30 @@ func Render(w http.ResponseWriter, r *http.Request, status int, v View, content 
 	w.WriteHeader(status)
 	if err := c.Render(r.Context(), w); err != nil {
 		slog.ErrorContext(r.Context(), "render page", "err", err, "path", r.URL.Path)
+	}
+}
+
+// SignInHref signs in and comes back to this page.
+func (v View) SignInHref() string { return "/auth/login?next=" + url.QueryEscape(v.Path) }
+
+// csrfHeaders is the hx-headers value that makes every htmx request carry the CSRF token.
+func (v View) csrfHeaders() string {
+	b, _ := json.Marshal(map[string]string{identity.CSRFHeader: v.CSRF})
+	return string(b)
+}
+
+// RequireUser sends anyone not signed in to sign-in, then back to this page.
+func RequireUser(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := actor.From(r.Context()); ok {
+			h(w, r)
+			return
+		}
+		to := "/auth/login?next=" + url.QueryEscape(r.URL.RequestURI())
+		if r.Header.Get("HX-Request") == "true" {
+			w.Header().Set("HX-Redirect", to)
+			return
+		}
+		http.Redirect(w, r, to, http.StatusFound)
 	}
 }

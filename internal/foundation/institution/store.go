@@ -44,6 +44,9 @@ func (PGStore) Profile(ctx context.Context) (Profile, error) {
 		BrandColour:     r.BrandColour,
 		Currency:        r.Currency,
 		MatriculeFormat: r.MatriculeFormat,
+		Motto:           r.Motto,
+		Country:         r.Country,
+		Region:          r.Region,
 		Version:         int(r.ProfileVersion),
 		UpdatedAt:       r.ProfileUpdatedAt,
 	}
@@ -63,6 +66,7 @@ func (PGStore) SaveProfile(ctx context.Context, p Profile, oldVersion int, by *u
 		ShortNameEn: p.ShortNameEN, ShortNameFr: p.ShortNameFR, Acronym: p.Acronym,
 		Address: p.Contact.Address, Phone: p.Contact.Phone, Email: p.Contact.Email, Website: p.Contact.Website,
 		BrandColour: p.BrandColour, Currency: p.Currency, MatriculeFormat: p.MatriculeFormat,
+		Motto: p.Motto, Country: p.Country, Region: p.Region,
 		NewVersion: int32(p.Version), OldVersion: int32(oldVersion), UpdatedAt: updated, UpdatedBy: by,
 	})
 	return n == 1, err
@@ -79,4 +83,20 @@ func (PGStore) UpdateTenant(ctx context.Context, p Profile) error {
 
 func (PGStore) Activate(ctx context.Context) (bool, error) {
 	return db.New(database.Conn(ctx)).ActivateCurrent(ctx)
+}
+
+func (PGStore) SaveLogo(ctx context.Context, tenant uuid.UUID, l Logo) error {
+	return db.New(database.Conn(ctx)).SaveLogo(ctx, db.SaveLogoParams{TenantID: tenant, ContentType: l.ContentType,
+		FileName: l.FileName, Bytes: l.Bytes, Sha256: l.SHA256, UpdatedAt: l.UpdatedAt, UpdatedBy: l.UpdatedBy})
+}
+
+func (PGStore) Logo(ctx context.Context, tenant uuid.UUID) (Logo, error) {
+	r, err := db.New(database.Conn(ctx)).GetLogo(ctx, tenant)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Logo{}, ErrNoLogo
+	}
+	if err != nil {
+		return Logo{}, err
+	}
+	return Logo{ContentType: r.ContentType, FileName: r.FileName, Bytes: r.Bytes, SHA256: r.Sha256, UpdatedAt: r.UpdatedAt}, nil
 }

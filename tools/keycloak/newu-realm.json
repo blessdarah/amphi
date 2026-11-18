@@ -38,6 +38,38 @@
       "webOrigins": [
         "+"
       ]
+    },
+    {
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://newu.localhost:*"
+      },
+      "clientId": "unisys-web",
+      "directAccessGrantsEnabled": false,
+      "name": "UniSys web app",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "tenant",
+            "claim.value": "newu",
+            "id.token.claim": "true",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true"
+          },
+          "name": "tenant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper"
+        }
+      ],
+      "publicClient": true,
+      "redirectUris": [
+        "http://newu.localhost:*"
+      ],
+      "standardFlowEnabled": true,
+      "webOrigins": [
+        "+"
+      ]
     }
   ],
   "defaultLocale": "en",

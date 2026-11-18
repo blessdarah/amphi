@@ -27,6 +27,25 @@ func (q *Queries) AddUnitCampus(ctx context.Context, arg AddUnitCampusParams) er
 	return err
 }
 
+const clearMainCampus = `-- name: ClearMainCampus :one
+update campuses set is_main = false, version = version + 1, updated_at = now()
+where tenant_id = $1 and is_main and id <> $2
+returning id
+`
+
+type ClearMainCampusParams struct {
+	TenantID uuid.UUID
+	Keep     uuid.UUID
+}
+
+// Returns the campus that was main (if any), version bumped.
+func (q *Queries) ClearMainCampus(ctx context.Context, arg ClearMainCampusParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, clearMainCampus, arg.TenantID, arg.Keep)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const clearUnitCampuses = `-- name: ClearUnitCampuses :exec
 delete from unit_campuses where tenant_id = $1 and unit_id = $2
 `
@@ -42,7 +61,7 @@ func (q *Queries) ClearUnitCampuses(ctx context.Context, arg ClearUnitCampusesPa
 }
 
 const getCampus = `-- name: GetCampus :one
-select id, code, name_en, name_fr, town, time_zone, status, version, created_at, updated_at, archived_at,
+select id, code, name_en, name_fr, town, time_zone, status, version, created_at, updated_at, archived_at, is_main,
        (select count(*) from unit_campuses u where u.tenant_id = c.tenant_id and u.campus_id = c.id)::int as units
 from campuses c where c.tenant_id = $1 and c.id = $2
 `
@@ -64,6 +83,7 @@ type GetCampusRow struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	ArchivedAt *time.Time
+	IsMain     bool
 	Units      int32
 }
 
@@ -82,15 +102,29 @@ func (q *Queries) GetCampus(ctx context.Context, arg GetCampusParams) (GetCampus
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
+		&i.IsMain,
 		&i.Units,
 	)
 	return i, err
 }
 
+const hasMainCampus = `-- name: HasMainCampus :one
+
+select exists (select 1 from campuses where tenant_id = $1 and is_main)::boolean as has
+`
+
+// ---------- the main campus ----------
+func (q *Queries) HasMainCampus(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasMainCampus, tenantID)
+	var has bool
+	err := row.Scan(&has)
+	return has, err
+}
+
 const insertCampus = `-- name: InsertCampus :exec
-insert into campuses (id, tenant_id, code, name_en, name_fr, town, time_zone, status, version, created_at, updated_at)
+insert into campuses (id, tenant_id, code, name_en, name_fr, town, time_zone, status, is_main, version, created_at, updated_at)
 values ($1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10, $10)
+        $7, $8, $9, $10, $11, $11)
 `
 
 type InsertCampusParams struct {
@@ -102,6 +136,7 @@ type InsertCampusParams struct {
 	Town      string
 	TimeZone  string
 	Status    string
+	IsMain    bool
 	Version   int32
 	CreatedAt time.Time
 }
@@ -116,6 +151,7 @@ func (q *Queries) InsertCampus(ctx context.Context, arg InsertCampusParams) erro
 		arg.Town,
 		arg.TimeZone,
 		arg.Status,
+		arg.IsMain,
 		arg.Version,
 		arg.CreatedAt,
 	)
@@ -123,11 +159,11 @@ func (q *Queries) InsertCampus(ctx context.Context, arg InsertCampusParams) erro
 }
 
 const listCampuses = `-- name: ListCampuses :many
-select id, code, name_en, name_fr, town, time_zone, status, version, created_at, updated_at, archived_at,
+select id, code, name_en, name_fr, town, time_zone, status, version, created_at, updated_at, archived_at, is_main,
        (select count(*) from unit_campuses u where u.tenant_id = c.tenant_id and u.campus_id = c.id)::int as units
 from campuses c
 where c.tenant_id = $1 and ($2::text is null or c.status = $2)
-order by c.code
+order by c.is_main desc, c.code
 `
 
 type ListCampusesParams struct {
@@ -147,6 +183,7 @@ type ListCampusesRow struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	ArchivedAt *time.Time
+	IsMain     bool
 	Units      int32
 }
 
@@ -172,6 +209,7 @@ func (q *Queries) ListCampuses(ctx context.Context, arg ListCampusesParams) ([]L
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ArchivedAt,
+			&i.IsMain,
 			&i.Units,
 		); err != nil {
 			return nil, err
@@ -198,10 +236,29 @@ func (q *Queries) LockCampus(ctx context.Context, arg LockCampusParams) error {
 	return err
 }
 
+const setMainCampus = `-- name: SetMainCampus :execrows
+update campuses set is_main = true, version = version + 1, updated_at = now()
+where tenant_id = $1 and id = $2 and version = $3 and not is_main
+`
+
+type SetMainCampusParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+	Version  int32
+}
+
+func (q *Queries) SetMainCampus(ctx context.Context, arg SetMainCampusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setMainCampus, arg.TenantID, arg.ID, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const unitCampuses = `-- name: UnitCampuses :many
 
 select c.id, c.code, c.name_en, c.name_fr, c.town, c.time_zone, c.status, c.version, c.created_at, c.updated_at,
-       c.archived_at, 0::int as units
+       c.archived_at, c.is_main, 0::int as units
 from unit_campuses u join campuses c on c.tenant_id = u.tenant_id and c.id = u.campus_id
 where u.tenant_id = $1 and u.unit_id = $2
 order by c.code
@@ -224,6 +281,7 @@ type UnitCampusesRow struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	ArchivedAt *time.Time
+	IsMain     bool
 	Units      int32
 }
 
@@ -249,6 +307,7 @@ func (q *Queries) UnitCampuses(ctx context.Context, arg UnitCampusesParams) ([]U
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ArchivedAt,
+			&i.IsMain,
 			&i.Units,
 		); err != nil {
 			return nil, err

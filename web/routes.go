@@ -8,7 +8,9 @@ package web
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"io/fs"
 	"net/http"
 )
@@ -18,8 +20,24 @@ var staticFiles embed.FS
 
 // Deps are what the base needs.
 type Deps struct {
-	Version string // build version, for cache-busting asset URLs
+	Version string // build version
 }
+
+// assetVersion is a hash of every embedded static file, so an asset URL (?v=…) changes exactly
+// when some asset does: they can be cached for a year, and a new build is never served stale.
+var assetVersion = func() string {
+	h := sha256.New()
+	_ = fs.WalkDir(staticFiles, "static", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := staticFiles.ReadFile(path)
+		h.Write([]byte(path))
+		h.Write(b)
+		return err
+	})
+	return hex.EncodeToString(h.Sum(nil))[:12]
+}()
 
 // An Area adds its pages to the app's mux, e.g. student.Pages.
 type Area func(mux *http.ServeMux)
@@ -36,6 +54,16 @@ func Routes(d Deps, areas ...Area) http.Handler {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		files.ServeHTTP(w, r)
 	}))
+	mux.HandleFunc("GET /auth/problem", func(w http.ResponseWriter, r *http.Request) {
+		code := r.URL.Query().Get("code")
+		switch code {
+		case "no_account", "disabled", "expired", "unavailable":
+		default:
+			code = "expired"
+		}
+		v := NewView(r, "web.auth.problem."+code+".title")
+		Render(w, r, http.StatusOK, v, signInProblem(v, code))
+	})
 	for _, add := range areas {
 		add(mux)
 	}
@@ -44,6 +72,6 @@ func Routes(d Deps, areas ...Area) http.Handler {
 		Render(w, r, http.StatusNotFound, v, notFound(v))
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), versionKey{}, d.Version)))
+		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), versionKey{}, assetVersion)))
 	})
 }

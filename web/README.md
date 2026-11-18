@@ -6,33 +6,58 @@ host, like its API: `http://uba.localhost:8080/` locally.
 
 ## Layout
 
-`web/` is the base every area shares. Each area, such as `web/student`, is a package of its own pages.
+`web/` is the base every area shares. `web/components` is the component library. Each area, such as `web/student` or `web/admin`, is a package of its own pages.
 
 | Path | What |
 |---|---|
-| `routes.go` | `Routes(Deps, areas...)`: static assets, each area's pages, then a 404 for anything else. `internal/server/http.go` mounts it at `/` behind tenancy and the language middleware |
-| `render.go` | `Render`: a full page, or only the content for an htmx request that swaps part of a page. `View` / `NewView`: language, school and catalogue text (`v.T("web.…")`) |
-| `layout.templ` | The page shell: tokens, styles, htmx, top bar, `<main id="main">` |
-| `errors.templ` | The 404 page |
-| `static/` | Embedded in the binary and served at `/static/…?v=<build>`, cached for a year |
-| `static/tokens.css` | Design tokens exported from the Paper design system. Don't edit by hand |
-| `static/app.css` | Styles on top of the tokens |
+| `routes.go` | `Routes(Deps, areas...)`: static assets, sign-in problems, each area's pages, then a 404. `internal/server/http.go` mounts it at `/` behind tenancy, the language middleware and the web session |
+| `render.go` | `Render`: a full page, or only the content for an htmx request that swaps part of a page. `View` / `NewView`: language, school, signed-in state, CSRF token, catalogue text (`v.T("web.…")`). `RequireUser` sends anyone signed out to sign-in |
+| `layout.templ` | The document (head, styles, htmx), `Frame` (the top bar: school, sign in or out) and `CSRFField` |
+| `errors.templ` | The 404 page and the sign-in problem page |
+| `components/` | The pieces of the Paper design system, one file per board (below) |
+| `static/` | Embedded in the binary and served at `/static/…?v=<hash of the assets>`, cached for a year |
+| `static/tokens.css` | Design tokens exported from Paper ("University System" → Design system). Don't edit by hand |
+| `static/components.css` | The components' styles, one section per Paper board |
+| `static/app.css` | Page layouts: the top bar, the set-up wizard |
 | `static/htmx.min.js` | htmx 2.0.4, vendored (no CDN). Its indicator styles are in `app.css`: the CSP blocks the inline ones it would add |
-| `student/` | The student area. `Pages(Deps)` returns a `web.Area` that adds its routes. One `.templ` per page or group of fragments |
+| `student/` | The student area: `Pages(Deps)` returns a `web.Area`. Only a home page so far |
+| `admin/` | The staff area: the set-up wizard (A-01, Paper P0-01) at `/setup`, and the school's logo at `/institution/logo` |
 
-An area imports `unisys/web`; `web` never imports an area, and the server passes the areas in:
-`web.Routes(web.Deps{…}, student.Pages(student.Deps{…}))`.
+An area imports `unisys/web` and `unisys/web/components`. `web` never imports an area; the server passes the areas in:
+`web.Routes(web.Deps{…}, webAuth.Register, student.Pages(…), admin.Pages(…))`.
+
+## Components
+
+Each component takes a props struct and matches a board on the Paper "Design system" page. Pages compose them; they don't restyle them.
+
+| File | Paper board | Components |
+|---|---|---|
+| `button.templ` | 03 Buttons · Rich | `Button`, `LinkButton`. Variants `Primary`, `Secondary`, `Destructive`, `Ink`, `Ghost`; sizes `Small` (32), default (40), `Large` (48) |
+| `field.templ` | 04 Inputs · Soft well | `Field` (label, optional tag, hint or error around a control), `TextInput` (with `Prefix`, `Mono`), `Select`, `Segmented`, `Toggle` |
+| `alert.templ` | 05 Alerts | `Alert` (tinted well, lit badge, optional action), `Banner` (one line), `Inline` (under a field), `Note` (quiet grey) |
+| `card.templ` | 06 Components | `Card`, `ToggleCard` (a module card), `Summary` (the review list) |
+| `stepper.templ` | P0-01 step panel | `Stepper` with steps to do, current, done or with an error |
+| `icon.templ` | Line icons | `Icon(name, size)`, drawn in `currentColor` |
+
+A new component: draw or find it in Paper first, add a `.templ` named after its board, put its styles in that board's section of `components.css` (`c-<name>`, `c-<name>__part`, `c-<name>--variant`), and add a render test to `components_test.go`.
+
+## Sign-in
+
+`internal/identity/web.go`: the authorization-code flow with PKCE against the school's realm (client `unisys-web`), then a server-side session (`web_sessions`) behind an HttpOnly cookie. A page runs as the signed-in user, like `/v1`.
+- **Routes:** `/auth/login?next=`, `/auth/callback`, `POST /auth/logout`, which also ends the Keycloak session.
+- **CSRF:** every unsafe request needs the session's CSRF token. Forms post it as `_csrf` (`web.CSRFField`). htmx sends it as `X-CSRF-Token`, from `hx-headers` on `<body>`.
+- **Locally**, `unisys-web` is a public client on any `http://<school>.localhost:*` address. In staging and production, set `OIDC_WEB_CLIENT_SECRET` for a confidential client. Cookies are then `Secure` with the `__Host-` prefix.
 
 ## Working on it
 
 - `*.templ` → `*_templ.go` via `make gen-web`. The generated code is committed. `make dev` reloads on `.templ`, `.css` and `.js` changes, but run `make gen-web` first for templates.
-- Text comes from the i18n catalogues (`web.*` keys in `internal/platform/i18n/catalogue/{en,fr}.json`, `web.<area>.*` for an area's own pages), so every page works in English and French. The language follows `Accept-Language`, then the school's default.
-- `hx-boost` is on for the whole body: links and forms swap the page without a full reload, and still work without JavaScript.
-- Pages must stay under the 3G budget (NFR-PERF-02) and work without JavaScript where possible. The strict Content-Security-Policy allows no inline scripts or styles: put them in `static/`.
-- Tests: `go test ./web/...` renders pages without a server.
+- **Text** comes from the i18n catalogues (`web.*` keys in `internal/platform/i18n/catalogue/{en,fr}.json`, `web.<area>.*` for an area's pages), so every page works in English and French. The language follows the user's preference, then `Accept-Language`, then the school's default.
+- **`hx-boost` is on** for the whole body: links and forms swap the page without a full reload, and still work without JavaScript. Error answers swap in too (a form with mistakes comes back 422).
+- **Weight and CSP:** pages must stay under the 3G budget (NFR-PERF-02) and work without JavaScript where possible. The strict Content-Security-Policy allows no inline scripts or styles: put them in `static/`.
+- **Tests:** `go test ./web/...` renders pages without a server. `TestSetupWizard` (integration) walks the wizard through the real router.
 
 ## Not built yet
 
-- Sign-in: OIDC authorization-code flow against the school's Keycloak realm, with a session cookie, giving pages an actor like `/v1` has.
-- CSRF protection for forms, which comes with sign-in.
-- The first real pages: S-06 fees and holds, then registration.
+- The admin dashboard that "Setup complete" points to, and the pages for its four next steps.
+- The student pages: S-06 fees and holds, then registration.
+- The Geist font isn't vendored yet, so pages use the system font.

@@ -74,20 +74,19 @@ func (s *Service) Update(ctx context.Context, version int, c Changes) (View, err
 	var v View
 	var tenantChanged bool
 	err := s.d.Tx.Tx(ctx, func(ctx context.Context) error {
-		res := access.Resource{Type: "tenant"}
+		before, err := s.d.Store.Profile(ctx)
+		if err != nil {
+			return err
+		}
 		if c.HasProfileFields() {
-			if err := access.Require(ctx, s.d.Access, access.InstitutionProfileManage, res); err != nil {
+			if err := s.requireProfile(ctx, before); err != nil {
 				return err
 			}
 		}
 		if c.HasSettings() {
-			if err := access.Require(ctx, s.d.Access, access.InstitutionSettingsManage, res); err != nil {
+			if err := access.Require(ctx, s.d.Access, access.InstitutionSettingsManage, access.Resource{Type: "tenant"}); err != nil {
 				return err
 			}
-		}
-		before, err := s.d.Store.Profile(ctx)
-		if err != nil {
-			return err
 		}
 		if before.Version != version {
 			return ErrStaleVersion
@@ -242,4 +241,59 @@ func (s *Service) checks(ctx context.Context) ([]Check, error) {
 		out = append(out, Check{Name: c.name, OK: ok})
 	}
 	return out, nil
+}
+
+// requireProfile: the registrar edits the profile. While the school is still onboarding, the
+// system administrator may too: the set-up wizard (A-01, Paper P0-01) has the first
+// administrator give the school its name, identity and conventions before anyone else exists.
+func (s *Service) requireProfile(ctx context.Context, p Profile) error {
+	res := access.Resource{Type: "tenant"}
+	err := access.Require(ctx, s.d.Access, access.InstitutionProfileManage, res)
+	if err != nil && p.Status == StatusOnboarding {
+		if access.Require(ctx, s.d.Access, access.InstitutionSettingsManage, res) == nil {
+			return nil
+		}
+	}
+	return err
+}
+
+// SetLogo replaces the school's logo (A-01 step 2). Same rights as the profile.
+func (s *Service) SetLogo(ctx context.Context, l Logo) (Logo, error) {
+	l, err := l.Check()
+	if err != nil {
+		return Logo{}, err
+	}
+	err = s.d.Tx.Tx(ctx, func(ctx context.Context) error {
+		p, err := s.d.Store.Profile(ctx)
+		if err != nil {
+			return err
+		}
+		if err := s.requireProfile(ctx, p); err != nil {
+			return err
+		}
+		if a, ok := actor.From(ctx); ok && a.Kind == actor.KindUser {
+			l.UpdatedBy = &a.UserID
+		}
+		l.UpdatedAt = s.d.Clock.Now()
+		if err := s.d.Store.SaveLogo(ctx, p.ID, l); err != nil {
+			return err
+		}
+		return audit.Record(ctx, "institution.logo", "tenant", p.ID, nil,
+			map[string]any{"fileName": l.FileName, "contentType": l.ContentType, "size": len(l.Bytes)}, "")
+	})
+	return l, err
+}
+
+// Logo is the school's logo, for anyone (it is on public pages). ErrNoLogo until one is set.
+func (s *Service) Logo(ctx context.Context) (Logo, error) {
+	var l Logo
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		p, err := s.d.Store.Profile(ctx)
+		if err != nil {
+			return err
+		}
+		l, err = s.d.Store.Logo(ctx, p.ID)
+		return err
+	})
+	return l, err
 }

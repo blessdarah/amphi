@@ -77,6 +77,7 @@ type Campuse struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	ArchivedAt *time.Time
+	IsMain     bool
 }
 
 type Course struct {
@@ -159,6 +160,16 @@ type InboxHandled struct {
 	HandledAt  time.Time
 }
 
+type InstitutionLogo struct {
+	TenantID    uuid.UUID
+	ContentType string
+	FileName    string
+	Bytes       []byte
+	Sha256      []byte
+	UpdatedAt   time.Time
+	UpdatedBy   *uuid.UUID
+}
+
 type InstitutionProfile struct {
 	ID              uuid.UUID
 	TenantID        uuid.UUID
@@ -175,6 +186,9 @@ type InstitutionProfile struct {
 	Version         int32
 	UpdatedAt       time.Time
 	UpdatedBy       *uuid.UUID
+	Motto           string
+	Country         string
+	Region          string
 }
 
 type Invoice struct {
@@ -343,6 +357,18 @@ type Semester struct {
 	CreatedAt time.Time
 }
 
+type SetupProgress struct {
+	TenantID    uuid.UUID
+	Reached     int32
+	FirstYear   string
+	EditorID    *uuid.UUID
+	EditorUntil *time.Time
+	FinishedAt  *time.Time
+	Version     int32
+	UpdatedAt   time.Time
+	UpdatedBy   *uuid.UUID
+}
+
 type StaffMember struct {
 	TenantID    uuid.UUID
 	PersonID    uuid.UUID
@@ -455,4 +481,24 @@ type Waiver struct {
 	Status      string
 	RequestedBy uuid.UUID
 	ApprovedBy  *uuid.UUID
+}
+
+type WebSession struct {
+	IDHash     []byte
+	TenantID   uuid.UUID
+	UserID     uuid.UUID
+	CsrfToken  string
+	IDToken    string
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
+}
+
+type WebSignIn struct {
+	StateHash    []byte
+	TenantID     uuid.UUID
+	CodeVerifier string
+	Nonce        string
+	ReturnTo     string
+	ExpiresAt    time.Time
 }
