@@ -182,3 +182,25 @@ docker compose down -v
 ```bash
 make dev
 ```
+
+## In the web app (Paper P0-02)
+
+The same assignments, as pages under **Setup → People & access**. The automated version is `TestWebRolesAndAccess` in `internal/server/web_access_integration_test.go`. Sign in at `http://uba.localhost:8080/admin/roles` as `sysadmin` (password `password`).
+
+| Page | Address | What to check |
+|---|---|---|
+| Roles | `/admin/roles` | All 20 catalogue roles, how many people hold each, the latest change. **All · Held · Nobody yet** filter, and search |
+| One role | `/admin/roles/hod` | **Permissions**: the matrix (area × View, Create, Edit, Approve, Publish, Configure) read from `access.Policy`. A cell narrower than the whole university says so in its label, e.g. HOD's Edit on Courses is "Allowed · Department". **People**: current holders, with **End**. **History**: every assignment of the role |
+| End a role | **End** on People | A dialog asks for a reason, then ends it at once. Ending your own role → *You can't grant, change or revoke your own roles*. Ending the last system administrator → refused (BR-ACCESS-011) |
+| Separation of duties | `/admin/roles/duties` | The seven BR-ACCESS duty rules. 008, 009 and 015 are on now. 001, 002, 003 and 006 come with marks, results, payment approval and teaching loads |
+| Change history | `/admin/roles/history` | Every role given or ended, latest first, with who did it and the reason |
+| Scopes | `/admin/scopes` | The org tree with who leads each unit (system admin, VC, registrar, deans, HODs), **All roles** for everyone. Vacancies say "Vacant · assign" |
+| Assign a role | **Assign a role**, or a vacancy | The drawer: find a person by name, choose a role and where, start (today or later), optional end, acting, reason. A faculty role over the whole university → *Choose a unit of the role's kind* |
+| Preview | `/admin/roles/preview` | Pick a person: what their roles let them do per area, where it's narrowed (e.g. "Only in Computer Science"), and why the rest is hidden (module off, no permission) |
+
+Who sees what:
+- **System administrator:** everything, and the only one who assigns and ends roles.
+- **Registrar and VC:** the same pages, read-only, with no Assign or End.
+- **Anyone else:** gets *Roles are for system admins* (403).
+
+Roles and permissions themselves are fixed by the platform for now: the matrix only shows `access.Policy`. Custom roles and editable permissions need a change to the access model (ADR-001) first.

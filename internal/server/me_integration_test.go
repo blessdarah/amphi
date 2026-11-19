@@ -61,10 +61,12 @@ func TestMe(t *testing.T) {
 		t.Fatalf("registrar: %v", r)
 	}
 
-	// A school still being set up has only the core modules on.
-	st, b = as(t, a, "newu", "sysadmin").do("GET", "/v1/me", nil)
+	// A school still being set up has only the core modules on. (A throwaway school: the seeded
+	// newu may have been through the set-up wizard locally.)
+	fresh := throwawaySchool(t)
+	st, b = as(t, a, fresh, "sysadmin").do("GET", "/v1/me", nil)
 	if st != 200 || len(b["modules"].([]any)) != 5 || b["institution"].(map[string]any)["status"] != "onboarding" {
-		t.Fatalf("newu: %d %v", st, b)
+		t.Fatalf("onboarding school: %d %v", st, b)
 	}
 }
 

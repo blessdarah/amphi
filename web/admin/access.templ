@@ -1,0 +1,742 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/access"
+	"unisys/internal/foundation/roles"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// signOut sits at the bottom of the rail.
+templ signOut(v web.View) {
+	<form method="post" action="/auth/logout" hx-boost="false">
+		@web.CSRFField(v)
+		@c.Button(c.ButtonProps{Label: v.T("web.auth.sign_out"), Variant: c.Ghost, Size: c.Small})
+	</form>
+}
+
+// rolesTabs is the tab row of Roles & permissions.
+templ rolesTabs(v web.View, active string) {
+	@c.UnderlineTabs(v.T("web.access.title"), []c.Tab{
+		{Label: v.T("web.access.tab.roles"), Href: "/admin/roles", Active: active == "roles"},
+		{Label: v.T("web.access.tab.duties"), Href: "/admin/roles/duties", Count: strconv.Itoa(len(access.Duties)), Active: active == "duties"},
+		{Label: v.T("web.access.tab.history"), Href: "/admin/roles/history", Active: active == "history"},
+	})
+}
+
+templ rolesHeader(v web.View, sub string, canAssign bool) {
+	@c.PageHeader(c.PageHeaderProps{Icon: c.IconSetup, Title: v.T("web.access.title"), Sub: sub,
+		Crumbs: []c.Crumb{{Label: v.T("web.shell.setup"), Href: "/admin/roles"}, {Label: v.T("web.access.title")}}}) {
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.access.preview_as"), Href: "/admin/roles/preview", Variant: c.Secondary})
+		if canAssign {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.access.assign_role"), Href: "/admin/scopes?assign=1"})
+		}
+	}
+}
+
+// ---------- the roles list (P0-02 · Roles list) ----------
+
+templ rolesListPage(v web.View, shell c.ShellProps, p rolesPage) {
+	@c.Shell(shell) {
+		@rolesHeader(v, v.T("web.access.sub"), p.CanAssign)
+		@rolesTabs(v, "roles")
+		@c.TableCard(c.TableCardProps{
+		Toolbar: rolesToolbar(v, p),
+		Footer: v.T("web.access.fixed_note"),
+	 Count: count(v.T("web.access.n_roles"), len(p.Rows)),
+		}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.access.no_match"), Body: v.T("web.access.no_match_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.access.col.role") }</th>
+							<th>{ v.T("web.access.col.type") }</th>
+							<th>{ v.T("web.access.col.scope") }</th>
+							<th class="c-num">{ v.T("web.access.col.people") }</th>
+							<th>{ v.T("web.access.col.changed") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, r := range p.Rows {
+							<tr>
+								<td>
+									<div class="c-cell">
+										@c.Avatar(c.AvatarProps{Initials: initialsOf(r.Name), Tone: roleTone(r.Key)})
+										<div class="c-cell__text">
+											<a class="c-cell__title" href={ templ.SafeURL("/admin/roles/" + r.Key) }>{ r.Name }</a>
+											<span class="c-cell__sub">{ r.Desc }</span>
+										</div>
+									</div>
+								</td>
+								<td>
+									@c.Tag(v.T("web.access.type.system"), "")
+								</td>
+								<td>{ r.Scope }</td>
+								<td class="c-num">{ strconv.Itoa(r.Holders) }</td>
+								<td class="c-muted">
+									if r.Changed != "" {
+										{ r.Changed }
+									} else {
+										—
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+templ rolesToolbar(v web.View, p rolesPage) {
+	@c.FilterTabs(v.T("web.access.filter"), []c.Tab{
+		{Label: v.T("web.access.filter.all"), Href: "/admin/roles", Count: strconv.Itoa(p.All), Active: p.Show == ""},
+		{Label: v.T("web.access.filter.held"), Href: "/admin/roles?show=held", Count: strconv.Itoa(p.Held), Active: p.Show == "held"},
+		{Label: v.T("web.access.filter.vacant"), Href: "/admin/roles?show=vacant", Count: strconv.Itoa(p.Vacant), Active: p.Show == "vacant"},
+	})
+	@c.Search(c.SearchProps{Action: "/admin/roles", Value: p.Q, Placeholder: v.T("web.access.search"), Hidden: hiddenIf("show", p.Show)})
+}
+
+func hiddenIf(k, val string) map[string]string {
+	if val == "" {
+		return nil
+	}
+	return map[string]string{k: val}
+}
+
+func roleTone(key string) string {
+	if r, ok := roles.Lookup(key); ok {
+		return scopeTone(r.Scope)
+	}
+	return ""
+}
+
+// ---------- one role (P0-02 · Role detail) ----------
+
+templ roleDetailPage(v web.View, shell c.ShellProps, p rolePage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconSetup, Title: p.Name, Tag: v.T("web.access.system_role"),
+			Lead: c.Avatar(c.AvatarProps{Initials: initialsOf(p.Name), Tone: scopeTone(p.Role.Scope), Size: "lg"}),
+			Sub: roleSub(v, p),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.setup"), Href: "/admin/roles"}, {Label: v.T("web.access.title"), Href: "/admin/roles"}, {Label: p.Name}}}) {
+			if p.CanAssign {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.access.assign_this"), Href: "/admin/scopes?assign=1&role=" + p.Role.Key})
+			}
+		}
+		@c.UnderlineTabs(p.Name, []c.Tab{
+			{Label: v.T("web.access.tab.permissions"), Href: "/admin/roles/" + p.Role.Key, Active: p.Tab == "permissions"},
+			{Label: v.T("web.access.tab.people"), Href: "/admin/roles/" + p.Role.Key + "?tab=people", Count: strconv.Itoa(p.Summary.Holders), Active: p.Tab == "people"},
+			{Label: v.T("web.access.tab.role_history"), Href: "/admin/roles/" + p.Role.Key + "?tab=history", Active: p.Tab == "history"},
+		})
+		switch p.Tab {
+			case "people":
+				@holdersTable(v, p, true)
+			case "history":
+				@holdersTable(v, p, false)
+			default:
+				@scopeCard(v, p.Role)
+				@matrixTable(v, p.Matrix)
+				@c.Note(v.T("web.access.fixed_long"))
+		}
+		if p.Revoke != nil {
+			@revokeDialog(v, p)
+		}
+	}
+}
+
+func roleSub(v web.View, p rolePage) string {
+	s := count(v.T(plural(p.Summary.Holders, "web.access.n_people_one", "web.access.n_people")), p.Summary.Holders) +
+		" · " + v.T("web.access.scoped."+string(p.Role.Scope))
+	if p.Summary.ChangedAt != nil {
+		s += " · " + strconvReplace(v.T("web.access.last_changed"), "{when}", shortDate(v, *p.Summary.ChangedAt), "{who}", p.Summary.ChangedBy)
+	}
+	return s
+}
+
+// scopeCard shows how far the role reaches, read-only: the four levels with the role's one picked.
+templ scopeCard(v web.View, r roles.Role) {
+	<section class="c-card x-scopecard">
+		<div>
+			<h2 class="c-card__title">{ v.T("web.access.scope_level") }</h2>
+			<p class="x-muted">{ v.T("web.access.scope_level." + string(r.Scope)) }</p>
+		</div>
+		<div class="c-filtertabs" role="img" aria-label={ v.T("web.access.scope." + string(r.Scope)) }>
+			for _, s := range []string{"institution", "faculty", "department", "self"} {
+				<span class={ "c-filtertabs__tab", templ.KV("c-filtertabs__tab--active", s == string(r.Scope)) }>{ v.T("web.access.level." + s) }</span>
+			}
+		</div>
+	</section>
+}
+
+templ matrixLegend(v web.View) {
+	<div class="x-legend">
+		<span>
+			@c.Mark(c.MarkAllowed, "")
+			{ v.T("web.access.mark.allowed") }
+		</span>
+		<span>
+			@c.Mark(c.MarkNotAllowed, "")
+			{ v.T("web.access.mark.not") }
+		</span>
+		<span>
+			@c.Mark(c.MarkNA, "")
+			{ v.T("web.access.mark.na") }
+		</span>
+	</div>
+}
+
+templ matrixTable(v web.View, rows []matrixRow) {
+	@c.TableCard(c.TableCardProps{Toolbar: matrixLegend(v)}) {
+		<table class="c-table x-matrix">
+			<thead>
+				<tr>
+					<th>{ v.T("web.access.col.area") }</th>
+					for _, verb := range access.Verbs {
+						<th class="x-matrix__verb">{ v.T("web.access.verb." + string(verb)) }</th>
+					}
+				</tr>
+			</thead>
+			<tbody>
+				for _, r := range rows {
+					<tr>
+						<td>
+							<div class="c-cell__text">
+								<span class="x-area">
+									<span class="x-area__group">{ v.T("web.access.group." + r.Area.Group) }</span>
+									<span class="c-cell__title">{ v.T("web.access.area." + r.Area.Key) }</span>
+									if r.Duty > 0 {
+										<a class="x-dutytag" href="/admin/roles/duties">{ count(v.T(plural(r.Duty, "web.access.n_duties_one", "web.access.n_duties")), r.Duty) }</a>
+									}
+								</span>
+								<span class="c-cell__sub">{ v.T("web.access.area." + r.Area.Key + ".desc") }</span>
+							</div>
+						</td>
+						for _, cell := range r.Cells {
+							<td class="x-matrix__cell">
+								@c.Mark(cell.Mark, cell.Label)
+							</td>
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}
+
+// holdersTable is the People tab (current, with End) or the History tab (everything).
+templ holdersTable(v web.View, p rolePage, current bool) {
+	@c.TableCard(c.TableCardProps{Count: count(v.T(plural(len(p.Holders), "web.access.n_assignments_one", "web.access.n_assignments")), len(p.Holders))}) {
+		if len(p.Holders) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconStudents, Title: v.T("web.access.nobody"), Body: v.T("web.access.nobody_body")}) {
+				if p.CanAssign {
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.access.assign_this"), Href: "/admin/scopes?assign=1&role=" + p.Role.Key})
+				}
+			}
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.access.col.person") }</th>
+						<th>{ v.T("web.access.col.where") }</th>
+						<th>{ v.T("web.access.col.from") }</th>
+						<th>{ v.T("web.access.col.until") }</th>
+						<th>{ v.T("web.access.col.state") }</th>
+						if current {
+							if p.CanAssign {
+								<th><span class="x-sr">{ v.T("web.access.col.actions") }</span></th>
+							}
+						} else {
+							<th>{ v.T("web.access.col.by") }</th>
+						}
+					</tr>
+				</thead>
+				<tbody>
+					for _, x := range p.Holders {
+						<tr>
+							<td>
+								<div class="c-cell">
+									@c.Avatar(c.AvatarProps{Initials: initialsOf(x.Name()), Size: "sm"})
+									<span class="c-cell__title">{ x.Name() }</span>
+								</div>
+							</td>
+							<td>{ where(v, x) }</td>
+							<td class="c-muted">{ shortDate(v, x.ValidFrom) }</td>
+							<td class="c-muted">
+								if x.ValidTo != nil {
+									{ shortDate(v, *x.ValidTo) }
+								} else {
+									—
+								}
+							</td>
+							<td>
+								@stateBadge(v, x)
+								if x.Acting {
+									@c.Tag(v.T("web.access.acting"), "cobalt")
+								}
+							</td>
+							if current {
+								if p.CanAssign {
+									<td class="x-actions">
+										<a class="wizard__link" href={ templ.SafeURL("/admin/roles/" + p.Role.Key + "?tab=people&revoke=" + x.ID.String()) }>{ v.T("web.access.end") }</a>
+									</td>
+								}
+							} else {
+								<td class="c-muted">
+									{ shortName(x.GrantedByName) }
+									if x.RevokedByName != "" {
+										<br/>
+										{ v.T("web.access.ended_by") } { shortName(x.RevokedByName) }
+									}
+								</td>
+							}
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+func where(v web.View, x roles.Holder) string {
+	if x.UnitCode == "" {
+		return v.T("web.access.scope.institution")
+	}
+	return x.UnitName(v.Locale)
+}
+
+templ stateBadge(v web.View, x roles.Holder) {
+	switch x.StateAt(nowFor()) {
+		case roles.StateActive:
+			@c.Status(v.T("web.access.state.active"), c.Success)
+		case roles.StateScheduled:
+			@c.Status(v.T("web.access.state.scheduled"), c.Info)
+		case roles.StateRevoked:
+			@c.Status(v.T("web.access.state.revoked"), c.Danger)
+		default:
+			@c.Status(v.T("web.access.state.expired"), "neutral")
+	}
+}
+
+templ revokeDialog(v web.View, p rolePage) {
+	@c.Dialog(c.DialogProps{ID: "revoke", Danger: true, CloseURL: "/admin/roles/" + p.Role.Key + "?tab=people",
+		Title: strconvReplace(v.T("web.access.revoke.title"), "{role}", p.Name, "{who}", p.Revoke.Name()),
+		Body:  v.T("web.access.revoke.body")}) {
+		<form method="post" action={ templ.SafeURL("/admin/role-assignments/" + p.Revoke.ID.String() + "/revoke") } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.Revoke.Version) }/>
+			<input type="hidden" name="back" value={ "/admin/roles/" + p.Role.Key + "?tab=people&revoke=" + p.Revoke.ID.String() }/>
+			if p.RevokeErr != "" {
+				@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.RevokeErr, Role: "alert"})
+			}
+			@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.access.reason"), Hint: v.T("web.access.reason_hint")}) {
+				@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", MaxLength: 500, Attrs: templ.Attributes{"autofocus": true}})
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.access.revoke.keep"), Href: "/admin/roles/" + p.Role.Key + "?tab=people", Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.access.revoke.confirm"), Variant: c.Destructive})
+			</div>
+		</form>
+	}
+}
+
+// ---------- separation of duties (P0-02 · Separation of duties) ----------
+
+templ dutiesPage(v web.View, shell c.ShellProps, rows []dutyRow, canAssign bool) {
+	@c.Shell(shell) {
+		@rolesHeader(v, v.T("web.access.duties.sub"), canAssign)
+		@rolesTabs(v, "duties")
+		@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.access.duties.how"), Body: v.T("web.access.duties.how_body")})
+		@c.TableCard(c.TableCardProps{Footer: v.T("web.access.duties.foot"), Count: count(v.T("web.access.duties.n"), len(rows))}) {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.access.col.rule") }</th>
+						<th>{ v.T("web.access.col.both") }</th>
+						<th>{ v.T("web.access.col.broken") }</th>
+						<th>{ v.T("web.access.col.status") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, d := range rows {
+						<tr class={ templ.KV("x-planned", !d.Enforced) }>
+							<td>
+								<div class="c-cell__text">
+									<span class="c-cell__title">{ v.T("web.duty." + d.Key + ".title") }</span>
+									<span class="c-cell__sub">{ d.AreaName } · { v.T("web.access.duties.built_in") } · { d.Rule }</span>
+								</div>
+							</td>
+							<td>
+								<span class="x-pair">
+									<span class="x-chip">{ v.T("web.duty." + d.Key + ".first") }</span>
+									<span aria-hidden="true">≠</span>
+									<span class="x-chip">{ v.T("web.duty." + d.Key + ".second") }</span>
+								</span>
+							</td>
+							<td>{ v.T("web.access.duties.block") }</td>
+							<td>
+								if d.Enforced {
+									@c.Status(v.T("web.access.duties.on"), c.Success)
+								} else {
+									@c.Status(v.T("web.duty."+d.Key+".when"), "neutral")
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+// ---------- change history ----------
+
+templ historyPage(v web.View, shell c.ShellProps, hs []roles.Holder, canAssign bool) {
+	@c.Shell(shell) {
+		@rolesHeader(v, v.T("web.access.history.sub"), canAssign)
+		@rolesTabs(v, "history")
+		@c.TableCard(c.TableCardProps{Footer: v.T("web.access.history.foot"), Count: count(v.T(plural(len(hs), "web.access.n_assignments_one", "web.access.n_assignments")), len(hs))}) {
+			if len(hs) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconClock, Title: v.T("web.access.history.empty"), Body: v.T("web.access.history.empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.access.col.when") }</th>
+							<th>{ v.T("web.access.col.role") }</th>
+							<th>{ v.T("web.access.col.person") }</th>
+							<th>{ v.T("web.access.col.where") }</th>
+							<th>{ v.T("web.access.col.state") }</th>
+							<th>{ v.T("web.access.col.by") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, x := range hs {
+							<tr>
+								<td class="c-muted">{ shortDate(v, x.CreatedAt) }</td>
+								<td><a class="c-cell__title" href={ templ.SafeURL("/admin/roles/" + x.Role) }>{ v.T("role.name." + x.Role) }</a></td>
+								<td>{ x.Name() }</td>
+								<td>{ where(v, x) }</td>
+								<td>
+									@stateBadge(v, x)
+								</td>
+								<td class="c-muted">
+									{ shortName(x.GrantedByName) }
+									if x.RevokedByName != "" {
+										<br/>
+										{ v.T("web.access.ended_by") } { shortName(x.RevokedByName) }
+										if x.RevokeReason != "" {
+											· { x.RevokeReason }
+										}
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+// ---------- scopes (P0-02 · Scopes + assign role) ----------
+
+templ scopesPageView(v web.View, shell c.ShellProps, p scopesPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconSetup, Title: v.T("web.access.scopes.title"), Sub: v.T("web.access.scopes.sub"),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.setup"), Href: "/admin/roles"}, {Label: v.T("web.access.scopes.title")}}}) {
+			if p.CanAssign {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.access.assign_role"), Href: "/admin/scopes?assign=1"})
+			}
+		}
+		<div class="x-treebar">
+			@c.Search(c.SearchProps{Action: "/admin/scopes", Value: p.Q, Placeholder: v.T("web.access.scopes.search"), Hidden: hiddenIf("view", viewParam(p.All))})
+			@c.FilterTabs(v.T("web.access.scopes.view"), []c.Tab{
+				{Label: v.T("web.access.scopes.leaders"), Href: "/admin/scopes", Active: !p.All},
+				{Label: v.T("web.access.scopes.all"), Href: "/admin/scopes?view=all", Active: p.All},
+			})
+		</div>
+		<section class="c-tablecard">
+			<ul class="x-tree">
+				@scopeRow(v, p, p.Tree, 0)
+				for _, f := range p.Tree.Children {
+					@scopeRow(v, p, f, 1)
+					for _, d := range f.Children {
+						@scopeRow(v, p, d, 2)
+					}
+				}
+			</ul>
+			<div class="c-tablecard__foot">
+				<span>{ strconvReplace(v.T("web.access.scopes.foot"), "{f}", strconv.Itoa(p.Faculties), "{d}", strconv.Itoa(p.Depts), "{v}", strconv.Itoa(p.Vacancies)) }</span>
+			</div>
+		</section>
+		if p.Assign != nil {
+			@assignDrawer(v, p)
+		}
+	}
+}
+
+func viewParam(all bool) string {
+	if all {
+		return "all"
+	}
+	return ""
+}
+
+templ scopeRow(v web.View, p scopesPage, n scopeNode, depth int) {
+	<li class={ "x-tree__row", "x-tree__row--d" + strconv.Itoa(depth) }>
+		<div class="x-tree__unit">
+			switch n.Kind {
+				case "institution":
+					@c.Icon(c.IconInstitution, 16)
+				case "department":
+					@c.Icon(c.IconDepartment, 16)
+				default:
+					@c.Icon(c.IconFaculty, 16)
+			}
+			<div class="c-cell__text">
+				<span class="c-cell__title">{ n.Name }</span>
+				<span class="c-cell__sub">{ v.T("web.access.kind." + n.Kind) }</span>
+			</div>
+		</div>
+		<div class="x-tree__holders">
+			for _, x := range n.Holders {
+				<a class={ "x-holder", templ.KV("x-holder--scheduled", x.StateAt(nowFor()) == roles.StateScheduled) } href={ templ.SafeURL("/admin/roles/" + x.Role + "?tab=people") }>
+					@c.Avatar(c.AvatarProps{Initials: initialsOf(x.Name()), Size: "sm"})
+					<span class="x-holder__role">
+						{ v.T("web.access.short." + x.Role) }
+						if x.StateAt(nowFor()) == roles.StateScheduled {
+							{ " " + strconvReplace(v.T("web.access.from_date"), "{when}", shortDate(v, x.ValidFrom)) }
+						}
+					</span>
+					<span class="x-holder__name">{ shortName(x.Name()) }</span>
+				</a>
+			}
+			for _, role := range n.Vacant {
+				if p.CanAssign {
+					<a class="x-holder x-holder--vacant" href={ templ.SafeURL("/admin/scopes?assign=1&role=" + role + "&unit=" + n.ID.String()) }>
+						{ v.T("web.access.short." + role) } · { v.T("web.access.vacant") } · { v.T("web.access.assign") }
+					</a>
+				} else {
+					<span class="x-holder x-holder--vacant">{ v.T("web.access.short." + role) } · { v.T("web.access.vacant") }</span>
+				}
+			}
+		</div>
+	</li>
+}
+
+// assignDrawer is "Assign a role". The person search is its own GET form; the assignment
+// posts the second form, whose buttons sit in the drawer's footer (form="assign").
+templ assignDrawer(v web.View, p scopesPage) {
+	@c.Drawer(c.DrawerProps{ID: "assign-drawer", Title: v.T("web.access.assign.title"), Sub: v.T("web.access.assign.sub"),
+		CloseURL: "/admin/scopes", CloseLbl: v.T("web.close"), Footer: assignFooter(v, p.Assign)}) {
+		if p.Assign.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Assign.Alert, Role: "alert"})
+		}
+		if p.Assign.User == nil {
+			<form method="get" action="/admin/scopes" class="x-personsearch">
+				<input type="hidden" name="assign" value="1"/>
+				<input type="hidden" name="role" value={ p.Assign.Role }/>
+				<input type="hidden" name="unit" value={ p.Assign.Unit }/>
+				@c.Field(c.FieldProps{ID: "who", Label: v.T("web.access.assign.person"), Error: p.Assign.Errs["user"], Hint: v.T("web.access.assign.person_hint")}) {
+					@c.TextInput(c.InputProps{ID: "who", Name: "who", Value: p.Assign.Q, Placeholder: v.T("web.access.assign.person_placeholder"),
+						Attrs: templ.Attributes{"autofocus": true, "autocomplete": "off"}})
+				}
+			</form>
+			if len(p.Assign.People) > 0 {
+				<ul class="x-people">
+					for _, person := range p.Assign.People {
+						<li>
+							<a class="x-person" href={ templ.SafeURL(assignURL(p.Assign, person.UserID.String())) }>
+								@c.Avatar(c.AvatarProps{Initials: initialsOf(person.GivenNames + " " + person.FamilyName), Size: "sm"})
+								<span>{ person.GivenNames } { person.FamilyName }</span>
+							</a>
+						</li>
+					}
+				</ul>
+			} else if p.Assign.Q != "" {
+				<p class="x-muted">{ v.T("web.access.assign.nobody_found") }</p>
+			}
+		}
+		<form id="assign" method="post" action="/admin/scopes/assign" class="x-assignform">
+			@web.CSRFField(v)
+			if p.Assign.User != nil {
+				<input type="hidden" name="user" value={ p.Assign.User.UserID.String() }/>
+				<div class="c-field">
+					<span class="c-field__label">{ v.T("web.access.assign.person") }</span>
+					<div class="x-picked">
+						@c.Avatar(c.AvatarProps{Initials: initialsOf(p.Assign.User.GivenNames + " " + p.Assign.User.FamilyName)})
+						<span class="x-picked__name">{ p.Assign.User.GivenNames } { p.Assign.User.FamilyName }</span>
+						<a class="c-iconbtn" href={ templ.SafeURL(assignURL(p.Assign, "")) } aria-label={ v.T("web.access.assign.change_person") }>
+							@c.Icon(c.IconClose, 14)
+						</a>
+					</div>
+				</div>
+			}
+			@c.Field(c.FieldProps{ID: "role", Label: v.T("web.access.assign.role"), Error: p.Assign.Errs["role"], Hint: roleHint(v, p.Assign.Role)}) {
+				@c.Select(c.SelectProps{ID: "role", Name: "role", Selected: p.Assign.Role, Options: roleOptions(v), Invalid: p.Assign.Errs["role"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "unit", Label: v.T("web.access.assign.where"), Error: p.Assign.Errs["unit"] + p.Assign.Errs["scopeId"], Hint: v.T("web.access.assign.where_hint")}) {
+				@c.Select(c.SelectProps{ID: "unit", Name: "unit", Selected: p.Assign.Unit, Options: p.Assign.Units,
+					Invalid: p.Assign.Errs["unit"]+p.Assign.Errs["scopeId"] != ""})
+			}
+			<div class="wizard__row">
+				@c.Field(c.FieldProps{ID: "from", Label: v.T("web.access.assign.starts"), Error: p.Assign.Errs["validFrom"] + p.Assign.Errs["from"], Class: "wizard__grow"}) {
+					@c.TextInput(c.InputProps{ID: "from", Name: "from", Type: "date", Value: p.Assign.From, Invalid: p.Assign.Errs["validFrom"]+p.Assign.Errs["from"] != ""})
+				}
+				@c.Field(c.FieldProps{ID: "to", Label: v.T("web.access.assign.ends"), Optional: v.T("web.optional"), Error: p.Assign.Errs["validTo"] + p.Assign.Errs["to"], Class: "wizard__grow"}) {
+					@c.TextInput(c.InputProps{ID: "to", Name: "to", Type: "date", Value: p.Assign.To, Invalid: p.Assign.Errs["validTo"]+p.Assign.Errs["to"] != ""})
+				}
+			</div>
+			<label class="c-check">
+				<input type="checkbox" name="acting" checked?={ p.Assign.Acting }/>
+				{ v.T("web.access.assign.acting") }
+			</label>
+			@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.access.reason"), Optional: v.T("web.optional"), Hint: v.T("web.access.assign.reason_hint"), Error: p.Assign.Errs["reason"]}) {
+				@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Assign.Reason, MaxLength: 500})
+			}
+		</form>
+	}
+}
+
+templ assignFooter(v web.View, f *assignForm) {
+	<span>{ v.T("web.access.assign.logged") }</span>
+	<div class="c-dialog__actions">
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: "/admin/scopes", Variant: c.Secondary})
+		@c.Button(c.ButtonProps{Label: v.T("web.access.assign.submit"), Attrs: templ.Attributes{"form": "assign"}})
+	</div>
+}
+
+// ---------- preview (P0-02 · Permission preview) ----------
+
+templ previewPageView(v web.View, shell c.ShellProps, p previewPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconSetup, Title: v.T("web.access.preview.title"), Sub: v.T("web.access.preview.sub"),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.setup"), Href: "/admin/roles"}, {Label: v.T("web.access.title"), Href: "/admin/roles"}, {Label: v.T("web.access.preview.crumb")}}})
+		<section class="c-card x-viewas">
+			<span class="c-field__label">{ v.T("web.access.preview.view_as") }</span>
+			if p.Person != nil {
+				<div class="x-picked">
+					@c.Avatar(c.AvatarProps{Initials: initialsOf(p.Person.GivenNames + " " + p.Person.FamilyName)})
+					<span class="x-picked__name">{ p.Person.GivenNames } { p.Person.FamilyName }</span>
+					<span class="x-muted">{ heldSummary(v, p.Held) }</span>
+					<a class="c-iconbtn" href="/admin/roles/preview" aria-label={ v.T("web.access.assign.change_person") }>
+						@c.Icon(c.IconClose, 14)
+					</a>
+				</div>
+			} else {
+				@c.Search(c.SearchProps{Action: "/admin/roles/preview", Value: p.Q, Placeholder: v.T("web.access.assign.person_placeholder")})
+				if len(p.People) > 0 {
+					<ul class="x-people">
+						for _, person := range p.People {
+							<li>
+								<a class="x-person" href={ templ.SafeURL("/admin/roles/preview?user=" + person.UserID.String()) }>
+									@c.Avatar(c.AvatarProps{Initials: initialsOf(person.GivenNames + " " + person.FamilyName), Size: "sm"})
+									<span>{ person.GivenNames } { person.FamilyName }</span>
+								</a>
+							</li>
+						}
+					</ul>
+				} else if p.Q != "" {
+					<p class="x-muted">{ v.T("web.access.assign.nobody_found") }</p>
+				}
+			}
+		</section>
+		if p.Person != nil {
+			<div class="x-previewgrid">
+				@c.TableCard(c.TableCardProps{Toolbar: previewHead(v, p)}) {
+					<table class="c-table x-matrix">
+						<thead>
+							<tr>
+								<th>{ v.T("web.access.col.area") }</th>
+								for _, verb := range access.Verbs {
+									<th class="x-matrix__verb">{ v.T("web.access.verb." + string(verb)) }</th>
+								}
+							</tr>
+						</thead>
+						<tbody>
+							for _, a := range p.Areas {
+								if a.Hidden == "" {
+									<tr>
+										<td>
+											<div class="c-cell__text">
+												<span class="x-area">
+													<span class="x-area__group">{ v.T("web.access.group." + a.Area.Group) }</span>
+													<span class="c-cell__title">{ v.T("web.access.area." + a.Area.Key) }</span>
+												</span>
+												if a.Narrowed != "" {
+													<span class="c-cell__sub">{ strconvReplace(v.T("web.access.preview.only_in"), "{where}", a.Narrowed) }</span>
+												}
+											</div>
+										</td>
+										for _, cell := range a.Cells {
+											<td class="x-matrix__cell">
+												@c.Mark(cell.Mark, cell.Label)
+											</td>
+										}
+									</tr>
+								}
+							}
+						</tbody>
+					</table>
+				}
+				<section class="c-card x-hidden">
+					<h2 class="c-card__title">{ v.T("web.access.preview.why") }</h2>
+					<p class="x-muted">{ heldSummary(v, p.Held) }</p>
+					<ul class="x-reasons">
+						for _, a := range p.Areas {
+							if a.Hidden != "" {
+								<li>
+									@c.Icon(c.IconEyeOff, 16)
+									<div>
+										<p class="x-reason__title">
+											{ v.T("web.access.area." + a.Area.Key) }
+											@c.Tag(v.T("web.access.preview."+a.Hidden), "")
+										</p>
+										<p class="x-muted">{ v.T("web.access.preview." + a.Hidden + ".body") }</p>
+									</div>
+								</li>
+							}
+						}
+					</ul>
+				</section>
+			</div>
+		}
+	}
+}
+
+templ previewHead(v web.View, p previewPage) {
+	<p class="c-card__title">{ v.T("web.access.preview.can_do") }</p>
+	@matrixLegend(v)
+}
+
+func heldSummary(v web.View, held []roles.Holder) string {
+	if len(held) == 0 {
+		return v.T("web.access.preview.no_roles")
+	}
+	out := ""
+	for i, x := range held {
+		if i > 0 {
+			out += " + "
+		}
+		out += v.T("role.name." + x.Role)
+		if x.UnitCode != "" {
+			out += " · " + x.UnitName(v.Locale)
+		}
+	}
+	return out
+}
+
+// ---------- someone who can't see roles (P0-02 · States B) ----------
+
+templ lockedPage(v web.View) {
+	@web.Frame(v) {
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconLock, Title: v.T("web.access.locked.title"), Body: v.T("web.access.locked.body")}) {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.access.locked.home"), Href: "/"})
+		}
+	}
+}

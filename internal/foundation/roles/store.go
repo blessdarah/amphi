@@ -192,3 +192,53 @@ func escapeLike(s string) string {
 // appointable: invited people can be given roles before they first sign in (A-04: initial
 // roles are chosen when inviting); suspended and deactivated accounts can't.
 func appointable(status string) bool { return status == "active" || status == "invited" }
+
+func (PGStore) Holders(ctx context.Context, f Filter, at time.Time, limit int) ([]Holder, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p := db.ListHoldersParams{TenantID: tid, UserID: f.UserID, ScopeID: f.ScopeID, Roles: f.Roles, At: at, RowLimit: int32(limit)}
+	if f.Role != "" {
+		p.Role = &f.Role
+	}
+	if f.State != "" {
+		st := f.State
+		p.State = &st
+	}
+	rows, err := db.New(database.Conn(ctx)).ListHolders(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Holder, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Holder{Assignment: fromRow(r.RoleAssignment), GivenNames: r.GivenNames, FamilyName: r.FamilyName,
+			UnitCode: r.UnitCode, UnitType: r.UnitType, UnitNameEN: r.UnitNameEn, UnitNameFR: r.UnitNameFr,
+			GrantedByName: r.GrantedByName, RevokedByName: r.RevokedByName})
+	}
+	return out, nil
+}
+
+func (PGStore) Summary(ctx context.Context, at time.Time) (map[string]int, map[string]Change, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	q := db.New(database.Conn(ctx))
+	counts, err := q.RoleHolderCounts(ctx, db.RoleHolderCountsParams{TenantID: tid, At: at})
+	if err != nil {
+		return nil, nil, err
+	}
+	changes, err := q.RoleLastChanges(ctx, tid)
+	if err != nil {
+		return nil, nil, err
+	}
+	holders, last := map[string]int{}, map[string]Change{}
+	for _, c := range counts {
+		holders[c.Role] = int(c.Holders)
+	}
+	for _, c := range changes {
+		last[c.Role] = Change{At: c.ChangedAt, By: c.ByName}
+	}
+	return holders, last, nil
+}

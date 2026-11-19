@@ -66,3 +66,60 @@ where u.tenant_id = sqlc.arg(tenant_id)
   and (sqlc.narg(after)::uuid is null or u.id > sqlc.narg(after))
 order by u.id
 limit sqlc.arg(row_limit);
+
+-- ---------- read model for the web app (who holds what, by name) ----------
+
+-- name: ListHolders :many
+-- Like ListAssignments, with the holder's name, the unit's code and names, and who granted
+-- and revoked it. roles: only these roles (null: any). Latest change (granted or ended) first.
+select sqlc.embed(a),
+       p.given_names, p.family_name,
+       coalesce(o.code, '')::text    as unit_code,
+       coalesce(o.type, '')::text    as unit_type,
+       coalesce(o.name_en, '')::text as unit_name_en,
+       coalesce(o.name_fr, '')::text as unit_name_fr,
+       coalesce(gp.given_names || ' ' || gp.family_name, '')::text as granted_by_name,
+       coalesce(rp.given_names || ' ' || rp.family_name, '')::text as revoked_by_name
+from role_assignments a
+join users u on u.tenant_id = a.tenant_id and u.id = a.user_id
+join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
+left join org_units o on o.tenant_id = a.tenant_id and o.id = a.scope_id
+left join users gu on gu.tenant_id = a.tenant_id and gu.id = a.granted_by
+left join persons gp on gp.tenant_id = gu.tenant_id and gp.id = gu.person_id
+left join users ru on ru.tenant_id = a.tenant_id and ru.id = a.revoked_by
+left join persons rp on rp.tenant_id = ru.tenant_id and rp.id = ru.person_id
+where a.tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(user_id)::uuid is null or a.user_id = sqlc.narg(user_id))
+  and (sqlc.narg(role)::text is null or a.role = sqlc.narg(role))
+  and (sqlc.narg(scope_id)::uuid is null or a.scope_id = sqlc.narg(scope_id))
+  and (sqlc.narg(roles)::text[] is null or a.role = any(sqlc.narg(roles)::text[]))
+  and (sqlc.narg(state)::text is null
+       or (sqlc.narg(state) = 'revoked' and a.revoked_at is not null)
+       or (a.revoked_at is null and (
+              (sqlc.narg(state) = 'scheduled' and a.valid_from > sqlc.arg(at)::timestamptz)
+           or (sqlc.narg(state) = 'active' and a.valid_from <= sqlc.arg(at)::timestamptz and (a.valid_to is null or a.valid_to > sqlc.arg(at)::timestamptz))
+           or (sqlc.narg(state) = 'expired' and a.valid_to <= sqlc.arg(at)::timestamptz)
+           or (sqlc.narg(state) = 'current' and (a.valid_to is null or a.valid_to > sqlc.arg(at)::timestamptz)))))
+order by greatest(a.created_at, coalesce(a.revoked_at, a.created_at)) desc, a.id desc
+limit sqlc.arg(row_limit);
+
+-- name: RoleHolderCounts :many
+-- People holding each role now (started, not ended, not revoked).
+select role, count(distinct user_id)::int as holders
+from role_assignments
+where tenant_id = sqlc.arg(tenant_id) and revoked_at is null
+  and valid_from <= sqlc.arg(at)::timestamptz and (valid_to is null or valid_to > sqlc.arg(at)::timestamptz)
+group by role;
+
+-- name: RoleLastChanges :many
+-- The latest grant or revoke of each role, and who made it.
+select distinct on (c.role) c.role::text as role, c.changed_at::timestamptz as changed_at,
+       coalesce(p.given_names || ' ' || p.family_name, '')::text as by_name
+from (select g.tenant_id, g.role, g.created_at as changed_at, g.granted_by as by_user
+      from role_assignments g where g.tenant_id = sqlc.arg(tenant_id)
+      union all
+      select r.tenant_id, r.role, r.revoked_at, r.revoked_by
+      from role_assignments r where r.tenant_id = sqlc.arg(tenant_id) and r.revoked_at is not null) c
+left join users u on u.tenant_id = c.tenant_id and u.id = c.by_user
+left join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
+order by c.role, c.changed_at desc;

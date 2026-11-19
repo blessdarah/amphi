@@ -1,0 +1,89 @@
+package components
+
+// Overlays (Paper "11 Overlays · frost"): a drawer from the right and a centred dialog, both
+// over a scrim. They are server-rendered open (a page shows one when its URL asks for it), so
+// they work without JavaScript; the scrim and the close button are links back to the page.
+
+type DrawerProps struct {
+	ID       string
+	Title    string
+	Sub      string
+	CloseURL string
+	CloseLbl string          // "Close", for screen readers
+	Footer   templ.Component // e.g. a note and the buttons
+}
+
+// Drawer is a 440-wide sheet over the page: header, body (children), footer.
+templ Drawer(p DrawerProps) {
+	<div class="c-overlay" id={ p.ID }>
+		<a class="c-scrim c-scrim--drawer" href={ templ.SafeURL(p.CloseURL) } aria-label={ p.CloseLbl } tabindex="-1"></a>
+		<section class="c-drawer" role="dialog" aria-modal="true" aria-labelledby={ p.ID + "-title" }>
+			<header class="c-drawer__head">
+				<div>
+					<h2 class="c-drawer__title" id={ p.ID + "-title" }>{ p.Title }</h2>
+					if p.Sub != "" {
+						<p class="c-drawer__sub">{ p.Sub }</p>
+					}
+				</div>
+				<a class="c-iconbtn" href={ templ.SafeURL(p.CloseURL) } aria-label={ p.CloseLbl }>
+					@Icon(IconClose, 16)
+				</a>
+			</header>
+			<div class="c-drawer__body">
+				{ children... }
+			</div>
+			if p.Footer != nil {
+				<footer class="c-drawer__foot">
+					@p.Footer
+				</footer>
+			}
+		</section>
+	</div>
+}
+
+type DialogProps struct {
+	ID       string
+	Title    string
+	Body     string
+	CloseURL string
+	Danger   bool // the icon chip in red, for something that can't be undone
+}
+
+// Dialog is a small centred card: title, body, then fields and buttons (children).
+templ Dialog(p DialogProps) {
+	<div class="c-overlay c-overlay--center" id={ p.ID }>
+		<a class="c-scrim c-scrim--dialog" href={ templ.SafeURL(p.CloseURL) } aria-hidden="true" tabindex="-1"></a>
+		<section class="c-dialog" role="alertdialog" aria-modal="true" aria-labelledby={ p.ID + "-title" }>
+			if p.Danger {
+				<span class="c-dialog__icon" aria-hidden="true">
+					@Icon(IconAlertCircle, 18)
+				</span>
+			}
+			<h2 class="c-dialog__title" id={ p.ID + "-title" }>{ p.Title }</h2>
+			if p.Body != "" {
+				<p class="c-dialog__body">{ p.Body }</p>
+			}
+			{ children... }
+		</section>
+	</div>
+}
+
+// EmptyState is the centred message for an empty list or a page someone can't open.
+type EmptyStateProps struct {
+	Icon  IconName
+	Title string
+	Body  string
+}
+
+templ EmptyState(p EmptyStateProps) {
+	<div class="c-empty">
+		<span class="c-empty__art" aria-hidden="true">
+			@Icon(p.Icon, 28)
+		</span>
+		<h2 class="c-empty__title">{ p.Title }</h2>
+		<p class="c-empty__body">{ p.Body }</p>
+		<div class="c-empty__actions">
+			{ children... }
+		</div>
+	</div>
+}

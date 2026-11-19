@@ -27,6 +27,9 @@ type Store interface {
 	Overlaps(ctx context.Context, a Assignment) (bool, error)
 	User(ctx context.Context, id uuid.UUID) (Person, error) // ErrUnknownUser
 	Users(ctx context.Context, query string, after *uuid.UUID, limit int) ([]Person, error)
+	// Holders and Summary are the directory's read model (directory.go).
+	Holders(ctx context.Context, f Filter, at time.Time, limit int) ([]Holder, error)
+	Summary(ctx context.Context, at time.Time) (holders map[string]int, last map[string]Change, err error)
 }
 
 // Person is someone with an account, as far as appointing them goes.

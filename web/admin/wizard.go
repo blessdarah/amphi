@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,8 +15,8 @@ import (
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/module"
 	"unisys/internal/foundation/setup"
-	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/i18n"
+	"unisys/web"
 	"unisys/web/components"
 )
 
@@ -44,10 +45,10 @@ func (h *handlers) load(ctx context.Context, step int, claim bool) (wizard, erro
 	if claim {
 		ws.Progress, err = h.d.Setup.Open(ctx)
 		if errors.Is(err, setup.ErrFinished) {
-			ws.Progress, err = h.d.Setup.Get(ctx)
+			ws.Progress, err = h.d.Setup.GetProgress(ctx)
 		}
 	} else {
-		ws.Progress, err = h.d.Setup.Get(ctx)
+		ws.Progress, err = h.d.Setup.GetProgress(ctx)
 	}
 	if err != nil {
 		return wizard{}, err
@@ -193,6 +194,26 @@ func reviewIssues(ws wizard) []issue {
 	return out
 }
 
+// stepList is the wizard's six steps, by number.
+var stepList = []struct {
+	n    int
+	slug string
+}{
+	{setup.StepWelcome, "welcome"}, {setup.StepIdentity, "identity"}, {setup.StepCampuses, "campuses"},
+	{setup.StepIDs, "ids"}, {setup.StepModules, "modules"}, {setup.StepReview, "review"},
+}
+
+func slugOf(step int) string {
+	for _, s := range stepList {
+		if s.n == step {
+			return s.slug
+		}
+	}
+	return "review"
+}
+
+func stepPath(step int) string { return "/setup/" + slugOf(step) }
+
 // ---------- forms ----------
 
 // form is what was posted, with the errors to show next to the fields.
@@ -232,78 +253,136 @@ func (f form) value(k, saved string) string {
 
 func (f form) err(k string) string { return f.errs[k] }
 
-// fieldErrors turns a validation error into messages by field; nil if it isn't about a field.
-func fieldErrors(locale string, err error) map[string]string {
-	var e *apperr.Error
-	if !errors.As(err, &e) {
-		return nil
-	}
-	field, _ := e.Params["field"].(string)
-	switch e.Code {
-	case "institution.matricule_format_invalid", "institution.matricule_format_locked":
-		field = "matriculeFormat"
-	case "setup.invalid_year":
-		field = "firstYear"
-	case "campus.invalid_code", "campus.code_taken":
-		field = "name"
-	case "campus.invalid_time_zone":
-		field = "timeZone"
-	}
-	if field == "" {
-		return nil
-	}
-	return map[string]string{field: message(locale, err)}
-}
-
-// message is the text for an error in the page's language.
-func message(locale string, err error) string {
-	var e *apperr.Error
-	if errors.As(err, &e) && e.Code == "module.group_needs" { // "Money needs Students. Switch it on too."
-		g, _ := e.Params["group"].(string)
-		var needs []string
-		if ns, ok := e.Params["needs"].([]string); ok {
-			for _, n := range ns {
-				needs = append(needs, i18n.T(locale, "web.setup.modules."+n))
-			}
-		}
-		return strings.NewReplacer("{group}", i18n.T(locale, "web.setup.modules."+g),
-			"{needs}", strings.Join(needs, i18n.T(locale, "web.and"))).Replace(i18n.T(locale, "web.setup.modules.needs_error"))
-	}
-	if errors.As(err, &e) {
-		if f, ok := e.Params["field"].(string); ok {
-			if s := i18n.T(locale, "web.setup.invalid."+f); s != "web.setup.invalid."+f {
-				return s
-			}
-		}
-		if s := i18n.T(locale, string(e.Code)); s != string(e.Code) {
-			return s
-		}
-	}
-	return i18n.T(locale, "web.setup.problem.failed")
-}
-
-func errText(locale string, err error) string {
-	if err == nil {
-		return ""
-	}
-	return message(locale, err)
-}
-
-func join(sep string, parts ...string) string {
-	var out []string
-	for _, p := range parts {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return strings.Join(out, sep)
-}
-
-func count(tmpl string, n int) string { return strings.ReplaceAll(tmpl, "{n}", strconv.Itoa(n)) }
-
 // preview is the live matricule preview on step 4.
 type preview struct {
 	Format  string
 	Samples []string
 	Err     string
+}
+
+// ---------- page helpers (wizard.templ) ----------
+
+func or(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func options(values []string) []components.Option {
+	out := make([]components.Option, 0, len(values))
+	for _, v := range values {
+		out = append(out, components.Option{Value: v, Label: v})
+	}
+	return out
+}
+
+// countries offered in step 2: Cameroon first, then CEMAC and neighbours.
+func countries(v web.View) []components.Option {
+	codes := []string{"CM", "CF", "CG", "GA", "GQ", "TD", "NG"}
+	out := make([]components.Option, 0, len(codes))
+	for _, code := range codes {
+		out = append(out, components.Option{Value: code, Label: v.T("web.country." + code)})
+	}
+	return out
+}
+
+// regions of Cameroon, in their usual order; "" when not chosen.
+func regions(v web.View) []components.Option {
+	keys := []string{"adamawa", "centre", "east", "far_north", "littoral", "north", "north_west", "south", "south_west", "west"}
+	out := []components.Option{{Value: "", Label: v.T("web.setup.identity.region_pick")}}
+	for _, k := range keys {
+		name := v.T("web.region." + k)
+		out = append(out, components.Option{Value: name, Label: name})
+	}
+	return out
+}
+
+func timeZones() []components.Option {
+	return []components.Option{
+		{Value: "Africa/Douala", Label: "Africa/Douala · WAT, UTC+1"},
+		{Value: "Africa/Lagos", Label: "Africa/Lagos · WAT, UTC+1"},
+		{Value: "Africa/Libreville", Label: "Africa/Libreville · WAT, UTC+1"},
+		{Value: "Africa/Ndjamena", Label: "Africa/Ndjamena · WAT, UTC+1"},
+	}
+}
+
+// localPhone drops the +237 the field shows as a prefix.
+func localPhone(p string) string { return strings.TrimSpace(strings.TrimPrefix(p, "+237")) }
+
+func groupChecked(f form, g module.GroupSetting) bool {
+	if g.Required {
+		return g.Available
+	}
+	if f.posted() {
+		return slices.Contains(f.all("groups"), g.ID)
+	}
+	return g.On
+}
+
+// groupFoot is the line under a module card: required, what it needs, or not licensed.
+func groupFoot(v web.View, g module.GroupSetting) string {
+	switch {
+	case !g.Available:
+		return v.T("web.setup.modules.not_licensed")
+	case g.Required:
+		return v.T("web.setup.modules.required")
+	case len(g.Needs) > 0:
+		names := make([]string, 0, len(g.Needs))
+		for _, n := range g.Needs {
+			names = append(names, v.T("web.setup.modules."+n))
+		}
+		return strings.ReplaceAll(v.T("web.setup.modules.needs"), "{groups}", strings.Join(names, v.T("web.and")))
+	case g.ID == "reports":
+		return v.T("web.setup.modules.uses_others")
+	}
+	return v.T("web.setup.modules.own")
+}
+
+// reviewRows is the review summary, one row per step; rows with an issue show it.
+func reviewRows(v web.View, ws wizard) []components.SummaryRow {
+	p := ws.Profile
+	issues := map[int]string{}
+	for _, i := range reviewIssues(ws) {
+		if _, ok := issues[i.Step]; !ok {
+			issues[i.Step] = v.T(i.Long + ".row")
+		}
+	}
+	lang := v.T("web.setup.review.english_first")
+	if p.Locale == "fr" {
+		lang = v.T("web.setup.review.french_first")
+	}
+	var campuses []string
+	for _, cp := range ws.Campuses {
+		name := cp.NameEN + ", " + cp.Town
+		if cp.IsMain {
+			name += " (" + strings.ToLower(v.T("web.setup.campuses.main")) + ")"
+		}
+		campuses = append(campuses, name)
+	}
+	var on, off []string
+	for _, g := range ws.Groups {
+		if !g.Available {
+			continue
+		}
+		if g.On {
+			on = append(on, v.T("web.setup.modules."+g.ID))
+		} else {
+			off = append(off, v.T("web.setup.modules."+g.ID))
+		}
+	}
+	mods := strings.Join(on, ", ")
+	if len(off) > 0 {
+		mods += " · " + strings.ReplaceAll(v.T("web.setup.review.off"), "{groups}", strings.Join(off, ", "))
+	}
+	where := join(", ", p.Region, v.T("web.country."+or(p.Country, "CM")))
+	edit := v.T("web.edit")
+	return []components.SummaryRow{
+		{Label: v.T("web.setup.step.welcome.title"), Value: join(" · ", p.NameEN, p.Acronym, lang), Error: issues[setup.StepWelcome], Edit: edit, Href: stepPath(setup.StepWelcome)},
+		{Label: v.T("web.setup.step.identity.title"), Value: join(" · ", p.NameFR, where), Error: issues[setup.StepIdentity], Edit: edit, Href: stepPath(setup.StepIdentity)},
+		{Label: v.T("web.setup.step.campuses.title"), Value: strings.Join(campuses, " · "), Error: issues[setup.StepCampuses], Edit: edit, Href: stepPath(setup.StepCampuses)},
+		{Label: v.T("web.setup.step.ids.title"), Value: ws.Sample, Mono: true, Detail: join(" · ", ws.Progress.FirstYear, p.Currency, p.TimeZone),
+			Error: issues[setup.StepIDs], Edit: edit, Href: stepPath(setup.StepIDs)},
+		{Label: v.T("web.setup.step.modules.title"), Value: mods, Edit: edit, Href: stepPath(setup.StepModules)},
+	}
 }

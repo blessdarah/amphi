@@ -1,0 +1,187 @@
+package components
+
+// The app shell (Paper "08 Shell and breadcrumb"): the module rail on the left (which module),
+// a context panel (pages in that module), then the page with its breadcrumb.
+
+// RailItem is one module in the rail. Without Href it shows but isn't a link (not built yet).
+type RailItem struct {
+	Label  string
+	Icon   IconName
+	Href   string
+	Active bool
+}
+
+// RailZone is a labelled group of the rail: My work, Modules, Admin.
+type RailZone struct {
+	Label string
+	Items []RailItem
+}
+
+// NavItem is a page in the context panel.
+type NavItem struct {
+	Label  string
+	Icon   IconName
+	Href   string // empty: not built yet, shown muted
+	Count  string // e.g. "10", "6 on"
+	Active bool
+}
+
+// NavGroup is a labelled group of the context panel.
+type NavGroup struct {
+	Label string
+	Items []NavItem
+}
+
+type ShellProps struct {
+	Brand    string // the school's short code, top of the rail
+	Initials string // the signed-in person
+	Zones    []RailZone
+	Title    string // the context panel's title, e.g. Setup
+	Tag      string // e.g. Admin
+	Groups   []NavGroup
+	Footnote string // bottom of the panel
+	SignOut  templ.Component
+}
+
+// Shell lays out rail, panel and page; the page goes in children.
+templ Shell(p ShellProps) {
+	<div class="c-shell">
+		<nav class="c-rail" aria-label="Modules">
+			<a class="c-rail__brand" href="/" aria-label="Home">{ p.Brand }</a>
+			for _, z := range p.Zones {
+				if z.Label != "" {
+					<p class="c-rail__zone">{ z.Label }</p>
+				}
+				for _, it := range z.Items {
+					if it.Href != "" {
+						<a class={ classes("c-rail__item", when("c-rail__item--active", it.Active)) } href={ templ.SafeURL(it.Href) }
+							if it.Active {
+								aria-current="page"
+							}
+						>
+							@Icon(it.Icon, 20)
+							<span>{ it.Label }</span>
+						</a>
+					} else {
+						<span class="c-rail__item c-rail__item--soon" aria-disabled="true">
+							@Icon(it.Icon, 20)
+							<span>{ it.Label }</span>
+						</span>
+					}
+				}
+			}
+			<span class="c-rail__spacer"></span>
+			if p.SignOut != nil {
+				@p.SignOut
+			}
+			<span class="c-rail__me" aria-hidden="true">{ p.Initials }</span>
+		</nav>
+		<aside class="c-panel">
+			<div class="c-panel__head">
+				<p class="c-panel__title">{ p.Title }</p>
+				if p.Tag != "" {
+					<span class="c-panel__tag">{ p.Tag }</span>
+				}
+			</div>
+			for _, g := range p.Groups {
+				<div class="c-panel__group">
+					<p class="c-panel__label">
+						@Icon(IconChevronDown, 12)
+						{ g.Label }
+					</p>
+					<ul>
+						for _, it := range g.Items {
+							<li>
+								if it.Href != "" {
+									<a class={ classes("c-panel__item", when("c-panel__item--active", it.Active)) } href={ templ.SafeURL(it.Href) }
+										if it.Active {
+											aria-current="page"
+										}
+									>
+										@Icon(it.Icon, 16)
+										<span class="c-panel__text">{ it.Label }</span>
+										if it.Count != "" {
+											<span class="c-panel__count">{ it.Count }</span>
+										}
+									</a>
+								} else {
+									<span class="c-panel__item c-panel__item--soon" aria-disabled="true">
+										@Icon(it.Icon, 16)
+										<span class="c-panel__text">{ it.Label }</span>
+									</span>
+								}
+							</li>
+						}
+					</ul>
+				</div>
+			}
+			<span class="c-panel__spacer"></span>
+			if p.Footnote != "" {
+				<p class="c-panel__foot">
+					@Icon(IconAlertCircle, 15)
+					<span>{ p.Footnote }</span>
+				</p>
+			}
+		</aside>
+		<main class="c-page" id="main">
+			{ children... }
+		</main>
+	</div>
+}
+
+// Crumb is one step of the breadcrumb; the last one is the page itself (no Href).
+type Crumb struct {
+	Label string
+	Href  string
+}
+
+type PageHeaderProps struct {
+	Icon   IconName // the module's icon, before the first crumb
+	Crumbs []Crumb
+	Title  string
+	Sub    string
+	Lead   templ.Component // e.g. an avatar before the title
+	Tag    string          // e.g. "System role", after the title
+}
+
+// PageHeader is the breadcrumb, the title and its sub line, with actions on the right (children).
+templ PageHeader(p PageHeaderProps) {
+	<header class="c-pagehead">
+		<div class="c-pagehead__main">
+			<nav class="c-crumbs" aria-label="Breadcrumb">
+				<span class="c-crumbs__icon" aria-hidden="true">
+					@Icon(p.Icon, 13)
+				</span>
+				for i, c := range p.Crumbs {
+					if i > 0 {
+						@Icon(IconChevronRight, 14)
+					}
+					if c.Href != "" {
+						<a href={ templ.SafeURL(c.Href) }>{ c.Label }</a>
+					} else {
+						<span aria-current="page">{ c.Label }</span>
+					}
+				}
+			</nav>
+			<div class="c-pagehead__titlerow">
+				if p.Lead != nil {
+					@p.Lead
+				}
+				<div>
+					<div class="c-pagehead__titleline">
+						<h1 class="c-pagehead__title">{ p.Title }</h1>
+						if p.Tag != "" {
+							<span class="c-tag">{ p.Tag }</span>
+						}
+					</div>
+					if p.Sub != "" {
+						<p class="c-pagehead__sub">{ p.Sub }</p>
+					}
+				</div>
+			</div>
+		</div>
+		<div class="c-pagehead__actions">
+			{ children... }
+		</div>
+	</header>
+}

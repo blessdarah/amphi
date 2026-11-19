@@ -1,0 +1,150 @@
+package components
+
+// Tabs, tables and their pieces (Paper "07 Tabs and cards", "09 Tables", "14 Tab counts").
+
+// Tab is one tab: a link (tabs are pages, so they work without JavaScript).
+type Tab struct {
+	Label  string
+	Href   string
+	Count  string // shown in a count pill when set
+	Tone   Tone   // the pill's tone: "" neutral, Danger for problems
+	Active bool
+}
+
+// UnderlineTabs is the page-level tab row under the header.
+templ UnderlineTabs(label string, tabs []Tab) {
+	<nav class="c-tabs" aria-label={ label }>
+		for _, t := range tabs {
+			<a class={ classes("c-tabs__tab", when("c-tabs__tab--active", t.Active)) } href={ templ.SafeURL(t.Href) }
+				if t.Active {
+					aria-current="page"
+				}
+			>
+				{ t.Label }
+				if t.Count != "" {
+					@CountPill(t.Count, t.Tone, false)
+				}
+			</a>
+		}
+	</nav>
+}
+
+// FilterTabs is the recessed segmented filter above a table (All 10 · System 7 · Custom 3).
+templ FilterTabs(label string, tabs []Tab) {
+	<nav class="c-filtertabs" aria-label={ label }>
+		for _, t := range tabs {
+			<a class={ classes("c-filtertabs__tab", when("c-filtertabs__tab--active", t.Active)) } href={ templ.SafeURL(t.Href) }
+				if t.Active {
+					aria-current="page"
+				}
+			>
+				{ t.Label }
+				if t.Count != "" {
+					@CountPill(t.Count, t.Tone, t.Active)
+				}
+			</a>
+		}
+	</nav>
+}
+
+// CountPill is the small rounded count: neutral, cobalt when its tab is selected, red for problems.
+templ CountPill(n string, tone Tone, selected bool) {
+	<span class={ classes("c-count", when("c-count--selected", selected && tone == ""), when("c-count--"+string(tone), tone != "")) }>{ n }</span>
+}
+
+// TableCard is the white card around a table: toolbar, the table (children), footer.
+type TableCardProps struct {
+	Toolbar templ.Component // filter tabs, search, buttons
+	Footer  string          // left of the footer, e.g. "System roles can't be deleted"
+	Count   string          // right of the footer, e.g. "1–10 of 10"
+}
+
+templ TableCard(p TableCardProps) {
+	<section class="c-tablecard">
+		if p.Toolbar != nil {
+			<div class="c-tablecard__toolbar">
+				@p.Toolbar
+			</div>
+		}
+		<div class="c-tablecard__scroll">
+			{ children... }
+		</div>
+		if p.Footer != "" || p.Count != "" {
+			<div class="c-tablecard__foot">
+				<span>{ p.Footer }</span>
+				<span class="c-tablecard__count">{ p.Count }</span>
+			</div>
+		}
+	</section>
+}
+
+// Search is the toolbar's search field: a GET form, so the URL keeps the query.
+type SearchProps struct {
+	Action      string
+	Name        string // default q
+	Value       string
+	Placeholder string
+	Hidden      map[string]string // other query values to keep
+}
+
+templ Search(p SearchProps) {
+	<form class="c-search" method="get" action={ templ.SafeURL(p.Action) } role="search">
+		@Icon(IconSearch, 15)
+		<input type="search" name={ or(p.Name, "q") } value={ p.Value } placeholder={ p.Placeholder } aria-label={ p.Placeholder }/>
+		for k, v := range p.Hidden {
+			<input type="hidden" name={ k } value={ v }/>
+		}
+	</form>
+}
+
+func or(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// Avatar is the initials in a round chip; Tone picks one of the category colours.
+type AvatarProps struct {
+	Initials string
+	Tone     string // blue, sun, peach, sage, lilac, teal, rose, stone; "" neutral
+	Size     string // "" 34px, "sm" 22px, "lg" 44px
+}
+
+templ Avatar(p AvatarProps) {
+	<span class={ classes("c-avatar", when("c-avatar--"+p.Tone, p.Tone != ""), when("c-avatar--"+p.Size, p.Size != "")) } aria-hidden="true">{ p.Initials }</span>
+}
+
+// Tag is a small label: System, Custom, Main.
+templ Tag(label string, tone string) {
+	<span class={ classes("c-tag", when("c-tag--"+tone, tone != "")) }>{ label }</span>
+}
+
+// Status is a state shown as word + dot (never colour alone): Active, Scheduled, Ended.
+templ Status(label string, tone Tone) {
+	<span class={ classes("c-status", "c-status--"+string(tone)) }>{ label }</span>
+}
+
+// MatrixMark is one cell of a permission matrix.
+type MatrixMark string
+
+const (
+	MarkAllowed    MatrixMark = "allowed"
+	MarkNotAllowed MatrixMark = "not"
+	MarkNA         MatrixMark = "na"
+	MarkBlocked    MatrixMark = "blocked"
+)
+
+// Mark draws a read-only matrix cell: a filled tick, an empty box, a dash or a lock.
+templ Mark(m MatrixMark, label string) {
+	<span class={ classes("c-mark", "c-mark--"+string(m)) } role="img" aria-label={ label }>
+		switch m {
+			case MarkAllowed:
+				@Icon(IconCheck, 12)
+			case MarkBlocked:
+				@Icon(IconLock, 9)
+			case MarkNA:
+				—
+		}
+	</span>
+}

@@ -1,0 +1,126 @@
+package access
+
+// The permission matrix is how the Roles & permissions pages show Policy (A-02, Paper P0-02):
+// areas of the product down the side, six verbs across. It is a view of Policy, not a second
+// source of truth: every cell names the actions it stands for, and a role has the cell when
+// Policy grants it one of them. Reading most catalogue data is open to anyone signed in, which
+// the matrix shows as View for everyone.
+
+// Verb is a column of the matrix.
+type Verb string
+
+const (
+	VerbView      Verb = "view"
+	VerbCreate    Verb = "create"
+	VerbEdit      Verb = "edit"
+	VerbApprove   Verb = "approve"
+	VerbPublish   Verb = "publish"
+	VerbConfigure Verb = "configure"
+)
+
+// Verbs in column order.
+var Verbs = []Verb{VerbView, VerbCreate, VerbEdit, VerbApprove, VerbPublish, VerbConfigure}
+
+// Cell is what one verb on one area takes. No actions and not Everyone: doesn't apply.
+type Cell struct {
+	Everyone bool     // anyone signed in (reading the catalogue)
+	Actions  []Action // any one of them
+}
+
+// Area is a row of the matrix.
+type Area struct {
+	Key    string // i18n: web.access.area.<key> and .desc; the group is web.access.group.<Group>
+	Group  string // academics, students, money, staff, setup
+	Module string // the catalogue module it belongs to (switched off: hidden); core areas name theirs too
+	Cells  map[Verb]Cell
+}
+
+func acts(a ...Action) Cell { return Cell{Actions: a} }
+
+var everyone = Cell{Everyone: true}
+
+// Matrix is every area, in the order the pages show them.
+var Matrix = []Area{
+	{Key: "structure", Group: "academics", Module: "M01", Cells: map[Verb]Cell{
+		VerbView: everyone, VerbCreate: acts(OrgUnitManage), VerbEdit: acts(OrgUnitManage), VerbApprove: acts(OrgUnitApprove)}},
+	{Key: "calendar", Group: "academics", Module: "M01", Cells: map[Verb]Cell{
+		VerbView: everyone, VerbCreate: acts(CalendarManage), VerbEdit: acts(CalendarManage, CalendarOverride), VerbPublish: acts(CalendarManage)}},
+	{Key: "courses", Group: "academics", Module: "M03", Cells: map[Verb]Cell{
+		VerbView: everyone, VerbCreate: acts(CourseManage), VerbEdit: acts(CourseManage)}},
+	{Key: "programmes", Group: "academics", Module: "M02", Cells: map[Verb]Cell{
+		VerbView: everyone, VerbCreate: acts(ProgrammeManage), VerbEdit: acts(ProgrammeManage), VerbApprove: acts(ProgrammeApprove)}},
+	{Key: "records", Group: "students", Module: "M06", Cells: map[Verb]Cell{
+		VerbView: acts(StudentProfileRead), VerbCreate: acts(StudentDocumentUpload), VerbEdit: acts(StudentProfileUpdateContact),
+		VerbApprove: acts(StudentDocumentReview)}},
+	{Key: "registration", Group: "students", Module: "M07", Cells: map[Verb]Cell{
+		VerbView: acts(RegistrationRead), VerbCreate: acts(RegistrationSubmit)}},
+	{Key: "fees", Group: "money", Module: "M17", Cells: map[Verb]Cell{
+		VerbView: acts(FeeInvoiceRead), VerbCreate: acts(PaymentInitiate), VerbEdit: acts(PaymentSlipConfirm),
+		VerbApprove: acts(PaymentApprove), VerbConfigure: acts(FeeStructureManage)}},
+	{Key: "staff", Group: "staff", Module: "M04", Cells: map[Verb]Cell{
+		VerbView: acts(StaffRead), VerbCreate: acts(StaffManage), VerbEdit: acts(StaffManage)}},
+	{Key: "roles", Group: "setup", Module: "M04", Cells: map[Verb]Cell{
+		VerbView: acts(RoleRead), VerbCreate: acts(RoleAssign), VerbEdit: acts(RoleAssign)}},
+	{Key: "institution", Group: "setup", Module: "M30", Cells: map[Verb]Cell{
+		VerbView: everyone, VerbEdit: acts(InstitutionProfileManage), VerbPublish: acts(InstitutionGoLive),
+		VerbConfigure: acts(InstitutionSettingsManage, CampusManage, ModuleManage)}},
+}
+
+// Applies is false for a cell no action stands for (shown as —).
+func (c Cell) Applies() bool { return c.Everyone || len(c.Actions) > 0 }
+
+// Grant is how far a role has a cell: not at all (ok false), or over a kind of scope.
+// Everyone-cells are granted institution-wide.
+func (c Cell) Grant(role string) (ScopeType, bool) {
+	if c.Everyone {
+		return ScopeInstitution, true
+	}
+	widest, ok := ScopeType(""), false
+	for _, a := range c.Actions {
+		for _, g := range Policy[a] {
+			if g.Role == role && (!ok || wider(g.Scope, widest)) {
+				widest, ok = g.Scope, true
+			}
+		}
+	}
+	return widest, ok
+}
+
+// wider: institution > faculty > department > anything narrower.
+func wider(a, b ScopeType) bool { return rank(a) > rank(b) }
+
+func rank(s ScopeType) int {
+	switch s {
+	case ScopeInstitution:
+		return 4
+	case ScopeFaculty:
+		return 3
+	case ScopeDepartment:
+		return 2
+	}
+	return 1
+}
+
+// ---------- duty rules ----------
+
+// Duty is a separation-of-duties rule: the same person can't do both halves of a job
+// (Business Rules Catalogue, BR-ACCESS-0xx). They are checked in the domain at the moment
+// of the second half, never only hidden in the UI. Enforced is false for a rule whose module
+// isn't built yet.
+type Duty struct {
+	Key      string // i18n: web.duty.<key>.title, .first, .second
+	Rule     string // BR-ACCESS-0xx
+	Area     string // a Matrix area
+	Enforced bool
+}
+
+// Duties are the built-in rules, in the order the page shows them.
+var Duties = []Duty{
+	{Key: "own_proposal", Rule: "BR-ACCESS-008", Area: "structure", Enforced: true},
+	{Key: "own_roles", Rule: "BR-ACCESS-009", Area: "roles", Enforced: true},
+	{Key: "own_account", Rule: "BR-ACCESS-015", Area: "staff", Enforced: true},
+	{Key: "marks_approve", Rule: "BR-ACCESS-001", Area: "courses"},
+	{Key: "marks_publish", Rule: "BR-ACCESS-002", Area: "courses"},
+	{Key: "payment_approve", Rule: "BR-ACCESS-003", Area: "fees"},
+	{Key: "claim_approve", Rule: "BR-ACCESS-006", Area: "staff"},
+}

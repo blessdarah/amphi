@@ -254,6 +254,120 @@ func (q *Queries) ListAssignments(ctx context.Context, arg ListAssignmentsParams
 	return items, nil
 }
 
+const listHolders = `-- name: ListHolders :many
+
+select a.id, a.tenant_id, a.user_id, a.role, a.scope_type, a.scope_id, a.valid_from, a.valid_to, a.granted_by, a.created_at, a.version, a.acting, a.reason, a.revoked_at, a.revoked_by, a.revoke_reason,
+       p.given_names, p.family_name,
+       coalesce(o.code, '')::text    as unit_code,
+       coalesce(o.type, '')::text    as unit_type,
+       coalesce(o.name_en, '')::text as unit_name_en,
+       coalesce(o.name_fr, '')::text as unit_name_fr,
+       coalesce(gp.given_names || ' ' || gp.family_name, '')::text as granted_by_name,
+       coalesce(rp.given_names || ' ' || rp.family_name, '')::text as revoked_by_name
+from role_assignments a
+join users u on u.tenant_id = a.tenant_id and u.id = a.user_id
+join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
+left join org_units o on o.tenant_id = a.tenant_id and o.id = a.scope_id
+left join users gu on gu.tenant_id = a.tenant_id and gu.id = a.granted_by
+left join persons gp on gp.tenant_id = gu.tenant_id and gp.id = gu.person_id
+left join users ru on ru.tenant_id = a.tenant_id and ru.id = a.revoked_by
+left join persons rp on rp.tenant_id = ru.tenant_id and rp.id = ru.person_id
+where a.tenant_id = $1
+  and ($2::uuid is null or a.user_id = $2)
+  and ($3::text is null or a.role = $3)
+  and ($4::uuid is null or a.scope_id = $4)
+  and ($5::text[] is null or a.role = any($5::text[]))
+  and ($6::text is null
+       or ($6 = 'revoked' and a.revoked_at is not null)
+       or (a.revoked_at is null and (
+              ($6 = 'scheduled' and a.valid_from > $7::timestamptz)
+           or ($6 = 'active' and a.valid_from <= $7::timestamptz and (a.valid_to is null or a.valid_to > $7::timestamptz))
+           or ($6 = 'expired' and a.valid_to <= $7::timestamptz)
+           or ($6 = 'current' and (a.valid_to is null or a.valid_to > $7::timestamptz)))))
+order by greatest(a.created_at, coalesce(a.revoked_at, a.created_at)) desc, a.id desc
+limit $8
+`
+
+type ListHoldersParams struct {
+	TenantID uuid.UUID
+	UserID   *uuid.UUID
+	Role     *string
+	ScopeID  *uuid.UUID
+	Roles    []string
+	State    *string
+	At       time.Time
+	RowLimit int32
+}
+
+type ListHoldersRow struct {
+	RoleAssignment RoleAssignment
+	GivenNames     string
+	FamilyName     string
+	UnitCode       string
+	UnitType       string
+	UnitNameEn     string
+	UnitNameFr     string
+	GrantedByName  string
+	RevokedByName  string
+}
+
+// ---------- read model for the web app (who holds what, by name) ----------
+// Like ListAssignments, with the holder's name, the unit's code and names, and who granted
+// and revoked it. roles: only these roles (null: any). Latest change (granted or ended) first.
+func (q *Queries) ListHolders(ctx context.Context, arg ListHoldersParams) ([]ListHoldersRow, error) {
+	rows, err := q.db.Query(ctx, listHolders,
+		arg.TenantID,
+		arg.UserID,
+		arg.Role,
+		arg.ScopeID,
+		arg.Roles,
+		arg.State,
+		arg.At,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListHoldersRow
+	for rows.Next() {
+		var i ListHoldersRow
+		if err := rows.Scan(
+			&i.RoleAssignment.ID,
+			&i.RoleAssignment.TenantID,
+			&i.RoleAssignment.UserID,
+			&i.RoleAssignment.Role,
+			&i.RoleAssignment.ScopeType,
+			&i.RoleAssignment.ScopeID,
+			&i.RoleAssignment.ValidFrom,
+			&i.RoleAssignment.ValidTo,
+			&i.RoleAssignment.GrantedBy,
+			&i.RoleAssignment.CreatedAt,
+			&i.RoleAssignment.Version,
+			&i.RoleAssignment.Acting,
+			&i.RoleAssignment.Reason,
+			&i.RoleAssignment.RevokedAt,
+			&i.RoleAssignment.RevokedBy,
+			&i.RoleAssignment.RevokeReason,
+			&i.GivenNames,
+			&i.FamilyName,
+			&i.UnitCode,
+			&i.UnitType,
+			&i.UnitNameEn,
+			&i.UnitNameFr,
+			&i.GrantedByName,
+			&i.RevokedByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsers = `-- name: ListUsers :many
 select u.id, u.person_id, u.status, p.given_names, p.family_name
 from users u join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
@@ -348,6 +462,85 @@ func (q *Queries) OverlappingAssignment(ctx context.Context, arg OverlappingAssi
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const roleHolderCounts = `-- name: RoleHolderCounts :many
+select role, count(distinct user_id)::int as holders
+from role_assignments
+where tenant_id = $1 and revoked_at is null
+  and valid_from <= $2::timestamptz and (valid_to is null or valid_to > $2::timestamptz)
+group by role
+`
+
+type RoleHolderCountsParams struct {
+	TenantID uuid.UUID
+	At       time.Time
+}
+
+type RoleHolderCountsRow struct {
+	Role    string
+	Holders int32
+}
+
+// People holding each role now (started, not ended, not revoked).
+func (q *Queries) RoleHolderCounts(ctx context.Context, arg RoleHolderCountsParams) ([]RoleHolderCountsRow, error) {
+	rows, err := q.db.Query(ctx, roleHolderCounts, arg.TenantID, arg.At)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RoleHolderCountsRow
+	for rows.Next() {
+		var i RoleHolderCountsRow
+		if err := rows.Scan(&i.Role, &i.Holders); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const roleLastChanges = `-- name: RoleLastChanges :many
+select distinct on (c.role) c.role::text as role, c.changed_at::timestamptz as changed_at,
+       coalesce(p.given_names || ' ' || p.family_name, '')::text as by_name
+from (select g.tenant_id, g.role, g.created_at as changed_at, g.granted_by as by_user
+      from role_assignments g where g.tenant_id = $1
+      union all
+      select r.tenant_id, r.role, r.revoked_at, r.revoked_by
+      from role_assignments r where r.tenant_id = $1 and r.revoked_at is not null) c
+left join users u on u.tenant_id = c.tenant_id and u.id = c.by_user
+left join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
+order by c.role, c.changed_at desc
+`
+
+type RoleLastChangesRow struct {
+	Role      string
+	ChangedAt time.Time
+	ByName    string
+}
+
+// The latest grant or revoke of each role, and who made it.
+func (q *Queries) RoleLastChanges(ctx context.Context, tenantID uuid.UUID) ([]RoleLastChangesRow, error) {
+	rows, err := q.db.Query(ctx, roleLastChanges, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RoleLastChangesRow
+	for rows.Next() {
+		var i RoleLastChangesRow
+		if err := rows.Scan(&i.Role, &i.ChangedAt, &i.ByName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateAssignment = `-- name: UpdateAssignment :execrows

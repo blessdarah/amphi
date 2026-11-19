@@ -30,13 +30,13 @@ templ badge(t Tone, size string) {
 }
 
 type AlertProps struct {
-	Tone    Tone
-	Title   string
-	Body    string
-	Action  string // a text link on the right, e.g. "Fix it"
-	Href    string // where Action goes
-	ID      string
-	Role    string // alert for errors the user must act on; default status
+	Tone   Tone
+	Title  string
+	Body   string
+	Action string // a text link on the right, e.g. "Fix it"
+	Href   string // where Action goes
+	ID     string
+	Role   string // alert for errors the user must act on; default status
 }
 
 // Alert is the tinted well with a title, body and optional actions below (children).
@@ -59,7 +59,7 @@ templ Alert(p AlertProps) {
 				<p class="c-alert__body">{ p.Body }</p>
 			}
 			{ children... }
-		</div>
+		</div
 		if p.Action != "" {
 			<a class="c-alert__action" href={ templ.SafeURL(p.Href) }>{ p.Action }</a>
 		}

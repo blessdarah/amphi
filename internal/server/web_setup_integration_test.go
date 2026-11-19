@@ -237,7 +237,7 @@ func TestSetupWizard(t *testing.T) {
 			t.Errorf("group %s on=%v", g.ID, g.On)
 		}
 	}
-	prog, err := a.setup.Get(ctx)
+	prog, err := a.setup.GetProgress(ctx)
 	if err != nil || prog.FinishedAt == nil || prog.FirstYear != "2026/2027" || prog.EditorID != nil {
 		t.Fatalf("progress: %+v %v", prog, err)
 	}

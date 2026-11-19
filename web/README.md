@@ -21,7 +21,7 @@ host, like its API: `http://uba.localhost:8080/` locally.
 | `static/app.css` | Page layouts: the top bar, the set-up wizard |
 | `static/htmx.min.js` | htmx 2.0.4, vendored (no CDN). Its indicator styles are in `app.css`: the CSP blocks the inline ones it would add |
 | `student/` | The student area: `Pages(Deps)` returns a `web.Area`. Only a home page so far |
-| `admin/` | The staff area: the set-up wizard (A-01, Paper P0-01) at `/setup`, and the school's logo at `/institution/logo` |
+| `admin/` | The staff area: the set-up wizard (A-01, P0-01) at `/setup`; Setup → People & access (A-02, P0-02): roles, duty rules, history, preview at `/admin/roles…`, scopes and assigning at `/admin/scopes`; the school's logo at `/institution/logo`. `routes.go` is only the route table. Each flow's handlers sit beside its templates: `setup.go` and `institution.go` (logo, campuses) with `wizard.templ`, whose page state is in `wizard.go`; `access.go` with `access.templ`. `helpers.go` holds what more than one flow uses |
 
 An area imports `unisys/web` and `unisys/web/components`. `web` never imports an area; the server passes the areas in:
 `web.Routes(web.Deps{…}, webAuth.Register, student.Pages(…), admin.Pages(…))`.
@@ -37,6 +37,9 @@ Each component takes a props struct and matches a board on the Paper "Design sys
 | `alert.templ` | 05 Alerts | `Alert` (tinted well, lit badge, optional action), `Banner` (one line), `Inline` (under a field), `Note` (quiet grey) |
 | `card.templ` | 06 Components | `Card`, `ToggleCard` (a module card), `Summary` (the review list) |
 | `stepper.templ` | P0-01 step panel | `Stepper` with steps to do, current, done or with an error |
+| `shell.templ` | 08 Shell and breadcrumb | `Shell` (module rail + context panel + page), `PageHeader` (breadcrumb, title, actions) |
+| `table.templ` | 07 Tabs · 09 Tables · 14 Count pill | `UnderlineTabs`, `FilterTabs`, `CountPill`, `TableCard` (style `<table class="c-table">` inside), `Search`, `Avatar`, `Tag`, `Status`, `Mark` (a permission cell) |
+| `overlay.templ` | 11 Overlays · 12 States | `Drawer`, `Dialog` (open when the page's URL asks, closed by links, so no JavaScript is needed), `EmptyState` |
 | `icon.templ` | Line icons | `Icon(name, size)`, drawn in `currentColor` |
 
 A new component: draw or find it in Paper first, add a `.templ` named after its board, put its styles in that board's section of `components.css` (`c-<name>`, `c-<name>__part`, `c-<name>--variant`), and add a render test to `components_test.go`.
@@ -58,6 +61,6 @@ A new component: draw or find it in Paper first, add a `.templ` named after its 
 
 ## Not built yet
 
-- The admin dashboard that "Setup complete" points to, and the pages for its four next steps.
+- The admin dashboard that "Setup complete" points to. Of the Setup panel, only Roles & permissions and Scopes are pages yet; the others show greyed out.
 - The student pages: S-06 fees and holds, then registration.
 - The Geist font isn't vendored yet, so pages use the system font.

@@ -104,6 +104,7 @@ type Filter struct {
 	Role    string
 	ScopeID *uuid.UUID
 	State   string     // scheduled, active, expired, revoked, current
+	Roles   []string   // only these roles (Holders only); nil: any
 	Before  *uuid.UUID // last id of the previous page (newest first)
 }
 

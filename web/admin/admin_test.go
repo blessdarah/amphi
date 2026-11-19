@@ -22,3 +22,14 @@ func TestCampusCode(t *testing.T) {
 		}
 	}
 }
+
+func TestInitials(t *testing.T) {
+	for in, want := range map[string]string{
+		"Director of Academic Affairs": "DA", "Head of Department": "HD", "Dean": "DN", "Registrar": "RG",
+		"Bursar": "BR", "Vice-Chancellor": "VC", "Emmanuel Fon": "EF", "Chef de département": "CD", "": "",
+	} {
+		if got := initialsOf(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}

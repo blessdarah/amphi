@@ -57,7 +57,7 @@ Expect the Student role, matricule `24SC0001`, and no `staff`.
 me sysadmin newu | jq '{institution, modules}'
 ```
 
-Expect `"status": "onboarding"` and only the core modules M01–M04 and M30.
+Expect `"status": "onboarding"` and only the core modules M01–M04 and M30, until someone runs the set-up wizard for New University (`setup-wizard.md` says how to reset it).
 
 Without a token → 401. With a suspended account → 403 `identity.account_disabled`.
 

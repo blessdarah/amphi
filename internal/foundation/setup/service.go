@@ -43,8 +43,8 @@ func (s *Service) user(ctx context.Context) (actor.Actor, error) {
 	return a, access.Require(ctx, s.d.Access, access.InstitutionSettingsManage, access.Resource{Type: "tenant"})
 }
 
-// Get reads the progress.
-func (s *Service) Get(ctx context.Context) (Progress, error) {
+// GetProgress reads the progress.
+func (s *Service) GetProgress(ctx context.Context) (Progress, error) {
 	var p Progress
 	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		if _, err := s.user(ctx); err != nil {

@@ -96,3 +96,11 @@ func RequireUser(h http.HandlerFunc) http.HandlerFunc {
 		http.Redirect(w, r, to, http.StatusFound)
 	}
 }
+
+// SafePath is p when it is a path on this site, else fallback: "/admin/roles" yes, "//x" no.
+func SafePath(p, fallback string) string {
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") {
+		return fallback
+	}
+	return p
+}

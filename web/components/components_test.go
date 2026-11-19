@@ -91,3 +91,35 @@ func TestSummary(t *testing.T) {
 		{Label: "Identity", Value: "Université", Error: "Contact email is missing"},
 	})), "<dl", "c-summary__row--error", `class="c-mono"`, "2025/2026", `href="/setup/welcome"`)
 }
+
+func TestShellAndHeader(t *testing.T) {
+	got := html(t, Shell(ShellProps{Brand: "UBA", Initials: "EF", Title: "Setup", Tag: "Admin",
+		Zones: []RailZone{{Label: "Admin", Items: []RailItem{{Label: "Setup", Icon: IconSetup, Href: "/admin/roles", Active: true}, {Label: "Halls", Icon: IconHalls}}}},
+		Groups: []NavGroup{{Label: "People & access", Items: []NavItem{{Label: "Roles", Icon: IconShield, Href: "/admin/roles", Count: "20", Active: true},
+			{Label: "Audit log", Icon: IconClock}}}}}))
+	has(t, got, `class="c-rail__item c-rail__item--active" href="/admin/roles" aria-current="page"`, "c-rail__item--soon",
+		`class="c-panel__item c-panel__item--active"`, ">20<", `class="c-panel__item c-panel__item--soon" aria-disabled="true"`, `<main class="c-page"`)
+	has(t, html(t, PageHeader(PageHeaderProps{Icon: IconSetup, Title: "Roles", Tag: "System role",
+		Crumbs: []Crumb{{Label: "Setup", Href: "/admin/roles"}, {Label: "Roles"}}})),
+		`<a href="/admin/roles">Setup</a>`, `<span aria-current="page">Roles</span>`, "<h1", "System role")
+}
+
+func TestTabsTableAndMarks(t *testing.T) {
+	has(t, html(t, UnderlineTabs("Roles", []Tab{{Label: "Roles", Href: "/r", Active: true}, {Label: "Duties", Href: "/d", Count: "7", Tone: Danger}})),
+		`class="c-tabs__tab c-tabs__tab--active" href="/r" aria-current="page"`, "c-count--danger", ">7<")
+	has(t, html(t, FilterTabs("Show", []Tab{{Label: "All", Href: "/", Count: "20", Active: true}})), "c-count--selected")
+	has(t, html(t, Search(SearchProps{Action: "/admin/roles", Value: "dean", Placeholder: "Search roles", Hidden: map[string]string{"show": "held"}})),
+		`method="get"`, `value="dean"`, `name="show" value="held"`)
+	has(t, html(t, Mark(MarkAllowed, "Edit: Allowed")), "c-mark--allowed", `aria-label="Edit: Allowed"`)
+	has(t, html(t, Mark(MarkNA, "n/a")), "c-mark--na", "—")
+	has(t, html(t, Avatar(AvatarProps{Initials: "HD", Tone: "teal", Size: "lg"})), "c-avatar--teal", "c-avatar--lg", ">HD<")
+	has(t, html(t, Status("Active", Success)), "c-status--success", ">Active<")
+}
+
+func TestOverlays(t *testing.T) {
+	has(t, html(t, Drawer(DrawerProps{ID: "assign", Title: "Assign a role", CloseURL: "/admin/scopes", CloseLbl: "Close"})),
+		`role="dialog"`, `aria-modal="true"`, `aria-labelledby="assign-title"`, `href="/admin/scopes"`, "c-scrim--drawer")
+	has(t, html(t, Dialog(DialogProps{ID: "revoke", Title: "End role?", CloseURL: "/x", Danger: true})),
+		`role="alertdialog"`, "c-dialog__icon", "c-scrim--dialog")
+	has(t, html(t, EmptyState(EmptyStateProps{Icon: IconLock, Title: "Locked", Body: "Ask"})), "c-empty", "Locked")
+}
