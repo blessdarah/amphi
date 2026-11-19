@@ -14,7 +14,7 @@ import (
 
 // Assignment is one active role_assignments row for the actor.
 type Assignment struct {
-	Role    string
+	Role    Role
 	Scope   ScopeType
 	ScopeID *uuid.UUID
 }
@@ -61,7 +61,7 @@ func Decide(ctx context.Context, grants []Grant, as []Assignment, act actor.Acto
 				return Decision{}, err
 			}
 			if ok {
-				return Decision{Allowed: true, Reason: g.Role + "@" + string(g.Scope)}, nil
+				return Decision{Allowed: true, Reason: string(g.Role) + "@" + string(g.Scope)}, nil
 			}
 		}
 	}

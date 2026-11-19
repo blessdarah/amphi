@@ -22,6 +22,8 @@ type Store interface {
 	Update(ctx context.Context, p Programme) error                      // ErrStaleVersion unless still at p.Version-1
 	Delete(ctx context.Context, p Programme) error                      // drafts only; ErrStaleVersion otherwise
 	CountOpenInDepartment(ctx context.Context, department uuid.UUID) (int, error)
+	CountOpenByDepartment(ctx context.Context) (map[uuid.UUID]int, error)
+	IDsInDepartment(ctx context.Context, department uuid.UUID) ([]uuid.UUID, error)
 	TakenCodes(ctx context.Context, codes []string) ([]string, error)
 }
 

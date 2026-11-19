@@ -203,7 +203,7 @@ type OpenWindowsOutput struct {
 // ---------- operations ----------
 
 // RegisterCalendar adds the academic calendar operations (M01 C, A-05) to api.
-func RegisterCalendar(api huma.API, adm *calendar.Admin, read *calendar.Service) {
+func RegisterCalendar(api huma.API, adm *calendar.Service, read *calendar.Directory) {
 	out := func(ctx context.Context, y calendar.Year) AcademicYear { return toYear(ctx, y, read.Today(ctx)) }
 	reg := func(op huma.Operation) huma.Operation {
 		op.Tags = []string{tagCalendar}

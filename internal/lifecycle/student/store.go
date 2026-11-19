@@ -69,3 +69,31 @@ func (PGStore) AnyStudents(ctx context.Context) (bool, error) {
 	}
 	return db.New(database.Conn(ctx)).AnyStudents(ctx, tid)
 }
+
+func (PGStore) CountCurrentByFaculty(ctx context.Context) (map[uuid.UUID]int, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).CountCurrentByFaculty(ctx, tid)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]int, len(rows))
+	for _, r := range rows {
+		out[r.FacultyID] = int(r.Students)
+	}
+	return out, nil
+}
+
+func (PGStore) CountInProgrammes(ctx context.Context, programmes []uuid.UUID) (int, error) {
+	if len(programmes) == 0 {
+		return 0, nil
+	}
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n, err := db.New(database.Conn(ctx)).CountInProgrammes(ctx, db.CountInProgrammesParams{TenantID: tid, Programmes: programmes})
+	return int(n), err
+}

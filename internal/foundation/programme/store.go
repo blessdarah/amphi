@@ -223,3 +223,27 @@ func escapeLike(s string) string {
 	}
 	return string(r)
 }
+
+func (PGStore) CountOpenByDepartment(ctx context.Context) (map[uuid.UUID]int, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).CountOpenByDepartment(ctx, tid)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]int, len(rows))
+	for _, r := range rows {
+		out[r.DepartmentID] = int(r.Programmes)
+	}
+	return out, nil
+}
+
+func (PGStore) IDsInDepartment(ctx context.Context, department uuid.UUID) ([]uuid.UUID, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return db.New(database.Conn(ctx)).IDsInDepartment(ctx, db.IDsInDepartmentParams{TenantID: tid, DepartmentID: department})
+}

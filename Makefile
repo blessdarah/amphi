@@ -55,7 +55,7 @@ migrate-new: ## New numbered migration with the RLS footer: make migrate-new nam
 	@f=$$(ls -t db/migrations/*_$(name).sql | head -1); cp db/migration_template.sql $$f; echo "created $$f"
 
 # ---------- code generation ----------
-gen: gen-sql gen-api gen-web ## All code generation (generated code is committed)
+gen: gen-sql gen-api gen-web gen-index ## All code generation (generated code is committed)
 
 gen-sql: ## sqlc: queries.sql → internal/**/db
 	@if grep -q '^  - engine' sqlc.yaml; then $(SQLC) generate; else echo 'sqlc: no packages configured yet (see sqlc.yaml)'; fi
@@ -65,6 +65,9 @@ gen-api: ## OpenAPI: huma operations in internal/server/*http → api/openapi.ya
 
 gen-ts: gen-api ## openapi-typescript: api/openapi.yaml → clients/ts/api.ts
 	npx --yes openapi-typescript@7 api/openapi.yaml -o clients/ts/api.ts
+
+gen-index: gen-api ## Service index comments: who calls each service method (API, web, other modules)
+	go run ./cmd/svcindex
 
 gen-web: ## templ: web/**/*.templ → *_templ.go
 	$(TEMPL) generate -path web

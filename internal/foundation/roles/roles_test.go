@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"unisys/internal/access"
 	"unisys/internal/platform/apperr"
 )
 
@@ -142,5 +143,19 @@ func TestCatalogueCoversTheUnitScopedPositions(t *testing.T) {
 	}
 	if len(seen) != len(want) {
 		t.Errorf("catalogue has %d roles, want %d", len(seen), len(want))
+	}
+}
+
+// Every role the access policy grants is one that can be held: appointed from the catalogue,
+// or given by a record (a student by enrolment, an adviser by an adviser link). A typo in
+// Policy would otherwise deny everyone quietly.
+func TestPolicyRolesExist(t *testing.T) {
+	fromRecords := map[access.Role]bool{access.RoleStudent: true, access.RoleAdviser: true}
+	for action, grants := range access.Policy {
+		for _, g := range grants {
+			if _, ok := Lookup(string(g.Role)); !ok && !fromRecords[g.Role] {
+				t.Errorf("%s grants %q, which is neither in the catalogue nor given by a record", action, g.Role)
+			}
+		}
 	}
 }

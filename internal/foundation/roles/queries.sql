@@ -123,3 +123,56 @@ from (select g.tenant_id, g.role, g.created_at as changed_at, g.granted_by as by
 left join users u on u.tenant_id = c.tenant_id and u.id = c.by_user
 left join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
 order by c.role, c.changed_at desc;
+
+-- ---------- head appointments (A-03): registrar proposes, Dean or VC confirms ----------
+
+-- name: InsertAppointment :exec
+insert into head_appointments (id, tenant_id, unit_id, role, user_id, valid_from, valid_to, reason, status,
+                               proposed_by, version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12);
+
+-- name: GetAppointment :one
+select * from head_appointments where tenant_id = $1 and id = $2;
+
+-- name: GetAppointmentForUpdate :one
+select * from head_appointments where tenant_id = $1 and id = $2 for update;
+
+-- name: UpdateAppointment :execrows
+update head_appointments set
+  status = $3, decided_by = $4, decided_at = $5, decision_reason = $6, assignment_id = $7, valid_from = $8,
+  version = $9, updated_at = $10
+where tenant_id = $1 and id = $2 and version = $9 - 1;
+
+-- name: ListAppointments :many
+-- Newest first. unit and status narrow it (null: any).
+select a.*, p.given_names, p.family_name
+from head_appointments a
+join users u on u.tenant_id = a.tenant_id and u.id = a.user_id
+join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
+where a.tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(unit_id)::uuid is null or a.unit_id = sqlc.narg(unit_id))
+  and (sqlc.narg(status)::text is null or a.status = sqlc.narg(status))
+order by a.created_at desc, a.id desc
+limit sqlc.arg(row_limit);
+
+-- name: PostTaken :one
+-- Does anyone hold this role over this unit for part of the period?
+select exists (
+  select 1 from role_assignments
+  where tenant_id = sqlc.arg(tenant_id) and role = sqlc.arg(role) and scope_id = sqlc.arg(scope_id)::uuid
+    and revoked_at is null
+    and (valid_to is null or valid_to > sqlc.arg(valid_from))
+    and (sqlc.narg(valid_to)::timestamptz is null or valid_from < sqlc.narg(valid_to))
+);
+
+-- name: CurrentHeads :many
+-- Who is Dean of each faculty or school and head of each department at sqlc.arg(at).
+-- The longest-serving first, should two overlap.
+select a.scope_id::uuid as unit_id, a.user_id, a.valid_from, a.valid_to, p.given_names, p.family_name
+from role_assignments a
+join users u on u.tenant_id = a.tenant_id and u.id = a.user_id
+join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
+where a.tenant_id = sqlc.arg(tenant_id) and a.role in ('dean', 'hod') and a.scope_id is not null
+  and a.revoked_at is null
+  and a.valid_from <= sqlc.arg(at)::timestamptz and (a.valid_to is null or a.valid_to > sqlc.arg(at)::timestamptz)
+order by a.valid_from desc;

@@ -11,13 +11,14 @@ The automated version of the same checks is `TestDepartmentCRUD` in
 | `POST` | `/v1/departments` | Registrar | 201 + `Location` header |
 | `GET` | `/v1/departments` | Anyone signed in at the school | Page of departments, ordered by code |
 | `GET` | `/v1/departments/{departmentId}` | Anyone signed in at the school | One department |
-| `PATCH` | `/v1/departments/{departmentId}` | Registrar | Renamed department, `version` + 1 |
+| `PATCH` | `/v1/departments/{departmentId}` | Registrar | Renamed department, or a new founding date or colour; `version` + 1 |
+| `POST` | `/v1/departments/{departmentId}/move` | Registrar | Under another faculty, only while the school is onboarding ([structure.md](structure.md)) |
 | `POST` | `/v1/departments/{departmentId}/archive` | Registrar | Archived department |
 
 There is **no delete**. Org units are archived, never deleted (State Machines §2.3): students, results and documents keep pointing at them, and their codes stay reserved.
 
 Rules (PRD Wave 0 §B · BR-FND-001 to 003):
-- A department is created **active** under an existing, active **faculty or school**. No approval is needed for that (new faculties and structural moves go to the VC, and aren't built yet).
+- A department is created **active** under an existing, active **faculty or school**. No approval is needed for that. While the school is onboarding, the system administrator can create, edit, move and archive departments too ([structure.md](structure.md)); once live, moving a department is a dated change for the VC (BR-FND-003), not built yet.
 - **Codes are unique across the whole institution** (BR-FND-001): a department can't reuse a faculty's code, or an archived unit's code. Codes are 2 to 8 letters or digits, starting with a letter, upper-cased for you.
 - The **code can't change**. Names can: documents issued before keep the old name.
 - **Archiving is refused while the department owns active courses** (BR-FND-002): retire them first. The error carries `params.activeCourses`.

@@ -22,6 +22,7 @@ type Store interface {
 	List(ctx context.Context, f Filter, limit int) ([]Course, error)
 	Update(ctx context.Context, c Course) error // ErrStaleVersion unless the row is still at c.Version-1
 	CountActiveInDepartment(ctx context.Context, department uuid.UUID) (int, error)
+	CountActiveByDepartment(ctx context.Context) (map[uuid.UUID]int, error)
 	TakenCodes(ctx context.Context, codes []string) ([]string, error) // which of codes any course uses, deleted ones included
 }
 

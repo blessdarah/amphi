@@ -6,6 +6,7 @@ package orgunit
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,6 +47,24 @@ type Unit struct {
 	ArchivedAt *time.Time
 	ProposedBy *uuid.UUID // user who proposed a faculty or school
 	DecidedAt  *time.Time // when the VC approved or refused it
+	Details
+}
+
+// Details are what a unit carries beyond its code and names (A-03, Paper P0-03).
+type Details struct {
+	Established *time.Time // the day it was founded (a date: midnight UTC); never in the future
+	Colour      string     // one of Colours, or "" for none
+}
+
+// Colours are the design system's eight category colours a unit can carry on lists and the org chart.
+var Colours = []string{"blue", "sun", "peach", "sage", "lilac", "teal", "rose", "stone"}
+
+// Changes edit a unit. Nil fields are left as they are; an empty Colour, or an Established
+// that is the zero time, clears it.
+type Changes struct {
+	NameEN, NameFR *string
+	Established    *time.Time
+	Colour         *string
 }
 
 // IsFaculty is true for the top-level units: faculties and schools.
@@ -69,17 +88,23 @@ var (
 	ErrNotProposed    = apperr.Conflict("orgunit.not_proposed")
 	ErrOwnProposal    = &apperr.Error{Code: "orgunit.own_proposal", Status: 403}
 	ErrStaleVersion   = apperr.Conflict(apperr.CodeConflict)
+	// ErrMoveLive: once the school is live, a department moves only from an academic year,
+	// approved, so past students and results keep their faculty (BR-FND-003, not built).
+	ErrMoveLive    = apperr.Conflict("orgunit.move_live")
+	ErrSameFaculty = apperr.Invalid("orgunit.same_faculty", nil)
 )
 
 // ErrorCodes are the i18n keys this package can return (checked at start-up).
 var ErrorCodes = []string{"orgunit.not_found", "orgunit.code_taken", "orgunit.unknown_faculty",
-	"orgunit.not_active", "orgunit.in_use", "orgunit.invalid_code", "orgunit.not_proposed", "orgunit.own_proposal"}
+	"orgunit.not_active", "orgunit.in_use", "orgunit.invalid_code", "orgunit.not_proposed", "orgunit.own_proposal",
+	"orgunit.move_live", "orgunit.same_faculty", "orgunit.has_students"}
 
 // Usage is what still depends on a unit when it is archived.
 type Usage struct {
 	ActiveCourses     int // courses the department owns
 	OpenProgrammes    int // programmes the department owns that aren't retired
 	ActiveDepartments int // departments under the faculty or school
+	CurrentStudents   int // students of the faculty who haven't left (active, deferred or suspended)
 }
 
 // inUse is BR-FND-002: a unit with active programmes or courses can't be archived. A faculty
@@ -87,7 +112,7 @@ type Usage struct {
 func inUse(n Usage) error {
 	return &apperr.Error{Code: "orgunit.in_use", Status: 409,
 		Params: map[string]any{"activeCourses": n.ActiveCourses, "openProgrammes": n.OpenProgrammes,
-			"activeDepartments": n.ActiveDepartments}}
+			"activeDepartments": n.ActiveDepartments, "currentStudents": n.CurrentStudents}}
 }
 
 func invalid(field, rule string) error {
@@ -173,23 +198,67 @@ func (u Unit) decidable(by uuid.UUID) error {
 	return nil
 }
 
-// Rename changes the names of an active or proposed unit. Documents issued before keep the old name.
-func (u *Unit) Rename(nameEN, nameFR *string, now time.Time) error {
+// SetDetails gives a new unit its founding date and colour.
+func (u *Unit) SetDetails(d Details, now time.Time) error {
+	next := *u
+	next.Details = Details{Established: day(d.Established), Colour: strings.TrimSpace(d.Colour)}
+	if err := next.validateDetails(now); err != nil {
+		return err
+	}
+	*u = next
+	return nil
+}
+
+// Edit changes the names, founding date or colour of an active or proposed unit.
+// Documents issued before a rename keep the old name.
+func (u *Unit) Edit(ch Changes, now time.Time) error {
 	if u.Status != StatusActive && u.Status != StatusProposed {
 		return ErrNotActive
 	}
 	next := *u
-	if nameEN != nil {
-		next.NameEN = strings.TrimSpace(*nameEN)
+	if ch.NameEN != nil {
+		next.NameEN = strings.TrimSpace(*ch.NameEN)
 	}
-	if nameFR != nil {
-		next.NameFR = strings.TrimSpace(*nameFR)
+	if ch.NameFR != nil {
+		next.NameFR = strings.TrimSpace(*ch.NameFR)
+	}
+	if ch.Established != nil {
+		next.Established = nil
+		if !ch.Established.IsZero() {
+			next.Established = day(ch.Established)
+		}
+	}
+	if ch.Colour != nil {
+		next.Colour = strings.TrimSpace(*ch.Colour)
 	}
 	if err := next.validate(); err != nil {
 		return err
 	}
+	if err := next.validateDetails(now); err != nil {
+		return err
+	}
 	next.Version, next.UpdatedAt = u.Version+1, now
 	*u = next
+	return nil
+}
+
+// MoveTo puts an active department under another faculty or school, straight away. Only while
+// the school is onboarding (the caller checks): nothing has happened under the old faculty
+// yet, so there is no history to keep. Once live, a move is dated and approved (BR-FND-003).
+// students counts the students on the department's programmes: their faculty is fixed on
+// their record, so a department with students doesn't move.
+func (u *Unit) MoveTo(faculty Unit, students int, now time.Time) error {
+	switch {
+	case u.Type != TypeDepartment || u.Status != StatusActive:
+		return ErrNotActive
+	case !faculty.IsFaculty() || faculty.Status != StatusActive:
+		return ErrUnknownFaculty
+	case u.ParentID != nil && *u.ParentID == faculty.ID:
+		return ErrSameFaculty
+	case students > 0:
+		return &apperr.Error{Code: "orgunit.has_students", Status: 409, Params: map[string]any{"students": students}}
+	}
+	u.ParentID, u.Version, u.UpdatedAt = &faculty.ID, u.Version+1, now
 	return nil
 }
 
@@ -198,7 +267,7 @@ func (u *Unit) Archive(n Usage, now time.Time) error {
 	if u.Status != StatusActive {
 		return ErrNotActive
 	}
-	if n.ActiveCourses > 0 || n.OpenProgrammes > 0 || n.ActiveDepartments > 0 {
+	if n.ActiveCourses > 0 || n.OpenProgrammes > 0 || n.ActiveDepartments > 0 || n.CurrentStudents > 0 {
 		return inUse(n)
 	}
 	u.Status, u.ArchivedAt, u.Version, u.UpdatedAt = StatusArchived, &now, u.Version+1, now
@@ -215,6 +284,25 @@ func (u Unit) validate() error {
 	return nil
 }
 
+func (u Unit) validateDetails(now time.Time) error {
+	if u.Established != nil && u.Established.After(now) {
+		return invalid("established", "not in the future")
+	}
+	if u.Colour != "" && !slices.Contains(Colours, u.Colour) {
+		return invalid("colour", strings.Join(Colours, ", "))
+	}
+	return nil
+}
+
+// day keeps only the date (UTC midnight).
+func day(t *time.Time) *time.Time {
+	if t == nil || t.IsZero() {
+		return nil
+	}
+	d := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	return &d
+}
+
 // ---------- events (outbox) ----------
 
 const (
@@ -223,9 +311,11 @@ const (
 	EventArchived = "foundation.OrgUnitArchived.v1"
 	EventApproved = "foundation.OrgUnitApproved.v1"
 	EventRefused  = "foundation.OrgUnitRefused.v1"
+	EventEdited   = "foundation.OrgUnitEdited.v1" // founding date or colour
+	EventMoved    = "foundation.OrgUnitMoved.v1"
 )
 
-var EventTypes = []string{EventCreated, EventRenamed, EventArchived, EventApproved, EventRefused}
+var EventTypes = []string{EventCreated, EventRenamed, EventArchived, EventApproved, EventRefused, EventEdited, EventMoved}
 
 // Changed is published for every unit change; Type says which.
 type Changed struct {

@@ -18,8 +18,14 @@ import (
 // Viewer is implemented by aggregates: the audit view excludes restricted fields.
 type Viewer interface{ AuditView() any }
 
-// Record must be called inside database.Tx. action uses the same names as access.Action.
-func Record(ctx context.Context, action, entityType string, entityID uuid.UUID, before, after any, reason string) error {
+// Action names what happened, as written to audit_log.action: <entity>.<verb>, e.g.
+// orgunit.approve, role.head.confirm. Each package declares its own (audit.go there). They
+// are not permissions: one access.Action (orgunit.manage) covers several of them
+// (orgunit.create, orgunit.edit, orgunit.archive …), and some exist only here.
+type Action string
+
+// Record must be called inside database.Tx.
+func Record(ctx context.Context, action Action, entityType string, entityID uuid.UUID, before, after any, reason string) error {
 	t, ok := tenancy.From(ctx)
 	if !ok {
 		return database.ErrNoTenant
@@ -44,7 +50,7 @@ func Record(ctx context.Context, action, entityType string, entityID uuid.UUID, 
 	_, err = database.Conn(ctx).Exec(ctx,
 		`insert into audit_log (id, tenant_id, actor_id, actor_kind, action, entity_type, entity_id, before, after, request_id, reason)
 		 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,nullif($10,''),nullif($11,''))`,
-		ids.New(), t.ID, actorID, kind, action, entityType, entityID, b, af, httpx.RequestIDFrom(ctx), reason)
+		ids.New(), t.ID, actorID, kind, string(action), entityType, entityID, b, af, httpx.RequestIDFrom(ctx), reason)
 	return err
 }
 

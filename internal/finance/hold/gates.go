@@ -10,9 +10,9 @@ import (
 )
 
 // RegistrationGate provides hold.registration: any active registration hold blocks.
-type RegistrationGate struct{ s *Service }
+type RegistrationGate struct{ s *Directory }
 
-func NewRegistrationGate(s *Service) RegistrationGate { return RegistrationGate{s: s} }
+func NewRegistrationGate(s *Directory) RegistrationGate { return RegistrationGate{s: s} }
 
 func (RegistrationGate) Code() gate.Code { return gate.HoldRegistration }
 

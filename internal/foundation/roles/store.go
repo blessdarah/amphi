@@ -3,10 +3,12 @@ package roles
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"unisys/internal/database"
 	"unisys/internal/foundation/roles/db"
@@ -241,4 +243,116 @@ func (PGStore) Summary(ctx context.Context, at time.Time) (map[string]int, map[s
 		last[c.Role] = Change{At: c.ChangedAt, By: c.ByName}
 	}
 	return holders, last, nil
+}
+
+// ---------- head appointments ----------
+
+func (PGStore) InsertAppointment(ctx context.Context, a Appointment) error {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return err
+	}
+	err = db.New(database.Conn(ctx)).InsertAppointment(ctx, db.InsertAppointmentParams{
+		ID: a.ID, TenantID: tid, UnitID: a.UnitID, Role: a.Role, UserID: a.UserID, ValidFrom: a.ValidFrom,
+		ValidTo: a.ValidTo, Reason: a.Reason, Status: string(a.Status), ProposedBy: a.ProposedBy,
+		Version: int32(a.Version), CreatedAt: a.CreatedAt,
+	})
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" { // one pending per post
+		return ErrAppointmentWaiting
+	}
+	return err
+}
+
+func (PGStore) GetAppointmentForUpdate(ctx context.Context, id uuid.UUID) (Appointment, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return Appointment{}, err
+	}
+	r, err := db.New(database.Conn(ctx)).GetAppointmentForUpdate(ctx, db.GetAppointmentForUpdateParams{TenantID: tid, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Appointment{}, ErrAppointmentNotFound
+	}
+	if err != nil {
+		return Appointment{}, err
+	}
+	return appointmentFrom(r), nil
+}
+
+func (PGStore) UpdateAppointment(ctx context.Context, a Appointment) error {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return err
+	}
+	n, err := db.New(database.Conn(ctx)).UpdateAppointment(ctx, db.UpdateAppointmentParams{
+		TenantID: tid, ID: a.ID, Status: string(a.Status), DecidedBy: a.DecidedBy, DecidedAt: a.DecidedAt,
+		DecisionReason: a.DecisionReason, AssignmentID: a.AssignmentID, ValidFrom: a.ValidFrom,
+		Version: int32(a.Version), UpdatedAt: a.UpdatedAt,
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrStaleVersion
+	}
+	return nil
+}
+
+func (PGStore) Appointments(ctx context.Context, f AppointmentFilter, limit int) ([]Appointment, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p := db.ListAppointmentsParams{TenantID: tid, UnitID: f.UnitID, RowLimit: int32(limit)}
+	if f.Status != nil {
+		st := string(*f.Status)
+		p.Status = &st
+	}
+	rows, err := db.New(database.Conn(ctx)).ListAppointments(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Appointment, 0, len(rows))
+	for _, r := range rows {
+		a := appointmentFrom(db.HeadAppointment{ID: r.ID, TenantID: r.TenantID, UnitID: r.UnitID, Role: r.Role,
+			UserID: r.UserID, ValidFrom: r.ValidFrom, ValidTo: r.ValidTo, Reason: r.Reason, Status: r.Status,
+			ProposedBy: r.ProposedBy, DecidedBy: r.DecidedBy, DecidedAt: r.DecidedAt, DecisionReason: r.DecisionReason,
+			AssignmentID: r.AssignmentID, Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt})
+		a.GivenNames, a.FamilyName = r.GivenNames, r.FamilyName
+		out = append(out, a)
+	}
+	return out, nil
+}
+
+func (PGStore) PostTaken(ctx context.Context, role string, unit uuid.UUID, from time.Time, to *time.Time) (bool, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return false, err
+	}
+	return db.New(database.Conn(ctx)).PostTaken(ctx, db.PostTakenParams{TenantID: tid, Role: role, ScopeID: unit,
+		ValidFrom: &from, ValidTo: to})
+}
+
+func (PGStore) CurrentHeads(ctx context.Context, at time.Time) ([]Head, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).CurrentHeads(ctx, db.CurrentHeadsParams{TenantID: tid, At: at})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Head, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Head{UnitID: r.UnitID, UserID: r.UserID, Name: strings.TrimSpace(r.GivenNames + " " + r.FamilyName),
+			From: r.ValidFrom, To: r.ValidTo})
+	}
+	return out, nil
+}
+
+func appointmentFrom(r db.HeadAppointment) Appointment {
+	return Appointment{ID: r.ID, UnitID: r.UnitID, Role: r.Role, UserID: r.UserID, ValidFrom: r.ValidFrom, ValidTo: r.ValidTo,
+		Reason: r.Reason, Status: AppointmentStatus(r.Status), ProposedBy: r.ProposedBy, DecidedBy: r.DecidedBy,
+		DecidedAt: r.DecidedAt, DecisionReason: r.DecisionReason, AssignmentID: r.AssignmentID, Version: int(r.Version),
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }

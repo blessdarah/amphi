@@ -1,6 +1,8 @@
 package access
 
-// Wave 1 action catalogue. Names are <resource>.<verb>; audit uses the same strings.
+// Wave 1 action catalogue: what a role may do, checked by Require. Names are <resource>.<verb>.
+// These are permissions, not audit log entries: what happened is an audit.Action, declared by
+// each package (one permission such as orgunit.manage covers several audit actions).
 const (
 	StudentProfileRead          Action = "student.profile.read"
 	StudentProfileUpdateContact Action = "student.profile.update_contact"
@@ -23,6 +25,9 @@ const (
 	ProgrammeApprove            Action = "programme.approve"           // activate, close to intake, retire (M02)
 	RoleAssign                  Action = "role.assign"                 // grant, change, revoke any role (M04): system administrator only
 	RoleRead                    Action = "role.read"                   // see everyone's role assignments and the people list
+	HeadPropose                 Action = "role.head.propose"           // propose a Dean or head of department once the school is live (A-03)
+	HeadConfirmHOD              Action = "role.head.confirm_hod"       // confirm or decline a proposed head of department (A-03)
+	HeadConfirmDean             Action = "role.head.confirm_dean"      // confirm or decline a proposed Dean (A-03)
 	StaffManage                 Action = "staff.manage"                // invite, edit, suspend, reactivate, deactivate staff accounts (M04)
 	StaffRead                   Action = "staff.read"                  // list and read staff accounts
 	CalendarManage              Action = "calendar.manage"             // years, semesters, institution windows, closures, publish (M01 C)

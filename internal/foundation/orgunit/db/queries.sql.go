@@ -12,6 +12,26 @@ import (
 	"github.com/google/uuid"
 )
 
+const attachClosure = `-- name: AttachClosure :exec
+insert into org_closure (tenant_id, ancestor_id, descendant_id, depth)
+select p.tenant_id, p.ancestor_id, s.descendant_id, p.depth + s.depth + 1
+from org_closure p
+join org_closure s on s.tenant_id = p.tenant_id and s.ancestor_id = $1::uuid
+where p.tenant_id = $2 and p.descendant_id = $3::uuid
+`
+
+type AttachClosureParams struct {
+	UnitID   uuid.UUID
+	TenantID uuid.UUID
+	ParentID uuid.UUID
+}
+
+// Moving a unit, step 2: its subtree gets the new parent's ancestors (the parent included).
+func (q *Queries) AttachClosure(ctx context.Context, arg AttachClosureParams) error {
+	_, err := q.db.Exec(ctx, attachClosure, arg.UnitID, arg.TenantID, arg.ParentID)
+	return err
+}
+
 const countActiveChildren = `-- name: CountActiveChildren :one
 select count(*)::int from org_units where tenant_id = $1 and parent_id = $2 and status = 'active'
 `
@@ -28,8 +48,26 @@ func (q *Queries) CountActiveChildren(ctx context.Context, arg CountActiveChildr
 	return column_1, err
 }
 
+const detachClosure = `-- name: DetachClosure :exec
+delete from org_closure c
+where c.tenant_id = $1
+  and c.descendant_id in (select s.descendant_id from org_closure s where s.tenant_id = $1 and s.ancestor_id = $2::uuid)
+  and c.ancestor_id not in (select s.descendant_id from org_closure s where s.tenant_id = $1 and s.ancestor_id = $2::uuid)
+`
+
+type DetachClosureParams struct {
+	TenantID uuid.UUID
+	UnitID   uuid.UUID
+}
+
+// Moving a unit, step 1: its subtree forgets every ancestor outside the subtree.
+func (q *Queries) DetachClosure(ctx context.Context, arg DetachClosureParams) error {
+	_, err := q.db.Exec(ctx, detachClosure, arg.TenantID, arg.UnitID)
+	return err
+}
+
 const getUnit = `-- name: GetUnit :one
-select id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, created_at, updated_at, archived_at, proposed_by, decided_at from org_units where tenant_id = $1 and id = $2
+select id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, created_at, updated_at, archived_at, proposed_by, decided_at, established_on, colour from org_units where tenant_id = $1 and id = $2
 `
 
 type GetUnitParams struct {
@@ -55,12 +93,14 @@ func (q *Queries) GetUnit(ctx context.Context, arg GetUnitParams) (OrgUnit, erro
 		&i.ArchivedAt,
 		&i.ProposedBy,
 		&i.DecidedAt,
+		&i.EstablishedOn,
+		&i.Colour,
 	)
 	return i, err
 }
 
 const getUnitForUpdate = `-- name: GetUnitForUpdate :one
-select id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, created_at, updated_at, archived_at, proposed_by, decided_at from org_units where tenant_id = $1 and id = $2 for update
+select id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, created_at, updated_at, archived_at, proposed_by, decided_at, established_on, colour from org_units where tenant_id = $1 and id = $2 for update
 `
 
 type GetUnitForUpdateParams struct {
@@ -86,6 +126,8 @@ func (q *Queries) GetUnitForUpdate(ctx context.Context, arg GetUnitForUpdatePara
 		&i.ArchivedAt,
 		&i.ProposedBy,
 		&i.DecidedAt,
+		&i.EstablishedOn,
+		&i.Colour,
 	)
 	return i, err
 }
@@ -125,22 +167,25 @@ func (q *Queries) InsertSelfClosure(ctx context.Context, arg InsertSelfClosurePa
 }
 
 const insertUnit = `-- name: InsertUnit :exec
-insert into org_units (id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, proposed_by, created_at, updated_at)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
+insert into org_units (id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, proposed_by,
+                       established_on, colour, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
 `
 
 type InsertUnitParams struct {
-	ID         uuid.UUID
-	TenantID   uuid.UUID
-	Type       string
-	Code       string
-	NameEn     string
-	NameFr     string
-	ParentID   *uuid.UUID
-	Status     string
-	Version    int32
-	ProposedBy *uuid.UUID
-	CreatedAt  time.Time
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	Type          string
+	Code          string
+	NameEn        string
+	NameFr        string
+	ParentID      *uuid.UUID
+	Status        string
+	Version       int32
+	ProposedBy    *uuid.UUID
+	EstablishedOn *time.Time
+	Colour        *string
+	CreatedAt     time.Time
 }
 
 func (q *Queries) InsertUnit(ctx context.Context, arg InsertUnitParams) error {
@@ -155,13 +200,68 @@ func (q *Queries) InsertUnit(ctx context.Context, arg InsertUnitParams) error {
 		arg.Status,
 		arg.Version,
 		arg.ProposedBy,
+		arg.EstablishedOn,
+		arg.Colour,
 		arg.CreatedAt,
 	)
 	return err
 }
 
+const listStructure = `-- name: ListStructure :many
+select id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, created_at, updated_at, archived_at, proposed_by, decided_at, established_on, colour from org_units
+where tenant_id = $1
+  and type in ('faculty', 'school', 'department')
+  and status <> 'refused'
+  and ($2::bool or status <> 'archived')
+order by code
+`
+
+type ListStructureParams struct {
+	TenantID     uuid.UUID
+	WithArchived bool
+}
+
+// Every faculty, school and department for the structure pages (US-M01-10), refused
+// proposals left out; archived ones only when asked.
+func (q *Queries) ListStructure(ctx context.Context, arg ListStructureParams) ([]OrgUnit, error) {
+	rows, err := q.db.Query(ctx, listStructure, arg.TenantID, arg.WithArchived)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OrgUnit
+	for rows.Next() {
+		var i OrgUnit
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Type,
+			&i.Code,
+			&i.NameEn,
+			&i.NameFr,
+			&i.ParentID,
+			&i.Status,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ArchivedAt,
+			&i.ProposedBy,
+			&i.DecidedAt,
+			&i.EstablishedOn,
+			&i.Colour,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUnits = `-- name: ListUnits :many
-select id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, created_at, updated_at, archived_at, proposed_by, decided_at from org_units
+select id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, created_at, updated_at, archived_at, proposed_by, decided_at, established_on, colour from org_units
 where tenant_id = $1
   and type = any($2::text[])
   and ($3::uuid is null or parent_id = $3)
@@ -218,6 +318,8 @@ func (q *Queries) ListUnits(ctx context.Context, arg ListUnitsParams) ([]OrgUnit
 			&i.ArchivedAt,
 			&i.ProposedBy,
 			&i.DecidedAt,
+			&i.EstablishedOn,
+			&i.Colour,
 		); err != nil {
 			return nil, err
 		}
@@ -230,7 +332,7 @@ func (q *Queries) ListUnits(ctx context.Context, arg ListUnitsParams) ([]OrgUnit
 }
 
 const listUnitsByCodes = `-- name: ListUnitsByCodes :many
-select id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, created_at, updated_at, archived_at, proposed_by, decided_at from org_units
+select id, tenant_id, type, code, name_en, name_fr, parent_id, status, version, created_at, updated_at, archived_at, proposed_by, decided_at, established_on, colour from org_units
 where tenant_id = $1 and code = any($2::text[]) and status <> 'refused'
 for share
 `
@@ -266,6 +368,8 @@ func (q *Queries) ListUnitsByCodes(ctx context.Context, arg ListUnitsByCodesPara
 			&i.ArchivedAt,
 			&i.ProposedBy,
 			&i.DecidedAt,
+			&i.EstablishedOn,
+			&i.Colour,
 		); err != nil {
 			return nil, err
 		}
@@ -279,20 +383,24 @@ func (q *Queries) ListUnitsByCodes(ctx context.Context, arg ListUnitsByCodesPara
 
 const updateUnit = `-- name: UpdateUnit :execrows
 update org_units set
-  name_en = $3, name_fr = $4, status = $5, archived_at = $6, decided_at = $7, version = $8, updated_at = $9
+  name_en = $3, name_fr = $4, status = $5, archived_at = $6, decided_at = $7, version = $8, updated_at = $9,
+  parent_id = $10, established_on = $11, colour = $12
 where tenant_id = $1 and id = $2 and version = $8 - 1
 `
 
 type UpdateUnitParams struct {
-	TenantID   uuid.UUID
-	ID         uuid.UUID
-	NameEn     string
-	NameFr     string
-	Status     string
-	ArchivedAt *time.Time
-	DecidedAt  *time.Time
-	Version    int32
-	UpdatedAt  time.Time
+	TenantID      uuid.UUID
+	ID            uuid.UUID
+	NameEn        string
+	NameFr        string
+	Status        string
+	ArchivedAt    *time.Time
+	DecidedAt     *time.Time
+	Version       int32
+	UpdatedAt     time.Time
+	ParentID      *uuid.UUID
+	EstablishedOn *time.Time
+	Colour        *string
 }
 
 // Optimistic concurrency: only applies when the row is still at the version that was read.
@@ -307,6 +415,9 @@ func (q *Queries) UpdateUnit(ctx context.Context, arg UpdateUnitParams) (int64, 
 		arg.DecidedAt,
 		arg.Version,
 		arg.UpdatedAt,
+		arg.ParentID,
+		arg.EstablishedOn,
+		arg.Colour,
 	)
 	if err != nil {
 		return 0, err

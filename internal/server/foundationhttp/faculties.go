@@ -28,6 +28,7 @@ type Faculty struct {
 	CreatedAt  time.Time  `json:"createdAt"`
 	UpdatedAt  time.Time  `json:"updatedAt"`
 	ArchivedAt *time.Time `json:"archivedAt,omitempty"`
+	UnitDetails
 }
 
 type FacultyOutput struct{ Body Faculty }
@@ -38,6 +39,7 @@ type CreateFacultyInput struct {
 		Code   string `json:"code" minLength:"2" maxLength:"8" example:"LAW" doc:"Unique across the institution (BR-FND-001); upper-cased"`
 		NameEN string `json:"nameEn" minLength:"1" maxLength:"200" example:"Faculty of Law"`
 		NameFR string `json:"nameFr" minLength:"1" maxLength:"200" example:"Faculté de Droit"`
+		NewUnitDetails
 	}
 }
 
@@ -65,13 +67,9 @@ type FacultyIDInput struct {
 	FacultyID string `path:"facultyId" format:"uuid"`
 }
 
-type RenameFacultyInput struct {
+type EditFacultyInput struct {
 	FacultyID string `path:"facultyId" format:"uuid"`
-	Body      struct {
-		Version int     `json:"version" minimum:"1" doc:"The version you last read"`
-		NameEN  *string `json:"nameEn,omitempty" minLength:"1" maxLength:"200"`
-		NameFR  *string `json:"nameFr,omitempty" minLength:"1" maxLength:"200"`
-	}
+	Body      EditUnitBody
 }
 
 type ApproveFacultyInput struct {
@@ -98,12 +96,16 @@ func RegisterFaculties(api huma.API, units *orgunit.Service) {
 		Summary: "Create a faculty or school (registrar)",
 		Description: "While the institution is being set up (onboarding), the faculty is `active` straight away: " +
 			"its structure already exists. Once the institution is live, it is `proposed` and the VC approves it; " +
-			"no departments can be created under it until then.",
+			"no departments can be created under it until then." + onboardingNote,
 		DefaultStatus: http.StatusCreated,
 		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusConflict},
 	}, func(ctx context.Context, in *CreateFacultyInput) (*CreateFacultyOutput, error) {
 		b := in.Body
-		u, err := units.CreateFaculty(ctx, orgunit.Type(b.Type), b.Code, b.NameEN, b.NameFR)
+		d, err := b.details()
+		if err != nil {
+			return nil, err
+		}
+		u, err := units.CreateFaculty(ctx, orgunit.Type(b.Type), b.Code, b.NameEN, b.NameFR, d)
 		if err != nil {
 			return nil, err
 		}
@@ -153,11 +155,16 @@ func RegisterFaculties(api huma.API, units *orgunit.Service) {
 	})
 
 	huma.Register(api, huma.Operation{
-		OperationID: "renameFaculty", Method: http.MethodPatch, Path: "/v1/faculties/{facultyId}", Tags: []string{tagFaculties},
-		Summary: "Rename an active or proposed faculty (registrar); the code can't change",
-		Errors:  manageErrors,
-	}, func(ctx context.Context, in *RenameFacultyInput) (*FacultyOutput, error) {
-		u, err := units.RenameFaculty(ctx, uuid.MustParse(in.FacultyID), in.Body.Version, in.Body.NameEN, in.Body.NameFR)
+		OperationID: "editFaculty", Method: http.MethodPatch, Path: "/v1/faculties/{facultyId}", Tags: []string{tagFaculties},
+		Summary:     "Rename an active or proposed faculty, or change its founding date or colour (registrar)",
+		Description: "The code can't change. Send only what changes; an empty `established` or `colour` clears it." + onboardingNote,
+		Errors:      manageErrors,
+	}, func(ctx context.Context, in *EditFacultyInput) (*FacultyOutput, error) {
+		ch, err := in.Body.changes()
+		if err != nil {
+			return nil, err
+		}
+		u, err := units.EditFaculty(ctx, uuid.MustParse(in.FacultyID), in.Body.Version, ch)
 		if err != nil {
 			return nil, err
 		}
@@ -192,9 +199,9 @@ func RegisterFaculties(api huma.API, units *orgunit.Service) {
 
 	huma.Register(api, huma.Operation{
 		OperationID: "archiveFaculty", Method: http.MethodPost, Path: "/v1/faculties/{facultyId}/archive", Tags: []string{tagFaculties},
-		Summary: "Archive a faculty with no active departments (registrar)",
-		Description: "Units are archived, never deleted. `orgunit.in_use` (409) carries `params.activeDepartments`: " +
-			"archive or move those departments first.",
+		Summary: "Archive a faculty with no active departments and no current students (registrar)",
+		Description: "Units are archived, never deleted. `orgunit.in_use` (409) carries `params.activeDepartments` and " +
+			"`params.currentStudents`: archive or move those departments, and let the students finish or move, first." + onboardingNote,
 		Errors: manageErrors,
 	}, func(ctx context.Context, in *ReasonInput) (*FacultyOutput, error) {
 		u, err := units.ArchiveFaculty(ctx, uuid.MustParse(in.FacultyID), in.Body.Version, in.Body.Reason)
@@ -210,6 +217,7 @@ func toFaculty(ctx context.Context, u orgunit.Unit) Faculty {
 		ID: u.ID.String(), Type: string(u.Type), Code: u.Code, Name: u.Name(i18n.LocaleFrom(ctx)),
 		NameEN: u.NameEN, NameFR: u.NameFR, Status: string(u.Status), Version: u.Version,
 		DecidedAt: utc(u.DecidedAt), CreatedAt: u.CreatedAt.UTC(), UpdatedAt: u.UpdatedAt.UTC(), ArchivedAt: utc(u.ArchivedAt),
+		UnitDetails: toDetails(u),
 	}
 	if u.ProposedBy != nil {
 		f.ProposedBy = u.ProposedBy.String()

@@ -1,10 +1,6 @@
 package hold
 
 import (
-	"context"
-
-	"github.com/google/uuid"
-
 	"unisys/internal/platform/clock"
 )
 
@@ -14,11 +10,8 @@ type Deps struct {
 	Clock clock.Clock
 }
 
+// Service will hold the holds use cases (place, lift). TODO(M19): none yet; other modules read
+// holds through Directory.
 type Service struct{ d Deps }
 
 func NewService(d Deps) *Service { return &Service{d: d} }
-
-// ListActive is offered to other modules (fee's HoldReader) and the gate provider. Call inside a Tx.
-func (s *Service) ListActive(ctx context.Context, studentID uuid.UUID) ([]Hold, error) {
-	return s.d.Store.ListActive(ctx, studentID)
-}

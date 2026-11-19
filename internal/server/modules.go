@@ -22,14 +22,24 @@ import (
 // buildModules constructs each feature service, passing ports. Order matters:
 // a provider is built before any consumer that depends on it.
 func buildModules(a *App, inf *infra) {
-	a.calendar = calendar.NewService(calendar.NewStore(), inf.clock)
-	a.calendarAdm = calendar.NewAdmin(calendar.AdminDeps{
-		Tx: inf.db, Store: calendar.NewStore(), Faculties: calendarFaculties{a}, Access: inf.access, Read: a.calendar,
+	// Directories first: other modules read through them, and they need nothing but a store.
+	a.calendarDir = calendar.NewDirectory(calendar.NewStore(), inf.clock)
+	a.orgunitDir = orgunit.NewDirectory(orgunit.NewStore())
+	a.courseDir = course.NewDirectory(course.NewStore())
+	a.programmeDir = programme.NewDirectory(programme.NewStore())
+	a.rolesDir = roles.NewDirectory(roles.NewStore(), inf.clock)
+	a.staffDir = staff.NewDirectory(staff.NewStore())
+	a.holdDir = hold.NewDirectory(hold.NewStore())
+	studentStore := student.NewStore()
+	studentCal := studentCalendar{a.calendarDir}
+	a.studentDir = student.NewDirectory(studentStore, studentCal)
+
+	a.calendar = calendar.NewService(calendar.Deps{
+		Tx: inf.db, Store: calendar.NewStore(), Faculties: calendarFaculties{a}, Access: inf.access, Read: a.calendarDir,
 	})
-	// course and orgunit each ask the other one question, so their adapters read the
-	// service from App when called rather than when built.
 	a.orgunit = orgunit.NewService(orgunit.Deps{
-		Tx: inf.db, Store: orgunit.NewStore(), Courses: orgunitCourses{a}, Programmes: orgunitProgrammes{a}, Access: inf.access, Clock: inf.clock,
+		Tx: inf.db, Store: orgunit.NewStore(), Courses: orgunitCourses{a}, Programmes: orgunitProgrammes{a},
+		Students: orgunitStudents{a}, Heads: orgunitHeads{a}, Access: inf.access, Clock: inf.clock,
 	})
 	a.roles = roles.NewService(roles.Deps{
 		Tx: inf.db, Store: roles.NewStore(), Units: rolesUnits{a}, Access: inf.access, Clock: inf.clock,
@@ -41,8 +51,8 @@ func buildModules(a *App, inf *infra) {
 		Tx: inf.db, Store: module.NewStore(), Access: inf.access, Cache: institutionCache{inf.tenants},
 	})
 	a.me = me.NewService(me.Deps{
-		Tx: inf.db, Accounts: me.NewStore(), Roles: meRoles{}, Units: meUnits{}, Staff: meStaff{},
-		Students: meStudents{}, Modules: meModules{}, Clock: inf.clock,
+		Tx: inf.db, Accounts: me.NewStore(), Roles: meRoles{a}, Units: meUnits{a}, Staff: meStaff{a},
+		Students: meStudents{a}, Modules: meModules{}, Clock: inf.clock,
 	})
 	a.staff = staff.NewService(staff.Deps{
 		Tx: inf.db, Store: staff.NewStore(), Identity: inf.identityProvider, Roles: staffRoles{a},
@@ -59,13 +69,10 @@ func buildModules(a *App, inf *infra) {
 
 	a.setup = setup.NewService(setup.Deps{Tx: inf.db, Store: setup.NewStore(), Access: inf.access, Clock: inf.clock})
 	a.institution = institution.NewService(institution.Deps{
-		Tx: inf.db, Store: institution.NewStore(), Structure: institutionStructure{units: orgunit.NewStore(), cal: a.calendar},
+		Tx: inf.db, Store: institution.NewStore(), Structure: institutionStructure{a},
 		Students: institutionStudents{a}, Cache: institutionCache{inf.tenants}, Access: inf.access, Clock: inf.clock,
 	})
 
-	studentStore := student.NewStore()
-	studentCal := studentCalendar{a.calendar}
-	a.students = student.NewDirectory(studentStore, studentCal)
 	a.student = student.NewService(student.Deps{
 		Tx: inf.db, Store: studentStore, Calendar: studentCal, Access: inf.access, Clock: inf.clock,
 	})
@@ -74,7 +81,7 @@ func buildModules(a *App, inf *infra) {
 
 	a.fee = fee.NewService(fee.Deps{
 		Tx: inf.db, Invoices: fee.NewStore(),
-		Students: a.students, Holds: feeHolds{a.hold}, Calendar: feeCalendar{a.calendar},
+		Students: a.studentDir, Holds: feeHolds{a.holdDir}, Calendar: feeCalendar{a.calendarDir},
 		Access: inf.access, Clock: inf.clock,
 	})
 

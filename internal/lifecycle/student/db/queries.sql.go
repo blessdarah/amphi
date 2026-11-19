@@ -23,6 +23,38 @@ func (q *Queries) AnyStudents(ctx context.Context, tenantID uuid.UUID) (bool, er
 	return column_1, err
 }
 
+const countCurrentByFaculty = `-- name: CountCurrentByFaculty :many
+select faculty_id, count(*)::int as students from students
+where tenant_id = $1 and status in ('active', 'deferred', 'suspended')
+group by faculty_id
+`
+
+type CountCurrentByFacultyRow struct {
+	FacultyID uuid.UUID
+	Students  int32
+}
+
+// Students still studying, per faculty: for the structure pages and archiving a faculty.
+func (q *Queries) CountCurrentByFaculty(ctx context.Context, tenantID uuid.UUID) ([]CountCurrentByFacultyRow, error) {
+	rows, err := q.db.Query(ctx, countCurrentByFaculty, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountCurrentByFacultyRow
+	for rows.Next() {
+		var i CountCurrentByFacultyRow
+		if err := rows.Scan(&i.FacultyID, &i.Students); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countCurrentInProgramme = `-- name: CountCurrentInProgramme :one
 select count(*)::int from students
 where tenant_id = $1 and programme_id = $2 and status in ('active', 'deferred', 'suspended')
@@ -36,6 +68,23 @@ type CountCurrentInProgrammeParams struct {
 // Students still studying in a programme: not withdrawn or graduated.
 func (q *Queries) CountCurrentInProgramme(ctx context.Context, arg CountCurrentInProgrammeParams) (int32, error) {
 	row := q.db.QueryRow(ctx, countCurrentInProgramme, arg.TenantID, arg.ProgrammeID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countInProgrammes = `-- name: CountInProgrammes :one
+select count(*)::int from students where tenant_id = $1 and programme_id = any($2::uuid[])
+`
+
+type CountInProgrammesParams struct {
+	TenantID   uuid.UUID
+	Programmes []uuid.UUID
+}
+
+// Student records of any status on these programmes (a department can't move under them).
+func (q *Queries) CountInProgrammes(ctx context.Context, arg CountInProgrammesParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countInProgrammes, arg.TenantID, arg.Programmes)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err

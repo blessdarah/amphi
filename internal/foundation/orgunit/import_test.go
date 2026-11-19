@@ -132,7 +132,7 @@ func TestImportDepartmentsNeedsAnActiveParentByCode(t *testing.T) {
 	if err != nil || len(rep.Errors) != 0 || st.inserted != 0 {
 		t.Fatalf("dry run: %+v %v", rep, err)
 	}
-	ids, err := s.ActiveDepartmentsByCode(ctx, []string{"CSC", "SC", "NONE"})
+	ids, err := NewDirectory(st).ActiveDepartmentsByCode(ctx, []string{"CSC", "SC", "NONE"})
 	if err != nil || len(ids) != 1 || ids["CSC"] == uuid.Nil {
 		t.Fatalf("departments by code: %v %v", ids, err)
 	}

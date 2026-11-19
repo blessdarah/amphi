@@ -32,6 +32,8 @@ type Deps struct {
 	Clock       clock.Clock
 }
 
+type handlers struct{ d Deps }
+
 // Pages adds the admin pages to the web app.
 func Pages(d Deps) web.Area {
 	h := &handlers{d: d}
@@ -63,5 +65,3 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/role-assignments/{id}/revoke", web.RequireUser(h.revoke))
 	}
 }
-
-type handlers struct{ d Deps }

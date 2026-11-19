@@ -20,3 +20,13 @@ where tenant_id = $1 and programme_id = $2 and status in ('active', 'deferred', 
 -- name: AnyStudents :one
 -- Whether any student record exists (a matricule was issued): locks the matricule format (BR-FND-007).
 select exists (select 1 from students where tenant_id = $1)::boolean;
+
+-- name: CountCurrentByFaculty :many
+-- Students still studying, per faculty: for the structure pages and archiving a faculty.
+select faculty_id, count(*)::int as students from students
+where tenant_id = $1 and status in ('active', 'deferred', 'suspended')
+group by faculty_id;
+
+-- name: CountInProgrammes :one
+-- Student records of any status on these programmes (a department can't move under them).
+select count(*)::int from students where tenant_id = $1 and programme_id = any(sqlc.arg(programmes)::uuid[]);

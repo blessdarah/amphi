@@ -132,7 +132,9 @@ var (
 
 // ErrorCodes are the i18n keys this package can return (checked at start-up).
 var ErrorCodes = []string{"role.assignment_not_found", "role.unknown_role", "role.unknown_user", "role.wrong_scope",
-	"role.already_held", "role.ended", "role.last_holder", "role.self"}
+	"role.already_held", "role.ended", "role.last_holder", "role.self",
+	"role.appointment_not_found", "role.not_head", "role.post_taken", "role.appointment_waiting",
+	"role.appointment_decided", "role.own_appointment"}
 
 // NameKeys are the i18n keys of the role names (role.name.<key>), checked at start-up.
 func NameKeys() []string {
@@ -245,7 +247,7 @@ const (
 	EventRevoked  = "foundation.RoleRevoked.v1"
 )
 
-var EventTypes = []string{EventAssigned, EventChanged, EventRevoked}
+var EventTypes = []string{EventAssigned, EventChanged, EventRevoked, EventAppointmentProposed, EventAppointmentDecided}
 
 // Changed is published for every assignment change (notify the person, refresh caches).
 type Changed struct {

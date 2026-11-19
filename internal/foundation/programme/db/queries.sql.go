@@ -12,6 +12,38 @@ import (
 	"github.com/google/uuid"
 )
 
+const countOpenByDepartment = `-- name: CountOpenByDepartment :many
+select department_id, count(*)::int as programmes from programmes
+where tenant_id = $1 and status <> 'retired'
+group by department_id
+`
+
+type CountOpenByDepartmentRow struct {
+	DepartmentID uuid.UUID
+	Programmes   int32
+}
+
+// Open programmes per department, for the structure pages (US-M01-10).
+func (q *Queries) CountOpenByDepartment(ctx context.Context, tenantID uuid.UUID) ([]CountOpenByDepartmentRow, error) {
+	rows, err := q.db.Query(ctx, countOpenByDepartment, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountOpenByDepartmentRow
+	for rows.Next() {
+		var i CountOpenByDepartmentRow
+		if err := rows.Scan(&i.DepartmentID, &i.Programmes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countOpenInDepartment = `-- name: CountOpenInDepartment :one
 select count(*)::int from programmes where tenant_id = $1 and department_id = $2 and status <> 'retired'
 `
@@ -149,6 +181,35 @@ func (q *Queries) GetProgrammeForUpdate(ctx context.Context, arg GetProgrammeFor
 		&i.RetiredAt,
 	)
 	return i, err
+}
+
+const iDsInDepartment = `-- name: IDsInDepartment :many
+select id from programmes where tenant_id = $1 and department_id = $2
+`
+
+type IDsInDepartmentParams struct {
+	TenantID     uuid.UUID
+	DepartmentID uuid.UUID
+}
+
+func (q *Queries) IDsInDepartment(ctx context.Context, arg IDsInDepartmentParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, iDsInDepartment, arg.TenantID, arg.DepartmentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const insertContributor = `-- name: InsertContributor :exec

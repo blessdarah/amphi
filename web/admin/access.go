@@ -234,7 +234,7 @@ func matrixFor(v web.View, role string) []matrixRow {
 			case !ok || !cell.Applies():
 				row.Cells = append(row.Cells, matrixCell{Mark: c.MarkNA, Label: verbName + ": " + v.T("web.access.mark.na")})
 			default:
-				if scope, ok := cell.Grant(role); ok {
+				if scope, ok := cell.Grant(access.Role(role)); ok {
 					label := verbName + ": " + v.T("web.access.mark.allowed")
 					if scope != access.ScopeInstitution {
 						label += " · " + v.T("web.access.scope."+string(scope))
@@ -745,7 +745,7 @@ func previewAreas(v web.View, held []roles.Holder, settings []module.Setting) []
 				mark = c.MarkNotAllowed
 				widest := access.ScopeType("")
 				for _, x := range held {
-					if s, ok := cell.Grant(x.Role); ok {
+					if s, ok := cell.Grant(access.Role(x.Role)); ok {
 						mark = c.MarkAllowed
 						if widest == "" || s == access.ScopeInstitution {
 							widest = s

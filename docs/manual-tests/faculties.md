@@ -11,7 +11,7 @@ The automated version of the same checks is `TestFacultyCRUD` in
 | `POST` | `/v1/faculties` | Registrar | 201: `active` while the school is being set up, otherwise `proposed` |
 | `GET` | `/v1/faculties` | Anyone signed in at the school | Page of faculties and schools, ordered by code |
 | `GET` | `/v1/faculties/{facultyId}` | Anyone signed in at the school | One faculty or school |
-| `PATCH` | `/v1/faculties/{facultyId}` | Registrar | Renamed, `version` + 1 |
+| `PATCH` | `/v1/faculties/{facultyId}` | Registrar | Renamed, or a new founding date or colour; `version` + 1 |
 | `POST` | `/v1/faculties/{facultyId}/approve` | Vice-Chancellor | Status `active` |
 | `POST` | `/v1/faculties/{facultyId}/refuse` | Vice-Chancellor | Status `refused` |
 | `POST` | `/v1/faculties/{facultyId}/archive` | Registrar | Status `archived` |
@@ -34,7 +34,7 @@ Rules:
 - Refusing **needs a reason**. It goes to the audit log.
 - A **refused** proposal never became a unit, so **its code can be proposed again**. Every other unit, archived ones included, keeps its code for good (BR-FND-001).
 - A proposal can be renamed (to fix a typo before the VC looks at it). The code can't change.
-- **Archiving is refused while the faculty has active departments** (409 `orgunit.in_use` with `params.activeDepartments`). Archive or move them first. This applies BR-FND-002 one level up: a faculty's courses sit in its departments.
+- **Archiving is refused while the faculty has active departments or current students** (409 `orgunit.in_use` with `params.activeDepartments` and `params.currentStudents`). Archive or move them first. This applies BR-FND-002 one level up: a faculty's courses sit in its departments.
 - Every write needs the `version` you last read. Every change writes one `audit_log` row and one `outbox_events` row.
 
 ## 1. Start the stack and get tokens
@@ -214,7 +214,7 @@ Roles are read on every request, so the same `REG` token works. Propose a facult
 docker compose exec postgres psql -U postgres -d unisys -c "select action, reason, created_at from audit_log where entity_type = 'org_unit' order by created_at desc limit 10;"
 ```
 
-Expect `orgunit.propose`, `orgunit.rename`, `orgunit.approve`, `orgunit.refuse` and `orgunit.archive` rows.
+Expect `orgunit.propose`, `orgunit.edit`, `orgunit.approve`, `orgunit.refuse` and `orgunit.archive` rows.
 
 ## Reset
 

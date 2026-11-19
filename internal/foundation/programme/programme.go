@@ -135,8 +135,15 @@ type Details struct {
 // New creates a programme. It starts as a draft for the Dean to approve, unless the
 // institution is still being set up (established = true): its programmes already run.
 func New(id, department uuid.UUID, code string, d Details, established bool, now time.Time) (Programme, error) {
-	p := Programme{ID: id, DepartmentID: department, Code: NormaliseCode(code), Status: StatusDraft,
-		Version: 1, CreatedAt: now, UpdatedAt: now}
+	p := Programme{
+		ID:           id,
+		DepartmentID: department,
+		Code:         NormaliseCode(code),
+		Status:       StatusDraft,
+		Version:      1,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}
 	if !codePattern.MatchString(p.Code) {
 		return Programme{}, apperr.Invalid("programme.invalid_code", map[string]any{"code": p.Code})
 	}

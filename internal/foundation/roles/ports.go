@@ -30,6 +30,14 @@ type Store interface {
 	// Holders and Summary are the directory's read model (directory.go).
 	Holders(ctx context.Context, f Filter, at time.Time, limit int) ([]Holder, error)
 	Summary(ctx context.Context, at time.Time) (holders map[string]int, last map[string]Change, err error)
+	// Head appointments (appointments.go).
+	InsertAppointment(ctx context.Context, a Appointment) error                     // ErrAppointmentWaiting when one already waits for the post
+	GetAppointmentForUpdate(ctx context.Context, id uuid.UUID) (Appointment, error) // ErrAppointmentNotFound
+	UpdateAppointment(ctx context.Context, a Appointment) error                     // ErrStaleVersion unless still at a.Version-1
+	Appointments(ctx context.Context, f AppointmentFilter, limit int) ([]Appointment, error)
+	// PostTaken reports whether anyone holds role over unit for part of the term.
+	PostTaken(ctx context.Context, role string, unit uuid.UUID, from time.Time, to *time.Time) (bool, error)
+	CurrentHeads(ctx context.Context, at time.Time) ([]Head, error) // Deans and heads of department at at
 }
 
 // Person is someone with an account, as far as appointing them goes.

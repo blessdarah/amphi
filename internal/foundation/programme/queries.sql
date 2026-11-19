@@ -61,3 +61,12 @@ select count(*)::int from programmes where tenant_id = $1 and department_id = $2
 
 -- name: TakenCodes :many
 select code from programmes where tenant_id = $1 and code = any(sqlc.arg(codes)::text[]);
+
+-- name: CountOpenByDepartment :many
+-- Open programmes per department, for the structure pages (US-M01-10).
+select department_id, count(*)::int as programmes from programmes
+where tenant_id = $1 and status <> 'retired'
+group by department_id;
+
+-- name: IDsInDepartment :many
+select id from programmes where tenant_id = $1 and department_id = $2;

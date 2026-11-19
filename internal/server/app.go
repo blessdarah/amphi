@@ -44,9 +44,19 @@ type App struct {
 	health   *health.Checker
 	closers  []func() error
 
+	// Directories: what each module offers other modules (read-only, in the caller's Tx).
+	// Built first: they depend only on their own store.
+	orgunitDir   *orgunit.Directory
+	courseDir    *course.Directory
+	programmeDir *programme.Directory
+	rolesDir     *roles.Directory
+	staffDir     *staff.Directory
+	holdDir      *hold.Directory
+	calendarDir  *calendar.Directory
+	studentDir   *student.Directory
+
 	// services, for HTTP and worker wiring
 	calendar     *calendar.Service
-	calendarAdm  *calendar.Admin
 	campus       *campus.Service
 	modules      *module.Service
 	me           *me.Service
@@ -58,7 +68,6 @@ type App struct {
 	institution  *institution.Service
 	setup        *setup.Service
 	student      *student.Service
-	students     *student.Directory
 	fee          *fee.Service
 	hold         *hold.Service
 	payment      *payment.Service

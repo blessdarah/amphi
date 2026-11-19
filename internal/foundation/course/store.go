@@ -153,3 +153,19 @@ func escapeLike(s string) string {
 	}
 	return string(r)
 }
+
+func (PGStore) CountActiveByDepartment(ctx context.Context) (map[uuid.UUID]int, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).CountActiveByDepartment(ctx, tid)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]int, len(rows))
+	for _, r := range rows {
+		out[r.DepartmentID] = int(r.Courses)
+	}
+	return out, nil
+}

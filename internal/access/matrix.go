@@ -42,7 +42,8 @@ var everyone = Cell{Everyone: true}
 // Matrix is every area, in the order the pages show them.
 var Matrix = []Area{
 	{Key: "structure", Group: "academics", Module: "M01", Cells: map[Verb]Cell{
-		VerbView: everyone, VerbCreate: acts(OrgUnitManage), VerbEdit: acts(OrgUnitManage), VerbApprove: acts(OrgUnitApprove)}},
+		VerbView: everyone, VerbCreate: acts(OrgUnitManage, HeadPropose), VerbEdit: acts(OrgUnitManage),
+		VerbApprove: acts(OrgUnitApprove, HeadConfirmHOD, HeadConfirmDean)}},
 	{Key: "calendar", Group: "academics", Module: "M01", Cells: map[Verb]Cell{
 		VerbView: everyone, VerbCreate: acts(CalendarManage), VerbEdit: acts(CalendarManage, CalendarOverride), VerbPublish: acts(CalendarManage)}},
 	{Key: "courses", Group: "academics", Module: "M03", Cells: map[Verb]Cell{
@@ -71,7 +72,7 @@ func (c Cell) Applies() bool { return c.Everyone || len(c.Actions) > 0 }
 
 // Grant is how far a role has a cell: not at all (ok false), or over a kind of scope.
 // Everyone-cells are granted institution-wide.
-func (c Cell) Grant(role string) (ScopeType, bool) {
+func (c Cell) Grant(role Role) (ScopeType, bool) {
 	if c.Everyone {
 		return ScopeInstitution, true
 	}

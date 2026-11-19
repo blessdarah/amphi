@@ -38,6 +38,128 @@ func (q *Queries) CountCurrentHolders(ctx context.Context, arg CountCurrentHolde
 	return column_1, err
 }
 
+const currentHeads = `-- name: CurrentHeads :many
+select a.scope_id::uuid as unit_id, a.user_id, a.valid_from, a.valid_to, p.given_names, p.family_name
+from role_assignments a
+join users u on u.tenant_id = a.tenant_id and u.id = a.user_id
+join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
+where a.tenant_id = $1 and a.role in ('dean', 'hod') and a.scope_id is not null
+  and a.revoked_at is null
+  and a.valid_from <= $2::timestamptz and (a.valid_to is null or a.valid_to > $2::timestamptz)
+order by a.valid_from desc
+`
+
+type CurrentHeadsParams struct {
+	TenantID uuid.UUID
+	At       time.Time
+}
+
+type CurrentHeadsRow struct {
+	UnitID     uuid.UUID
+	UserID     uuid.UUID
+	ValidFrom  time.Time
+	ValidTo    *time.Time
+	GivenNames string
+	FamilyName string
+}
+
+// Who is Dean of each faculty or school and head of each department at sqlc.arg(at).
+// The longest-serving first, should two overlap.
+func (q *Queries) CurrentHeads(ctx context.Context, arg CurrentHeadsParams) ([]CurrentHeadsRow, error) {
+	rows, err := q.db.Query(ctx, currentHeads, arg.TenantID, arg.At)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CurrentHeadsRow
+	for rows.Next() {
+		var i CurrentHeadsRow
+		if err := rows.Scan(
+			&i.UnitID,
+			&i.UserID,
+			&i.ValidFrom,
+			&i.ValidTo,
+			&i.GivenNames,
+			&i.FamilyName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getAppointment = `-- name: GetAppointment :one
+select id, tenant_id, unit_id, role, user_id, valid_from, valid_to, reason, status, proposed_by, decided_by, decided_at, decision_reason, assignment_id, version, created_at, updated_at from head_appointments where tenant_id = $1 and id = $2
+`
+
+type GetAppointmentParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetAppointment(ctx context.Context, arg GetAppointmentParams) (HeadAppointment, error) {
+	row := q.db.QueryRow(ctx, getAppointment, arg.TenantID, arg.ID)
+	var i HeadAppointment
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UnitID,
+		&i.Role,
+		&i.UserID,
+		&i.ValidFrom,
+		&i.ValidTo,
+		&i.Reason,
+		&i.Status,
+		&i.ProposedBy,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.DecisionReason,
+		&i.AssignmentID,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getAppointmentForUpdate = `-- name: GetAppointmentForUpdate :one
+select id, tenant_id, unit_id, role, user_id, valid_from, valid_to, reason, status, proposed_by, decided_by, decided_at, decision_reason, assignment_id, version, created_at, updated_at from head_appointments where tenant_id = $1 and id = $2 for update
+`
+
+type GetAppointmentForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetAppointmentForUpdate(ctx context.Context, arg GetAppointmentForUpdateParams) (HeadAppointment, error) {
+	row := q.db.QueryRow(ctx, getAppointmentForUpdate, arg.TenantID, arg.ID)
+	var i HeadAppointment
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UnitID,
+		&i.Role,
+		&i.UserID,
+		&i.ValidFrom,
+		&i.ValidTo,
+		&i.Reason,
+		&i.Status,
+		&i.ProposedBy,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.DecisionReason,
+		&i.AssignmentID,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getAssignment = `-- name: GetAssignment :one
 select id, tenant_id, user_id, role, scope_type, scope_id, valid_from, valid_to, granted_by, created_at, version, acting, reason, revoked_at, revoked_by, revoke_reason from role_assignments where tenant_id = $1 and id = $2
 `
@@ -136,6 +258,47 @@ func (q *Queries) GetUser(ctx context.Context, arg GetUserParams) (GetUserRow, e
 	return i, err
 }
 
+const insertAppointment = `-- name: InsertAppointment :exec
+
+insert into head_appointments (id, tenant_id, unit_id, role, user_id, valid_from, valid_to, reason, status,
+                               proposed_by, version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+`
+
+type InsertAppointmentParams struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	UnitID     uuid.UUID
+	Role       string
+	UserID     uuid.UUID
+	ValidFrom  time.Time
+	ValidTo    *time.Time
+	Reason     string
+	Status     string
+	ProposedBy uuid.UUID
+	Version    int32
+	CreatedAt  time.Time
+}
+
+// ---------- head appointments (A-03): registrar proposes, Dean or VC confirms ----------
+func (q *Queries) InsertAppointment(ctx context.Context, arg InsertAppointmentParams) error {
+	_, err := q.db.Exec(ctx, insertAppointment,
+		arg.ID,
+		arg.TenantID,
+		arg.UnitID,
+		arg.Role,
+		arg.UserID,
+		arg.ValidFrom,
+		arg.ValidTo,
+		arg.Reason,
+		arg.Status,
+		arg.ProposedBy,
+		arg.Version,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const insertAssignment = `-- name: InsertAssignment :exec
 insert into role_assignments (id, tenant_id, user_id, role, scope_type, scope_id, valid_from, valid_to,
                               granted_by, acting, reason, version, created_at)
@@ -175,6 +338,93 @@ func (q *Queries) InsertAssignment(ctx context.Context, arg InsertAssignmentPara
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const listAppointments = `-- name: ListAppointments :many
+select a.id, a.tenant_id, a.unit_id, a.role, a.user_id, a.valid_from, a.valid_to, a.reason, a.status, a.proposed_by, a.decided_by, a.decided_at, a.decision_reason, a.assignment_id, a.version, a.created_at, a.updated_at, p.given_names, p.family_name
+from head_appointments a
+join users u on u.tenant_id = a.tenant_id and u.id = a.user_id
+join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
+where a.tenant_id = $1
+  and ($2::uuid is null or a.unit_id = $2)
+  and ($3::text is null or a.status = $3)
+order by a.created_at desc, a.id desc
+limit $4
+`
+
+type ListAppointmentsParams struct {
+	TenantID uuid.UUID
+	UnitID   *uuid.UUID
+	Status   *string
+	RowLimit int32
+}
+
+type ListAppointmentsRow struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	UnitID         uuid.UUID
+	Role           string
+	UserID         uuid.UUID
+	ValidFrom      time.Time
+	ValidTo        *time.Time
+	Reason         string
+	Status         string
+	ProposedBy     uuid.UUID
+	DecidedBy      *uuid.UUID
+	DecidedAt      *time.Time
+	DecisionReason string
+	AssignmentID   *uuid.UUID
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	GivenNames     string
+	FamilyName     string
+}
+
+// Newest first. unit and status narrow it (null: any).
+func (q *Queries) ListAppointments(ctx context.Context, arg ListAppointmentsParams) ([]ListAppointmentsRow, error) {
+	rows, err := q.db.Query(ctx, listAppointments,
+		arg.TenantID,
+		arg.UnitID,
+		arg.Status,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAppointmentsRow
+	for rows.Next() {
+		var i ListAppointmentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.UnitID,
+			&i.Role,
+			&i.UserID,
+			&i.ValidFrom,
+			&i.ValidTo,
+			&i.Reason,
+			&i.Status,
+			&i.ProposedBy,
+			&i.DecidedBy,
+			&i.DecidedAt,
+			&i.DecisionReason,
+			&i.AssignmentID,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.GivenNames,
+			&i.FamilyName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAssignments = `-- name: ListAssignments :many
@@ -464,6 +714,38 @@ func (q *Queries) OverlappingAssignment(ctx context.Context, arg OverlappingAssi
 	return exists, err
 }
 
+const postTaken = `-- name: PostTaken :one
+select exists (
+  select 1 from role_assignments
+  where tenant_id = $1 and role = $2 and scope_id = $3::uuid
+    and revoked_at is null
+    and (valid_to is null or valid_to > $4)
+    and ($5::timestamptz is null or valid_from < $5)
+)
+`
+
+type PostTakenParams struct {
+	TenantID  uuid.UUID
+	Role      string
+	ScopeID   uuid.UUID
+	ValidFrom *time.Time
+	ValidTo   *time.Time
+}
+
+// Does anyone hold this role over this unit for part of the period?
+func (q *Queries) PostTaken(ctx context.Context, arg PostTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, postTaken,
+		arg.TenantID,
+		arg.Role,
+		arg.ScopeID,
+		arg.ValidFrom,
+		arg.ValidTo,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const roleHolderCounts = `-- name: RoleHolderCounts :many
 select role, count(distinct user_id)::int as holders
 from role_assignments
@@ -541,6 +823,45 @@ func (q *Queries) RoleLastChanges(ctx context.Context, tenantID uuid.UUID) ([]Ro
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateAppointment = `-- name: UpdateAppointment :execrows
+update head_appointments set
+  status = $3, decided_by = $4, decided_at = $5, decision_reason = $6, assignment_id = $7, valid_from = $8,
+  version = $9, updated_at = $10
+where tenant_id = $1 and id = $2 and version = $9 - 1
+`
+
+type UpdateAppointmentParams struct {
+	TenantID       uuid.UUID
+	ID             uuid.UUID
+	Status         string
+	DecidedBy      *uuid.UUID
+	DecidedAt      *time.Time
+	DecisionReason string
+	AssignmentID   *uuid.UUID
+	ValidFrom      time.Time
+	Version        int32
+	UpdatedAt      time.Time
+}
+
+func (q *Queries) UpdateAppointment(ctx context.Context, arg UpdateAppointmentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateAppointment,
+		arg.TenantID,
+		arg.ID,
+		arg.Status,
+		arg.DecidedBy,
+		arg.DecidedAt,
+		arg.DecisionReason,
+		arg.AssignmentID,
+		arg.ValidFrom,
+		arg.Version,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateAssignment = `-- name: UpdateAssignment :execrows

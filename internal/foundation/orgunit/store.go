@@ -25,7 +25,7 @@ func (PGStore) Insert(ctx context.Context, u Unit) error {
 	err = q.InsertUnit(ctx, db.InsertUnitParams{
 		ID: u.ID, TenantID: tid, Type: string(u.Type), Code: u.Code, NameEn: u.NameEN, NameFr: u.NameFR,
 		ParentID: u.ParentID, Status: string(u.Status), Version: int32(u.Version), ProposedBy: u.ProposedBy,
-		CreatedAt: u.CreatedAt,
+		EstablishedOn: u.Established, Colour: colour(u.Colour), CreatedAt: u.CreatedAt,
 	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23505" { // unique code (refused proposals excepted)
@@ -99,15 +99,18 @@ func (PGStore) Update(ctx context.Context, u Unit) error {
 	}
 	n, err := db.New(database.Conn(ctx)).
 		UpdateUnit(ctx, db.UpdateUnitParams{
-			TenantID:   tid,
-			ID:         u.ID,
-			NameEn:     u.NameEN,
-			NameFr:     u.NameFR,
-			Status:     string(u.Status),
-			ArchivedAt: u.ArchivedAt,
-			DecidedAt:  u.DecidedAt,
-			Version:    int32(u.Version),
-			UpdatedAt:  u.UpdatedAt,
+			TenantID:      tid,
+			ID:            u.ID,
+			NameEn:        u.NameEN,
+			NameFr:        u.NameFR,
+			Status:        string(u.Status),
+			ArchivedAt:    u.ArchivedAt,
+			DecidedAt:     u.DecidedAt,
+			Version:       int32(u.Version),
+			UpdatedAt:     u.UpdatedAt,
+			ParentID:      u.ParentID,
+			EstablishedOn: u.Established,
+			Colour:        colour(u.Colour),
 		})
 	if err != nil {
 		return err
@@ -116,6 +119,36 @@ func (PGStore) Update(ctx context.Context, u Unit) error {
 		return ErrStaleVersion
 	}
 	return nil
+}
+
+// Reparent rewrites the closure rows of a unit whose parent changed (after Update).
+func (PGStore) Reparent(ctx context.Context, unit, parent uuid.UUID) error {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return err
+	}
+	q := db.New(database.Conn(ctx))
+	if err := q.DetachClosure(ctx, db.DetachClosureParams{TenantID: tid, UnitID: unit}); err != nil {
+		return err
+	}
+	return q.AttachClosure(ctx, db.AttachClosureParams{TenantID: tid, UnitID: unit, ParentID: parent})
+}
+
+// Structure lists every faculty, school and department, ordered by code.
+func (PGStore) Structure(ctx context.Context, withArchived bool) ([]Unit, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).ListStructure(ctx, db.ListStructureParams{TenantID: tid, WithArchived: withArchived})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Unit, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, fromRow(r))
+	}
+	return out, nil
 }
 
 func (PGStore) CountActiveChildren(ctx context.Context, parent uuid.UUID) (int, error) {
@@ -164,7 +197,21 @@ func one(r db.OrgUnit, err error) (Unit, error) {
 func fromRow(r db.OrgUnit) Unit {
 	return Unit{ID: r.ID, Type: Type(r.Type), Code: r.Code, NameEN: r.NameEn, NameFR: r.NameFr, ParentID: r.ParentID,
 		Status: Status(r.Status), Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ArchivedAt: r.ArchivedAt,
-		ProposedBy: r.ProposedBy, DecidedAt: r.DecidedAt}
+		ProposedBy: r.ProposedBy, DecidedAt: r.DecidedAt, Details: Details{Established: r.EstablishedOn, Colour: deref(r.Colour)}}
+}
+
+func colour(c string) *string {
+	if c == "" {
+		return nil
+	}
+	return &c
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // escapeLike makes % and _ in a search term match themselves.

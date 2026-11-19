@@ -8,10 +8,10 @@ import (
 
 // registerGates: providers + the Wave 1 action → gate list map (ADR-008).
 func registerGates(g *gate.Registry, a *App) {
-	g.Provide(student.NotEnrolledGate(a.students))
-	g.Provide(student.NotEnrolledOrAdmittedGate(a.students))
-	g.Provide(student.NotActiveGate(a.students))
-	g.Provide(hold.NewRegistrationGate(a.hold))
+	g.Provide(student.NotEnrolledGate(a.studentDir))
+	g.Provide(student.NotEnrolledOrAdmittedGate(a.studentDir))
+	g.Provide(student.NotActiveGate(a.studentDir))
+	g.Provide(hold.NewRegistrationGate(a.holdDir))
 	// TODO(M01): calendar provides window.closed; it goes first in the registration lists.
 
 	g.Map(gate.RegistrationSubmit, gate.StatusNotEnrolled, gate.HoldRegistration)

@@ -44,3 +44,9 @@ select count(*)::int from courses where tenant_id = $1 and department_id = $2 an
 -- name: ListTakenCodes :many
 -- Codes already used by any course, deleted ones included: codes are never reused.
 select code from courses where tenant_id = sqlc.arg(tenant_id) and code = any(sqlc.arg(codes)::text[]);
+
+-- name: CountActiveByDepartment :many
+-- Active courses per department, for the structure pages (US-M01-10).
+select department_id, count(*)::int as courses from courses
+where tenant_id = $1 and status = 'active'
+group by department_id;

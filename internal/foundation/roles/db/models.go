@@ -131,6 +131,26 @@ type FeeStructureItem struct {
 	Amount      int64
 }
 
+type HeadAppointment struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	UnitID         uuid.UUID
+	Role           string
+	UserID         uuid.UUID
+	ValidFrom      time.Time
+	ValidTo        *time.Time
+	Reason         string
+	Status         string
+	ProposedBy     uuid.UUID
+	DecidedBy      *uuid.UUID
+	DecidedAt      *time.Time
+	DecisionReason string
+	AssignmentID   *uuid.UUID
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type Hold struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
@@ -244,20 +264,22 @@ type OrgClosure struct {
 }
 
 type OrgUnit struct {
-	ID         uuid.UUID
-	TenantID   uuid.UUID
-	Type       string
-	Code       string
-	NameEn     string
-	NameFr     string
-	ParentID   *uuid.UUID
-	Status     string
-	Version    int32
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	ArchivedAt *time.Time
-	ProposedBy *uuid.UUID
-	DecidedAt  *time.Time
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	Type          string
+	Code          string
+	NameEn        string
+	NameFr        string
+	ParentID      *uuid.UUID
+	Status        string
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	ArchivedAt    *time.Time
+	ProposedBy    *uuid.UUID
+	DecidedAt     *time.Time
+	EstablishedOn *time.Time
+	Colour        *string
 }
 
 type OutboxEvent struct {

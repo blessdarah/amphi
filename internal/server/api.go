@@ -31,10 +31,11 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 	api.UseMiddleware(moduleGate(api)) // before any Register: huma applies middleware at registration
 	foundationhttp.RegisterFaculties(api, a.orgunit)
 	foundationhttp.RegisterDepartments(api, a.orgunit)
+	foundationhttp.RegisterStructure(api, a.orgunit, a.roles)
 	foundationhttp.RegisterInstitution(api, a.institution)
 	foundationhttp.RegisterRoles(api, a.roles)
 	foundationhttp.RegisterStaff(api, a.staff)
-	foundationhttp.RegisterCalendar(api, a.calendarAdm, a.calendar)
+	foundationhttp.RegisterCalendar(api, a.calendar, a.calendarDir)
 	foundationhttp.RegisterCampuses(api, a.campus)
 	foundationhttp.RegisterModules(api, a.modules)
 	foundationhttp.RegisterMe(api, a.me)

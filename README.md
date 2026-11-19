@@ -44,6 +44,23 @@ Every feature package has `<name>.go` (aggregate), `events.go`, `ports.go` (cons
 and `gates.go`. `.golangci.yml` enforces the import rules with depguard: no pgx/net/http in domain or
 service files, no feature-to-feature imports, and plumbing never imports features.
 
+A module offers two things, never mixed:
+
+| | `Service` (`service.go`) | `Directory` (`directory.go`) |
+|---|---|---|
+| For | the module's own use cases, from the API and the web pages | other modules' questions about it |
+| Transaction | opens its own (`Tx`) | none: runs inside the caller's |
+| Access | checks the caller's (`access.Require`) | none: the caller checked its own action |
+| Writes | yes, with audit and outbox | never: read-only |
+| Returns | the module's aggregates | plain answers (counts, ids, small structs) |
+
+Directories depend only on their own store, so `server/modules.go` builds them first. Another
+module reaches one only through its own port in `ports.go`, wired by `server/adapters.go`;
+adapters never call another module's `Service` or `Store`. The one exception is
+`roles.Service.EndAllFor`, the single cross-module write (deactivating a staff account ends
+their roles in the same transaction). Read models for the web pages that check access, such
+as `roles/pages.go`, are part of the `Service`.
+
 ## Run locally
 
 ```bash
@@ -65,7 +82,8 @@ recreate the `idp` container.
 
 | Target | Does |
 |---|---|
-| `make gen` | sqlc + api/openapi.yaml from huma + templ (CI checks `git diff --exit-code`) |
+| `make gen` | sqlc + api/openapi.yaml from huma + templ + service indexes (CI checks `git diff --exit-code`) |
+| `make gen-index` | The "Service index" comment under the imports of each service file: every exported method and who calls it (API operation, web routes, other modules through `internal/server`). `TestServiceIndexIsCurrent` fails when one is stale |
 | `make lint` | golangci-lint v2.15 (built with your Go, needed for Go 1.27) |
 | `make test` / `test-int` / `e2e` | unit / integration against the seeded DB (RLS harness, S-06) / flow tests |
 | `make migrate-new name=…` | new goose migration from `db/migration_template.sql` (RLS footer) |

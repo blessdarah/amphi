@@ -12,6 +12,38 @@ import (
 	"github.com/google/uuid"
 )
 
+const countActiveByDepartment = `-- name: CountActiveByDepartment :many
+select department_id, count(*)::int as courses from courses
+where tenant_id = $1 and status = 'active'
+group by department_id
+`
+
+type CountActiveByDepartmentRow struct {
+	DepartmentID uuid.UUID
+	Courses      int32
+}
+
+// Active courses per department, for the structure pages (US-M01-10).
+func (q *Queries) CountActiveByDepartment(ctx context.Context, tenantID uuid.UUID) ([]CountActiveByDepartmentRow, error) {
+	rows, err := q.db.Query(ctx, countActiveByDepartment, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountActiveByDepartmentRow
+	for rows.Next() {
+		var i CountActiveByDepartmentRow
+		if err := rows.Scan(&i.DepartmentID, &i.Courses); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countActiveInDepartment = `-- name: CountActiveInDepartment :one
 select count(*)::int from courses where tenant_id = $1 and department_id = $2 and status = 'active'
 `
