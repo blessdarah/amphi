@@ -49,7 +49,7 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 	// web app (templ + htmx, ADR-003 §9) on the same services, on each school's host. Signed in
 	// through the school's realm (identity.Web), a page runs as the user, like /v1.
 	mux.Handle("/", httpx.Chain(web.Routes(web.Deps{Version: cfg.Version},
-		inf.webAuth.Register, student.Pages(student.Deps{}), admin.Pages(adminDeps(a))),
+		inf.webAuth.Register, student.Pages(studentDeps(a)), admin.Pages(adminDeps(a))),
 		tenancy.Middleware(inf.tenants), Locale(), inf.webAuth.Session))
 
 	return httpx.Chain(mux,
@@ -97,8 +97,13 @@ const docsPage = `<!doctype html>
   </body>
 </html>`
 
+// studentDeps are the services the student area of the web app calls.
+func studentDeps(a *App) student.Deps {
+	return student.Deps{Me: a.me, Fees: a.fee, Calendar: a.calendar, Programmes: a.programme, Clock: a.inf.clock}
+}
+
 // adminDeps are the services the admin area of the web app calls.
 func adminDeps(a *App) admin.Deps {
 	return admin.Deps{Institution: a.institution, Campuses: a.campus, Modules: a.modules, Setup: a.setup,
-		Roles: a.roles, Units: a.orgunit, Me: a.me, Clock: a.inf.clock}
+		Roles: a.roles, Units: a.orgunit, Me: a.me, Calendar: a.calendar, Clock: a.inf.clock}
 }

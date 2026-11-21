@@ -26,17 +26,32 @@ import (
 //	Get              API GET /v1/campuses/{campusId}
 //	List             API GET /v1/campuses · web GET /admin/roles · web GET /admin/roles/duties ·
 //	                   web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
-//	                   web GET /admin/scopes · web GET /setup/done · web GET /setup/resume ·
-//	                   web GET /setup/{slug} · web POST /admin/role-assignments/{id}/revoke ·
-//	                   web POST /admin/scopes/assign · web POST /setup/campuses/add ·
-//	                   web POST /setup/campuses/{id}/edit · web POST /setup/identity/logo ·
-//	                   web POST /setup/{slug}
+//	                   web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/import ·
+//	                   web GET /admin/structure/{id} · web GET /home · web GET /setup/done ·
+//	                   web GET /setup/resume · web GET /setup/{slug} ·
+//	                   web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
+//	                   web POST /admin/structure/appointments/{id}/{verb} ·
+//	                   web POST /admin/structure/departments/{id}/archive ·
+//	                   web POST /admin/structure/departments/{id}/edit ·
+//	                   web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	                   web POST /admin/structure/heads · web POST /admin/structure/import ·
+//	                   web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
+//	                   web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse ·
+//	                   web POST /setup/campuses/add · web POST /setup/campuses/{id}/edit ·
+//	                   web POST /setup/identity/logo · web POST /setup/{slug}
 //	Edit             API PATCH /v1/campuses/{campusId} · web POST /setup/campuses/{id}/edit
 //	Archive          API POST /v1/campuses/{campusId}/archive
 //	Reactivate       API POST /v1/campuses/{campusId}/reactivate
 //	MakeMain         API POST /v1/campuses/{campusId}/make-main · web POST /setup/campuses/{id}/main
-//	UnitCampuses     API GET /v1/org-units/{unitId}/campuses
-//	SetUnitCampuses  API PUT /v1/org-units/{unitId}/campuses
+//	UnitCampuses     API GET /v1/org-units/{unitId}/campuses · web GET /admin/structure/{id} ·
+//	                   web POST /admin/structure/appointments/{id}/{verb} ·
+//	                   web POST /admin/structure/departments/{id}/archive ·
+//	                   web POST /admin/structure/departments/{id}/edit ·
+//	                   web POST /admin/structure/departments/{id}/move · web POST /admin/structure/heads ·
+//	                   web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
+//	                   web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
+//	SetUnitCampuses  API PUT /v1/org-units/{unitId}/campuses · web POST /admin/structure/faculties ·
+//	                   web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit
 //	IsActiveCampus   —
 //
 // End of service index.
@@ -176,7 +191,7 @@ func (s *Service) SetUnitCampuses(ctx context.Context, unit uuid.UUID, campusIDs
 	}
 	var out []Campus
 	err := s.d.Tx.Tx(ctx, func(ctx context.Context) error {
-		if err := access.Require(ctx, s.d.Access, access.OrgUnitManage, access.Resource{Type: "org_unit", OrgUnit: &unit}); err != nil {
+		if err := s.requireUnits(ctx, unit); err != nil {
 			return err
 		}
 		ok, err := s.d.Units.IsActiveUnit(ctx, unit)
@@ -259,6 +274,17 @@ func (s *Service) read(ctx context.Context, fn func(ctx context.Context) error) 
 		return apperr.Unauthorized()
 	}
 	return s.d.Tx.ReadTx(ctx, fn)
+}
+
+// requireUnits: whoever manages the structure says which campuses a unit is on: the registrar,
+// and while the school is onboarding the system administrator too (as orgunit does).
+func (s *Service) requireUnits(ctx context.Context, unit uuid.UUID) error {
+	err := access.Require(ctx, s.d.Access, access.OrgUnitManage, access.Resource{Type: "org_unit", OrgUnit: &unit})
+	if t, _ := tenancy.From(ctx); err != nil && t.Status == tenancy.StatusOnboarding &&
+		access.Require(ctx, s.d.Access, access.InstitutionSettingsManage, access.Resource{Type: "tenant"}) == nil {
+		return nil
+	}
+	return err
 }
 
 func (s *Service) require(ctx context.Context, act access.Action) error {

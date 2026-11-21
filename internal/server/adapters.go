@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -9,9 +10,12 @@ import (
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/foundation/calendar"
+	"unisys/internal/foundation/course"
+	"unisys/internal/foundation/curriculum"
 	"unisys/internal/foundation/me"
 	"unisys/internal/foundation/module"
 	"unisys/internal/foundation/orgunit"
+	"unisys/internal/foundation/programme"
 	"unisys/internal/foundation/roles"
 	"unisys/internal/tenancy"
 )
@@ -54,12 +58,63 @@ func (a studentCalendar) CurrentYearID(ctx context.Context) (uuid.UUID, error) {
 	return y.ID, err
 }
 
-// courseUsage answers course.UsageChecker. Curricula (M02) don't exist yet, so no course
-// is in use and every active course can still be deleted or have its credits changed.
-// TODO(M02): true when an approved curriculum version references the course.
-type courseUsage struct{}
+// courseUsage adapts curriculum.Directory → course.UsageChecker: a course is in use once an
+// approved curriculum version lists it (BR-FND-013, BR-FND-015).
+type courseUsage struct{ a *App }
 
-func (courseUsage) InUse(context.Context, uuid.UUID) (bool, error) { return false, nil }
+func (u courseUsage) InUse(ctx context.Context, courseID uuid.UUID) (bool, error) {
+	return u.a.curriculaDir.CourseInApproved(ctx, courseID)
+}
+
+// curriculumProgrammes adapts programme.Directory → curriculum.Programmes.
+type curriculumProgrammes struct{ a *App }
+
+func (c curriculumProgrammes) Programme(ctx context.Context, id uuid.UUID) (curriculum.Programme, error) {
+	p, err := c.a.programmeDir.Get(ctx, id)
+	if errors.Is(err, programme.ErrNotFound) {
+		return curriculum.Programme{}, curriculum.ErrUnknownProgramme
+	}
+	if err != nil {
+		return curriculum.Programme{}, err
+	}
+	out := curriculum.Programme{ID: p.ID, DepartmentID: p.DepartmentID, Code: p.Code, Status: string(p.Status),
+		Levels: p.Levels, TotalCredits: p.TotalCredits, MinSemesterCredits: p.MinSemesterCredits,
+		MaxSemesterCredits: p.MaxSemesterCredits}
+	for _, o := range p.Options {
+		out.Options = append(out.Options, curriculum.Option{Code: o.Code, FromLevel: o.FromLevel})
+	}
+	return out, nil
+}
+
+// curriculumCourses adapts course.Directory → curriculum.Courses.
+type curriculumCourses struct{ a *App }
+
+func (c curriculumCourses) Courses(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]curriculum.Course, error) {
+	cs, err := c.a.courseDir.ByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]curriculum.Course, len(cs))
+	for _, x := range cs {
+		out[x.ID] = curriculum.Course{ID: x.ID, Code: x.Code, Credits: x.Credits, Active: x.Status == course.StatusActive}
+	}
+	return out, nil
+}
+
+// curriculumCalendar adapts calendar.Directory → curriculum.Calendar: the intake year is the
+// start year of the academic year covering today, or this calendar year when none does.
+type curriculumCalendar struct{ a *App }
+
+func (c curriculumCalendar) IntakeYear(ctx context.Context) (int, error) {
+	y, err := c.a.calendarDir.CurrentYear(ctx)
+	if errors.Is(err, calendar.ErrNoCurrentYear) {
+		return c.a.calendarDir.Today(ctx).Year(), nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return y.StartsOn.Year(), nil
+}
 
 // courseDepartments adapts orgunit.Directory → course.Departments.
 type courseDepartments struct{ a *App }

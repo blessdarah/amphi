@@ -14,6 +14,7 @@ import (
 //	CountOpenInDepartment  adapter orgunitProgrammes
 //	CountOpenByDepartment  adapter orgunitProgrammes
 //	IDsInDepartment        adapter orgunitProgrammes
+//	Get                    adapter curriculumProgrammes
 //
 // End of service index.
 
@@ -37,4 +38,9 @@ func (d *Directory) CountOpenByDepartment(ctx context.Context) (map[uuid.UUID]in
 // IDsInDepartment is every programme a department owns (moving a department).
 func (d *Directory) IDsInDepartment(ctx context.Context, department uuid.UUID) ([]uuid.UUID, error) {
 	return d.store.IDsInDepartment(ctx, department)
+}
+
+// Get returns a programme with its options (curriculum versions read its structure).
+func (d *Directory) Get(ctx context.Context, id uuid.UUID) (Programme, error) {
+	return d.store.Get(ctx, id)
 }

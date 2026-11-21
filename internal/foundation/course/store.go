@@ -169,3 +169,19 @@ func (PGStore) CountActiveByDepartment(ctx context.Context) (map[uuid.UUID]int, 
 	}
 	return out, nil
 }
+
+func (PGStore) ByIDs(ctx context.Context, ids []uuid.UUID) ([]Course, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).CoursesByIDs(ctx, db.CoursesByIDsParams{TenantID: tid, Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Course, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, fromRow(r))
+	}
+	return out, nil
+}

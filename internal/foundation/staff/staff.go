@@ -106,6 +106,7 @@ type Details struct {
 
 // New records a staff member being invited. The login (Subject) is created at the identity
 // provider first; the invite link works for InviteLifetime.
+// now is the server time
 func New(userID, personID uuid.UUID, subject string, d Details, now time.Time) (Member, error) {
 	expires := now.Add(InviteLifetime)
 	m := Member{UserID: userID, PersonID: personID, Subject: subject, Status: StatusInvited,
@@ -123,6 +124,8 @@ func (d Details) Check() (Details, error) {
 	return d, d.applyTo(&m)
 }
 
+// normalise cleans up the values by stripping spaces and removing
+// unwanted strings and spaces.
 func (d Details) normalise() Details {
 	d.GivenNames, d.FamilyName = strings.TrimSpace(d.GivenNames), strings.TrimSpace(d.FamilyName)
 	d.StaffNumber = strings.ToUpper(strings.TrimSpace(d.StaffNumber))

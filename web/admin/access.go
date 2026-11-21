@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 
 	"unisys/internal/access"
-	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/module"
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/roles"
@@ -25,63 +24,6 @@ import (
 // Setup → People & access (A-02, Paper P0-02): roles and what they can do, who holds them
 // where, duty rules, and a preview of what someone can see. Roles and permissions are fixed
 // by the platform for now (access.Policy); this area shows them and manages assignments.
-
-// ---------- the shell every Setup page shares ----------
-
-// shellFor builds the rail and the Setup context panel. active is the panel item's key.
-func (h *handlers) shellFor(r *http.Request, v web.View, active string) c.ShellProps {
-	ctx := r.Context()
-	p := c.ShellProps{Brand: v.School, Title: v.T("web.shell.setup"), Tag: v.T("web.shell.admin"), Footnote: v.T("web.shell.setup_note")}
-	if len([]rune(p.Brand)) > 3 {
-		p.Brand = string([]rune(p.Brand)[:3])
-	}
-	modulesOn := 0
-	if m, err := h.d.Me.Get(ctx); err == nil {
-		p.Initials = initialsOf(m.GivenNames + " " + m.FamilyName)
-		for _, code := range m.Modules {
-			if mod, ok := module.Lookup(code); ok && !mod.Core {
-				modulesOn++
-			}
-		}
-	}
-	campuses := ""
-	active1 := campus.StatusActive
-	if cs, err := h.d.Campuses.List(ctx, &active1); err == nil {
-		campuses = strconv.Itoa(len(cs))
-	}
-	item := func(key, label string, icon c.IconName, href, count string) c.NavItem {
-		return c.NavItem{Label: label, Icon: icon, Href: href, Count: count, Active: key == active}
-	}
-	p.Zones = []c.RailZone{
-		{Label: v.T("web.shell.my_work"), Items: []c.RailItem{
-			{Label: v.T("web.shell.home"), Icon: c.IconHome, Href: "/"}, {Label: v.T("web.shell.inbox"), Icon: c.IconInbox}}},
-		{Label: v.T("web.shell.modules"), Items: []c.RailItem{
-			{Label: v.T("web.shell.academics"), Icon: c.IconAcademics}, {Label: v.T("web.shell.students"), Icon: c.IconStudents},
-			{Label: v.T("web.shell.money"), Icon: c.IconMoney}, {Label: v.T("web.shell.halls"), Icon: c.IconHalls},
-			{Label: v.T("web.shell.staff"), Icon: c.IconStaff}, {Label: v.T("web.shell.reports"), Icon: c.IconReports}}},
-		{Label: v.T("web.shell.admin_zone"), Items: []c.RailItem{
-			{Label: v.T("web.shell.setup"), Icon: c.IconSetup, Href: "/admin/roles", Active: true}}},
-	}
-	p.Groups = []c.NavGroup{
-		{Label: v.T("web.shell.institution"), Items: []c.NavItem{
-			item("profile", v.T("web.shell.profile"), c.IconInstitution, "/setup", ""),
-			item("campuses", v.T("web.shell.campuses"), c.IconPin, "/setup", campuses),
-			item("modules", v.T("web.shell.modules_page"), c.IconGrid, "/setup", count(v.T("web.shell.n_on"), modulesOn)),
-		}},
-		{Label: v.T("web.shell.people"), Items: []c.NavItem{
-			item("staff", v.T("web.shell.staff_accounts"), c.IconStudents, "", ""),
-			item("roles", v.T("web.shell.roles"), c.IconShield, "/admin/roles", strconv.Itoa(len(roles.Catalogue))),
-			item("scopes", v.T("web.shell.scopes"), c.IconTree, "/admin/scopes", ""),
-		}},
-		{Label: v.T("web.shell.system"), Items: []c.NavItem{
-			item("integrations", v.T("web.shell.integrations"), c.IconLink, "", ""),
-			item("audit", v.T("web.shell.audit"), c.IconClock, "", ""),
-			item("import", v.T("web.shell.import"), c.IconDownload, "", ""),
-		}},
-	}
-	p.SignOut = signOut(v)
-	return p
-}
 
 // initialsOf is two letters for an avatar: the first letters of the first two words that
 // aren't small joining words ("Director of Academic Affairs" → DA, "Head of Department" → HD).

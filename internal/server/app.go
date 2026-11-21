@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"time"
 
 	"unisys/internal/database"
@@ -18,6 +19,7 @@ import (
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
+	"unisys/internal/foundation/curriculum"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/me"
 	"unisys/internal/foundation/module"
@@ -49,6 +51,7 @@ type App struct {
 	orgunitDir   *orgunit.Directory
 	courseDir    *course.Directory
 	programmeDir *programme.Directory
+	curriculaDir *curriculum.Directory
 	rolesDir     *roles.Directory
 	staffDir     *staff.Directory
 	holdDir      *hold.Directory
@@ -63,6 +66,7 @@ type App struct {
 	course       *course.Service
 	orgunit      *orgunit.Service
 	programme    *programme.Service
+	curriculum   *curriculum.Service
 	roles        *roles.Service
 	staff        *staff.Service
 	institution  *institution.Service
@@ -79,7 +83,8 @@ func (a *App) onClose(f func() error) { a.closers = append(a.closers, f) }
 // Close releases resources in reverse order of creation.
 func (a *App) Close() error {
 	var errs []error
-	for i := len(a.closers) - 1; i >= 0; i-- {
+	for i, _ := range slices.Backward(a.closers) {
+		// for i := len(a.closers) - 1; i >= 0; i-- {
 		errs = append(errs, a.closers[i]())
 	}
 	return errors.Join(errs...)

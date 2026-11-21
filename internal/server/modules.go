@@ -7,6 +7,7 @@ import (
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
+	"unisys/internal/foundation/curriculum"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/me"
 	"unisys/internal/foundation/module"
@@ -27,6 +28,7 @@ func buildModules(a *App, inf *infra) {
 	a.orgunitDir = orgunit.NewDirectory(orgunit.NewStore())
 	a.courseDir = course.NewDirectory(course.NewStore())
 	a.programmeDir = programme.NewDirectory(programme.NewStore())
+	a.curriculaDir = curriculum.NewDirectory(curriculum.NewStore())
 	a.rolesDir = roles.NewDirectory(roles.NewStore(), inf.clock)
 	a.staffDir = staff.NewDirectory(staff.NewStore())
 	a.holdDir = hold.NewDirectory(hold.NewStore())
@@ -63,8 +65,12 @@ func buildModules(a *App, inf *infra) {
 		Access: inf.access, Clock: inf.clock,
 	})
 	a.course = course.NewService(course.Deps{
-		Tx: inf.db, Store: course.NewStore(), Usage: courseUsage{}, Departments: courseDepartments{a},
+		Tx: inf.db, Store: course.NewStore(), Usage: courseUsage{a}, Departments: courseDepartments{a},
 		Access: inf.access, Clock: inf.clock,
+	})
+	a.curriculum = curriculum.NewService(curriculum.Deps{
+		Tx: inf.db, Store: curriculum.NewStore(), Programmes: curriculumProgrammes{a}, Courses: curriculumCourses{a},
+		Calendar: curriculumCalendar{a}, Access: inf.access, Clock: inf.clock,
 	})
 
 	a.setup = setup.NewService(setup.Deps{Tx: inf.db, Store: setup.NewStore(), Access: inf.access, Clock: inf.clock})

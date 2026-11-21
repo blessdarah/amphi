@@ -13,6 +13,7 @@ import (
 //
 //	CountActiveInDepartment  adapter orgunitCourses
 //	CountActiveByDepartment  adapter orgunitCourses
+//	ByIDs                    adapter curriculumCourses
 //
 // End of service index.
 
@@ -31,4 +32,10 @@ func (d *Directory) CountActiveInDepartment(ctx context.Context, department uuid
 // CountActiveByDepartment is active courses per department (the structure pages).
 func (d *Directory) CountActiveByDepartment(ctx context.Context) (map[uuid.UUID]int, error) {
 	return d.store.CountActiveByDepartment(ctx)
+}
+
+// ByIDs returns the courses with these ids that still exist (deleted ones are left out), e.g.
+// the courses of a curriculum version.
+func (d *Directory) ByIDs(ctx context.Context, ids []uuid.UUID) ([]Course, error) {
+	return d.store.ByIDs(ctx, ids)
 }

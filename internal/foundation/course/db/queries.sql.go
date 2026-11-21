@@ -60,6 +60,57 @@ func (q *Queries) CountActiveInDepartment(ctx context.Context, arg CountActiveIn
 	return column_1, err
 }
 
+const coursesByIDs = `-- name: CoursesByIDs :many
+select id, tenant_id, department_id, code, title_en, title_fr, credits, lecture_hours, tutorial_hours, practical_hours, ca_weight, exam_weight, language, description, learning_outcomes, status, version, created_at, updated_at, retired_at from courses where tenant_id = $1 and id = any($2::uuid[]) and status <> 'deleted'
+`
+
+type CoursesByIDsParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+// Courses with these ids that still exist (deleted courses are left out), e.g. for a curriculum.
+func (q *Queries) CoursesByIDs(ctx context.Context, arg CoursesByIDsParams) ([]Course, error) {
+	rows, err := q.db.Query(ctx, coursesByIDs, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Course
+	for rows.Next() {
+		var i Course
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.DepartmentID,
+			&i.Code,
+			&i.TitleEn,
+			&i.TitleFr,
+			&i.Credits,
+			&i.LectureHours,
+			&i.TutorialHours,
+			&i.PracticalHours,
+			&i.CaWeight,
+			&i.ExamWeight,
+			&i.Language,
+			&i.Description,
+			&i.LearningOutcomes,
+			&i.Status,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RetiredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getCourse = `-- name: GetCourse :one
 select id, tenant_id, department_id, code, title_en, title_fr, credits, lecture_hours, tutorial_hours, practical_hours, ca_weight, exam_weight, language, description, learning_outcomes, status, version, created_at, updated_at, retired_at from courses
 where tenant_id = $1 and id = $2 and status <> 'deleted'

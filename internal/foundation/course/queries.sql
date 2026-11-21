@@ -50,3 +50,7 @@ select code from courses where tenant_id = sqlc.arg(tenant_id) and code = any(sq
 select department_id, count(*)::int as courses from courses
 where tenant_id = $1 and status = 'active'
 group by department_id;
+
+-- name: CoursesByIDs :many
+-- Courses with these ids that still exist (deleted courses are left out), e.g. for a curriculum.
+select * from courses where tenant_id = $1 and id = any(sqlc.arg(ids)::uuid[]) and status <> 'deleted';

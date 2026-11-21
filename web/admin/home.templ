@@ -1,0 +1,58 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// Home (A-22, Paper P6-22): greeting, the role's unit at a glance, what is waiting on you and
+// the recent activity on the left, the fortnight's deadlines on the right.
+templ homeView(v web.View, shell c.ShellProps, p homePage) {
+	@c.Shell(shell) {
+		<header class="x-home__greeting">
+			<div class="x-home__hello">
+				<p class="x-home__date">{ p.Today }</p>
+				<h1 class="x-home__title">{ p.Greeting }</h1>
+				<p class="x-home__sub">{ p.Sub }</p>
+			</div>
+			<span class="c-btn c-btn--primary x-home__inbox" aria-disabled="true" title={ v.T("web.home.soon.inbox") }>
+				@c.Icon(c.IconInbox, 16)
+				{ v.T("web.home.open_inbox") }
+			</span>
+		</header>
+		@c.Glance(p.Glance)
+		<div class="x-home__columns">
+			<div class="x-home__main">
+				@c.ListCard(c.ListCardProps{Title: v.T("web.home.waiting.title"), Count: countLabel(len(p.Tasks)), Sub: p.TasksSub,
+					Action: v.T("web.home.open_inbox")}) {
+					if len(p.Tasks) == 0 {
+						@c.ListEmpty(c.IconCheck, v.T("web.home.waiting.none"), v.T("web.home.soon.inbox"))
+					}
+					for _, t := range p.Tasks {
+						@c.TaskRow(t)
+					}
+				}
+				@c.ListCard(c.ListCardProps{Title: v.T("web.home.activity.title"), Action: v.T("web.shell.audit")}) {
+					@c.ListEmpty(c.IconClock, v.T("web.home.activity.soon"), v.T("web.home.soon.audit"))
+				}
+			</div>
+			@c.ListCard(c.ListCardProps{Title: v.T("web.home.deadlines.title"), Action: v.T("web.home.deadlines.calendar"), Class: "x-home__side"}) {
+				if p.NoDates != "" {
+					@c.ListEmpty(c.IconCalendar, p.NoDates, v.T("web.home.deadlines.hint"))
+				}
+				for _, d := range p.Deadlines {
+					@c.DateRow(d)
+				}
+			}
+		</div>
+	}
+}
+
+func countLabel(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return strconv.Itoa(n)
+}

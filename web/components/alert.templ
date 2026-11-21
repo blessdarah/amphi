@@ -8,6 +8,7 @@ const (
 	Success Tone = "success"
 	Warning Tone = "warning"
 	Danger  Tone = "danger"
+	Neutral Tone = "neutral" // grey: archived, not started
 )
 
 func toneIcon(t Tone) IconName {
@@ -59,7 +60,7 @@ templ Alert(p AlertProps) {
 				<p class="c-alert__body">{ p.Body }</p>
 			}
 			{ children... }
-		</div
+		</div>
 		if p.Action != "" {
 			<a class="c-alert__action" href={ templ.SafeURL(p.Href) }>{ p.Action }</a>
 		}

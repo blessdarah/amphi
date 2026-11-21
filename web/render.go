@@ -104,3 +104,9 @@ func SafePath(p, fallback string) string {
 	}
 	return p
 }
+
+// NotFound renders the 404 page: an unknown address, or a record that doesn't exist.
+func NotFound(w http.ResponseWriter, r *http.Request) {
+	v := NewView(r, "web.not_found.title")
+	Render(w, r, http.StatusNotFound, v, notFound(v))
+}

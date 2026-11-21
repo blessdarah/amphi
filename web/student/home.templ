@@ -1,12 +1,187 @@
 package student
 
-import "unisys/web"
+import (
+	"strconv"
 
-templ home(v web.View) {
-	@web.Frame(v) {
-		<section class="card">
-			<h1>{ v.T("web.student.home.title") }</h1>
-			<p class="muted">{ v.T("web.student.home.body") }</p>
-		</section>
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// The student app's frame (Paper "ST-00 · Student shell"): a top bar with the school, the five
+// sections, the language and the student; on a phone the sections move to a tab bar at the
+// bottom. Only Home is built; the other sections show greyed out.
+templ studentFrame(v web.View, p homePage) {
+	<div class="x-st">
+		<header class="x-st__bar">
+			<a class="x-st__brand" href="/">
+				<span class="x-st__logo">{ v.School }</span>
+				<span class="x-st__school">
+					<strong>{ v.School }</strong>
+					<span>{ join(v.T("web.student.shell.student"), p.Year) }</span>
+				</span>
+			</a>
+			<nav class="x-st__nav" aria-label={ v.T("web.student.shell.sections") }>
+				@navItems(v)
+			</nav>
+			<span class="x-st__spacer"></span>
+			<form class="x-st__lang" method="post" action="/me/language">
+				@web.CSRFField(v)
+				<input type="hidden" name="next" value={ v.Path }/>
+				<button type="submit" name="lang" value="en" class={ "x-st__langbtn", templ.KV("x-st__langbtn--on", v.Locale == "en") } aria-pressed={ strconv.FormatBool(v.Locale == "en") }>EN</button>
+				<button type="submit" name="lang" value="fr" class={ "x-st__langbtn", templ.KV("x-st__langbtn--on", v.Locale == "fr") } aria-pressed={ strconv.FormatBool(v.Locale == "fr") }>FR</button>
+			</form>
+			<span class="x-st__bell" aria-disabled="true" title={ v.T("web.student.home.soon.notifications") }>
+				@c.Icon(c.IconBell, 18)
+			</span>
+			<span class="x-st__me">
+				<span class="x-st__avatar" aria-hidden="true">{ p.Initials }</span>
+				<span class="x-st__who">
+					<strong>{ p.Name }</strong>
+					<span class="x-st__matricule">{ p.Matricule }</span>
+				</span>
+			</span>
+			<form method="post" action="/auth/logout" hx-boost="false" class="x-st__out">
+				@web.CSRFField(v)
+				@c.Button(c.ButtonProps{Label: v.T("web.auth.sign_out"), Variant: c.Ghost, Size: c.Small})
+			</form>
+		</header>
+		<main class="x-st__page" id="main">
+			{ children... }
+		</main>
+		<nav class="x-st__tabs" aria-label={ v.T("web.student.shell.sections") }>
+			@navItems(v)
+		</nav>
+	</div>
+}
+
+templ navItems(v web.View) {
+	<a class="x-st__item x-st__item--on" href="/" aria-current="page">
+		@c.Icon(c.IconHome, 20)
+		<span>{ v.T("web.shell.home") }</span>
+	</a>
+	for _, s := range []struct {
+		key  string
+		icon c.IconName
+	}{{"courses", c.IconBook}, {"fees", c.IconMoney}, {"results", c.IconAcademics}, {"requests", c.IconList}} {
+		<span class="x-st__item x-st__item--soon" aria-disabled="true">
+			@c.Icon(s.icon, 20)
+			<span>{ v.T("web.student.shell." + s.key) }</span>
+		</span>
 	}
+}
+
+// homeView is S02: greeting, then the day on the left and what's coming on the right.
+templ homeView(v web.View, p homePage) {
+	@studentFrame(v, p) {
+		<header class="x-sh__greeting">
+			<div>
+				<p class="x-home__date">{ p.Today }</p>
+				<h1 class="x-home__title">{ p.Greeting }</h1>
+				<p class="x-home__sub">{ p.Summary }</p>
+			</div>
+			if p.Programme != "" || p.ProgLine != "" {
+				<p class="x-sh__programme">
+					if p.Programme != "" {
+						<span class="x-sh__code">{ p.Programme }</span>
+					}
+					{ p.ProgLine }
+				</p>
+			}
+		</header>
+		<div class="x-sh__columns">
+			<div class="x-sh__main">
+				for _, hd := range p.Holds {
+					@c.Alert(c.AlertProps{Tone: c.Danger, Title: hd.Title, Body: hd.Body, Role: "alert"})
+				}
+				if p.Register != nil {
+					<section class="x-sh__section">
+						<h2 class="x-sh__heading">{ v.T("web.student.home.todo") } <span class="c-listcard__count">1</span></h2>
+						<div class="x-sh__task">
+							<span class="c-task__icon c-task__icon--blue x-sh__taskicon" aria-hidden="true">
+								@c.Icon(c.IconList, 18)
+							</span>
+							<div class="x-sh__tasktext">
+								<p class="x-sh__tasktitle">{ v.T("web.student.home.register.title") }</p>
+								<p class="x-sh__taskbody">{ v.T("web.student.home.register.body") }</p>
+								<p class="x-sh__taskclose">
+									@c.Icon(c.IconClock, 13)
+									{ v.T("web.student.home.register.closes") } { p.Register.Closes }
+								</p>
+							</div>
+							<span class="x-sh__days">
+								<strong>{ strconv.Itoa(p.Register.Days) }</strong>
+								<span>{ p.Register.DaysLeft }</span>
+							</span>
+						</div>
+					</section>
+				}
+				<section class="x-sh__section">
+					<h2 class="x-sh__heading">{ v.T("web.student.home.classes.title") }</h2>
+					<div class="x-sh__dashed">
+						@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.student.home.classes.none"),
+							Body: v.T("web.student.home.classes.soon")})
+					</div>
+				</section>
+			</div>
+			<aside class="x-sh__side">
+				<section class="x-sh__section">
+					<h2 class="x-sh__heading">{ v.T("web.student.home.coming_up") }</h2>
+					<div class="x-sh__card x-sh__fee">
+						if p.Fee != nil {
+							<div class="x-sh__feehead">
+								<span class="c-task__icon c-task__icon--sage x-sh__taskicon" aria-hidden="true">
+									@c.Icon(c.IconMoney, 18)
+								</span>
+								<div>
+									<p class={ "x-sh__feelead", templ.KV("x-sh__feelead--late", p.Fee.Overdue) }>{ p.Fee.Lead }</p>
+									<p class="x-sh__feeamount">{ p.Fee.Amount }</p>
+								</div>
+							</div>
+							<span class="x-sh__track" aria-hidden="true">
+								<span class={ "x-sh__fill", "c-figure__bar--" + strconv.Itoa(roundPct(p.Fee.Percent)) }></span>
+							</span>
+							<p class="x-sh__feepaid">
+								{ p.Fee.Paid }
+								<span class="c-listcard__action c-listcard__action--soon" aria-disabled="true">{ v.T("web.student.home.fee.view") }</span>
+							</p>
+						} else {
+							@c.ListEmpty(c.IconMoney, v.T("web.student.home.fee.none"), v.T("web.student.home.fee.none_body"))
+						}
+					</div>
+				</section>
+				if len(p.Dates) > 0 {
+					<section class="x-sh__section">
+						<h2 class="x-sh__heading">{ p.DatesFor }</h2>
+						<dl class="x-sh__card x-sh__dates">
+							for _, d := range p.Dates {
+								<div class="x-sh__date">
+									<dt>{ d.Label }</dt>
+									<dd class={ templ.KV("x-sh__date--soon", d.Soon) }>{ d.Date }</dd>
+								</div>
+							}
+						</dl>
+					</section>
+				}
+				<section class="x-sh__section">
+					<h2 class="x-sh__heading">
+						{ v.T("web.student.home.announcements") }
+						<span class="c-listcard__action c-listcard__action--soon" aria-disabled="true">{ v.T("web.student.home.see_all") }</span>
+					</h2>
+					<div class="x-sh__card">
+						@c.ListEmpty(c.IconBell, v.T("web.student.home.announcements_none"), v.T("web.student.home.soon.announcements"))
+					</div>
+				</section>
+			</aside>
+		</div>
+	}
+}
+
+func roundPct(p int) int {
+	if p < 0 {
+		p = 0
+	}
+	if p > 100 {
+		p = 100
+	}
+	return (p + 2) / 5 * 5
 }

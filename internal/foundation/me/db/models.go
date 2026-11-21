@@ -103,6 +103,61 @@ type Course struct {
 	RetiredAt        *time.Time
 }
 
+type CurriculumDecision struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	VersionID uuid.UUID
+	Stage     string
+	Outcome   string
+	DecidedBy *uuid.UUID
+	DecidedAt time.Time
+	Comment   string
+	Reference string
+}
+
+type CurriculumEntry struct {
+	TenantID   uuid.UUID
+	VersionID  uuid.UUID
+	CourseID   uuid.UUID
+	OptionCode string
+	Level      int32
+	Semester   int32
+	Kind       string
+	GroupCode  *string
+	CourseCode string
+	Credits    int32
+}
+
+type CurriculumGroup struct {
+	TenantID   uuid.UUID
+	VersionID  uuid.UUID
+	Code       string
+	Level      int32
+	Semester   int32
+	OptionCode string
+	NameEn     string
+	NameFr     string
+	MinCredits int32
+}
+
+type CurriculumVersion struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	ProgrammeID  uuid.UUID
+	DepartmentID uuid.UUID
+	Number       int32
+	FromYear     int32
+	Notes        string
+	Status       string
+	CopiedFrom   *uuid.UUID
+	SubmittedBy  *uuid.UUID
+	SubmittedAt  *time.Time
+	ApprovedAt   *time.Time
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
 type FeeStructure struct {
 	ID             uuid.UUID
 	TenantID       uuid.UUID

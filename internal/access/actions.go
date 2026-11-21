@@ -23,6 +23,10 @@ const (
 	InstitutionSettingsManage   Action = "institution.settings.manage" // time zone, currency, default language (M01 A)
 	ProgrammeManage             Action = "programme.manage"            // create, edit, delete a draft (M02)
 	ProgrammeApprove            Action = "programme.approve"           // activate, close to intake, retire (M02)
+	CurriculumManage            Action = "curriculum.manage"           // build, copy, submit, delete a curriculum version (M02)
+	CurriculumReview            Action = "curriculum.review"           // forward or return at the Vice-Dean stage (M02)
+	CurriculumApproveFaculty    Action = "curriculum.approve_faculty"  // approve or return at the faculty board (M02)
+	CurriculumApproveSenate     Action = "curriculum.approve_senate"   // approve or return for senate (M02)
 	RoleAssign                  Action = "role.assign"                 // grant, change, revoke any role (M04): system administrator only
 	RoleRead                    Action = "role.read"                   // see everyone's role assignments and the people list
 	HeadPropose                 Action = "role.head.propose"           // propose a Dean or head of department once the school is live (A-03)

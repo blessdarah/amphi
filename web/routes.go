@@ -67,10 +67,7 @@ func Routes(d Deps, areas ...Area) http.Handler {
 	for _, add := range areas {
 		add(mux)
 	}
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		v := NewView(r, "web.not_found.title")
-		Render(w, r, http.StatusNotFound, v, notFound(v))
-	})
+	mux.HandleFunc("/", NotFound)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), versionKey{}, assetVersion)))
 	})

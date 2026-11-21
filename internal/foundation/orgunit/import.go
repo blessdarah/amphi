@@ -18,8 +18,8 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	ImportFaculties    API POST /v1/faculties/import
-//	ImportDepartments  API POST /v1/departments/import
+//	ImportFaculties    API POST /v1/faculties/import · web POST /admin/structure/import
+//	ImportDepartments  API POST /v1/departments/import · web POST /admin/structure/import
 //
 // End of service index.
 

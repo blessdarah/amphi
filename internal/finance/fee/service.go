@@ -15,7 +15,7 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	GetMyFees  API GET /v1/me/fees
+//	GetMyFees  API GET /v1/me/fees · web GET /{$}
 //
 // End of service index.
 

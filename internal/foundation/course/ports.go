@@ -24,6 +24,7 @@ type Store interface {
 	CountActiveInDepartment(ctx context.Context, department uuid.UUID) (int, error)
 	CountActiveByDepartment(ctx context.Context) (map[uuid.UUID]int, error)
 	TakenCodes(ctx context.Context, codes []string) ([]string, error) // which of codes any course uses, deleted ones included
+	ByIDs(ctx context.Context, ids []uuid.UUID) ([]Course, error)     // deleted courses are left out
 }
 
 // Departments answers "can courses be created in this department?" (M01 owns the structure).

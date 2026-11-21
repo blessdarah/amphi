@@ -59,6 +59,7 @@ var tenants = []tenantSeed{
 			{"vdp_sc", "Vice-Dean for programmes, Faculty of Science: edits its programmes"},
 			{"sysadmin", "system administrator: time zone, currency and default language of the institution"},
 			{"daa", "Director of Academic Affairs: the academic calendar (years, semesters, windows, closures)"},
+			{"dvc_teaching", "DVC teaching: approves curriculum versions for senate"},
 		}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
 		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
@@ -284,7 +285,9 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		sysadmin := user("sysadmin", person("sysadmin", "Brice", "Ndifor", d(1986, 7, 22)))
 		daa := user("daa", person("daa", "Comfort", "Achu", d(1972, 2, 16)))
 		grant(daa, "director_academic_affairs", "institution", nil)
-		for _, key := range []string{"bursar", "cashier", "officer", "hod_csc", "hod_mat", "registrar", "vc", "dean_sc", "vdp_sc", "sysadmin", "daa"} {
+		dvc := user("dvc_teaching", person("dvc_teaching", "Victor", "Ngwa", d(1965, 10, 8)))
+		grant(dvc, "dvc_teaching", "institution", nil)
+		for _, key := range []string{"bursar", "cashier", "officer", "hod_csc", "hod_mat", "registrar", "vc", "dean_sc", "vdp_sc", "sysadmin", "daa", "dvc_teaching"} {
 			staffMember(key)
 		}
 		grant(sysadmin, "system_admin", "institution", nil)
@@ -364,6 +367,26 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 			   values ($1,$2,$3,$4,$5,$6,$7,30,15,15,30,70,'en',$8, case when $8 = 'retired' then now() end)
 			   on conflict do nothing`,
 				id(s, "course:"+c.code), t.ID, c.dept, c.code, c.en, c.fr, c.credits, c.status)
+		}
+
+		// curriculum (M02, A-07): v1 of BSC-CSC for the 2024 intake, the version the seeded students
+		// follow. Approved during set-up, so its courses are in use (BR-FND-015). It is a sample: it
+		// doesn't reach 180 credits, so a copy of it fails the submission checks until it is completed.
+		q(`insert into curriculum_versions (id, tenant_id, programme_id, department_id, number, from_year, notes, status,
+		     submitted_at, approved_at, version)
+		   values ($1,$2,$3,$4,1,2024,'Loaded at set-up','approved','2024-06-01','2024-06-01',2) on conflict do nothing`,
+			curriculum, t.ID, programme, dept)
+		q(`insert into curriculum_decisions (id, tenant_id, version_id, stage, outcome, decided_at, reference)
+		   values ($1,$2,$3,'onboarding','approved','2024-06-01','Senate resolution 2024/07') on conflict do nothing`,
+			id(s, "curriculum-decision:BSc-CSC-2024"), t.ID, curriculum)
+		for _, e := range []struct {
+			code            string
+			level, semester int
+			credits         int
+		}{{"MAT101", 1, 1, 6}, {"CSC201", 2, 1, 6}, {"CSC202", 2, 2, 6}, {"CSC301", 3, 1, 5}} {
+			q(`insert into curriculum_entries (tenant_id, version_id, course_id, level, semester, kind, course_code, credits)
+			   values ($1,$2,$3,$4,$5,'core',$6,$7) on conflict do nothing`,
+				t.ID, curriculum, id(s, "course:"+e.code), e.level, e.semester, e.code, e.credits)
 		}
 
 		for n := 1; n <= t.Students; n++ {

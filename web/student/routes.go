@@ -5,19 +5,31 @@ package student
 import (
 	"net/http"
 
+	"unisys/internal/finance/fee"
+	"unisys/internal/foundation/calendar"
+	"unisys/internal/foundation/me"
+	"unisys/internal/foundation/programme"
+	"unisys/internal/platform/clock"
 	"unisys/web"
 )
 
-// Deps are the application services the student pages call. Empty until the first page
-// that shows data (S-06 fees, then registration).
-type Deps struct{}
+// Deps are the application services the student pages call.
+type Deps struct {
+	Me         *me.Service
+	Fees       *fee.Service
+	Calendar   *calendar.Service
+	Programmes *programme.Service
+	Clock      clock.Clock
+}
 
-// Pages adds the student pages to the web app.
-func Pages(_ Deps) web.Area {
+type handlers struct{ d Deps }
+
+// Pages adds the student pages to the web app. "/" is everyone's way in: a student gets their
+// Home (S02), staff go on to theirs (/home, P6-22).
+func Pages(d Deps) web.Area {
+	h := &handlers{d: d}
 	return func(mux *http.ServeMux) {
-		mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-			v := web.NewView(r, "web.student.home.title")
-			web.Render(w, r, http.StatusOK, v, home(v))
-		})
+		mux.HandleFunc("GET /{$}", web.RequireUser(h.home))
+		mux.HandleFunc("POST /me/language", web.RequireUser(h.language))
 	}
 }

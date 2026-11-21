@@ -5,7 +5,7 @@ package components
 // Tab is one tab: a link (tabs are pages, so they work without JavaScript).
 type Tab struct {
 	Label  string
-	Href   string
+	Href   string // empty: shown but not built yet (muted, not a link)
 	Count  string // shown in a count pill when set
 	Tone   Tone   // the pill's tone: "" neutral, Danger for problems
 	Active bool
@@ -15,16 +15,20 @@ type Tab struct {
 templ UnderlineTabs(label string, tabs []Tab) {
 	<nav class="c-tabs" aria-label={ label }>
 		for _, t := range tabs {
-			<a class={ classes("c-tabs__tab", when("c-tabs__tab--active", t.Active)) } href={ templ.SafeURL(t.Href) }
-				if t.Active {
-					aria-current="page"
-				}
-			>
-				{ t.Label }
-				if t.Count != "" {
-					@CountPill(t.Count, t.Tone, false)
-				}
-			</a>
+			if t.Href == "" && !t.Active {
+				<span class="c-tabs__tab c-tabs__tab--soon" aria-disabled="true">{ t.Label }</span>
+			} else {
+				<a class={ classes("c-tabs__tab", when("c-tabs__tab--active", t.Active)) } href={ templ.SafeURL(t.Href) }
+					if t.Active {
+						aria-current="page"
+					}
+				>
+					{ t.Label }
+					if t.Count != "" {
+						@CountPill(t.Count, t.Tone, false)
+					}
+				</a>
+			}
 		}
 	</nav>
 }

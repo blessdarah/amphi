@@ -20,21 +20,40 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	CreateFaculty      API POST /v1/faculties
+//	CreateFaculty      API POST /v1/faculties · web POST /admin/structure/faculties
 //	GetFaculty         API GET /v1/faculties/{facultyId}
 //	ListFaculties      API GET /v1/faculties · web GET /admin/scopes · web POST /admin/scopes/assign
-//	EditFaculty        API PATCH /v1/faculties/{facultyId}
-//	ApproveFaculty     API POST /v1/faculties/{facultyId}/approve
-//	RefuseFaculty      API POST /v1/faculties/{facultyId}/refuse
-//	ArchiveFaculty     API POST /v1/faculties/{facultyId}/archive
-//	CreateDepartment   API POST /v1/departments
+//	EditFaculty        API PATCH /v1/faculties/{facultyId} · web POST /admin/structure/{id}/edit
+//	ApproveFaculty     API POST /v1/faculties/{facultyId}/approve · web POST /admin/structure/{id}/approve
+//	RefuseFaculty      API POST /v1/faculties/{facultyId}/refuse · web POST /admin/structure/{id}/refuse
+//	ArchiveFaculty     API POST /v1/faculties/{facultyId}/archive ·
+//	                     web POST /admin/structure/departments/{id}/archive ·
+//	                     web POST /admin/structure/{id}/archive
+//	CreateDepartment   API POST /v1/departments · web POST /admin/structure/{id}/departments
 //	GetDepartment      API GET /v1/departments/{departmentId}
 //	ListDepartments    API GET /v1/departments · web GET /admin/scopes · web POST /admin/scopes/assign
-//	EditDepartment     API PATCH /v1/departments/{departmentId}
-//	MoveDepartment     API POST /v1/departments/{departmentId}/move
-//	ArchiveDepartment  API POST /v1/departments/{departmentId}/archive
-//	CanManage          —
-//	CanApprove         —
+//	EditDepartment     API PATCH /v1/departments/{departmentId} · web POST /admin/structure/departments/{id}/edit
+//	MoveDepartment     API POST /v1/departments/{departmentId}/move ·
+//	                     web POST /admin/structure/departments/{id}/move
+//	ArchiveDepartment  API POST /v1/departments/{departmentId}/archive ·
+//	                     web POST /admin/structure/departments/{id}/archive ·
+//	                     web POST /admin/structure/{id}/archive
+//	CanManage          web GET /admin/structure · web GET /admin/structure/import ·
+//	                     web GET /admin/structure/{id} · web POST /admin/structure/appointments/{id}/{verb} ·
+//	                     web POST /admin/structure/departments/{id}/archive ·
+//	                     web POST /admin/structure/departments/{id}/edit ·
+//	                     web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	                     web POST /admin/structure/heads · web POST /admin/structure/{id}/archive ·
+//	                     web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
+//	                     web POST /admin/structure/{id}/refuse
+//	CanApprove         web GET /admin/structure · web GET /admin/structure/{id} · web GET /home ·
+//	                     web POST /admin/structure/appointments/{id}/{verb} ·
+//	                     web POST /admin/structure/departments/{id}/archive ·
+//	                     web POST /admin/structure/departments/{id}/edit ·
+//	                     web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	                     web POST /admin/structure/heads · web POST /admin/structure/{id}/archive ·
+//	                     web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
+//	                     web POST /admin/structure/{id}/refuse
 //
 // End of service index.
 

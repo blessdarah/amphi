@@ -1,0 +1,947 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/foundation/orgunit"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- the list (P0-03 · Faculties list, Org chart, Empty state) ----------
+
+templ structureHeader(v web.View, r rights) {
+	@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.structure.title"),
+		Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.structure.title")}}}) {
+		if r.Manage {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.structure.import"), Href: "/admin/structure/import", Variant: c.Secondary})
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.structure.new_faculty"), Href: "/admin/structure?new=1"})
+		}
+	}
+}
+
+templ structurePageView(v web.View, shell c.ShellProps, p structurePage) {
+	@c.Shell(shell) {
+		@structureHeader(v, p.R)
+		if p.Imported > 0 {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: count(v.T("web.structure.imported"), p.Imported), Role: "status"})
+		}
+		if len(p.S.Faculties) == 0 {
+			@emptyStructure(v, p)
+		} else {
+			@c.FilterTabs(v.T("web.structure.views"), []c.Tab{
+				{Label: v.T("web.structure.tab.faculties"), Href: "/admin/structure", Count: strconv.Itoa(p.Counts["active"]), Active: p.Tab == "faculties"},
+				{Label: v.T("web.structure.tab.departments"), Href: "/admin/structure?tab=departments", Count: strconv.Itoa(p.Counts["departments"]), Active: p.Tab == "departments"},
+				{Label: v.T("web.structure.tab.chart"), Href: "/admin/structure?tab=chart", Active: p.Tab == "chart"},
+			})
+			switch p.Tab {
+				case "departments":
+					@departmentsTable(v, p)
+				case "chart":
+					@orgChart(v, p)
+				default:
+					if len(p.NotReady) > 0 && p.Show != "notready" {
+						@notReadyBanner(v, p.NotReady)
+					}
+					@facultiesTable(v, p)
+			}
+		}
+		if p.New != nil {
+			@unitDrawer(v, p.R, unitDrawerProps{Form: p.New, Faculty: true, Action: "/admin/structure/faculties", Close: "/admin/structure",
+				Title: v.T("web.structure.new_faculty"), Submit: v.T("web.structure.create_faculty"), Campuses: p.Campuses,
+				HeadRole: headRoleIf(p.R.Onboarding && p.R.Appoint(), "dean")})
+		}
+	}
+}
+
+func headRoleIf(ok bool, role string) string {
+	if ok {
+		return role
+	}
+	return ""
+}
+
+templ emptyStructure(v web.View, p structurePage) {
+	<section class="x-emptyorg">
+		<div class="x-emptyorg__art" aria-hidden="true">
+			<span class="x-emptyorg__root"></span>
+			<span class="x-emptyorg__lines"></span>
+			<span class="x-emptyorg__kids"><span></span><span class="x-emptyorg__plus">+</span><span></span></span>
+		</div>
+		<h2 class="c-empty__title">{ strconvReplace(v.T("web.structure.empty.title"), "{school}", v.School) }</h2>
+		<p class="c-empty__body">{ v.T("web.structure.empty.body") }</p>
+		if p.R.Manage {
+			<div class="c-empty__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.structure.empty.import"), Href: "/admin/structure/import"})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.structure.empty.add"), Href: "/admin/structure?new=1", Variant: c.Secondary})
+			</div>
+			<p class="x-muted">
+				<a href="/admin/structure/import/template?kind=faculties">{ v.T("web.structure.import.template") }</a>
+				· { v.T("web.structure.empty.formats") }
+			</p>
+		}
+	</section>
+}
+
+templ notReadyBanner(v web.View, list []orgunit.Node) {
+	@c.Alert(c.AlertProps{Tone: c.Warning, Role: "status", Title: count(v.T(plural(len(list), "web.structure.banner.one", "web.structure.banner.many")), len(list)),
+		Body: notReadyBody(v, list), Action: v.T("web.structure.banner.show"), Href: "/admin/structure?show=notready"})
+}
+
+// notReadyBody names the first two faculties ("…has no Dean yet; …has 2 head posts to fill"),
+// then how many more.
+func notReadyBody(v web.View, list []orgunit.Node) string {
+	out := ""
+	for i, f := range list {
+		if i == 2 {
+			return out + ", " + count(v.T("web.structure.banner.more"), len(list)-2) + "."
+		}
+		if out != "" {
+			out += "; "
+		}
+		out += notReadyLine(v, f)
+	}
+	return out + "."
+}
+
+templ facultiesToolbar(v web.View, p structurePage) {
+	@c.FilterTabs(v.T("web.structure.filter"), []c.Tab{
+		{Label: v.T("web.structure.filter.active"), Href: "/admin/structure", Count: strconv.Itoa(p.Counts["active"]), Active: p.Show == "active"},
+		{Label: v.T("web.structure.filter.proposed"), Href: "/admin/structure?show=proposed", Count: strconv.Itoa(p.Counts["proposed"]), Active: p.Show == "proposed"},
+		{Label: v.T("web.structure.filter.archived"), Href: "/admin/structure?show=archived", Count: strconv.Itoa(p.Counts["archived"]), Active: p.Show == "archived"},
+	})
+	@c.Search(c.SearchProps{Action: "/admin/structure", Value: p.Q, Placeholder: v.T("web.structure.search_faculties"), Hidden: hiddenIf("show", p.Show)})
+}
+
+templ facultiesTable(v web.View, p structurePage) {
+	@c.TableCard(c.TableCardProps{Toolbar: facultiesToolbar(v, p), Count: count(v.T(plural(len(p.Faculties), "web.structure.n_faculty", "web.structure.n_faculties")), len(p.Faculties))}) {
+		if p.Show == "notready" {
+			<div class="x-chips">
+				<a class="x-chip x-chip--on" href="/admin/structure">{ v.T("web.structure.filter.notready") } ×</a>
+			</div>
+		}
+		if len(p.Faculties) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.structure.none"), Body: v.T("web.structure.none_body")})
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.structure.col.faculty") }</th>
+						<th>{ v.T("web.structure.col.dean") }</th>
+						<th class="c-num">{ v.T("web.structure.col.depts") }</th>
+						<th class="c-num">{ v.T("web.structure.col.students") }</th>
+						<th>{ v.T("web.structure.col.setup") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, f := range p.Faculties {
+						<tr>
+							<td>
+								<div class="c-cell">
+									@c.Avatar(c.AvatarProps{Initials: shortCode(f.Code), Tone: unitTone(f.Unit)})
+									<div class="c-cell__text">
+										<a class="c-cell__title" href={ templ.SafeURL("/admin/structure/" + f.ID.String()) }>{ f.Name(v.Locale) }</a>
+										<span class="c-cell__sub c-mono">
+											{ f.Code }
+											if f.Established != nil {
+												{ " · " + strconvReplace(v.T("web.structure.est"), "{year}", year(f.Established)) }
+											}
+										</span>
+									</div>
+								</div>
+							</td>
+							<td>
+								@headCell(v, f, p.R, f.ID)
+							</td>
+							<td class="c-num">{ strconv.Itoa(f.ActiveDepartments()) }</td>
+							<td class="c-num">{ strconv.Itoa(f.Students) }</td>
+							<td>
+								@c.Status(setupState(v, f))
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+// headCell is who heads a unit: their name, the appointment waiting, or Vacant with Appoint.
+// faculty is the page the links open on.
+templ headCell(v web.View, n orgunit.Node, r rights, faculty interface{ String() string }) {
+	if n.Head != nil {
+		<div class="c-cell">
+			@c.Avatar(c.AvatarProps{Initials: initialsOf(n.Head.Name), Size: "sm"})
+			<span>{ n.Head.Name }</span>
+		</div>
+	} else if n.Pending != nil {
+		<a class="x-pending" href={ templ.SafeURL("/admin/structure/" + faculty.String() + "?appointment=" + n.Pending.AppointmentID.String()) }>
+			<span>{ n.Pending.Name }</span>
+			@c.Tag(v.T(awaitingKey(n)), "")
+		</a>
+	} else if n.Status == orgunit.StatusActive {
+		<span class="x-vacant">
+			@c.Status(v.T("web.structure.vacant"), c.Danger)
+			if r.Appoint() {
+				<a href={ templ.SafeURL("/admin/structure/" + faculty.String() + "?appoint=" + n.ID.String()) }>{ v.T("web.structure.appoint") }</a>
+			}
+		</span>
+	} else {
+		<span class="c-muted">—</span>
+	}
+}
+
+func awaitingKey(n orgunit.Node) string {
+	if n.IsFaculty() {
+		return "web.structure.awaiting_vc"
+	}
+	return "web.structure.awaiting_dean"
+}
+
+// shortCode is the code for an avatar: up to three letters.
+func shortCode(code string) string {
+	if len(code) > 3 {
+		return code[:3]
+	}
+	return code
+}
+
+templ departmentsTable(v web.View, p structurePage) {
+	@c.TableCard(c.TableCardProps{
+		Toolbar: c.Search(c.SearchProps{Action: "/admin/structure", Value: p.Q, Placeholder: v.T("web.structure.search_departments"), Hidden: map[string]string{"tab": "departments"}}),
+		Count: count(v.T(plural(len(p.Rows), "web.structure.n_department", "web.structure.n_departments")), len(p.Rows)),
+	}) {
+		if len(p.Rows) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.structure.no_departments"), Body: v.T("web.structure.none_body")})
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.structure.col.department") }</th>
+						<th>{ v.T("web.structure.col.faculty") }</th>
+						<th>{ v.T("web.structure.col.code") }</th>
+						<th>{ v.T("web.structure.col.hod") }</th>
+						<th class="c-num">{ v.T("web.structure.col.programmes") }</th>
+						<th class="c-num">{ v.T("web.structure.col.courses") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, row := range p.Rows {
+						<tr>
+							<td class="c-cell__title">{ row.D.Name(v.Locale) }</td>
+							<td><a href={ templ.SafeURL("/admin/structure/" + row.Faculty.ID.String()) }>{ row.Faculty.Code }</a></td>
+							<td class="c-mono">{ row.D.Code }</td>
+							<td>
+								@headCell(v, row.D, p.R, row.Faculty.ID)
+							</td>
+							<td class="c-num">{ strconv.Itoa(row.D.Programmes) }</td>
+							<td class="c-num">{ strconv.Itoa(row.D.Courses) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+// orgChart is the institution, its active faculties and their departments, as cards.
+templ orgChart(v web.View, p structurePage) {
+	<section class="c-tablecard x-chart">
+		<div class="c-tablecard__toolbar">
+			<span class="x-muted">
+				{ count(v.T(plural(p.Counts["active"], "web.structure.n_faculty", "web.structure.n_faculties")), p.Counts["active"]) }
+				· { count(v.T(plural(p.Counts["departments"], "web.structure.n_department", "web.structure.n_departments")), p.Counts["departments"]) }
+			</span>
+			if p.S.Vacant() > 0 {
+				@c.Status(count(v.T(plural(p.S.Vacant(), "web.structure.n_vacant_post", "web.structure.n_vacant_posts")), p.S.Vacant()), c.Danger)
+			}
+			<span class="x-grow"></span>
+			if p.VacantOnly {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.structure.chart.show_all"), Href: "/admin/structure?tab=chart", Variant: c.Secondary, Size: c.Small})
+			} else {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.structure.chart.vacant_only"), Href: "/admin/structure?tab=chart&vacant=1", Variant: c.Secondary, Size: c.Small})
+			}
+		</div>
+		<div class="x-chart__canvas">
+			<div class="x-chart__root">
+				@c.Avatar(c.AvatarProps{Initials: shortCode(v.School), Tone: "blue"})
+				<div>
+					<p class="x-chart__school">{ v.School }</p>
+					if p.VC != "" {
+						<p class="x-chart__vc">{ v.T("role.name.vice_chancellor") } · { p.VC }</p>
+					}
+				</div>
+			</div>
+			<ul class="x-chart__faculties">
+				for _, f := range p.S.Faculties {
+					if f.Status == orgunit.StatusActive && (!p.VacantOnly || f.Vacant() > 0) {
+						<li class="x-chart__col">
+							<a class={ "x-orgcard", templ.KV("x-orgcard--vacant", f.Head == nil) } href={ templ.SafeURL("/admin/structure/" + f.ID.String()) }>
+								<span class="x-orgcard__title">
+									@c.Tag(f.Code, unitTone(f.Unit))
+									{ f.Name(v.Locale) }
+								</span>
+								@chartHead(v, f, "dean")
+							</a>
+							<ul class="x-chart__depts">
+								for i, d := range activeDepts(f, p.VacantOnly) {
+									if i < 3 {
+										<li class={ "x-orgcard", "x-orgcard--dept", templ.KV("x-orgcard--vacant", d.Head == nil) }>
+											<span class="x-orgcard__title">{ d.Name(v.Locale) }</span>
+											@chartHead(v, d, "hod")
+										</li>
+									}
+								}
+								if n := len(activeDepts(f, p.VacantOnly)); n > 3 {
+									<li><a class="x-chart__more" href={ templ.SafeURL("/admin/structure/" + f.ID.String()) }>{ count(v.T("web.structure.chart.more"), n-3) }</a></li>
+								}
+							</ul>
+						</li>
+					}
+				}
+			</ul>
+		</div>
+	</section>
+}
+
+templ chartHead(v web.View, n orgunit.Node, role string) {
+	if n.Head != nil {
+		<span class="x-orgcard__sub">{ v.T("web.access.short." + role) } · { n.Head.Name }</span>
+	} else if n.Pending != nil {
+		<span class="x-orgcard__sub">{ v.T("web.access.short." + role) } · { n.Pending.Name } · { v.T(awaitingKey(n)) }</span>
+	} else {
+		<span class="x-orgcard__sub">
+			@c.Status(v.T("web.structure.vacant")+" · "+v.T("web.access.short."+role), c.Danger)
+		</span>
+	}
+}
+
+func activeDepts(f orgunit.Node, vacantOnly bool) []orgunit.Node {
+	var out []orgunit.Node
+	for _, d := range f.Departments {
+		if d.Status == orgunit.StatusActive && (!vacantOnly || d.Head == nil) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// ---------- a faculty (P0-03 · Faculty record · Departments, At a glance) ----------
+
+templ facultyPageView(v web.View, shell c.ShellProps, p facultyPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: p.F.Name(v.Locale),
+			Lead: c.Avatar(c.AvatarProps{Initials: shortCode(p.F.Code), Tone: unitTone(p.F.Unit), Size: "lg"}),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.structure.title"), Href: "/admin/structure"}, {Label: p.F.Name(v.Locale)}}}) {
+			if p.R.Manage && p.F.Status != orgunit.StatusArchived && p.F.Status != orgunit.StatusRefused {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.edit"), Href: facultyHref(p, "edit=1"), Variant: c.Secondary})
+			}
+			if p.R.Manage && p.F.Status == orgunit.StatusActive {
+				<details class="x-menu">
+					<summary class="c-btn c-btn--secondary x-menu__button" aria-label={ v.T("web.structure.more") }>
+						@c.Icon(c.IconMore, 16)
+					</summary>
+					<div class="x-menu__list">
+						if p.R.Appoint() && p.F.Head == nil && p.F.Pending == nil {
+							<a href={ templ.SafeURL(facultyHref(p, "appoint="+p.F.ID.String())) }>{ v.T("web.structure.appoint_dean") }</a>
+						}
+						<a class="x-menu__danger" href={ templ.SafeURL(facultyHref(p, "archive=1")) }>{ v.T("web.structure.archive_faculty") }</a>
+					</div>
+				</details>
+			}
+		}
+		<div class="x-facultymeta">
+			@c.Tag(p.F.Code, "")
+			@c.Status(setupState(v, p.F))
+			if p.F.Head != nil {
+				<span class="x-muted">{ v.T("web.access.short.dean") } · { p.F.Head.Name }</span>
+			} else if p.F.Pending != nil || p.F.Status == orgunit.StatusActive {
+				<span class="x-muted">{ v.T("web.access.short.dean") } ·</span>
+				@headCell(v, p.F, p.R, p.F.ID)
+			}
+			if p.Campus != "" {
+				<span class="x-muted">· { p.Campus }</span>
+			}
+		</div>
+		if p.Note != "" {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.structure.note.title"), Body: p.Note, Role: "status"})
+		}
+		if p.F.Status == orgunit.StatusProposed {
+			@proposedAlert(v, p)
+		}
+		@glanceCard(v, p)
+		@c.UnderlineTabs(p.F.Name(v.Locale), []c.Tab{
+			{Label: v.T("web.structure.tab.overview")},
+			{Label: v.T("web.structure.tab.departments"), Href: facultyHref(p, ""), Count: strconv.Itoa(p.Counts["active"]), Active: true},
+			{Label: v.T("web.structure.tab.staff")},
+			{Label: v.T("web.structure.tab.programmes")},
+			{Label: v.T("web.structure.tab.budget")},
+			{Label: v.T("web.structure.tab.history")},
+		})
+		if p.R.Manage && p.F.Status == orgunit.StatusActive {
+			<div class="x-actionsrow">
+				@c.LinkButton(c.LinkButtonProps{Label: "+ " + v.T("web.structure.add_department"), Href: facultyHref(p, "add=1")})
+			</div>
+		}
+		@deptTable(v, p)
+		@facultyOverlays(v, p)
+	}
+}
+
+func facultyHref(p facultyPage, query string) string {
+	if query == "" {
+		return "/admin/structure/" + p.F.ID.String()
+	}
+	return "/admin/structure/" + p.F.ID.String() + "?" + query
+}
+
+templ proposedAlert(v web.View, p facultyPage) {
+	@c.Alert(c.AlertProps{Tone: c.Info, Role: "status", Title: v.T("web.structure.proposed.title"), Body: proposedBody(v, p)}) {
+		if p.R.Approve && (p.F.ProposedBy == nil || *p.F.ProposedBy != p.R.Me) {
+			<div class="c-alert__actions">
+				<form method="post" action={ templ.SafeURL(facultyHref(p, "") + "/approve") } class="x-inline">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.F.Version) }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.structure.approve"), Size: c.Small})
+				</form>
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.structure.refuse"), Href: facultyHref(p, "refuse=1"), Variant: c.Secondary, Size: c.Small})
+			</div>
+		}
+	}
+}
+
+func proposedBody(v web.View, p facultyPage) string {
+	out := ""
+	if p.By != "" {
+		out = strconvReplace(v.T("web.structure.proposed.by"), "{name}", p.By, "{when}", shortDate(v, p.F.CreatedAt)) + " "
+	}
+	return out + v.T("web.structure.proposed.body")
+}
+
+templ glanceCard(v web.View, p facultyPage) {
+	<section class="x-glance">
+		<div class="x-glance__head">
+			<span class="x-glance__icon" aria-hidden="true">
+				@c.Icon(c.IconChart, 16)
+			</span>
+			<strong>{ v.T("web.structure.glance.title") }</strong>
+			<span class="x-muted">{ v.T("web.structure.glance.sub") }</span>
+			<span class="x-grow"></span>
+			if p.Glance {
+				<a class="x-glance__toggle" href={ templ.SafeURL(facultyHref(p, "")) }>{ v.T("web.structure.glance.hide") }</a>
+			} else {
+				<a class="x-glance__toggle" href={ templ.SafeURL(facultyHref(p, "glance=1")) }>{ v.T("web.structure.glance.show") }</a>
+			}
+		</div>
+		if p.Glance {
+			<dl class="x-glance__stats">
+				<div><dt>{ v.T("web.structure.glance.departments") }</dt><dd>{ strconv.Itoa(p.F.ActiveDepartments()) }</dd></div>
+				<div><dt>{ v.T("web.structure.glance.programmes") }</dt><dd>{ strconv.Itoa(p.F.Programmes) }</dd></div>
+				<div><dt>{ v.T("web.structure.glance.courses") }</dt><dd>{ strconv.Itoa(p.F.Courses) }</dd></div>
+				<div><dt>{ v.T("web.structure.glance.students") }</dt><dd>{ strconv.Itoa(p.F.Students) }</dd></div>
+			</dl>
+		}
+	</section>
+}
+
+templ deptToolbar(v web.View, p facultyPage) {
+	@c.FilterTabs(v.T("web.structure.filter"), []c.Tab{
+		{Label: v.T("web.structure.filter.active"), Href: facultyHref(p, ""), Count: strconv.Itoa(p.Counts["active"]), Active: p.Show == "active"},
+		{Label: v.T("web.structure.filter.archived"), Href: facultyHref(p, "show=archived"), Count: strconv.Itoa(p.Counts["archived"]), Active: p.Show == "archived"},
+	})
+	@c.Search(c.SearchProps{Action: facultyHref(p, ""), Value: p.Q, Placeholder: v.T("web.structure.search_departments"), Hidden: hiddenIf("show", showParam(p.Show))})
+}
+
+func showParam(show string) string {
+	if show == "active" {
+		return ""
+	}
+	return show
+}
+
+func vacantFooter(v web.View, depts []orgunit.Node) string {
+	n := vacantPosts(depts)
+	if n == 0 {
+		return ""
+	}
+	return count(v.T(plural(n, "web.structure.n_vacant_hod", "web.structure.n_vacant_hods")), n)
+}
+
+func vacantPosts(depts []orgunit.Node) int {
+	n := 0
+	for _, d := range depts {
+		if d.Status == orgunit.StatusActive && d.Head == nil {
+			n++
+		}
+	}
+	return n
+}
+
+templ deptTable(v web.View, p facultyPage) {
+	@c.TableCard(c.TableCardProps{Toolbar: deptToolbar(v, p),
+		Footer: vacantFooter(v, p.Depts),
+		Count:  count(v.T(plural(len(p.Depts), "web.structure.n_department", "web.structure.n_departments")), len(p.Depts))}) {
+		if len(p.Depts) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconDepartment, Title: v.T("web.structure.no_departments"), Body: deptEmptyBody(v, p)})
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.structure.col.department") }</th>
+						<th>{ v.T("web.structure.col.code") }</th>
+						<th>{ v.T("web.structure.col.hod") }</th>
+						<th class="c-num">{ v.T("web.structure.col.programmes") }</th>
+						<th class="c-num">{ v.T("web.structure.col.courses") }</th>
+						<th><span class="x-sr">{ v.T("web.structure.col.actions") }</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, d := range p.Depts {
+						<tr>
+							<td>
+								<div class="c-cell">
+									if d.Colour != "" {
+										<span class={ "x-dot", "x-dot--" + d.Colour } aria-hidden="true"></span>
+									}
+									<span class="c-cell__title">{ d.Name(v.Locale) }</span>
+								</div>
+							</td>
+							<td class="c-mono">{ d.Code }</td>
+							<td>
+								@headCell(v, d, p.R, p.F.ID)
+							</td>
+							<td class="c-num">{ strconv.Itoa(d.Programmes) }</td>
+							<td class="c-num">{ strconv.Itoa(d.Courses) }</td>
+							<td class="x-actions">
+								if p.R.Manage && d.Status == orgunit.StatusActive {
+									<span class="x-rowlinks">
+										<a href={ templ.SafeURL(facultyHref(p, "editdept="+d.ID.String())) } aria-label={ v.T("web.edit") + " · " + d.Name(v.Locale) }>{ v.T("web.edit") }</a>
+										if p.R.Onboarding {
+											<a href={ templ.SafeURL(facultyHref(p, "move="+d.ID.String())) } aria-label={ v.T("web.structure.move.short") + " · " + d.Name(v.Locale) }>{ v.T("web.structure.move.short") }</a>
+										}
+										<a class="x-rowlinks__danger" href={ templ.SafeURL(facultyHref(p, "archivedept="+d.ID.String())) } aria-label={ v.T("web.structure.archive") + " · " + d.Name(v.Locale) }>{ v.T("web.structure.archive") }</a>
+									</span>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+func deptEmptyBody(v web.View, p facultyPage) string {
+	if p.Q != "" {
+		return v.T("web.structure.none_body")
+	}
+	if p.F.Status == orgunit.StatusProposed {
+		return v.T("web.structure.no_departments_proposed")
+	}
+	return v.T("web.structure.no_departments_body")
+}
+
+// ---------- overlays on a faculty's page ----------
+
+templ facultyOverlays(v web.View, p facultyPage) {
+	if p.Add != nil {
+		@unitDrawer(v, p.R, unitDrawerProps{Form: p.Add, Action: facultyHref(p, "") + "/departments", Close: facultyHref(p, ""),
+			Title: v.T("web.structure.add_department"), Sub: p.F.Name(v.Locale) + " · " + p.F.Code, Submit: addSubmit(v, p),
+			HeadRole: headRoleIf(p.R.Appoint(), "hod"), Confirmer: confirmer(v, p.F, "hod"), Direct: p.R.Assign})
+	}
+	if p.Edit != nil {
+		@unitDrawer(v, p.R, unitDrawerProps{Form: p.Edit, Faculty: true, Edit: true, Action: facultyHref(p, "") + "/edit", Close: facultyHref(p, ""),
+			Title: strconvReplace(v.T("web.structure.edit_title"), "{name}", p.F.Name(v.Locale)), Submit: v.T("web.save"), Campuses: p.Campuses})
+	}
+	if p.EditDept != nil {
+		@unitDrawer(v, p.R, unitDrawerProps{Form: p.EditDept, Edit: true, Action: "/admin/structure/departments/" + p.EditDept.ID + "/edit", Close: facultyHref(p, ""),
+			Title: strconvReplace(v.T("web.structure.edit_title"), "{name}", p.EditDept.NameEN), Submit: v.T("web.save")})
+	}
+	if p.Appoint != nil {
+		@appointDrawer(v, p, p.Appoint)
+	}
+	if p.Appointment != nil {
+		@appointmentDialog(v, p, p.Appointment)
+	}
+	if p.Archive != nil {
+		@archiveDialog(v, p, p.Archive)
+	}
+	if p.Move != nil {
+		@moveDialog(v, p, p.Move)
+	}
+	if p.Refuse != nil {
+		@refuseDialog(v, p, p.Refuse)
+	}
+}
+
+func addSubmit(v web.View, p facultyPage) string {
+	if p.Add != nil && p.Add.Head != nil && p.Add.Head.Picked != nil && !p.R.Assign {
+		return v.T("web.structure.add_and_send")
+	}
+	return v.T("web.structure.add_department")
+}
+
+// unitDrawerProps configures the drawer that creates or edits a faculty or department.
+type unitDrawerProps struct {
+	Form      *unitForm
+	Faculty   bool // a faculty (type, campus) rather than a department
+	Edit      bool // editing: no code, no head
+	Action    string
+	Close     string
+	Title     string
+	Sub       string
+	Submit    string
+	Campuses  []c.Option
+	HeadRole  string // dean or hod: the drawer can appoint one; "" no
+	Confirmer string // who confirms a proposed head
+	Direct    bool   // the head is appointed directly
+}
+
+templ unitDrawer(v web.View, r rights, d unitDrawerProps) {
+	@c.Drawer(c.DrawerProps{ID: "unit-drawer", Title: d.Title, Sub: d.Sub, CloseURL: d.Close, CloseLbl: v.T("web.close"),
+		Footer: drawerFooter(v, "unit-form", d.Close, d.Submit)}) {
+		if d.Form.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: d.Form.Alert, Role: "alert"})
+		}
+		<form id="unit-form" method="post" action={ templ.SafeURL(d.Action) } class="x-assignform">
+			@web.CSRFField(v)
+			<button type="submit" name="do" value="save" class="x-sr" tabindex="-1" aria-hidden="true"></button>
+			if d.Form.Version != "" {
+				<input type="hidden" name="version" value={ d.Form.Version }/>
+			}
+			<div class="c-field">
+				<label class="c-field__label" for="nameEn">{ v.T(nameLabel(d.Faculty)) }</label>
+				<div class="x-langinput">
+					<span class="x-langinput__tag">EN</span>
+					@c.TextInput(c.InputProps{ID: "nameEn", Name: "nameEn", Value: d.Form.NameEN, Invalid: d.Form.Errs["nameEn"] != "", Required: true})
+				</div>
+				<div class="x-langinput">
+					<span class="x-langinput__tag">FR</span>
+					@c.TextInput(c.InputProps{ID: "nameFr", Name: "nameFr", Value: d.Form.NameFR, Invalid: d.Form.Errs["nameFr"] != "", Required: true,
+						Attrs: templ.Attributes{"aria-label": v.T(nameLabel(d.Faculty)) + " (FR)"}})
+				</div>
+				if e := d.Form.Errs["nameEn"] + d.Form.Errs["nameFr"]; e != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+				} else {
+					<p class="c-field__hint">{ v.T("web.structure.form.names_hint") }</p>
+				}
+			</div>
+			<div class="wizard__row">
+				if d.Edit {
+					@c.Field(c.FieldProps{ID: "code", Label: v.T("web.structure.form.code"), Hint: v.T("web.structure.form.code_fixed"), Class: "wizard__grow"}) {
+						@c.TextInput(c.InputProps{ID: "code", Value: d.Form.Code, Mono: true, Disabled: true})
+					}
+				} else {
+					@c.Field(c.FieldProps{ID: "code", Label: v.T("web.structure.form.code"), Error: d.Form.Errs["code"], Hint: v.T("web.structure.form.code_hint"), Class: "wizard__grow"}) {
+						@c.TextInput(c.InputProps{ID: "code", Name: "code", Value: d.Form.Code, Mono: true, Invalid: d.Form.Errs["code"] != "", Required: true})
+					}
+				}
+				@c.Field(c.FieldProps{ID: "established", Label: v.T("web.structure.form.established"), Optional: v.T("web.optional"), Error: d.Form.Errs["established"], Class: "wizard__grow"}) {
+					@c.TextInput(c.InputProps{ID: "established", Name: "established", Type: "date", Value: d.Form.Established, Invalid: d.Form.Errs["established"] != ""})
+				}
+			</div>
+			if d.Faculty && !d.Edit {
+				@c.Field(c.FieldProps{ID: "type", Label: v.T("web.structure.form.type")}) {
+					@c.Segmented(c.SegmentedProps{ID: "type", Name: "type", Selected: d.Form.Type, Options: []c.Option{
+						{Value: "faculty", Label: v.T("web.access.kind.faculty")}, {Value: "school", Label: v.T("web.access.kind.school")}}})
+				}
+			}
+			<fieldset class="c-field x-colours">
+				<legend class="c-field__label">{ v.T("web.structure.form.colour") }</legend>
+				<div class="x-colours__row">
+					<label class="x-swatch x-swatch--none" title={ v.T("web.structure.form.no_colour") }>
+						<input type="radio" name="colour" value="" checked?={ d.Form.Colour == "" }/>
+						<span class="x-sr">{ v.T("web.structure.form.no_colour") }</span>
+					</label>
+					for _, col := range orgunit.Colours {
+						<label class={ "x-swatch", "x-swatch--" + col } title={ v.T("web.structure.colour." + col) }>
+							<input type="radio" name="colour" value={ col } checked?={ d.Form.Colour == col }/>
+							<span class="x-sr">{ v.T("web.structure.colour." + col) }</span>
+						</label>
+					}
+				</div>
+				if d.Form.Errs["colour"] != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: d.Form.Errs["colour"]})
+				}
+			</fieldset>
+			if d.Faculty {
+				@c.Field(c.FieldProps{ID: "campus", Label: v.T("web.structure.form.campus"), Optional: v.T("web.optional")}) {
+					@c.Select(c.SelectProps{ID: "campus", Name: "campus", Options: d.Campuses, Selected: d.Form.Campus})
+				}
+			}
+			if d.HeadRole != "" && !d.Edit {
+				<hr class="x-rule"/>
+				@headPicker(v, d.Form.Head, d.HeadRole, d.Form.Errs)
+				if d.Form.Head.Picked != nil {
+					@appointNote(v, d.HeadRole, d.Direct, d.Confirmer, d.Form.Head)
+				}
+			}
+		</form>
+	}
+}
+
+func nameLabel(faculty bool) string {
+	if faculty {
+		return "web.structure.form.faculty_name"
+	}
+	return "web.structure.form.department_name"
+}
+
+templ drawerFooter(v web.View, form, close, submit string) {
+	<span>{ v.T("web.structure.logged") }</span>
+	<div class="c-dialog__actions">
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: close, Variant: c.Secondary})
+		@c.Button(c.ButtonProps{Label: submit, Name: "do", Value: "save", Attrs: templ.Attributes{"form": form}})
+	</div>
+}
+
+// headPicker finds a person by name (the search posts the whole form back with do=search, so
+// nothing typed is lost) and keeps the one picked, with the term.
+templ headPicker(v web.View, h *headPick, role string, errs map[string]string) {
+	<div class="c-field">
+		<span class="c-field__label">
+			{ v.T("web.structure.appoint_" + role) }
+			<span class="c-field__optional">{ v.T("web.optional") }</span>
+		</span>
+		if h.Picked != nil {
+			<input type="hidden" name="head" value={ h.Picked.UserID.String() }/>
+			<div class="x-picked">
+				@c.Avatar(c.AvatarProps{Initials: initialsOf(h.Picked.GivenNames + " " + h.Picked.FamilyName)})
+				<span class="x-picked__name">{ h.Picked.GivenNames } { h.Picked.FamilyName }</span>
+				<button type="submit" name="do" value="search" class="c-iconbtn" aria-label={ v.T("web.access.assign.change_person") }>
+					@c.Icon(c.IconClose, 14)
+				</button>
+			</div>
+		} else {
+			<div class="x-searchrow">
+				@c.TextInput(c.InputProps{ID: "who", Name: "who", Value: h.Q, Placeholder: v.T("web.access.assign.person_placeholder"),
+					Invalid: errs["head"] != "", Attrs: templ.Attributes{"autocomplete": "off"}})
+				@c.Button(c.ButtonProps{Label: v.T("web.structure.find"), Variant: c.Secondary, Name: "do", Value: "search"})
+			</div>
+			if errs["head"] != "" {
+				@c.Inline(c.InlineProps{Tone: c.Danger, Text: errs["head"]})
+			}
+			if len(h.People) > 0 {
+				<ul class="x-people">
+					for _, person := range h.People {
+						<li>
+							<label class="x-person">
+								<input type="radio" name="head" value={ person.UserID.String() }/>
+								@c.Avatar(c.AvatarProps{Initials: initialsOf(person.GivenNames + " " + person.FamilyName), Size: "sm"})
+								<span>{ person.GivenNames } { person.FamilyName }</span>
+							</label>
+						</li>
+					}
+				</ul>
+			} else if h.Q != "" {
+				<p class="x-muted">{ v.T("web.access.assign.nobody_found") }</p>
+			}
+			<p class="c-field__hint">{ v.T("web.structure.appoint.only_accounts") }</p>
+		}
+	</div>
+	if h.Picked != nil || len(h.People) > 0 {
+		<div class="wizard__row">
+			@c.Field(c.FieldProps{ID: "from", Label: v.T("web.structure.form.term_starts"), Error: errs["from"] + errs["validFrom"], Class: "wizard__grow"}) {
+				@c.TextInput(c.InputProps{ID: "from", Name: "from", Type: "date", Value: h.From, Invalid: errs["from"]+errs["validFrom"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "years", Label: v.T("web.structure.form.term_length"), Error: errs["validTo"], Class: "wizard__grow"}) {
+				@c.Select(c.SelectProps{ID: "years", Name: "years", Options: yearsOptions(v), Selected: h.Years})
+			}
+		</div>
+	}
+}
+
+// appointNote says what happens next: in force at once, or waiting for the Dean or the VC.
+templ appointNote(v web.View, role string, direct bool, who string, h *headPick) {
+	if direct {
+		@c.Note(strconvReplace(v.T("web.structure.appoint.direct"), "{name}", h.Picked.GivenNames+" "+h.Picked.FamilyName, "{when}", h.From))
+	} else {
+		@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.structure.appoint.needs_" + confirmKey(role, who, v)),
+			Body: strconvReplace(v.T("web.structure.appoint.needs_body"), "{who}", who, "{name}", h.Picked.GivenNames+" "+h.Picked.FamilyName)})
+	}
+}
+
+func confirmKey(role, who string, v web.View) string {
+	if role == "hod" && who != v.T("web.structure.the_vc") {
+		return "dean"
+	}
+	return "vc"
+}
+
+templ appointDrawer(v web.View, p facultyPage, a *appointForm) {
+	@c.Drawer(c.DrawerProps{ID: "appoint-drawer", Title: v.T("web.structure.appoint_" + a.Role), Sub: a.Unit.Name(v.Locale) + " · " + a.Unit.Code,
+		CloseURL: facultyHref(p, ""), CloseLbl: v.T("web.close"), Footer: drawerFooter(v, "appoint-form", facultyHref(p, ""), appointSubmit(v, a))}) {
+		if a.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: a.Alert, Role: "alert"})
+		}
+		<form id="appoint-form" method="post" action="/admin/structure/heads" class="x-assignform">
+			@web.CSRFField(v)
+			<button type="submit" name="do" value="save" class="x-sr" tabindex="-1" aria-hidden="true"></button>
+			<input type="hidden" name="unit" value={ a.Unit.ID.String() }/>
+			@headPicker(v, a.Head, a.Role, a.Errs)
+			if a.Head.Picked != nil {
+				@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.access.reason"), Optional: v.T("web.optional"), Hint: v.T("web.access.assign.reason_hint")}) {
+					@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: a.Head.Reason, MaxLength: 500})
+				}
+				@appointNote(v, a.Role, a.Direct, a.Who, a.Head)
+			}
+		</form>
+	}
+}
+
+func appointSubmit(v web.View, a *appointForm) string {
+	if a.Direct {
+		return v.T("web.structure.appoint")
+	}
+	return v.T("web.structure.send_for_confirmation")
+}
+
+// appointmentDialog is a pending appointment: who, sent by whom, waiting for whom; withdraw,
+// or confirm and decline for whoever decides.
+templ appointmentDialog(v web.View, p facultyPage, a *appointmentView) {
+	@c.Dialog(c.DialogProps{ID: "appointment", Title: v.T("web.structure.appointment.title_" + a.A.Role), CloseURL: facultyHref(p, "")}) {
+		if a.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: a.Alert, Role: "alert"})
+		}
+		<div class="x-picked">
+			@c.Avatar(c.AvatarProps{Initials: initialsOf(a.A.Name())})
+			<span class="x-picked__name">{ a.A.Name() }</span>
+			@c.Tag(a.Unit.Code, "")
+		</div>
+		<ul class="x-steps">
+			<li class="x-steps__done">
+				<span>{ strconvReplace(v.T("web.structure.appointment.sent_by"), "{name}", a.By) }</span>
+				<span class="x-muted">{ shortDate(v, a.A.CreatedAt) }</span>
+			</li>
+			<li>
+				<span>{ strconvReplace(v.T("web.structure.appointment.waiting"), "{who}", a.Who) }</span>
+				<span class="x-muted">{ v.T("web.structure.appointment.waiting_state") }</span>
+			</li>
+		</ul>
+		<p class="x-muted">
+			{ strconvReplace(v.T("web.structure.appointment.term"), "{from}", shortDate(v, a.A.ValidFrom)) }
+			if a.A.ValidTo != nil {
+				{ " " + strconvReplace(v.T("web.structure.appointment.until"), "{to}", shortDate(v, *a.A.ValidTo)) }
+			}
+		</p>
+		if a.A.Reason != "" {
+			<p class="x-muted">{ a.A.Reason }</p>
+		}
+		if a.Decide {
+			<form method="post" action={ templ.SafeURL("/admin/structure/appointments/" + a.A.ID.String() + "/decline") } class="x-dialogform">
+				@web.CSRFField(v)
+				<input type="hidden" name="version" value={ strconv.Itoa(a.A.Version) }/>
+				<input type="hidden" name="faculty" value={ p.F.ID.String() }/>
+				@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.structure.appointment.decline_reason"), Error: a.Errs["reason"]}) {
+					@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: a.Reason, MaxLength: 500, Rows: 2, Invalid: a.Errs["reason"] != ""})
+				}
+				<div class="c-dialog__actions">
+					@c.Button(c.ButtonProps{Label: v.T("web.structure.appointment.decline"), Variant: c.Secondary})
+					@c.Button(c.ButtonProps{Label: v.T("web.structure.appointment.confirm"), Attrs: templ.Attributes{
+						"formaction": "/admin/structure/appointments/" + a.A.ID.String() + "/confirm"}})
+				</div>
+			</form>
+		} else {
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.close"), Href: facultyHref(p, ""), Variant: c.Secondary})
+				if a.Withdraw {
+					<form method="post" action={ templ.SafeURL("/admin/structure/appointments/" + a.A.ID.String() + "/withdraw") } class="x-inline">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(a.A.Version) }/>
+						<input type="hidden" name="faculty" value={ p.F.ID.String() }/>
+						@c.Button(c.ButtonProps{Label: v.T("web.structure.appointment.withdraw"), Variant: c.Destructive})
+					</form>
+				}
+			</div>
+		}
+	}
+}
+
+templ archiveDialog(v web.View, p facultyPage, a *archiveView) {
+	@c.Dialog(c.DialogProps{ID: "archive", Danger: true, CloseURL: facultyHref(p, ""),
+		Title: strconvReplace(v.T("web.structure.archive.title"), "{name}", a.Unit.Name(v.Locale)), Body: v.T(archiveBody(a))}) {
+		if a.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: a.Alert, Role: "alert"})
+		}
+		if len(a.Blockers) > 0 {
+			<ul class="x-blockers">
+				for _, b := range a.Blockers {
+					<li><span>{ b.Label }</span><strong>{ strconv.Itoa(b.N) }</strong></li>
+				}
+			</ul>
+			<p class="x-muted">{ v.T("web.structure.archive.first") }</p>
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.close"), Href: facultyHref(p, ""), Variant: c.Secondary})
+			</div>
+		} else {
+			<form method="post" action={ templ.SafeURL(archiveAction(a)) } class="x-dialogform">
+				@web.CSRFField(v)
+				<input type="hidden" name="version" value={ strconv.Itoa(a.Unit.Version) }/>
+				@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.access.reason"), Optional: v.T("web.optional")}) {
+					@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: a.Reason, MaxLength: 500, Rows: 2})
+				}
+				@c.Field(c.FieldProps{ID: "confirm", Label: strconvReplace(v.T("web.structure.archive.type_code"), "{code}", a.Unit.Code), Error: a.Errs["confirm"]}) {
+					@c.TextInput(c.InputProps{ID: "confirm", Name: "confirm", Mono: true, Invalid: a.Errs["confirm"] != "", Attrs: templ.Attributes{"autocomplete": "off"}})
+				}
+				<div class="c-dialog__actions">
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: facultyHref(p, ""), Variant: c.Secondary})
+					@c.Button(c.ButtonProps{Label: v.T("web.structure.archive"), Variant: c.Destructive})
+				</div>
+			</form>
+		}
+	}
+}
+
+func archiveBody(a *archiveView) string {
+	if len(a.Blockers) > 0 {
+		return "web.structure.archive.blocked"
+	}
+	return "web.structure.archive.body"
+}
+
+func archiveAction(a *archiveView) string {
+	if a.Faculty {
+		return "/admin/structure/" + a.Unit.ID.String() + "/archive"
+	}
+	return "/admin/structure/departments/" + a.Unit.ID.String() + "/archive"
+}
+
+templ moveDialog(v web.View, p facultyPage, m *moveForm) {
+	@c.Dialog(c.DialogProps{ID: "move", CloseURL: facultyHref(p, ""),
+		Title: strconvReplace(v.T("web.structure.move.title"), "{name}", m.Dept.Name(v.Locale)), Body: v.T("web.structure.move.body")}) {
+		if m.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: m.Alert, Role: "alert"})
+		}
+		<form method="post" action={ templ.SafeURL("/admin/structure/departments/" + m.Dept.ID.String() + "/move") } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(m.Dept.Version) }/>
+			@c.Field(c.FieldProps{ID: "faculty", Label: v.T("web.structure.move.to"), Error: m.Errs["faculty"]}) {
+				@c.Select(c.SelectProps{ID: "faculty", Name: "faculty", Options: facultyOptions(v, p.Faculty), Selected: m.To, Invalid: m.Errs["faculty"] != ""})
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: facultyHref(p, ""), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.structure.move.submit")})
+			</div>
+		</form>
+	}
+}
+
+templ refuseDialog(v web.View, p facultyPage, f *reasonForm) {
+	@c.Dialog(c.DialogProps{ID: "refuse", Danger: true, CloseURL: facultyHref(p, ""),
+		Title: strconvReplace(v.T("web.structure.refuse.title"), "{name}", p.F.Name(v.Locale)), Body: v.T("web.structure.refuse.body")}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		<form method="post" action={ templ.SafeURL(facultyHref(p, "") + "/refuse") } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.F.Version) }/>
+			@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.access.reason"), Error: f.Errs["reason"]}) {
+				@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: f.Reason, MaxLength: 500, Rows: 3, Invalid: f.Errs["reason"] != ""})
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: facultyHref(p, ""), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.structure.refuse"), Variant: c.Destructive})
+			</div>
+		</form>
+	}
+}

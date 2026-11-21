@@ -58,10 +58,4 @@ where tenant_id = $1 and person_id = $2;
 select exists (select 1 from staff_members where tenant_id = $1 and staff_number = $2 and person_id <> $3);
 
 -- name: EmailTaken :one
-SELECT EXISTS (
-    SELECT 1 FROM 
-    staff_members 
-    WHERE tenant_id = $1 AND 
-    LOWER(email) = LOWER(sqlc.arg(email)::text) AND 
-    person_id <> sqlc.arg(person_id)
-);
+select exists (select 1 from staff_members where tenant_id = $1 and lower(email) = lower(sqlc.arg(email)::text) and person_id <> sqlc.arg(person_id));

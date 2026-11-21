@@ -73,8 +73,10 @@ func TestCampuses(t *testing.T) {
 		t.Fatalf("faculty: %d %v", st, f)
 	}
 	upath := "/v1/org-units/" + f["id"].(string) + "/campuses"
-	if st, b := sa.do("PUT", upath, map[string]any{"campusIds": []string{id}}); st != 403 {
-		t.Fatalf("sysadmin sets unit campuses: %d %v", st, b)
+	// While the school is onboarding the system administrator may set them too (as for the
+	// structure itself); someone without either right may not.
+	if st, b := bursar.do("PUT", upath, map[string]any{"campusIds": []string{id}}); st != 403 {
+		t.Fatalf("bursar sets unit campuses: %d %v", st, b)
 	}
 	if st, b := registrar.do("PUT", upath, map[string]any{"campusIds": []string{id, id2, id}}); st != 200 || len(b["campuses"].([]any)) != 2 {
 		t.Fatalf("set: %d %v", st, b)

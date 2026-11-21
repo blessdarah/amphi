@@ -108,6 +108,25 @@ api $NSA -X POST localhost:8080/v1/departments/$DEPT/move -d '{"version": 1, "fa
 
 At uba (live) the same call gives 409 `orgunit.move_live`.
 
+## In the web app (Paper P0-03)
+
+The automated versions are `TestWebStructureWhileOnboarding` and `TestWebStructureOnceLive` in `internal/server/web_structure_integration_test.go`. Sign in at `http://uba.localhost:8080/admin/structure` (or **Academics** in the rail). Every password is `password`.
+
+| Sign in as | What to try |
+|---|---|
+| `registrar` | **New faculty**: it becomes a proposal (the school is live). On its page: "Waiting for the Vice-Chancellor", no Approve button for you. On an active faculty: **Add department**, pick a head in the drawer (search, then pick): the drawer says the Dean confirms; the department shows "Awaiting Dean". Click it: the dialog has **Withdraw** |
+| `vc` | The proposed faculty: **Approve** or **Refuse** (with a reason). A Dean appointment waiting: **Confirm** or **Decline** |
+| `dean_sc` | Faculty of Science: a head of department waiting shows **Confirm** and **Decline** |
+| `sysadmin` | At **newu** (onboarding): the empty state, **Import from spreadsheet** (check, then import), **Add first faculty** with a Dean appointed at once, **Move to another faculty** in a department's menu |
+| `bursar`, `student01` | Browse the lists and the org chart; no buttons that change anything |
+
+Things to check on the way:
+- The **Faculties** view: the banner names the faculties without a Dean or heads, and **Show only these** filters them. **Departments** lists every department with its faculty. **Org chart** outlines vacant posts; **Show vacant only**.
+- A faculty's page: **Faculty at a glance** → Show; the Departments tab; the other tabs are greyed out (not built).
+- **Archive** a faculty with departments: the dialog lists what blocks it. An empty one asks for its code typed out.
+- **Import**: a file with two rows of the same code shows both cells and "This code appears earlier in the file"; nothing is saved until **Import N rows**. The template links download the exact columns.
+- A drawer with an error (a code that's taken) stays open with what you typed; reloading the page keeps it open.
+
 ## Not built yet (from A-03)
 
 - **Moving a department once live** (BR-FND-003, US-M01-07): from an academic year, approved by the VC, with the scope closure kept per year.
@@ -115,4 +134,3 @@ At uba (live) the same call gives 409 `orgunit.move_live`.
 - **Staff counts per unit**: staff records have no home department yet (A-04).
 - **Affiliated institutes** (US-M01-09).
 - **Head appointments in the Inbox** and reminders: the confirmer finds them with `?toDecide=true` until the Inbox (A-22) and notifications (M28) exist.
-- **The pages themselves** (Paper P0-03): next.

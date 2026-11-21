@@ -12,7 +12,18 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Structure  API GET /v1/structure
+//	Structure  API GET /v1/structure · web GET /admin/roles · web GET /admin/roles/duties ·
+//	             web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
+//	             web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/import ·
+//	             web GET /admin/structure/{id} · web GET /home ·
+//	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
+//	             web POST /admin/structure/appointments/{id}/{verb} ·
+//	             web POST /admin/structure/departments/{id}/archive ·
+//	             web POST /admin/structure/departments/{id}/edit ·
+//	             web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	             web POST /admin/structure/heads · web POST /admin/structure/import ·
+//	             web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
+//	             web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
 //
 // End of service index.
 

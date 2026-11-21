@@ -20,7 +20,9 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Assign     API POST /v1/role-assignments · web POST /admin/scopes/assign
+//	Assign     API POST /v1/role-assignments · web POST /admin/scopes/assign ·
+//	             web POST /admin/structure/faculties · web POST /admin/structure/heads ·
+//	             web POST /admin/structure/{id}/departments
 //	Get        API GET /v1/role-assignments/{assignmentId}
 //	List       API GET /v1/role-assignments
 //	ChangeEnd  API PATCH /v1/role-assignments/{assignmentId}
@@ -28,7 +30,14 @@ import (
 //	             web POST /admin/role-assignments/{id}/revoke
 //	EndAllFor  adapter staffRoles
 //	People     API GET /v1/people · web GET /admin/roles/preview · web GET /admin/scopes ·
-//	             web POST /admin/scopes/assign
+//	             web GET /admin/structure · web GET /admin/structure/{id} · web POST /admin/scopes/assign ·
+//	             web POST /admin/structure/appointments/{id}/{verb} ·
+//	             web POST /admin/structure/departments/{id}/archive ·
+//	             web POST /admin/structure/departments/{id}/edit ·
+//	             web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	             web POST /admin/structure/heads · web POST /admin/structure/{id}/archive ·
+//	             web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
+//	             web POST /admin/structure/{id}/refuse
 //
 // End of service index.
 

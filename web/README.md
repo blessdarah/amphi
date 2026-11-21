@@ -20,8 +20,9 @@ host, like its API: `http://uba.localhost:8080/` locally.
 | `static/components.css` | The components' styles, one section per Paper board |
 | `static/app.css` | Page layouts: the top bar, the set-up wizard |
 | `static/htmx.min.js` | htmx 2.0.4, vendored (no CDN). Its indicator styles are in `app.css`: the CSP blocks the inline ones it would add |
-| `student/` | The student area: `Pages(Deps)` returns a `web.Area`. Only a home page so far |
-| `admin/` | The staff area: the set-up wizard (A-01, P0-01) at `/setup`; Setup → People & access (A-02, P0-02): roles, duty rules, history, preview at `/admin/roles…`, scopes and assigning at `/admin/scopes`; the school's logo at `/institution/logo`. `routes.go` is only the route table. Each flow's handlers sit beside its templates: `setup.go` and `institution.go` (logo, campuses) with `wizard.templ`, whose page state is in `wizard.go`; `access.go` with `access.templ`. `helpers.go` holds what more than one flow uses |
+| `student/` | The student area: `Pages(Deps)` returns a `web.Area`. `/` is the student Home (S02): the student frame (top bar, a tab bar on a phone) in `home.templ`, its data in `home.go`. Staff who open `/` go on to `/home`. `POST /me/language` saves the language chosen with EN \| FR |
+| `dash/` | What both Homes share: where today falls in the calendar (`CurrentTerm`, `Windows` with a Dean's overrides, `Upcoming` deadlines), and dates and numbers in the page's language |
+| `admin/` | The staff area: the set-up wizard (A-01, P0-01) at `/setup`; Setup → People & access (A-02, P0-02): roles, duty rules, history, preview at `/admin/roles…`, scopes and assigning at `/admin/scopes`; Academics → Faculties & departments (A-03, P0-03) at `/admin/structure…`: the faculties list, every department, the org chart, a faculty's page, the drawers that create, edit, move, archive and appoint, and the spreadsheet import; the staff Home (A-22, P6-22) at `/home`, built around the person's main role (`home.go`, `home.templ`); the school's logo at `/institution/logo`. `shell.go` builds the rail and each module's context panel (Setup, Academics). `routes.go` is only the route table. Each flow's handlers sit beside its templates: `setup.go` and `institution.go` (logo, campuses) with `wizard.templ`, whose page state is in `wizard.go`; `access.go` with `access.templ`; `structure.go` and `structure_import.go` with `structure.templ` and `structure_import.templ`. `helpers.go` holds what more than one flow uses |
 
 An area imports `unisys/web` and `unisys/web/components`. `web` never imports an area; the server passes the areas in:
 `web.Routes(web.Deps{…}, webAuth.Register, student.Pages(…), admin.Pages(…))`.
@@ -37,9 +38,10 @@ Each component takes a props struct and matches a board on the Paper "Design sys
 | `alert.templ` | 05 Alerts | `Alert` (tinted well, lit badge, optional action), `Banner` (one line), `Inline` (under a field), `Note` (quiet grey) |
 | `card.templ` | 06 Components | `Card`, `ToggleCard` (a module card), `Summary` (the review list) |
 | `stepper.templ` | P0-01 step panel | `Stepper` with steps to do, current, done or with an error |
-| `shell.templ` | 08 Shell and breadcrumb | `Shell` (module rail + context panel + page), `PageHeader` (breadcrumb, title, actions) |
-| `table.templ` | 07 Tabs · 09 Tables · 14 Count pill | `UnderlineTabs`, `FilterTabs`, `CountPill`, `TableCard` (style `<table class="c-table">` inside), `Search`, `Avatar`, `Tag`, `Status`, `Mark` (a permission cell) |
+| `shell.templ` | 08 Shell and breadcrumb | `Shell` (module rail + context panel + page; no panel when it has no title or groups, as on Home), `PageHeader` (breadcrumb, title, actions) |
+| `table.templ` | 07 Tabs · 09 Tables · 14 Count pill | `UnderlineTabs` (a tab without `Href` shows greyed out: not built yet), `FilterTabs`, `CountPill`, `TableCard` (style `<table class="c-table">` inside), `Search`, `Avatar`, `Tag`, `Status`, `Mark` (a permission cell) |
 | `overlay.templ` | 11 Overlays · 12 States | `Drawer`, `Dialog` (open when the page's URL asks, closed by links, so no JavaScript is needed), `EmptyState` |
+| `dashboard.templ` | 07 Tabs and cards · dashboard kit | `Glance` (the "at a glance" band of `Figure`s, folds away without JavaScript), `ListCard`, `TaskRow`, `DuePill`, `DateRow` (a deadline on a calendar page), `ListEmpty` |
 | `icon.templ` | Line icons | `Icon(name, size)`, drawn in `currentColor` |
 
 A new component: draw or find it in Paper first, add a `.templ` named after its board, put its styles in that board's section of `components.css` (`c-<name>`, `c-<name>__part`, `c-<name>--variant`), and add a render test to `components_test.go`.
@@ -61,6 +63,6 @@ A new component: draw or find it in Paper first, add a `.templ` named after its 
 
 ## Not built yet
 
-- The admin dashboard that "Setup complete" points to. Of the Setup panel, only Roles & permissions and Scopes are pages yet; the others show greyed out.
-- The student pages: S-06 fees and holds, then registration.
+- On the Homes, widgets whose module isn't built show "comes with …" or an empty state: the Inbox (A-22), recent activity (the audit log), results (M15), fee collection (M18), teaching (M10), timetable (M09), announcements (M28). Of the Setup panel, only Roles & permissions, Scopes and Data import are pages yet; of the Academics panel, only Faculties & depts. The others show greyed out, as do a faculty's tabs other than Departments.
+- The student pages beyond Home: S-06 fees and holds, then registration.
 - The Geist font isn't vendored yet, so pages use the system font.

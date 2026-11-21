@@ -21,7 +21,7 @@ import (
 // this package, or not yet.
 //
 //	Create    API POST /v1/programmes
-//	Get       API GET /v1/programmes/{programmeId}
+//	Get       API GET /v1/programmes/{programmeId} · web GET /{$}
 //	List      API GET /v1/programmes
 //	Update    API PATCH /v1/programmes/{programmeId}
 //	Activate  API POST /v1/programmes/{programmeId}/activate

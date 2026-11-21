@@ -1,0 +1,156 @@
+package admin
+
+import (
+	"strconv"
+	"strings"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+templ importPageView(v web.View, shell c.ShellProps, p importPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.structure.import.title"),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.structure.title"), Href: "/admin/structure"}, {Label: v.T("web.structure.import")}}}) {
+			<ol class="x-importsteps">
+				<li class={ templ.KV("x-importsteps--done", p.Report != nil), templ.KV("x-importsteps--on", p.Report == nil) }>{ v.T("web.structure.import.step_upload") }</li>
+				<li class={ templ.KV("x-importsteps--on", p.Report != nil) }>{ v.T("web.structure.import.step_review") }</li>
+				<li>{ v.T("web.structure.import.step_import") }</li>
+			</ol>
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.Report == nil {
+			@importUploadCard(v, p)
+		} else {
+			@importReview(v, p)
+		}
+	}
+}
+
+templ importUploadCard(v web.View, p importPage) {
+	<section class="c-card x-importcard">
+		<form method="post" action="/admin/structure/import" enctype="multipart/form-data" class="x-assignform" hx-boost="false">
+			@web.CSRFField(v)
+			<input type="hidden" name="do" value="check"/>
+			<input type="hidden" name="kind" value={ p.Kind }/>
+			<div class="c-field">
+				<span class="c-field__label">{ v.T("web.structure.import.what") }</span>
+				@c.FilterTabs(v.T("web.structure.import.what"), []c.Tab{
+					{Label: v.T("web.structure.import.faculties"), Href: "/admin/structure/import", Active: p.Kind == "faculties"},
+					{Label: v.T("web.structure.import.departments"), Href: "/admin/structure/import?kind=departments", Active: p.Kind == "departments"},
+				})
+			</div>
+			@c.Field(c.FieldProps{ID: "file", Label: v.T("web.structure.import.file"), Hint: v.T("web.structure.import.file_hint")}) {
+				<input id="file" name="file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="x-file" required/>
+			}
+			<p class="x-muted">
+				{ v.T("web.structure.import.columns") }
+				for i, col := range p.Columns {
+					if i > 0 {
+						{ ", " }
+					}
+					<code>{ col }</code>
+				}
+				· <a href={ templ.SafeURL("/admin/structure/import/template?kind=" + p.Kind) }>{ v.T("web.structure.import.template") }</a>
+				· <a href={ templ.SafeURL("/admin/structure/import/template?kind=" + otherKind(p.Kind)) }>{ v.T("web.structure.import.template_" + otherKind(p.Kind)) }</a>
+			</p>
+			@c.Note(v.T("web.structure.import.order"))
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: "/admin/structure", Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.structure.import.check")})
+			</div>
+		</form>
+	</section>
+}
+
+func otherKind(k string) string {
+	if k == "departments" {
+		return "faculties"
+	}
+	return "departments"
+}
+
+templ importReview(v web.View, p importPage) {
+	<section class="c-card x-filecard">
+		<span class="x-filecard__icon" aria-hidden="true">{ fileExt(p.File) }</span>
+		<div class="c-cell__text">
+			<span class="c-cell__title">{ p.File }</span>
+			<span class="c-cell__sub">{ count(v.T(plural(p.Report.Rows, "web.structure.import.n_row", "web.structure.import.n_rows")), p.Report.Rows) } · { v.T("web.structure.import." + p.Kind) }</span>
+		</div>
+		<span class="x-grow"></span>
+		@c.Status(count(v.T("web.structure.import.n_ready"), readyRows(p)), c.Success)
+		if len(p.Issues) > 0 {
+			@c.Status(count(v.T(plural(len(p.Issues), "web.structure.import.n_error", "web.structure.import.n_errors")), len(p.Issues)), c.Danger)
+		}
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.structure.import.replace"), Href: "/admin/structure/import?kind=" + p.Kind, Variant: c.Secondary, Size: c.Small})
+	</section>
+	if len(p.Issues) > 0 {
+		@c.TableCard(c.TableCardProps{Footer: v.T("web.structure.import.fix_in_file"), Count: count(v.T(plural(len(p.Issues), "web.structure.import.n_row", "web.structure.import.n_rows")), len(p.Issues))}) {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th class="c-num">{ v.T("web.structure.import.row") }</th>
+						for _, col := range p.Columns {
+							<th>{ col }</th>
+						}
+						<th>{ v.T("web.structure.import.issue") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, is := range p.Issues {
+						<tr class="x-issue">
+							<td class="c-num">{ strconv.Itoa(is.Row) }</td>
+							for i, col := range p.Columns {
+								<td class={ templ.KV("x-issue__bad", col == is.Bad) }>
+									if i < len(is.Values) && is.Values[i] != "" {
+										{ is.Values[i] }
+									} else if col == is.Bad {
+										{ col }
+									} else {
+										—
+									}
+								</td>
+							}
+							<td class="x-issue__msg">{ is.Message }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+	<section class="c-card x-importbar">
+		if len(p.Issues) > 0 {
+			<p class="x-muted">{ v.T("web.structure.import.all_or_nothing") }</p>
+			@c.Button(c.ButtonProps{Label: count(v.T("web.structure.import.import_n"), p.Report.Rows), Disabled: true, Type: "button"})
+		} else {
+			<p class="x-muted">{ v.T("web.structure.import.ready") }</p>
+			<form method="post" action="/admin/structure/import" class="x-inline">
+				@web.CSRFField(v)
+				<input type="hidden" name="do" value="import"/>
+				<input type="hidden" name="kind" value={ p.Kind }/>
+				<input type="hidden" name="name" value={ p.File }/>
+				<input type="hidden" name="data" value={ p.Data }/>
+				@c.Button(c.ButtonProps{Label: count(v.T("web.structure.import.import_n"), p.Report.Rows)})
+			</form>
+		}
+	</section>
+}
+
+func readyRows(p importPage) int {
+	bad := map[int]bool{}
+	for _, is := range p.Issues {
+		bad[is.Row] = true
+	}
+	return p.Report.Rows - len(bad)
+}
+
+func fileExt(name string) string {
+	for i := len(name) - 1; i >= 0; i-- {
+		if name[i] == '.' {
+			return strings.ToUpper(name[i+1:])
+		}
+	}
+	return "FILE"
+}

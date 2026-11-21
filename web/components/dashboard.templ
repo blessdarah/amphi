@@ -1,0 +1,192 @@
+package components
+
+import "strconv"
+
+// The dashboard kit (Paper "07 Tabs and cards", used by P6-22 Home and S02 student Home): the
+// "at a glance" band of figures, the list card with its rows (a task, a dated deadline), and
+// the small "due" pill.
+
+// Bar is one segment of a figure's progress bar: Percent of the track, Light for the paler
+// second segment ("still with HODs" after "Dean-signed").
+type Bar struct {
+	Percent int
+	Light   bool
+}
+
+// Figure is one cell of the glance band. Soon greys it out: the module behind it isn't built.
+type Figure struct {
+	Label    string // caps label, e.g. STUDENTS
+	Value    string // the big number, e.g. 11,902 or 71%
+	Unit     string // after the value, e.g. "of 612 groups"
+	Note     string // the line under it
+	NoteTone Tone   // Danger or Warning colours the note; default muted
+	Bars     []Bar
+	Soon     bool
+}
+
+type GlanceProps struct {
+	Title   string // "University at a glance"
+	Meta    string // "2026/27 · as of today 08:00"
+	Hide    string // the toggle's label while open ("Hide")
+	Show    string // and while closed ("Show")
+	Figures []Figure
+}
+
+// Glance is the band of figures under a home's greeting. It folds away without JavaScript
+// (a <details>), open by default.
+templ Glance(p GlanceProps) {
+	<details class="c-glance" open>
+		<summary class="c-glance__head">
+			<span class="c-glance__icon" aria-hidden="true">
+				@Icon(IconChart, 16)
+			</span>
+			<span class="c-glance__title">{ p.Title }</span>
+			<span class="c-glance__meta">{ p.Meta }</span>
+			<span class="c-glance__toggle">
+				<span class="c-glance__hide">{ p.Hide }</span>
+				<span class="c-glance__show">{ p.Show }</span>
+				@Icon(IconChevronDown, 13)
+			</span>
+		</summary>
+		<div class="c-glance__figures">
+			for _, f := range p.Figures {
+				<div class={ classes("c-figure", when("c-figure--soon", f.Soon)) }>
+					<p class="c-figure__label">{ f.Label }</p>
+					<p class="c-figure__value">
+						{ f.Value }
+						if f.Unit != "" {
+							<span class="c-figure__unit">{ f.Unit }</span>
+						}
+					</p>
+					if len(f.Bars) > 0 {
+						<span class="c-figure__track" aria-hidden="true">
+							for _, b := range f.Bars {
+								<span class={ classes("c-figure__bar", "c-figure__bar--"+strconv.Itoa(clampPct(b.Percent)), when("c-figure__bar--light", b.Light)) }></span>
+							}
+						</span>
+					}
+					if f.Note != "" {
+						<p class={ classes("c-figure__note", when("c-figure__note--"+string(f.NoteTone), f.NoteTone != "")) }>{ f.Note }</p>
+					}
+				</div>
+			}
+		</div>
+	</details>
+}
+
+// clampPct rounds a percentage to the nearest 5, so the bar widths are a fixed set of CSS
+// classes (the CSP allows no inline styles).
+func clampPct(p int) int {
+	if p < 0 {
+		p = 0
+	}
+	if p > 100 {
+		p = 100
+	}
+	return (p + 2) / 5 * 5
+}
+
+type ListCardProps struct {
+	Title  string
+	Count  string // a lit count pill after the title, e.g. "12"
+	Sub    string // muted text after it, e.g. "2 overdue · 4 due today"
+	Action string // a text link on the right, e.g. "Open Inbox"
+	Href   string // where Action goes; empty shows it greyed (not built yet)
+	Class  string
+}
+
+// ListCard is the white card with a header row and rows below it (children).
+templ ListCard(p ListCardProps) {
+	<section class={ classes("c-listcard", p.Class) }>
+		<header class="c-listcard__head">
+			<h2 class="c-listcard__title">{ p.Title }</h2>
+			if p.Count != "" {
+				<span class="c-listcard__count">{ p.Count }</span>
+			}
+			<span class="c-listcard__sub">{ p.Sub }</span>
+			if p.Action != "" {
+				if p.Href != "" {
+					<a class="c-listcard__action" href={ templ.SafeURL(p.Href) }>{ p.Action }</a>
+				} else {
+					<span class="c-listcard__action c-listcard__action--soon" aria-disabled="true">{ p.Action }</span>
+				}
+			}
+		</header>
+		{ children... }
+	</section>
+}
+
+type TaskRowProps struct {
+	Icon    IconName
+	Tint    string // the icon's tile: blue, teal, lilac, sage, sun, peach, rose, stone
+	Title   string
+	Sub     string
+	Href    string
+	Due     string // the pill on the right
+	DueTone Tone
+	Flag    Tone // Danger or Warning: a bar down the left edge (overdue, due now)
+}
+
+// TaskRow is one item waiting on someone: icon, title and source, and when it's due.
+templ TaskRow(p TaskRowProps) {
+	<a
+		class={ classes("c-task", when("c-task--"+string(p.Flag), p.Flag != "")) }
+		if p.Href != "" {
+			href={ templ.SafeURL(p.Href) }
+		}
+	>
+		<span class={ classes("c-task__icon", "c-task__icon--"+or(p.Tint, "blue")) } aria-hidden="true">
+			@Icon(p.Icon, 15)
+		</span>
+		<span class="c-task__text">
+			<span class="c-task__title">{ p.Title }</span>
+			<span class="c-task__sub">{ p.Sub }</span>
+		</span>
+		if p.Due != "" {
+			@DuePill(p.Due, p.DueTone)
+		}
+	</a>
+}
+
+// DuePill is a dot and a short date or state: "2 days over", "Today 17:00", "4 days left".
+templ DuePill(label string, tone Tone) {
+	<span class={ classes("c-due", "c-due--"+string(or(string(tone), string(Neutral)))) }>
+		<span class="c-due__dot" aria-hidden="true"></span>
+		{ label }
+	</span>
+}
+
+type DateRowProps struct {
+	Month  string // "JAN"
+	Day    string // "26"
+	Title  string
+	Sub    string
+	Urgent bool // today or overdue: amber
+}
+
+// DateRow is a deadline with its date as a small calendar page.
+templ DateRow(p DateRowProps) {
+	<div class={ classes("c-daterow", when("c-daterow--urgent", p.Urgent)) }>
+		<span class="c-daterow__page" aria-hidden="true">
+			<span class="c-daterow__month">{ p.Month }</span>
+			<span class="c-daterow__day">{ p.Day }</span>
+		</span>
+		<span class="c-daterow__text">
+			<span class="c-daterow__title">{ p.Title }</span>
+			<span class="c-daterow__sub">{ p.Sub }</span>
+		</span>
+	</div>
+}
+
+// ListEmpty is the quiet line in a list card with nothing in it, or whose module isn't built.
+templ ListEmpty(icon IconName, title, body string) {
+	<div class="c-listempty">
+		<span class="c-listempty__icon" aria-hidden="true">
+			@Icon(icon, 18)
+		</span>
+		<span>
+			<span class="c-listempty__title">{ title }</span>
+			<span class="c-listempty__body">{ body }</span>
+		</span>
+	</div>
+}

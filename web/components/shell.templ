@@ -26,7 +26,7 @@ type NavItem struct {
 	Active bool
 }
 
-// NavGroup is a labelled group of the context panel.
+// NavGroup is a group of the context panel; without a label it has no heading (Overview).
 type NavGroup struct {
 	Label string
 	Items []NavItem
@@ -76,6 +76,17 @@ templ Shell(p ShellProps) {
 			}
 			<span class="c-rail__me" aria-hidden="true">{ p.Initials }</span>
 		</nav>
+		if p.Title != "" || len(p.Groups) > 0 {
+			@panel(p)
+		}
+		<main class="c-page" id="main">
+			{ children... }
+		</main>
+	</div>
+}
+
+// panel is the context panel: the pages of the module the page is in. Home has none.
+templ panel(p ShellProps) {
 		<aside class="c-panel">
 			<div class="c-panel__head">
 				<p class="c-panel__title">{ p.Title }</p>
@@ -85,10 +96,12 @@ templ Shell(p ShellProps) {
 			</div>
 			for _, g := range p.Groups {
 				<div class="c-panel__group">
-					<p class="c-panel__label">
-						@Icon(IconChevronDown, 12)
-						{ g.Label }
-					</p>
+					if g.Label != "" {
+						<p class="c-panel__label">
+							@Icon(IconChevronDown, 12)
+							{ g.Label }
+						</p>
+					}
 					<ul>
 						for _, it := range g.Items {
 							<li>
@@ -123,10 +136,6 @@ templ Shell(p ShellProps) {
 				</p>
 			}
 		</aside>
-		<main class="c-page" id="main">
-			{ children... }
-		</main>
-	</div>
 }
 
 // Crumb is one step of the breadcrumb; the last one is the page itself (no Href).

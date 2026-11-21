@@ -123,3 +123,33 @@ func TestOverlays(t *testing.T) {
 		`role="alertdialog"`, "c-dialog__icon", "c-scrim--dialog")
 	has(t, html(t, EmptyState(EmptyStateProps{Icon: IconLock, Title: "Locked", Body: "Ask"})), "c-empty", "Locked")
 }
+
+func TestDashboardKit(t *testing.T) {
+	got := html(t, Glance(GlanceProps{Title: "University at a glance", Meta: "2026/27", Hide: "Hide", Show: "Show", Figures: []Figure{
+		{Label: "Students", Value: "11,902", Note: "6 faculties"},
+		{Label: "Fees collected", Value: "71%", Unit: "of 3.12 bn", Bars: []Bar{{Percent: 71}, {Percent: 12, Light: true}}, Note: "212 on hold", NoteTone: Danger},
+		{Label: "Pass rate", Value: "—", Note: "Comes with results", Soon: true}}}))
+	has(t, got, `<details class="c-glance" open>`, "University at a glance", "11,902", "c-figure__bar c-figure__bar--70",
+		"c-figure__bar c-figure__bar--10 c-figure__bar--light", "c-figure__note c-figure__note--danger", `class="c-figure c-figure--soon"`)
+
+	got = html(t, ListCard(ListCardProps{Title: "Waiting on you", Count: "2", Sub: "2 to decide", Action: "Open Inbox"}))
+	has(t, got, "Waiting on you", `class="c-listcard__count">2<`, `c-listcard__action c-listcard__action--soon" aria-disabled="true"`)
+	has(t, html(t, ListCard(ListCardProps{Title: "Deadlines", Action: "Calendar", Href: "/calendar"})), `<a class="c-listcard__action" href="/calendar">`)
+
+	got = html(t, TaskRow(TaskRowProps{Icon: IconAcademics, Tint: "lilac", Title: "Confirm Dean", Sub: "Ernest Tita", Href: "/admin/structure/x",
+		Due: "2 days over", DueTone: Danger, Flag: Danger}))
+	has(t, got, `class="c-task c-task--danger" href="/admin/structure/x"`, "c-task__icon--lilac", `class="c-due c-due--danger"`, "2 days over")
+	has(t, html(t, DuePill("New", "")), `class="c-due c-due--neutral"`)
+
+	has(t, html(t, DateRow(DateRowProps{Month: "NOV", Day: "30", Title: "CA entry closes", Sub: "Today", Urgent: true})),
+		`class="c-daterow c-daterow--urgent"`, ">NOV<", ">30<", "CA entry closes")
+	has(t, html(t, ListEmpty(IconCheck, "All caught up", "Nothing waits")), "All caught up", "Nothing waits")
+}
+
+func TestShellWithoutPanel(t *testing.T) {
+	got := html(t, Shell(ShellProps{Brand: "UBA", Zones: []RailZone{{Items: []RailItem{{Label: "Home", Icon: IconHome, Href: "/home", Active: true}}}}}))
+	has(t, got, `href="/home" aria-current="page"`, `<main class="c-page"`)
+	if strings.Contains(got, "c-panel") {
+		t.Errorf("Home has no context panel:\n%s", got)
+	}
+}

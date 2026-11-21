@@ -283,6 +283,22 @@
       "id": "0fbff1bd-4e35-5eb4-abfb-f0767d51caa3",
       "lastName": "uba",
       "username": "daa"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "dvc_teaching@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "dvc_teaching",
+      "id": "ef0e7845-e58c-505e-a045-feba50c0abc4",
+      "lastName": "uba",
+      "username": "dvc_teaching"
     }
   ]
 }

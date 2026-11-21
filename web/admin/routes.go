@@ -9,6 +9,7 @@ package admin
 import (
 	"net/http"
 
+	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/me"
@@ -29,6 +30,7 @@ type Deps struct {
 	Roles       *roles.Service
 	Units       *orgunit.Service
 	Me          *me.Service
+	Calendar    *calendar.Service
 	Clock       clock.Clock
 }
 
@@ -39,6 +41,9 @@ func Pages(d Deps) web.Area {
 	h := &handlers{d: d}
 	return func(mux *http.ServeMux) {
 		mux.HandleFunc("GET /institution/logo", h.logo)
+
+		// Home (A-22, Paper P6-22): the staff dashboard
+		mux.HandleFunc("GET /home", web.RequireUser(h.home))
 
 		mux.HandleFunc("GET /setup", web.RequireUser(h.start))
 		mux.HandleFunc("GET /setup/resume", web.RequireUser(h.resume))
@@ -63,5 +68,23 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("GET /admin/scopes", web.RequireUser(h.scopes))
 		mux.HandleFunc("POST /admin/scopes/assign", web.RequireUser(h.assign))
 		mux.HandleFunc("POST /admin/role-assignments/{id}/revoke", web.RequireUser(h.revoke))
+
+		// Academics → Faculties & departments (A-03, Paper P0-03)
+		mux.HandleFunc("GET /admin/structure", web.RequireUser(h.structureList))
+		mux.HandleFunc("POST /admin/structure/faculties", web.RequireUser(h.createFaculty))
+		mux.HandleFunc("GET /admin/structure/import", web.RequireUser(h.importPage))
+		mux.HandleFunc("POST /admin/structure/import", web.RequireUser(h.importUpload))
+		mux.HandleFunc("GET /admin/structure/import/template", web.RequireUser(h.importTemplate))
+		mux.HandleFunc("POST /admin/structure/heads", web.RequireUser(h.appoint))
+		mux.HandleFunc("POST /admin/structure/appointments/{id}/{verb}", web.RequireUser(h.decideAppointment))
+		mux.HandleFunc("POST /admin/structure/departments/{id}/edit", web.RequireUser(h.editDepartment))
+		mux.HandleFunc("POST /admin/structure/departments/{id}/archive", web.RequireUser(h.archiveDepartment))
+		mux.HandleFunc("POST /admin/structure/departments/{id}/move", web.RequireUser(h.moveDepartment))
+		mux.HandleFunc("GET /admin/structure/{id}", web.RequireUser(h.facultyView))
+		mux.HandleFunc("POST /admin/structure/{id}/edit", web.RequireUser(h.editFaculty))
+		mux.HandleFunc("POST /admin/structure/{id}/approve", web.RequireUser(h.approveFaculty))
+		mux.HandleFunc("POST /admin/structure/{id}/refuse", web.RequireUser(h.refuseFaculty))
+		mux.HandleFunc("POST /admin/structure/{id}/archive", web.RequireUser(h.archiveFaculty))
+		mux.HandleFunc("POST /admin/structure/{id}/departments", web.RequireUser(h.addDepartment))
 	}
 }

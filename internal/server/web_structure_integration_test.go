@@ -1,0 +1,206 @@
+//go:build integration
+
+package server
+
+import (
+	"bytes"
+	"context"
+	"mime/multipart"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"unisys/internal/foundation/orgunit"
+)
+
+// A-03 in the web app (Paper P0-03), while the school is onboarding: the empty state, a new
+// faculty with its Dean, a department, moving it, the org chart, archiving, and the import.
+func TestWebStructureWhileOnboarding(t *testing.T) {
+	a := integrationApp(t)
+	slug := throwawaySchool(t)
+	addPeople(t, a, slug, map[string]string{"tanyi": "", "asong": ""})
+	sa, bursar := webSession(t, a, slug, "sysadmin"), webSession(t, a, slug, "bursar")
+	user := func(login string) string { return seedID(slug, "user:"+login).String() }
+
+	// Nothing yet: the empty state; the bursar browses but can't add.
+	if st, body, _ := sa.get("/admin/structure"); st != 200 || !strings.Contains(body, "Import from spreadsheet") || !strings.Contains(body, "Add first faculty") {
+		t.Fatalf("empty: %d", st)
+	}
+	if st, body, _ := bursar.get("/admin/structure"); st != 200 || strings.Contains(body, "Add first faculty") {
+		t.Fatalf("bursar empty: %d", st)
+	}
+
+	// The New faculty drawer: a person search keeps what was typed; a bad code stays in the drawer.
+	form := url.Values{"nameEn": {"Faculty of Science"}, "nameFr": {"Faculté des Sciences"}, "code": {"sc"}, "type": {"faculty"},
+		"established": {"1993-10-01"}, "colour": {"blue"}, "who": {"tanyi"}, "years": {"3"}}
+	search := cloneValues(form)
+	search.Set("do", "search")
+	if st, body, _ := sa.post("/admin/structure/faculties", search); st != 200 || !strings.Contains(body, `value="Faculty of Science"`) ||
+		!strings.Contains(body, "tanyi Test") {
+		t.Fatalf("search: %d", st)
+	}
+	bad := cloneValues(form)
+	bad.Set("code", "1X")
+	bad.Del("who") // a name typed with nobody picked is a person search, not a save
+	if st, body, _ := sa.post("/admin/structure/faculties", bad); st != 422 || !strings.Contains(body, "Use 2 to 8 letters") {
+		t.Fatalf("bad code: %d", st)
+	}
+	form.Set("head", user("tanyi"))
+	st, _, to := sa.post("/admin/structure/faculties", form)
+	if st != 303 || !strings.HasPrefix(to, "/admin/structure/") || strings.Contains(to, "note=") {
+		t.Fatalf("create: %d %s", st, to)
+	}
+	sci := strings.TrimPrefix(to, "/admin/structure/")
+
+	// The faculty's page: its Dean, appointed straight away while onboarding.
+	if st, body, _ := sa.get(to); st != 200 || !strings.Contains(body, "tanyi Test") || !strings.Contains(body, "Add department") {
+		t.Fatalf("faculty page: %d", st)
+	}
+	if st, body, _ := sa.get(to + "?glance=1"); st != 200 || !strings.Contains(body, "Faculty at a glance") {
+		t.Fatalf("glance: %d", st)
+	}
+
+	// A department, then a second faculty to move it to.
+	if st, _, back := sa.post(to+"/departments", url.Values{"nameEn": {"Computer Science"}, "nameFr": {"Informatique"}, "code": {"CSC"}}); st != 303 || back != to {
+		t.Fatalf("department: %d %s", st, back)
+	}
+	_, _, art := sa.post("/admin/structure/faculties", url.Values{"nameEn": {"Faculty of Arts"}, "nameFr": {"Faculté des Arts"}, "code": {"AR"}, "type": {"faculty"}})
+	f, _ := mustStructure(t, a, slug).Find(uuid.MustParse(sci))
+	csc := f.Departments[0]
+	if st, body, _ := sa.get(to + "?move=" + csc.ID.String()); st != 200 || !strings.Contains(body, "Move Computer Science") {
+		t.Fatalf("move dialog: %d", st)
+	}
+	st, _, moved := sa.post("/admin/structure/departments/"+csc.ID.String()+"/move", url.Values{"version": {strconv.Itoa(csc.Version)},
+		"faculty": {strings.TrimPrefix(art, "/admin/structure/")}})
+	if st != 303 || moved != art {
+		t.Fatalf("move: %d %s", st, moved)
+	}
+
+	// Appoint its head from the Arts page; the lists and the chart show it.
+	if st, _, _ := sa.post("/admin/structure/heads", url.Values{"unit": {csc.ID.String()}, "head": {user("asong")}, "years": {"3"}}); st != 303 {
+		t.Fatalf("appoint: %d", st)
+	}
+	if st, body, _ := sa.get("/admin/structure?tab=departments"); st != 200 || !strings.Contains(body, "asong Test") || !strings.Contains(body, "AR") {
+		t.Fatalf("departments: %d", st)
+	}
+	if st, body, _ := sa.get("/admin/structure?tab=chart"); st != 200 || !strings.Contains(body, "Computer Science") || !strings.Contains(body, "Faculty of Science") {
+		t.Fatalf("chart: %d", st)
+	}
+	if st, body, _ := sa.get("/admin/structure"); st != 200 || !strings.Contains(body, "Ready") || !strings.Contains(body, "1 faculty isn&#39;t ready.") {
+		t.Fatalf("faculties list: %d", st)
+	}
+
+	// Archiving Arts is blocked by its department; Science (now empty) needs its code typed.
+	if st, body, _ := sa.get(art + "?archive=1"); st != 200 || !strings.Contains(body, "Active departments") {
+		t.Fatalf("archive blocked: %d", st)
+	}
+	f, _ = mustStructure(t, a, slug).Find(uuid.MustParse(sci))
+	if st, body, _ := sa.post(to+"/archive", url.Values{"version": {strconv.Itoa(f.Version)}, "confirm": {"XX"}}); st != 422 || !strings.Contains(body, "Type SC exactly") {
+		t.Fatalf("archive wrong code: %d", st)
+	}
+	if st, _, back := sa.post(to+"/archive", url.Values{"version": {strconv.Itoa(f.Version)}, "confirm": {"sc"}}); st != 303 || back != "/admin/structure?show=archived" {
+		t.Fatalf("archive: %d %s", st, back)
+	}
+
+	// Import: a dry run lists row errors with their cells; a clean file imports.
+	csv := "code,name_en,name_fr\nLW,Faculty of Law,Faculté de Droit\nLW,Again,Encore\n"
+	if st, body, _ := upload(t, sa, "faculties", "f.csv", csv, "check"); st != 422 || !strings.Contains(body, "This code appears earlier") || !strings.Contains(body, "Again") {
+		t.Fatalf("import errors: %d", st)
+	}
+	if st, body, _ := upload(t, sa, "faculties", "f.csv", "code,name_en,name_fr\nLW,Faculty of Law,Faculté de Droit\n", "check"); st != 200 || !strings.Contains(body, "Import 1 rows") {
+		t.Fatalf("import check: %d", st)
+	}
+	if st, _, back := upload(t, sa, "faculties", "f.csv", "code,name_en,name_fr\nLW,Faculty of Law,Faculté de Droit\n", "import"); st != 303 || back != "/admin/structure?imported=1" {
+		t.Fatalf("import: %d %s", st, back)
+	}
+	if st, body, _ := sa.get("/admin/structure/import/template?kind=departments"); st != 200 || !strings.HasPrefix(body, "faculty_code,code,name_en,name_fr") {
+		t.Fatalf("template: %d %q", st, body)
+	}
+	if st, _, _ := bursar.get("/admin/structure/import"); st != 403 {
+		t.Fatalf("bursar import: %d", st)
+	}
+}
+
+// Once live: the registrar proposes a faculty and a head; the VC approves and confirms.
+func TestWebStructureOnceLive(t *testing.T) {
+	a := integrationApp(t)
+	slug := throwawaySchool(t)
+	addPeople(t, a, slug, map[string]string{"vc": "vice_chancellor", "tanyi": ""})
+	owner(t, a, slug, func(ctx context.Context, tx pgx.Tx, tid uuid.UUID) error {
+		_, err := tx.Exec(ctx, `update tenants set status = 'active' where id = $1`, tid)
+		return err
+	})
+	registrar, vc := webSession(t, a, slug, "registrar"), webSession(t, a, slug, "vc")
+
+	_, _, to := registrar.post("/admin/structure/faculties", url.Values{"nameEn": {"Faculty of Law"}, "nameFr": {"Faculté de Droit"}, "code": {"LW"}, "type": {"faculty"}})
+	if st, body, _ := registrar.get(to); st != 200 || !strings.Contains(body, "Waiting for the Vice-Chancellor") || strings.Contains(body, ">Approve<") {
+		t.Fatalf("proposed, as the registrar: %d", st)
+	}
+	if st, body, _ := vc.get(to); st != 200 || !strings.Contains(body, ">Approve<") {
+		t.Fatalf("proposed, as the VC: %d", st)
+	}
+	f, _ := mustStructure(t, a, slug).Find(uuid.MustParse(strings.TrimPrefix(to, "/admin/structure/")))
+	if st, _, _ := vc.post(to+"/approve", url.Values{"version": {strconv.Itoa(f.Version)}}); st != 303 {
+		t.Fatalf("approve: %d", st)
+	}
+
+	// The registrar proposes the Dean: the drawer says the VC confirms; the page shows Awaiting VC.
+	if st, body, _ := registrar.get(to + "?appoint=" + f.ID.String() + "&head=" + seedID(slug, "user:tanyi").String()); st != 200 ||
+		!strings.Contains(body, "Needs Vice-Chancellor confirmation") {
+		t.Fatalf("appoint drawer: %d", st)
+	}
+	if st, _, _ := registrar.post("/admin/structure/heads", url.Values{"unit": {f.ID.String()}, "head": {seedID(slug, "user:tanyi").String()}}); st != 303 {
+		t.Fatalf("propose: %d", st)
+	}
+	f, _ = mustStructure(t, a, slug).Find(f.ID)
+	if f.Pending == nil {
+		t.Fatal("no pending appointment")
+	}
+	ap := f.Pending.AppointmentID.String()
+	if st, body, _ := vc.get(to + "?appointment=" + ap); st != 200 || !strings.Contains(body, ">Confirm<") {
+		t.Fatalf("vc dialog: %d", st)
+	}
+	if st, body, _ := registrar.get(to + "?appointment=" + ap); st != 200 || strings.Contains(body, ">Confirm<") || !strings.Contains(body, ">Withdraw<") {
+		t.Fatalf("registrar dialog: %d", st)
+	}
+	if st, _, _ := vc.post("/admin/structure/appointments/"+ap+"/confirm", url.Values{"version": {"1"}, "faculty": {f.ID.String()}}); st != 303 {
+		t.Fatalf("confirm: %d", st)
+	}
+	if f, _ = mustStructure(t, a, slug).Find(f.ID); f.Head == nil || f.Head.Name != "tanyi Test" {
+		t.Fatalf("dean: %+v", f.Head)
+	}
+}
+
+func mustStructure(t *testing.T, a *App, slug string) orgunit.Structure {
+	t.Helper()
+	st, err := a.orgunit.Structure(sessionCtx(t, a, slug), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+func cloneValues(v url.Values) url.Values {
+	out := url.Values{}
+	for k, vs := range v {
+		out[k] = append([]string(nil), vs...)
+	}
+	return out
+}
+
+func upload(t *testing.T, b browser, kind, name, content, do string) (int, string, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	_ = w.WriteField("_csrf", b.csrf)
+	_ = w.WriteField("kind", kind)
+	_ = w.WriteField("do", do)
+	fw, _ := w.CreateFormFile("file", name)
+	_, _ = fw.Write([]byte(content))
+	_ = w.Close()
+	return b.send("POST", "/admin/structure/import", &buf, w.FormDataContentType(), true)
+}
