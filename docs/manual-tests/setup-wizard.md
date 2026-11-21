@@ -1,6 +1,6 @@
 # Manual test: the set-up wizard in the web app (A-01, Paper P0-01)
 
-The first administrator of a new school signs in to the web app and gives it a name, an identity, campuses, conventions and modules, in six steps. It runs on the seeded onboarding school **New University** (`newu`). The automated versions are `TestWebSignInGuards` and `TestSetupWizard` in `internal/server/web_setup_integration_test.go`, and `TestSysadminSetsProfileWhileOnboarding` in `institution_profile_integration_test.go`.
+The first administrator of a new school signs in to the web app and gives it a name, an identity, campuses, conventions and modules, in six steps. It runs on the seeded onboarding school **New University** (`newu`). The automated versions are `TestWebSignInGuards` and `TestSetupWizard` in `internal/server/itest/web/setup_test.go`, and `TestSysadminSetsProfileWhileOnboarding` in `internal/server/itest/foundation/institution_profile_test.go`.
 
 ## Before you start
 

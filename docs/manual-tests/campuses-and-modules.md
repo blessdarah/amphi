@@ -1,6 +1,6 @@
 # Manual test: campuses and modules (A-01 steps 2 and 4)
 
-Create campuses, put faculties and departments on them, and switch the modules a school bought on and off. The automated versions are `TestCampuses` and `TestModules` in `internal/server/campus_integration_test.go`. Domain rules are in `internal/foundation/campus/campus_test.go` and `internal/foundation/module/module_test.go`.
+Create campuses, put faculties and departments on them, and switch the modules a school bought on and off. The automated versions are `TestCampuses` and `TestModules` in `internal/server/itest/foundation/campus_test.go`. Domain rules are in `internal/foundation/campus/campus_test.go` and `internal/foundation/module/module_test.go`.
 
 ## Endpoints
 

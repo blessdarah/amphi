@@ -11,10 +11,10 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	CountOpenInDepartment  adapter orgunitProgrammes
-//	CountOpenByDepartment  adapter orgunitProgrammes
-//	IDsInDepartment        adapter orgunitProgrammes
-//	Get                    adapter curriculumProgrammes
+//	CountOpenInDepartment  internal/server/adapter
+//	CountOpenByDepartment  internal/server/adapter
+//	IDsInDepartment        internal/server/adapter
+//	Get                    internal/server/adapter
 //
 // End of service index.
 

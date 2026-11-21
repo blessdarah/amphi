@@ -2,7 +2,7 @@
 
 Load a new school's structure and course bank from spreadsheets, check it's ready, and take it live. It uses the seeded onboarding school **New University** (`newu`), which starts empty with three logins: `registrar`, `sysadmin` and `daa` (Director of Academic Affairs, who publishes the calendar).
 
-In the web app, the system administrator first runs the set-up wizard (name, identity, campuses, conventions, modules): see `setup-wizard.md`. The automated versions are `TestImportFacultiesAndDepartments`, `TestImportAtOnboardingSchool`, `TestImportCourses` and `TestImportTemplates` in `internal/server/imports_integration_test.go`, and `TestInstitutionGoLive` in `internal/server/golive_integration_test.go`.
+In the web app, the system administrator first runs the set-up wizard (name, identity, campuses, conventions, modules): see `setup-wizard.md`. The automated versions are `TestImportFacultiesAndDepartments`, `TestImportAtOnboardingSchool`, `TestImportCourses` and `TestImportTemplates` in `internal/server/itest/foundation/imports_test.go`, and `TestInstitutionGoLive` in `internal/server/itest/foundation/golive_test.go`.
 
 ## Endpoints
 

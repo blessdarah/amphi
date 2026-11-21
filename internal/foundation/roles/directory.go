@@ -15,9 +15,9 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	CurrentHeads  adapter orgunitHeads
-//	PendingHeads  adapter orgunitHeads
-//	ActiveFor     adapter meRoles
+//	CurrentHeads  internal/server/adapter
+//	PendingHeads  internal/server/adapter
+//	ActiveFor     internal/server/adapter
 //
 // End of service index.
 

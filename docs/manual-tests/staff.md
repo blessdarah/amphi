@@ -1,6 +1,6 @@
 # Manual test: staff accounts (M04)
 
-Invite a staff member, see the invite arrive, let them sign in, then suspend, reactivate and deactivate them. The automated version is `TestStaffAccounts` in `internal/server/staff_integration_test.go`, which uses a fake identity provider. This guide uses the real one: Keycloak, with email going to Mailpit.
+Invite a staff member, see the invite arrive, let them sign in, then suspend, reactivate and deactivate them. The automated version is `TestStaffAccounts` in `internal/server/itest/foundation/staff_test.go`, which uses a fake identity provider. This guide uses the real one: Keycloak, with email going to Mailpit.
 
 ## Endpoints
 

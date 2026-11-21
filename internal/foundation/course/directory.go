@@ -11,9 +11,9 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	CountActiveInDepartment  adapter orgunitCourses
-//	CountActiveByDepartment  adapter orgunitCourses
-//	ByIDs                    adapter curriculumCourses
+//	CountActiveInDepartment  internal/server/adapter
+//	CountActiveByDepartment  internal/server/adapter
+//	ByIDs                    internal/server/adapter
 //
 // End of service index.
 

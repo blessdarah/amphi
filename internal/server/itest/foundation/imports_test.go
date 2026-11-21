@@ -1,14 +1,11 @@
 //go:build integration
 
-package server
+package foundation
 
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"math/rand/v2"
-	"mime/multipart"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -22,37 +19,6 @@ import (
 
 // Spreadsheet imports (US-M01-06, US-M03-02) against the seeded database, through the
 // real router: multipart upload, all-or-nothing saving, dry runs, per-row scope.
-
-// upload posts content as the multipart field "file".
-func (c caller) upload(path, filename string, content []byte) (int, map[string]any) {
-	c.t.Helper()
-	var buf bytes.Buffer
-	w := multipart.NewWriter(&buf)
-	fw, err := w.CreateFormFile("file", filename)
-	if err != nil {
-		c.t.Fatal(err)
-	}
-	_, _ = fw.Write(content)
-	_ = w.Close()
-	req := httptest.NewRequest("POST", path, &buf)
-	req.Host = c.host
-	req.Header.Set("Authorization", "Bearer "+c.token)
-	req.Header.Set("Content-Type", w.FormDataContentType())
-	rec := httptest.NewRecorder()
-	c.a.Handler().ServeHTTP(rec, req)
-	out := map[string]any{}
-	_ = json.Unmarshal(rec.Body.Bytes(), &out)
-	return rec.Code, out
-}
-
-// letters returns n random upper-case letters: codes are never reused, so each run needs fresh ones.
-func letters(n int) string {
-	b := make([]byte, n)
-	for i := range b {
-		b[i] = byte('A' + rand.IntN(26))
-	}
-	return string(b)
-}
 
 func xlsx(t *testing.T, rows ...[]any) []byte {
 	t.Helper()
@@ -97,7 +63,7 @@ func items(b map[string]any) []map[string]any {
 // imported counts audit rows and outbox events for entities, and returns the audit reasons and actions.
 func imported(t *testing.T, a *App, tenant string, ids []uuid.UUID) (audits, events int, reasons, actions []string) {
 	t.Helper()
-	err := a.db.ReadTx(asTenant(t, a, tenant), func(ctx context.Context) error {
+	err := a.DB().ReadTx(asTenant(t, a, tenant), func(ctx context.Context) error {
 		rows, err := database.Conn(ctx).Query(ctx, `select action, coalesce(reason, '') from audit_log where entity_id = any($1) order by action`, ids)
 		if err != nil {
 			return err
@@ -133,37 +99,37 @@ func TestImportFacultiesAndDepartments(t *testing.T) {
 	p := "I" + letters(3) // fresh prefix per run; codes are 2-8 characters
 	good := fmt.Sprintf("code,name_en,name_fr,type\n%sA,Faculty of Law,Faculté de Droit,\n%sB,School of Mines,École des Mines,school\n", p, p)
 
-	if st, b := student.upload("/v1/faculties/import", "f.csv", []byte(good)); st != 403 {
+	if st, b := student.Upload("/v1/faculties/import", "f.csv", []byte(good)); st != 403 {
 		t.Fatalf("student: %d %v", st, b)
 	}
 
 	// dry run: same checks, nothing saved
-	st, b := registrar.upload("/v1/faculties/import?dryRun=true", "f.csv", []byte(good))
+	st, b := registrar.Upload("/v1/faculties/import?dryRun=true", "f.csv", []byte(good))
 	if st != 200 || b["dryRun"] != true || b["rowsRead"].(float64) != 2 || b["created"].(float64) != 0 || len(b["items"].([]any)) != 0 {
 		t.Fatalf("dry run: %d %v", st, b)
 	}
-	if st, b := student.do("GET", "/v1/faculties?q="+p, nil); st != 200 || len(b["items"].([]any)) != 0 {
+	if st, b := student.Do("GET", "/v1/faculties?q="+p, nil); st != 200 || len(b["items"].([]any)) != 0 {
 		t.Fatalf("dry run saved something: %d %v", st, b)
 	}
 
 	// one bad row among good ones: 422, every error with its row number, nothing saved
 	bad := good + fmt.Sprintf("SC,Science again,Sciences encore,\n%sA,Duplicate,Doublon,\n%sC,,Sans nom,college\n", p, p)
-	st, b = registrar.upload("/v1/faculties/import", "f.csv", []byte(bad))
+	st, b = registrar.Upload("/v1/faculties/import", "f.csv", []byte(bad))
 	want := "4:code:orgunit.code_taken 5:code:import.duplicate_code 6:name_en:import.required"
 	if got := strings.Join(rowErrors(t, b), " "); st != 422 || b["code"] != "import.invalid_rows" || got != want {
 		t.Fatalf("bad rows: %d %v\n got %s\nwant %s", st, b, got, want)
 	}
-	if st, b := student.do("GET", "/v1/faculties?q="+p, nil); st != 200 || len(b["items"].([]any)) != 0 {
+	if st, b := student.Do("GET", "/v1/faculties?q="+p, nil); st != 200 || len(b["items"].([]any)) != 0 {
 		t.Fatalf("a failed import saved something: %d %v", st, b)
 	}
 
 	// a good file at a live school: 201, proposals for the VC, one audit row and event each
-	st, b = registrar.upload("/v1/faculties/import", `C:\fakepath\faculties.csv`, []byte(good))
+	st, b = registrar.Upload("/v1/faculties/import", `C:\fakepath\faculties.csv`, []byte(good))
 	if st != 201 || b["created"].(float64) != 2 || items(b)[0]["code"] != p+"A" || items(b)[1]["row"].(float64) != 3 {
 		t.Fatalf("import: %d %v", st, b)
 	}
 	for _, it := range items(b) {
-		if st, f := student.do("GET", "/v1/faculties/"+it["id"].(string), nil); st != 200 || f["status"] != "proposed" {
+		if st, f := student.Do("GET", "/v1/faculties/"+it["id"].(string), nil); st != 200 || f["status"] != "proposed" {
 			t.Fatalf("live school import is a proposal: %d %v", st, f)
 		}
 	}
@@ -173,14 +139,14 @@ func TestImportFacultiesAndDepartments(t *testing.T) {
 	}
 
 	// departments by faculty code, from an XLSX; a proposed faculty is not a parent yet
-	st, b = registrar.upload("/v1/departments/import", "d.xlsx", xlsx(t,
+	st, b = registrar.Upload("/v1/departments/import", "d.xlsx", xlsx(t,
 		[]any{"Faculty Code", "Code", "Name EN", "Name FR"},
 		[]any{"sc", p + "D", "Robotics", "Robotique"},
 		[]any{p + "A", p + "E", "Civil Law", "Droit civil"}))
 	if got := strings.Join(rowErrors(t, b), " "); st != 422 || got != "3:faculty_code:orgunit.unknown_faculty" {
 		t.Fatalf("department under a proposal: %d %v", st, b)
 	}
-	st, b = registrar.upload("/v1/departments/import", "d.xlsx", xlsx(t,
+	st, b = registrar.Upload("/v1/departments/import", "d.xlsx", xlsx(t,
 		[]any{"Faculty Code", "Code", "Name EN", "Name FR"},
 		[]any{"sc", p + "D", "Robotics", "Robotique"},
 		[]any{"SC", p + "E", "Optics", "Optique"}))
@@ -188,7 +154,7 @@ func TestImportFacultiesAndDepartments(t *testing.T) {
 		t.Fatalf("departments: %d %v", st, b)
 	}
 	d := items(b)[0]
-	if st, dep := student.do("GET", "/v1/departments/"+d["id"].(string), nil); st != 200 || dep["status"] != "active" || dep["code"] != p+"D" {
+	if st, dep := student.Do("GET", "/v1/departments/"+d["id"].(string), nil); st != 200 || dep["status"] != "active" || dep["code"] != p+"D" {
 		t.Fatalf("department: %d %v", st, dep)
 	}
 	if audits, events, _, _ := imported(t, a, "uba", idsOf(t, b)); audits != 2 || events != 2 {
@@ -206,19 +172,19 @@ func TestImportAtOnboardingSchool(t *testing.T) {
 	p := "N" + letters(3)
 	// French-locale Excel: semicolons, BOM, CRLF
 	file := fmt.Sprintf("\xEF\xBB\xBFcode;name_en;name_fr\r\n%sF;Faculty of Science;Faculté des Sciences\r\n", p)
-	st, b := registrar.upload("/v1/faculties/import", "facultés.csv", []byte(file))
+	st, b := registrar.Upload("/v1/faculties/import", "facultés.csv", []byte(file))
 	if st != 201 || b["created"].(float64) != 1 {
 		t.Fatalf("import: %d %v", st, b)
 	}
 	id := items(b)[0]["id"].(string)
-	if st, f := registrar.do("GET", "/v1/faculties/"+id, nil); st != 200 || f["status"] != "active" || f["proposedBy"] != nil {
+	if st, f := registrar.Do("GET", "/v1/faculties/"+id, nil); st != 200 || f["status"] != "active" || f["proposedBy"] != nil {
 		t.Fatalf("onboarding import is active: %d %v", st, f)
 	}
 	if _, _, reasons, actions := imported(t, a, "newu", idsOf(t, b)); reasons[0] != "import: facultés.csv" || actions[0] != "orgunit.create" {
 		t.Fatalf("audit %v %v", reasons, actions)
 	}
 	// so departments can go under it in the next upload
-	st, b = registrar.upload("/v1/departments/import", "d.csv", []byte(fmt.Sprintf("faculty_code;code;name_en;name_fr\n%sF;%sP;Physics;Physique\n", p, p)))
+	st, b = registrar.Upload("/v1/departments/import", "d.csv", []byte(fmt.Sprintf("faculty_code;code;name_en;name_fr\n%sF;%sP;Physics;Physique\n", p, p)))
 	if st != 201 || b["created"].(float64) != 1 {
 		t.Fatalf("departments: %d %v", st, b)
 	}
@@ -234,28 +200,28 @@ func TestImportCourses(t *testing.T) {
 	}
 
 	// the HOD of CSC can't import a MAT course: a row error, and nothing else is saved
-	st, b := hod.upload("/v1/courses/import", "c.csv", []byte(header+row("CSC", p+"101")+row("MAT", p+"102")))
+	st, b := hod.Upload("/v1/courses/import", "c.csv", []byte(header+row("CSC", p+"101")+row("MAT", p+"102")))
 	if got := strings.Join(rowErrors(t, b), " "); st != 422 || got != "3:department_code:access.denied" {
 		t.Fatalf("other department: %d %v", st, b)
 	}
-	if st, b := hod.do("GET", "/v1/courses?q="+p, nil); st != 200 || len(b["items"].([]any)) != 0 {
+	if st, b := hod.Do("GET", "/v1/courses?q="+p, nil); st != 200 || len(b["items"].([]any)) != 0 {
 		t.Fatalf("a failed import saved something: %d %v", st, b)
 	}
 	// only rows outside their scope: refused as a whole
-	if st, b := hod.upload("/v1/courses/import", "c.csv", []byte(header+row("MAT", p+"102"))); st != 403 {
+	if st, b := hod.Upload("/v1/courses/import", "c.csv", []byte(header+row("MAT", p+"102"))); st != 403 {
 		t.Fatalf("no row in scope: %d %v", st, b)
 	}
 
 	// dry run, then the real thing (semicolon CSV)
 	good := []byte(header + row("csc", p+"101") + row("CSC", p+"103"))
-	if st, b := hod.upload("/v1/courses/import?dryRun=true", "c.csv", good); st != 200 || b["created"].(float64) != 0 {
+	if st, b := hod.Upload("/v1/courses/import?dryRun=true", "c.csv", good); st != 200 || b["created"].(float64) != 0 {
 		t.Fatalf("dry run: %d %v", st, b)
 	}
-	st, b = hod.upload("/v1/courses/import", "courses.csv", good)
+	st, b = hod.Upload("/v1/courses/import", "courses.csv", good)
 	if st != 201 || b["created"].(float64) != 2 {
 		t.Fatalf("import: %d %v", st, b)
 	}
-	if st, c := hod.do("GET", "/v1/courses/"+items(b)[0]["id"].(string), nil); st != 200 || c["code"] != p+"101" ||
+	if st, c := hod.Do("GET", "/v1/courses/"+items(b)[0]["id"].(string), nil); st != 200 || c["code"] != p+"101" ||
 		c["language"] != "en" || c["description"] != "Notes, with a comma" || c["credits"].(float64) != 6 {
 		t.Fatalf("course: %d %v", st, c)
 	}
@@ -265,14 +231,14 @@ func TestImportCourses(t *testing.T) {
 	}
 
 	// the same codes again are taken; the registrar may import into any department (XLSX)
-	st, b = registrar.upload("/v1/courses/import", "c.xlsx", xlsx(t,
+	st, b = registrar.Upload("/v1/courses/import", "c.xlsx", xlsx(t,
 		[]any{"department_code", "code", "title_en", "title_fr", "credits", "lecture_hours", "tutorial_hours", "practical_hours", "ca_weight", "exam_weight"},
 		[]any{"CSC", p + "101", "Again", "Encore", 6, 30, 15, 15, 30, 70},
 		[]any{"MAT", p + "201", "Algebra", "Algèbre", 5, 30, 15, 0, 40, 60}))
 	if got := strings.Join(rowErrors(t, b), " "); st != 422 || got != "2:code:course.code_taken" {
 		t.Fatalf("taken: %d %v", st, b)
 	}
-	st, b = registrar.upload("/v1/courses/import", "c.xlsx", xlsx(t,
+	st, b = registrar.Upload("/v1/courses/import", "c.xlsx", xlsx(t,
 		[]any{"department_code", "code", "title_en", "title_fr", "credits", "lecture_hours", "tutorial_hours", "practical_hours", "ca_weight", "exam_weight"},
 		[]any{"MAT", p + "201", "Algebra", "Algèbre", 5, 30, 15, 0, 40, 60}))
 	if st != 201 || b["created"].(float64) != 1 || items(b)[0]["code"] != p+"201" {
@@ -280,10 +246,10 @@ func TestImportCourses(t *testing.T) {
 	}
 
 	// whole-file problems
-	if st, b := registrar.upload("/v1/courses/import", "c.csv", []byte("department_code,code\nCSC,X\n")); st != 422 || b["code"] != "import.missing_columns" {
+	if st, b := registrar.Upload("/v1/courses/import", "c.csv", []byte("department_code,code\nCSC,X\n")); st != 422 || b["code"] != "import.missing_columns" {
 		t.Fatalf("missing columns: %d %v", st, b)
 	}
-	if st, b := registrar.upload("/v1/courses/import", "c.xls", []byte("\xD0\xCF\x11\xE0old")); st != 422 || b["code"] != "import.unsupported_format" {
+	if st, b := registrar.Upload("/v1/courses/import", "c.xls", []byte("\xD0\xCF\x11\xE0old")); st != 422 || b["code"] != "import.unsupported_format" {
 		t.Fatalf("xls: %d %v", st, b)
 	}
 }
@@ -297,8 +263,8 @@ func TestImportTemplates(t *testing.T) {
 		"/v1/courses/import/template":     "department_code,code,title_en,title_fr,credits,lecture_hours,tutorial_hours,practical_hours,ca_weight,exam_weight,language,description",
 	} {
 		req := httptest.NewRequest("GET", path, nil)
-		req.Host = hod.host
-		req.Header.Set("Authorization", "Bearer "+hod.token)
+		req.Host = hod.Host
+		req.Header.Set("Authorization", "Bearer "+hod.Token)
 		rec := httptest.NewRecorder()
 		a.Handler().ServeHTTP(rec, req)
 		lines := strings.Split(strings.TrimPrefix(rec.Body.String(), "\xEF\xBB\xBF"), "\n")

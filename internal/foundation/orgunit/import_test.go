@@ -16,7 +16,7 @@ import (
 )
 
 // Import rules with in-memory fakes. Saving (audit + outbox) needs Postgres and is covered
-// by internal/server/imports_integration_test.go; here every case stops before it.
+// by internal/server/itest/foundation/imports_test.go; here every case stops before it.
 
 type fakeTx struct{}
 

@@ -2,7 +2,7 @@
 
 Every department endpoint, as the seeded users, against your local stack.
 The automated version of the same checks is `TestDepartmentCRUD` in
-`internal/server/departments_integration_test.go`.
+`internal/server/itest/foundation/departments_test.go`.
 
 ## Endpoints
 

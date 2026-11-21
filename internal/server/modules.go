@@ -18,10 +18,12 @@ import (
 	"unisys/internal/foundation/staff"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
+	"unisys/internal/server/adapter"
 )
 
-// buildModules constructs each feature service, passing ports. Order matters:
-// a provider is built before any consumer that depends on it.
+// buildModules constructs each feature service, passing ports. Directories come first: every
+// adapter (internal/server/adapter) reads one, and they depend only on their own store. Then
+// the services, a provider before any consumer of its Service (only staff → roles).
 func buildModules(a *App, inf *infra) {
 	// Directories first: other modules read through them, and they need nothing but a store.
 	a.calendarDir = calendar.NewDirectory(calendar.NewStore(), inf.clock)
@@ -33,50 +35,47 @@ func buildModules(a *App, inf *infra) {
 	a.staffDir = staff.NewDirectory(staff.NewStore())
 	a.holdDir = hold.NewDirectory(hold.NewStore())
 	studentStore := student.NewStore()
-	studentCal := studentCalendar{a.calendarDir}
+	studentCal := adapter.StudentCalendar(a.calendarDir)
 	a.studentDir = student.NewDirectory(studentStore, studentCal)
 
 	a.calendar = calendar.NewService(calendar.Deps{
-		Tx: inf.db, Store: calendar.NewStore(), Faculties: calendarFaculties{a}, Access: inf.access, Read: a.calendarDir,
+		Tx: inf.db, Store: calendar.NewStore(), Faculties: adapter.CalendarFaculties(a.orgunitDir), Access: inf.access, Read: a.calendarDir,
 	})
 	a.orgunit = orgunit.NewService(orgunit.Deps{
-		Tx: inf.db, Store: orgunit.NewStore(), Courses: orgunitCourses{a}, Programmes: orgunitProgrammes{a},
-		Students: orgunitStudents{a}, Heads: orgunitHeads{a}, Access: inf.access, Clock: inf.clock,
+		Tx: inf.db, Store: orgunit.NewStore(), Courses: adapter.OrgunitCourses(a.courseDir), Programmes: adapter.OrgunitProgrammes(a.programmeDir),
+		Students: a.studentDir, Heads: adapter.OrgunitHeads(a.rolesDir), Access: inf.access, Clock: inf.clock,
 	})
 	a.roles = roles.NewService(roles.Deps{
-		Tx: inf.db, Store: roles.NewStore(), Units: rolesUnits{a}, Access: inf.access, Clock: inf.clock,
+		Tx: inf.db, Store: roles.NewStore(), Units: adapter.RolesUnits(a.orgunitDir), Access: inf.access, Clock: inf.clock,
 	})
 	a.campus = campus.NewService(campus.Deps{
-		Tx: inf.db, Store: campus.NewStore(), Units: campusUnits{a}, Access: inf.access, Clock: inf.clock,
+		Tx: inf.db, Store: campus.NewStore(), Units: adapter.CampusUnits(a.orgunitDir), Access: inf.access, Clock: inf.clock,
 	})
 	a.modules = module.NewService(module.Deps{
-		Tx: inf.db, Store: module.NewStore(), Access: inf.access, Cache: institutionCache{inf.tenants},
+		Tx: inf.db, Store: module.NewStore(), Access: inf.access, Cache: adapter.TenantCache(inf.tenants),
 	})
 	a.me = me.NewService(me.Deps{
-		Tx: inf.db, Accounts: me.NewStore(), Roles: meRoles{a}, Units: meUnits{a}, Staff: meStaff{a},
-		Students: meStudents{a}, Modules: meModules{}, Clock: inf.clock,
+		Tx: inf.db, Accounts: me.NewStore(), Roles: adapter.MeRoles(a.rolesDir), Units: adapter.MeUnits(a.orgunitDir), Staff: adapter.MeStaff(a.staffDir),
+		Students: adapter.MeStudents(a.studentDir), Modules: adapter.MeModules(), Clock: inf.clock,
 	})
-	a.staff = staff.NewService(staff.Deps{
-		Tx: inf.db, Store: staff.NewStore(), Identity: inf.identityProvider, Roles: staffRoles{a},
-		Access: inf.access, Clock: inf.clock,
-	})
+	a.staff = newStaff(a, inf)
 	a.programme = programme.NewService(programme.Deps{
-		Tx: inf.db, Store: programme.NewStore(), Departments: courseDepartments{a}, Students: programmeStudents{a},
+		Tx: inf.db, Store: programme.NewStore(), Departments: a.orgunitDir, Students: a.studentDir,
 		Access: inf.access, Clock: inf.clock,
 	})
 	a.course = course.NewService(course.Deps{
-		Tx: inf.db, Store: course.NewStore(), Usage: courseUsage{a}, Departments: courseDepartments{a},
+		Tx: inf.db, Store: course.NewStore(), Usage: adapter.CourseUsage(a.curriculaDir), Departments: a.orgunitDir,
 		Access: inf.access, Clock: inf.clock,
 	})
 	a.curriculum = curriculum.NewService(curriculum.Deps{
-		Tx: inf.db, Store: curriculum.NewStore(), Programmes: curriculumProgrammes{a}, Courses: curriculumCourses{a},
-		Calendar: curriculumCalendar{a}, Access: inf.access, Clock: inf.clock,
+		Tx: inf.db, Store: curriculum.NewStore(), Programmes: adapter.CurriculumProgrammes(a.programmeDir), Courses: adapter.CurriculumCourses(a.courseDir),
+		Calendar: adapter.CurriculumCalendar(a.calendarDir), Access: inf.access, Clock: inf.clock,
 	})
 
 	a.setup = setup.NewService(setup.Deps{Tx: inf.db, Store: setup.NewStore(), Access: inf.access, Clock: inf.clock})
 	a.institution = institution.NewService(institution.Deps{
-		Tx: inf.db, Store: institution.NewStore(), Structure: institutionStructure{a},
-		Students: institutionStudents{a}, Cache: institutionCache{inf.tenants}, Access: inf.access, Clock: inf.clock,
+		Tx: inf.db, Store: institution.NewStore(), Structure: adapter.InstitutionStructure(a.calendarDir, a.orgunitDir),
+		Students: a.studentDir, Cache: adapter.TenantCache(inf.tenants), Access: inf.access, Clock: inf.clock,
 	})
 
 	a.student = student.NewService(student.Deps{
@@ -87,7 +86,7 @@ func buildModules(a *App, inf *infra) {
 
 	a.fee = fee.NewService(fee.Deps{
 		Tx: inf.db, Invoices: fee.NewStore(),
-		Students: a.studentDir, Holds: feeHolds{a.holdDir}, Calendar: feeCalendar{a.calendarDir},
+		Students: a.studentDir, Holds: adapter.FeeHolds(a.holdDir), Calendar: adapter.FeeCalendar(a.calendarDir),
 		Access: inf.access, Clock: inf.clock,
 	})
 
@@ -98,6 +97,15 @@ func buildModules(a *App, inf *infra) {
 
 	a.registration = registration.NewService(registration.Deps{
 		Tx: inf.db, Store: registration.NewStore(), Eligibility: a.gates,
+		Access: inf.access, Clock: inf.clock,
+	})
+}
+
+// newStaff builds the staff service around the identity provider in inf (integration tests
+// swap in a fake one, testkit.go).
+func newStaff(a *App, inf *infra) *staff.Service {
+	return staff.NewService(staff.Deps{
+		Tx: inf.db, Store: staff.NewStore(), Identity: inf.identityProvider, Roles: adapter.StaffRoles(a.roles),
 		Access: inf.access, Clock: inf.clock,
 	})
 }

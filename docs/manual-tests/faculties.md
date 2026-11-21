@@ -2,7 +2,7 @@
 
 Every faculty endpoint, as the seeded users, against your local stack.
 The automated version of the same checks is `TestFacultyCRUD` in
-`internal/server/faculties_integration_test.go`.
+`internal/server/itest/foundation/faculties_test.go`.
 
 ## Endpoints
 

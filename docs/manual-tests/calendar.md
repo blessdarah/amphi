@@ -1,6 +1,6 @@
 # Manual test: academic calendar (M01 C)
 
-Build a year's calendar, publish it, see what is open today, and extend a window that has opened. The automated versions are `TestAcademicCalendar` and `TestAcademicCalendarCopyAndOverrides` in `internal/server/calendar_integration_test.go`. Domain rules are covered by `internal/foundation/calendar/year_test.go`.
+Build a year's calendar, publish it, see what is open today, and extend a window that has opened. The automated versions are `TestAcademicCalendar` and `TestAcademicCalendarCopyAndOverrides` in `internal/server/itest/foundation/calendar_test.go`. Domain rules are covered by `internal/foundation/calendar/year_test.go`.
 
 ## Endpoints
 

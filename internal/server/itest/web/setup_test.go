@@ -1,6 +1,6 @@
 //go:build integration
 
-package server
+package web
 
 import (
 	"bytes"
@@ -38,7 +38,7 @@ func webSession(t *testing.T, a *App, slug, user string) browser {
 	b := browser{t: t, a: a, host: slug + ".localhost", cookie: "test-" + slug + "-" + user + "-" + time.Now().Format("150405.000000"), csrf: "csrf-" + user}
 	h := sha256.Sum256([]byte(b.cookie))
 	now := time.Now()
-	err := a.db.Tx(asTenant(t, a, slug), func(ctx context.Context) error {
+	err := a.DB().Tx(asTenant(t, a, slug), func(ctx context.Context) error {
 		return identity.WebSessions{}.SaveSession(ctx, identity.Session{IDHash: h[:], UserID: seedID(slug, "user:"+user),
 			CSRF: b.csrf, IDToken: "x", CreatedAt: now, LastSeenAt: now, ExpiresAt: now.Add(time.Hour)})
 	})
@@ -63,7 +63,7 @@ func (b browser) send(method, path string, body io.Reader, contentType string, c
 		req.Header.Set(identity.CSRFHeader, b.csrf)
 	}
 	rec := httptest.NewRecorder()
-	b.a.handler.ServeHTTP(rec, req)
+	b.a.Handler().ServeHTTP(rec, req)
 	return rec.Code, rec.Body.String(), rec.Header().Get("Location")
 }
 
@@ -182,14 +182,14 @@ func TestSetupWizard(t *testing.T) {
 	if st, body, _ := sa.post("/setup/campuses/add", url.Values{"name": {"Annex"}, "town": {""}}); st != 422 || !strings.Contains(body, "Say which town") {
 		t.Fatalf("no town: %d", st)
 	}
-	campuses, err := a.campus.List(sessionCtx(t, a, slug), nil)
+	campuses, err := a.Services().Campus.List(sessionCtx(t, a, slug), nil)
 	if err != nil || len(campuses) != 2 || !campuses[0].IsMain || campuses[0].Code != "MAIN" || campuses[1].Code != "BAMENDA" {
 		t.Fatalf("campuses: %+v %v", campuses, err)
 	}
 	if st, _, _ := sa.post("/setup/campuses/"+campuses[1].ID.String()+"/main", url.Values{"version": {"1"}}); st != 303 {
 		t.Fatalf("make main: %d", st)
 	}
-	if c, _ := a.campus.Get(sessionCtx(t, a, slug), campuses[1].ID); !c.IsMain {
+	if c, _ := a.Services().Campus.Get(sessionCtx(t, a, slug), campuses[1].ID); !c.IsMain {
 		t.Fatal("Bamenda is not main")
 	}
 	step("/setup/campuses", url.Values{}, 303, "/setup/ids")
@@ -225,19 +225,19 @@ func TestSetupWizard(t *testing.T) {
 
 	// What it saved, through the services.
 	ctx := sessionCtx(t, a, slug)
-	v, err := a.institution.Get(ctx)
+	v, err := a.Services().Institution.Get(ctx)
 	p := v.Profile
 	if err != nil || p.Acronym != "HU" || p.NameFR != "Université des Hautes Terres" || p.Contact.Email != "registrar@highlands.cm" ||
 		p.Contact.Phone != "+237 6 77 12 34 56" || p.Motto != "Knowledge for service" || p.Region != "North-West" || p.MatriculeFormat != "HU{YY}-{FAC}-{SEQ:4}" {
 		t.Fatalf("profile: %+v %v", p, err)
 	}
-	groups, _ := a.modules.Groups(ctx)
+	groups, _ := a.Services().Modules.Groups(ctx)
 	for _, g := range groups {
 		if want := g.ID != "halls"; g.On != want {
 			t.Errorf("group %s on=%v", g.ID, g.On)
 		}
 	}
-	prog, err := a.setup.GetProgress(ctx)
+	prog, err := a.Services().Setup.GetProgress(ctx)
 	if err != nil || prog.FinishedAt == nil || prog.FirstYear != "2026/2027" || prog.EditorID != nil {
 		t.Fatalf("progress: %+v %v", prog, err)
 	}

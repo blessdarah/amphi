@@ -1,0 +1,60 @@
+//go:build integration
+
+package server
+
+import (
+	"context"
+
+	"unisys/internal/database"
+	"unisys/internal/foundation/campus"
+	"unisys/internal/foundation/institution"
+	"unisys/internal/foundation/module"
+	"unisys/internal/foundation/orgunit"
+	"unisys/internal/foundation/roles"
+	"unisys/internal/foundation/setup"
+	"unisys/internal/foundation/staff"
+	"unisys/internal/gate"
+	"unisys/internal/identity"
+	"unisys/internal/tenancy"
+)
+
+// What integration tests (internal/server/servertest, internal/server/itest) reach inside the
+// app for. Built only with the integration tag, so none of it is in the binaries.
+
+// DB is the app's database: tests read audit and outbox rows through it.
+func (a *App) DB() *database.DB { return a.db }
+
+// TenantByHost resolves a school the way the middleware does.
+func (a *App) TenantByHost(ctx context.Context, host string) (tenancy.Tenant, error) {
+	return a.inf.tenants.ByHost(ctx, host)
+}
+
+// Services are the services some tests call directly, past HTTP.
+type Services struct {
+	Roles       *roles.Service
+	Campus      *campus.Service
+	Orgunit     *orgunit.Service
+	Institution *institution.Service
+	Modules     *module.Service
+	Setup       *setup.Service
+	Gates       *gate.Registry
+}
+
+func (a *App) Services() Services {
+	return Services{Roles: a.roles, Campus: a.campus, Orgunit: a.orgunit, Institution: a.institution, Modules: a.modules,
+		Setup: a.setup, Gates: a.gates}
+}
+
+// UseVerifier replaces the token verifier and rebuilds the router (tests sign in without an IdP).
+func (a *App) UseVerifier(v identity.Verifier) {
+	a.inf.auth = v
+	a.handler = newRouter(a.cfg, a.inf, a)
+}
+
+// UseIdentityProvider replaces the identity provider staff invites go to, and rebuilds the
+// staff service and the router around it.
+func (a *App) UseIdentityProvider(p staff.IdentityProvider) {
+	a.inf.identityProvider = p
+	a.staff = newStaff(a, a.inf)
+	a.handler = newRouter(a.cfg, a.inf, a)
+}

@@ -1,6 +1,6 @@
 //go:build integration
 
-package server
+package foundation
 
 import (
 	"fmt"
@@ -17,25 +17,25 @@ func TestRoleAssignments(t *testing.T) {
 	cashier := as(t, a, "uba", "cashier")
 
 	// catalogue and people
-	if st, b := student.do("GET", "/v1/roles", nil); st != 200 || len(b["roles"].([]any)) < 5 {
+	if st, b := student.Do("GET", "/v1/roles", nil); st != 200 || len(b["roles"].([]any)) < 5 {
 		t.Fatalf("catalogue: %d %v", st, b)
 	}
-	if st, b := registrar.do("GET", "/v1/people?q=Ayuk", nil); st != 200 || len(b["items"].([]any)) != 1 {
+	if st, b := registrar.Do("GET", "/v1/people?q=Ayuk", nil); st != 200 || len(b["items"].([]any)) != 1 {
 		t.Fatalf("people search: %d %v", st, b)
 	}
-	if st, _ := student.do("GET", "/v1/people", nil); st != 403 {
+	if st, _ := student.Do("GET", "/v1/people", nil); st != 403 {
 		t.Fatalf("student lists people: %d", st)
 	}
 
 	// a fresh department per run, so the test never trips over its own earlier grants
-	st, dept := registrar.do("POST", "/v1/departments", map[string]any{"facultyId": seedID("uba", "faculty:SC").String(),
+	st, dept := registrar.Do("POST", "/v1/departments", map[string]any{"facultyId": seedID("uba", "faculty:SC").String(),
 		"code": "R" + letters(3), "nameEn": "Robotics", "nameFr": "Robotique"})
 	if st != 201 {
 		t.Fatalf("department: %d %v", st, dept)
 	}
 	deptID := dept["id"].(string)
 	course := func(code string) (int, map[string]any) {
-		return cashier.do("POST", "/v1/courses", map[string]any{"departmentId": deptID, "code": code, "titleEn": "Kinematics",
+		return cashier.Do("POST", "/v1/courses", map[string]any{"departmentId": deptID, "code": code, "titleEn": "Kinematics",
 			"titleFr": "Cinématique", "credits": 4, "hours": map[string]int{"lecture": 20, "tutorial": 10, "practical": 0},
 			"weighting": map[string]int{"ca": 40, "exam": 60}})
 	}
@@ -57,17 +57,17 @@ func TestRoleAssignments(t *testing.T) {
 		"self-grant":       {map[string]any{"userId": seedID("uba", "user:sysadmin").String(), "role": "hod", "scopeId": deptID}, "role.self", sysadmin, 403},
 		"student grants":   {grant, "access.denied", student, 403},
 	} {
-		if st, b := c.who.do("POST", "/v1/role-assignments", c.body); st != c.st || b["code"] != c.code {
+		if st, b := c.who.Do("POST", "/v1/role-assignments", c.body); st != c.st || b["code"] != c.code {
 			t.Errorf("%s: %d %v", name, st, b)
 		}
 	}
 
-	st, g := sysadmin.do("POST", "/v1/role-assignments", grant)
+	st, g := sysadmin.Do("POST", "/v1/role-assignments", grant)
 	if st != 201 || g["state"] != "active" || g["roleName"] != "Head of Department" {
 		t.Fatalf("assign: %d %v", st, g)
 	}
 	id := g["id"].(string)
-	if st, b := sysadmin.do("POST", "/v1/role-assignments", grant); st != 409 || b["code"] != "role.already_held" {
+	if st, b := sysadmin.Do("POST", "/v1/role-assignments", grant); st != 409 || b["code"] != "role.already_held" {
 		t.Fatalf("same role twice: %d %v", st, b)
 	}
 
@@ -77,63 +77,63 @@ func TestRoleAssignments(t *testing.T) {
 	}
 
 	// read: by scope, as the holder, and with role.read
-	if st, b := vc.do("GET", "/v1/role-assignments?role=hod&state=active&scopeId="+deptID, nil); st != 200 || len(b["items"].([]any)) != 1 {
+	if st, b := vc.Do("GET", "/v1/role-assignments?role=hod&state=active&scopeId="+deptID, nil); st != 200 || len(b["items"].([]any)) != 1 {
 		t.Fatalf("who heads the department: %d %v", st, b)
 	}
-	if st, b := cashier.do("GET", "/v1/role-assignments?userId="+cashierID, nil); st != 200 || len(b["items"].([]any)) < 1 {
+	if st, b := cashier.Do("GET", "/v1/role-assignments?userId="+cashierID, nil); st != 200 || len(b["items"].([]any)) < 1 {
 		t.Fatalf("own assignments: %d %v", st, b)
 	}
-	if st, _ := student.do("GET", "/v1/role-assignments", nil); st != 403 {
+	if st, _ := student.Do("GET", "/v1/role-assignments", nil); st != 403 {
 		t.Fatalf("student lists everyone's: %d", st)
 	}
 
 	// change the end date, with optimistic concurrency
 	end := time.Now().Add(30 * 24 * time.Hour).UTC().Format(time.RFC3339)
-	if st, b := registrar.do("PATCH", "/v1/role-assignments/"+id, map[string]any{"version": 1, "validTo": end}); st != 403 {
+	if st, b := registrar.Do("PATCH", "/v1/role-assignments/"+id, map[string]any{"version": 1, "validTo": end}); st != 403 {
 		t.Fatalf("registrar changes a role: %d %v", st, b)
 	}
-	if st, b := sysadmin.do("PATCH", "/v1/role-assignments/"+id, map[string]any{"version": 1, "validTo": end}); st != 200 || b["validTo"] == nil || b["version"].(float64) != 2 {
+	if st, b := sysadmin.Do("PATCH", "/v1/role-assignments/"+id, map[string]any{"version": 1, "validTo": end}); st != 200 || b["validTo"] == nil || b["version"].(float64) != 2 {
 		t.Fatalf("set end: %d %v", st, b)
 	}
-	if st, b := sysadmin.do("PATCH", "/v1/role-assignments/"+id, map[string]any{"version": 1, "validTo": end}); st != 409 || b["code"] != "conflict.stale_version" {
+	if st, b := sysadmin.Do("PATCH", "/v1/role-assignments/"+id, map[string]any{"version": 1, "validTo": end}); st != 409 || b["code"] != "conflict.stale_version" {
 		t.Fatalf("stale: %d %v", st, b)
 	}
-	if st, b := cashier.do("POST", "/v1/role-assignments/"+id+"/revoke", map[string]any{"version": 2}); st != 403 {
+	if st, b := cashier.Do("POST", "/v1/role-assignments/"+id+"/revoke", map[string]any{"version": 2}); st != 403 {
 		t.Fatalf("the holder can't revoke (no role.assign): %d %v", st, b)
 	}
 
 	// revoke: the role stops working at once, and the history stays
-	if st, b := registrar.do("POST", "/v1/role-assignments/"+id+"/revoke", map[string]any{"version": 2}); st != 403 {
+	if st, b := registrar.Do("POST", "/v1/role-assignments/"+id+"/revoke", map[string]any{"version": 2}); st != 403 {
 		t.Fatalf("registrar revokes a role: %d %v", st, b)
 	}
-	if st, b := sysadmin.do("POST", "/v1/role-assignments/"+id+"/revoke", map[string]any{"version": 2, "reason": "Term ended"}); st != 200 ||
+	if st, b := sysadmin.Do("POST", "/v1/role-assignments/"+id+"/revoke", map[string]any{"version": 2, "reason": "Term ended"}); st != 200 ||
 		b["state"] != "revoked" || b["revokedAt"] == nil {
 		t.Fatalf("revoke: %d %v", st, b)
 	}
 	if st, _ := course(dept["code"].(string) + "102"); st != 403 {
 		t.Fatalf("revoked HOD still creates courses: %d", st)
 	}
-	if st, b := sysadmin.do("POST", "/v1/role-assignments/"+id+"/revoke", map[string]any{"version": 3}); st != 409 || b["code"] != "role.ended" {
+	if st, b := sysadmin.Do("POST", "/v1/role-assignments/"+id+"/revoke", map[string]any{"version": 3}); st != 409 || b["code"] != "role.ended" {
 		t.Fatalf("revoke twice: %d %v", st, b)
 	}
 
 	// a position that gives no permissions yet can still be recorded: faculty exams officer of Science
-	st, eo := sysadmin.do("POST", "/v1/role-assignments", map[string]any{"userId": cashierID, "role": "faculty_exams_officer",
+	st, eo := sysadmin.Do("POST", "/v1/role-assignments", map[string]any{"userId": cashierID, "role": "faculty_exams_officer",
 		"scopeId": seedID("uba", "faculty:SC").String()})
 	if st != 201 || eo["roleName"] != "Faculty exams officer" {
 		t.Fatalf("faculty exams officer: %d %v", st, eo)
 	}
-	if st, b := sysadmin.do("POST", "/v1/role-assignments/"+eo["id"].(string)+"/revoke", map[string]any{"version": 1}); st != 200 {
+	if st, b := sysadmin.Do("POST", "/v1/role-assignments/"+eo["id"].(string)+"/revoke", map[string]any{"version": 1}); st != 200 {
 		t.Fatalf("revoke exams officer: %d %v", st, b)
 	}
 
 	// the last registrar can't be removed
-	st, regs := vc.do("GET", "/v1/role-assignments?role=registrar&state=active", nil)
+	st, regs := vc.Do("GET", "/v1/role-assignments?role=registrar&state=active", nil)
 	if st != 200 || len(regs["items"].([]any)) != 1 {
 		t.Skipf("expected exactly one active registrar at uba, got %d %v", st, regs)
 	}
 	r := regs["items"].([]any)[0].(map[string]any)
-	if st, b := sysadmin.do("POST", fmt.Sprintf("/v1/role-assignments/%s/revoke", r["id"]), map[string]any{"version": r["version"]}); st != 409 || b["code"] != "role.last_holder" {
+	if st, b := sysadmin.Do("POST", fmt.Sprintf("/v1/role-assignments/%s/revoke", r["id"]), map[string]any{"version": r["version"]}); st != 409 || b["code"] != "role.last_holder" {
 		t.Fatalf("revoke the last registrar: %d %v", st, b)
 	}
 }

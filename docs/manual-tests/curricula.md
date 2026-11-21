@@ -3,7 +3,7 @@
 A curriculum version lists, for one programme, the courses its students take level by level and
 semester by semester. It goes HOD → Vice-Dean programmes → Dean → DVC teaching (senate) and is then
 locked. The automated version of these checks is `TestCurriculumChain` and
-`TestCurriculumSeededActive` in `internal/server/curricula_integration_test.go`.
+`TestCurriculumSeededActive` in `internal/server/itest/foundation/curricula_test.go`.
 
 ## Endpoints
 

@@ -1,7 +1,7 @@
 # Manual test: the structure tree, unit details and head appointments (A-03)
 
 What the faculties and departments pages (Paper P0-03) need from the API, as the seeded users, against your local stack.
-The automated versions are `TestStructureWhileOnboarding` and `TestHeadAppointmentsOnceLive` in `internal/server/structure_integration_test.go`. Faculties and departments themselves are in [faculties.md](faculties.md) and [departments.md](departments.md).
+The automated versions are `TestStructureWhileOnboarding` and `TestHeadAppointmentsOnceLive` in `internal/server/itest/foundation/structure_test.go`. Faculties and departments themselves are in [faculties.md](faculties.md) and [departments.md](departments.md).
 
 ## What's new
 
@@ -110,7 +110,7 @@ At uba (live) the same call gives 409 `orgunit.move_live`.
 
 ## In the web app (Paper P0-03)
 
-The automated versions are `TestWebStructureWhileOnboarding` and `TestWebStructureOnceLive` in `internal/server/web_structure_integration_test.go`. Sign in at `http://uba.localhost:8080/admin/structure` (or **Academics** in the rail). Every password is `password`.
+The automated versions are `TestWebStructureWhileOnboarding` and `TestWebStructureOnceLive` in `internal/server/itest/web/structure_test.go`. Sign in at `http://uba.localhost:8080/admin/structure` (or **Academics** in the rail). Every password is `password`.
 
 | Sign in as | What to try |
 |---|---|

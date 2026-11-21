@@ -2,7 +2,7 @@
 
 Editing the institution's own profile and settings, as the seeded users, against your local stack.
 The automated version of the same checks is `TestInstitutionProfileEdit` and
-`TestInstitutionMatriculeFormatLocked` in `internal/server/institution_profile_integration_test.go`.
+`TestInstitutionMatriculeFormatLocked` in `internal/server/itest/foundation/institution_profile_test.go`.
 
 ## Endpoints
 

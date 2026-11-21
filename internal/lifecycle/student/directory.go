@@ -13,13 +13,13 @@ import (
 // this package, or not yet.
 //
 //	Basic                     —
-//	ForPerson                 adapter meStudents
+//	ForPerson                 internal/server/adapter
 //	CurrentFor                port fee.StudentDirectory
 //	IsEnrolledForCurrentYear  —
-//	CurrentInProgramme        adapter programmeStudents
-//	CurrentByFaculty          adapter orgunitStudents
-//	InProgrammes              adapter orgunitStudents
-//	AnyStudents               adapter institutionStudents
+//	CurrentInProgramme        port programme.Students
+//	CurrentByFaculty          port orgunit.StudentCounter
+//	InProgrammes              port orgunit.StudentCounter
+//	AnyStudents               port institution.Students
 //
 // End of service index.
 

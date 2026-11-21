@@ -1,6 +1,6 @@
 # Manual test: role assignments (M04)
 
-Give people roles over units, change when they end, revoke them, and see the effect on what they can do. The automated version is `TestRoleAssignments` in `internal/server/roles_integration_test.go`.
+Give people roles over units, change when they end, revoke them, and see the effect on what they can do. The automated version is `TestRoleAssignments` in `internal/server/itest/foundation/roles_test.go`.
 
 ## Endpoints
 
@@ -185,7 +185,7 @@ make dev
 
 ## In the web app (Paper P0-02)
 
-The same assignments, as pages under **Setup → People & access**. The automated version is `TestWebRolesAndAccess` in `internal/server/web_access_integration_test.go`. Sign in at `http://uba.localhost:8080/admin/roles` as `sysadmin` (password `password`).
+The same assignments, as pages under **Setup → People & access**. The automated version is `TestWebRolesAndAccess` in `internal/server/itest/web/access_test.go`. Sign in at `http://uba.localhost:8080/admin/roles` as `sysadmin` (password `password`).
 
 | Page | Address | What to check |
 |---|---|---|

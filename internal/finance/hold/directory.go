@@ -11,7 +11,7 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	ListActive  adapter feeHolds
+//	ListActive  internal/server/adapter
 //
 // End of service index.
 

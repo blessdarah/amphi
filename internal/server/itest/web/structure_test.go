@@ -1,6 +1,6 @@
 //go:build integration
 
-package server
+package web
 
 import (
 	"bytes"
@@ -177,7 +177,7 @@ func TestWebStructureOnceLive(t *testing.T) {
 
 func mustStructure(t *testing.T, a *App, slug string) orgunit.Structure {
 	t.Helper()
-	st, err := a.orgunit.Structure(sessionCtx(t, a, slug), true)
+	st, err := a.Services().Orgunit.Structure(sessionCtx(t, a, slug), true)
 	if err != nil {
 		t.Fatal(err)
 	}

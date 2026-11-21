@@ -2,7 +2,7 @@
 
 Every programme endpoint, as the seeded users, against your local stack.
 The automated versions are `TestProgrammeCRUD` and `TestImportProgrammes` in
-`internal/server/programmes_integration_test.go`.
+`internal/server/itest/foundation/programmes_test.go`.
 
 ## Endpoints
 

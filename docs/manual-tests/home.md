@@ -1,6 +1,6 @@
 # Manual test: the Home dashboards (A-22 Paper P6-22, Student S02)
 
-`/` is everyone's way into the web app. A student gets the student Home (Paper "S02 · Home", desktop and phone). Staff go on to `/home`, the staff Home (Paper "P6-22 · Home · Registrar / Dean FS / Lecturer"), which is built around their main role. It runs on the seeded school **University of Bamenda** (`uba`), whose 2026/27 calendar is published. The automated version is `TestWebHome` in `internal/server/web_home_integration_test.go`. The unit tests are in `web/admin/home_test.go`, `web/student/routes_test.go`, `web/dash/dash_test.go` and `TestDashboardKit` in `web/components`.
+`/` is everyone's way into the web app. A student gets the student Home (Paper "S02 · Home", desktop and phone). Staff go on to `/home`, the staff Home (Paper "P6-22 · Home · Registrar / Dean FS / Lecturer"), which is built around their main role. It runs on the seeded school **University of Bamenda** (`uba`), whose 2026/27 calendar is published. The automated version is `TestWebHome` in `internal/server/itest/web/home_test.go`. The unit tests are in `web/admin/home_test.go`, `web/student/routes_test.go`, `web/dash/dash_test.go` and `TestDashboardKit` in `web/components`.
 
 Every seeded login's password is `password`.
 

@@ -29,8 +29,11 @@ internal/
   foundation/ calendar (academic year, tenant "today"); more of M01 later
   lifecycle/  student, registration
   finance/    fee, hold, payment
-  server/     composition root: build, infra, modules, adapters, http, api, middleware, gates, worker, checks, app
-    financehttp/, lifecyclehttp/  huma operations + wire types per context (code-first API)
+  server/     composition root only: app, build, infra, modules, http, api, middleware, gates, worker, checks
+    adapter/      adapters between modules' ports and Directories, one file per consuming module
+    foundationhttp/, financehttp/, lifecyclehttp/  huma operations + wire types per context (code-first API)
+    servertest/   integration-test harness: real app on the seeded DB, sign in as seeded users, throwaway schools
+    itest/        integration tests by context: foundation/, finance/, web/ (build tag `integration`)
 web/          templ + htmx web app: page shell, rendering, static assets (Paper design tokens, htmx)
   student/    the student area's pages
 tools/
@@ -55,8 +58,10 @@ A module offers two things, never mixed:
 | Returns | the module's aggregates | plain answers (counts, ids, small structs) |
 
 Directories depend only on their own store, so `server/modules.go` builds them first. Another
-module reaches one only through its own port in `ports.go`, wired by `server/adapters.go`;
-adapters never call another module's `Service` or `Store`. The one exception is
+module reaches one only through its own port in `ports.go`: either the Directory already has the
+port's methods and is passed as it is, or a constructor in `internal/server/adapter` (in the file
+named after the consuming module, e.g. `adapter/curriculum.go`) wraps it. Adapters never call
+another module's `Service` or `Store`. The one exception is
 `roles.Service.EndAllFor`, the single cross-module write (deactivating a staff account ends
 their roles in the same transaction). Read models for the web pages that check access, such
 as `roles/pages.go`, are part of the `Service`.
@@ -91,6 +96,18 @@ recreate the `idp` container.
 
 New tenant tables must end with `select enable_tenant_rls('<table>');`. `migrate verify` and the api's
 start-up checks refuse to run if any table with `tenant_id` lacks a forced RLS policy.
+
+## Integration tests
+
+They live in `internal/server/itest/<context>/` (`foundation`, `finance`, `web`), one file per
+resource, with `//go:build integration`, and run with `make test-int` against the migrated and
+seeded database. The harness is `internal/server/servertest`: `Start(t)` builds the real app
+(only the token check is faked: the token is the user's subject), `As(t, a, "uba", "registrar")`
+signs requests in as a seeded user, `ThrowawaySchool(t)` makes an onboarding school that is
+removed afterwards, and `AsTenant` + `QueryRow` read audit and outbox rows. Each `itest` package
+has a `helpers_test.go` with short names for these. What tests may reach inside the app (the DB,
+a few services, swapping the token verifier or identity provider) is in
+`internal/server/testkit.go`, which is built only with the integration tag.
 
 ## Status
 

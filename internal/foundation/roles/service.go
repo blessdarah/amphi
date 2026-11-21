@@ -28,7 +28,7 @@ import (
 //	ChangeEnd  API PATCH /v1/role-assignments/{assignmentId}
 //	Revoke     API POST /v1/role-assignments/{assignmentId}/revoke ·
 //	             web POST /admin/role-assignments/{id}/revoke
-//	EndAllFor  adapter staffRoles
+//	EndAllFor  internal/server/adapter
 //	People     API GET /v1/people · web GET /admin/roles/preview · web GET /admin/scopes ·
 //	             web GET /admin/structure · web GET /admin/structure/{id} · web POST /admin/scopes/assign ·
 //	             web POST /admin/structure/appointments/{id}/{verb} ·

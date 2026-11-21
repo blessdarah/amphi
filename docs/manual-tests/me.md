@@ -1,6 +1,6 @@
 # Manual test: who am I (GET and PATCH /v1/me)
 
-What a front end calls once after sign-in to build its menu and active-role switcher. The automated versions are `TestMe` and `TestMeSetLocale` in `internal/server/me_integration_test.go`.
+What a front end calls once after sign-in to build its menu and active-role switcher. The automated versions are `TestMe` and `TestMeSetLocale` in `internal/server/itest/foundation/me_test.go`.
 
 ## Sign-in and sign-out
 

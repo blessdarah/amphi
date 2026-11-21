@@ -11,11 +11,11 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	IsActiveDepartment       adapter courseDepartments
-//	UnitKind                 adapter calendarFaculties · adapter campusUnits · adapter rolesUnits
-//	ActiveDepartmentsByCode  adapter courseDepartments
-//	AnyActive                adapter institutionStructure
-//	Units                    adapter meUnits
+//	IsActiveDepartment       port course.Departments · port programme.Departments
+//	UnitKind                 internal/server/adapter
+//	ActiveDepartmentsByCode  port course.Departments · port programme.Departments
+//	AnyActive                internal/server/adapter
+//	Units                    internal/server/adapter
 //
 // End of service index.
 

@@ -1,6 +1,6 @@
 //go:build integration
 
-package server
+package web
 
 import (
 	"net/url"
@@ -19,7 +19,7 @@ func TestWebRolesAndAccess(t *testing.T) {
 	sa, registrar, bursar := webSession(t, a, slug, "sysadmin"), webSession(t, a, slug, "registrar"), webSession(t, a, slug, "bursar")
 
 	// A faculty to appoint a dean over.
-	st, fac := as(t, a, slug, "registrar").do("POST", "/v1/faculties", map[string]any{"code": "FA" + letters(3), "nameEn": "Faculty of Arts", "nameFr": "Faculté des Arts"})
+	st, fac := as(t, a, slug, "registrar").Do("POST", "/v1/faculties", map[string]any{"code": "FA" + letters(3), "nameEn": "Faculty of Arts", "nameFr": "Faculté des Arts"})
 	if st != 201 {
 		t.Fatalf("faculty: %d %v", st, fac)
 	}
@@ -75,7 +75,7 @@ func TestWebRolesAndAccess(t *testing.T) {
 	}
 
 	// Ending it: the dialog, a refusal for the registrar, then the system administrator ends it.
-	hs, err := a.roles.Holders(sessionCtx(t, a, slug), roles.Filter{Role: "dean", State: "current"}, 10)
+	hs, err := a.Services().Roles.Holders(sessionCtx(t, a, slug), roles.Filter{Role: "dean", State: "current"}, 10)
 	if err != nil || len(hs) != 1 {
 		t.Fatalf("holders: %v %v", hs, err)
 	}

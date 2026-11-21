@@ -15,12 +15,11 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Today             API (RegisterCalendar) · API GET /v1/calendar/open-windows · adapter curriculumCalendar ·
-//	                    adapter feeCalendar
-//	CurrentYear       adapter curriculumCalendar · adapter feeCalendar · adapter studentCalendar
+//	Today             API (RegisterCalendar) · API GET /v1/calendar/open-windows · internal/server/adapter
+//	CurrentYear       internal/server/adapter
 //	OpenWindows       —
 //	IsOpen            —
-//	HasPublishedYear  adapter institutionStructure
+//	HasPublishedYear  internal/server/adapter
 //
 // End of service index.
 

@@ -2,7 +2,7 @@
 
 Every course bank endpoint, as the seeded users, against your local stack.
 The automated version of the same checks is `TestCourseCRUD` in
-`internal/server/courses_integration_test.go`.
+`internal/server/itest/foundation/courses_test.go`.
 
 ## Endpoints
 
