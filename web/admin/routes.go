@@ -32,6 +32,7 @@ import (
 
 // Deps are the services the admin pages call.
 type Deps struct {
+	Inbox       Inbox // the staff Inbox (A-22): what waits on the caller
 	Institution *institution.Service
 	Campuses    *campus.Service
 	Modules     *module.Service
@@ -64,6 +65,9 @@ func Pages(d Deps) web.Area {
 
 		// Home (A-22, Paper P6-22): the staff dashboard
 		mux.HandleFunc("GET /home", web.RequireUser(h.home))
+
+		// Inbox (A-22, Paper P6-22): every decision waiting on the caller
+		mux.HandleFunc("GET /admin/inbox", web.RequireUser(h.inboxPage))
 
 		mux.HandleFunc("GET /setup", web.RequireUser(h.start))
 		mux.HandleFunc("GET /setup/resume", web.RequireUser(h.resume))

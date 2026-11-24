@@ -1,0 +1,107 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/foundation/inbox"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- the Inbox (Paper P6-22 · Waiting on me, Empty · all caught up) ----------
+
+templ inboxView(v web.View, shell c.ShellProps, p inboxPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconInbox, Title: inboxTitle(v, p), Sub: inboxSub(v, p),
+			Crumbs: []c.Crumb{{Label: v.T("web.inbox.title"), Href: "/admin/inbox"}, {Label: inboxTitle(v, p)}}})
+		if len(p.Box.Unavailable) > 0 {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.inbox.unavailable"), Body: unavailableText(v, p.Box.Unavailable)})
+		}
+		if p.Box.Total == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.inbox.empty.title"), Body: v.T("web.inbox.empty.body")}) {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.inbox.empty.home"), Href: "/home", Variant: c.Secondary})
+			}
+		} else {
+			@c.TableCard(c.TableCardProps{Toolbar: inboxToolbar(v, p), Footer: inboxFoot(v, p)}) {
+				if len(p.Sections) == 0 {
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.inbox.none_match"), Body: v.T("web.inbox.none_match_body")})
+				} else {
+					<table class="c-table x-inbox">
+						<thead>
+							<tr>
+								<th>{ v.T("web.inbox.col.item") }</th>
+								<th>{ v.T("web.inbox.col.reference") }</th>
+								<th>{ v.T("web.inbox.col.due") }</th>
+								<th>{ v.T("web.inbox.col.sla") }</th>
+								<th><span class="x-rec__visually-hidden">{ v.T("web.inbox.col.open") }</span></th>
+							</tr>
+						</thead>
+						for _, s := range p.Sections {
+							<tbody>
+								<tr class="x-inbox__band">
+									<th colspan="5" scope="rowgroup">
+										<span class={ "x-inbox__bandlabel", "x-inbox__bandlabel--" + s.Tone }>{ s.Label }</span>
+										@c.CountPill(strconv.Itoa(len(s.Items)), "", false)
+									</th>
+								</tr>
+								for _, it := range s.Items {
+									@inboxRow(v, p, it)
+								}
+							</tbody>
+						}
+					</table>
+				}
+			}
+		}
+	}
+}
+
+templ inboxRow(v web.View, p inboxPage, it inbox.Item) {
+	<tr class={ "x-inbox__row", templ.KV("x-inbox__row--overdue", inbox.WhenOf(it, p.Now, p.Zone) == inbox.WhenOverdue) }>
+		<td>
+			<a class="x-inbox__item" href={ templ.SafeURL(it.Href) }>
+				<span class={ "x-inbox__icon", "x-inbox__icon--" + string(inbox.GroupOf(it.Kind)) } aria-hidden="true">
+					@c.Icon(groupIcon(inbox.GroupOf(it.Kind)), 16)
+				</span>
+				<span class="x-inbox__text">
+					<span class="x-inbox__title">{ itemTitle(v, it) }</span>
+					<span class="x-inbox__line">{ itemLine(v, it) }</span>
+				</span>
+			</a>
+		</td>
+		<td>
+			if it.Reference != "" {
+				<span class="c-tag c-mono">{ it.Reference }</span>
+			}
+		</td>
+		<td class="x-nowrap">{ itemDue(v, p, it) }</td>
+		<td>
+			@c.Status(itemSLA(v, p, it))
+		</td>
+		<td class="x-inbox__chev">
+			<a href={ templ.SafeURL(it.Href) } aria-label={ v.T("web.inbox.col.open") + " · " + itemTitle(v, it) }>
+				@c.Icon(c.IconChevronRight, 16)
+			</a>
+		</td>
+	</tr>
+}
+
+templ inboxToolbar(v web.View, p inboxPage) {
+	<div class="x-inbox__toolbar">
+		<span class="x-muted">{ v.T("web.inbox.group_by") }</span>
+		@c.FilterTabs(v.T("web.inbox.group_by"), []c.Tab{
+			{Label: v.T("web.inbox.by.due"), Href: inboxHref(p, "by", ""), Active: p.By == "due"},
+			{Label: v.T("web.inbox.by.type"), Href: inboxHref(p, "by", "type"), Active: p.By == "type"},
+		})
+	</div>
+	<form method="get" action="/admin/inbox" class="x-inbox__search" role="search">
+		if p.Group != "" {
+			<input type="hidden" name="group" value={ string(p.Group) }/>
+		}
+		if p.By == "type" {
+			<input type="hidden" name="by" value="type"/>
+		}
+		@c.TextInput(c.InputProps{ID: "inbox-q", Name: "q", Value: p.Query, Placeholder: v.T("web.inbox.search"),
+			Attrs: templ.Attributes{"type": "search", "aria-label": v.T("web.inbox.search")}})
+	</form>
+}

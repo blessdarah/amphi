@@ -19,7 +19,7 @@ import (
 //	SetLocale  API PATCH /v1/me · web POST /me/language
 //	Get        API GET /v1/me · web GET /admin/announcements · web GET /admin/announcements/new ·
 //	             web GET /admin/courses · web GET /admin/courses/{id} · web GET /admin/fees/structures ·
-//	             web GET /admin/fees/structures/{id} · web GET /admin/matriculation ·
+//	             web GET /admin/fees/structures/{id} · web GET /admin/inbox · web GET /admin/matriculation ·
 //	             web GET /admin/matriculation/import · web GET /admin/matriculation/migrate ·
 //	             web GET /admin/offerings · web GET /admin/offerings/{id}/class-list ·
 //	             web GET /admin/programmes · web GET /admin/programmes/{id} ·

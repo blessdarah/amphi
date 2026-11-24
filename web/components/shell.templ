@@ -9,6 +9,7 @@ type RailItem struct {
 	Icon   IconName
 	Href   string
 	Active bool
+	Badge  string // a count on the icon, e.g. the Inbox's "12"; empty: none
 }
 
 // RailZone is a labelled group of the rail: My work, Modules, Admin.
@@ -60,6 +61,9 @@ templ Shell(p ShellProps) {
 							}
 						>
 							@Icon(it.Icon, 20)
+							if it.Badge != "" {
+								<span class="c-rail__badge">{ it.Badge }</span>
+							}
 							<span>{ it.Label }</span>
 						</a>
 					} else {

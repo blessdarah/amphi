@@ -53,7 +53,7 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 	// web app (templ + htmx, ADR-003 §9) on the same services, on each school's host. Signed in
 	// through the school's realm (identity.Web), a page runs as the user, like /v1.
 	mux.Handle("/", httpx.Chain(web.Routes(web.Deps{Version: cfg.Version},
-		inf.webAuth.Register, student.Pages(studentDeps(a)), admin.Pages(adminDeps(a))),
+		inf.webAuth.Register, student.Pages(studentDeps(a)), admin.Pages(withInbox(adminDeps(a), a))),
 		tenancy.Middleware(inf.tenants), Locale(), inf.webAuth.Session))
 
 	return httpx.Chain(mux,

@@ -56,7 +56,7 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 	}
 	p.Zones = []c.RailZone{
 		{Label: v.T("web.shell.my_work"), Items: []c.RailItem{
-			{Label: v.T("web.shell.home"), Icon: c.IconHome, Href: "/home", Active: mod == "home"}, {Label: v.T("web.shell.inbox"), Icon: c.IconInbox}}},
+			{Label: v.T("web.shell.home"), Icon: c.IconHome, Href: "/home", Active: mod == "home"}, {Label: v.T("web.shell.inbox"), Icon: c.IconInbox, Href: inboxRailHref(h), Badge: h.inboxBadge(ctx), Active: mod == "inbox"}}},
 		{Label: v.T("web.shell.modules"), Items: []c.RailItem{
 			{Label: v.T("web.shell.academics"), Icon: c.IconAcademics, Href: "/admin/structure", Active: mod == "academics"},
 			{Label: v.T("web.shell.students"), Icon: c.IconStudents, Href: h.studentsHref(ctx), Active: mod == "students"},
@@ -114,6 +114,7 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 	case "comms":
 		p.Title, p.Tag, p.Footnote = v.T("web.admin.rail.comms"), "", v.T("web.admin.rail.comms_note")
 		p.Groups = commsPanel(v, item)
+	case "inbox": // the Inbox page fills its own panel (inboxShell)
 	default:
 		p.Title, p.Tag, p.Footnote = v.T("web.shell.setup"), v.T("web.shell.admin"), v.T("web.shell.setup_note")
 		campuses := ""

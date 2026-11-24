@@ -174,3 +174,13 @@ func TestShellWithoutPanel(t *testing.T) {
 		t.Errorf("Home has no context panel:\n%s", got)
 	}
 }
+
+// A rail item can carry a count (the Inbox); without one there is no badge.
+func TestRailBadge(t *testing.T) {
+	got := html(t, Shell(ShellProps{Brand: "UBA", Zones: []RailZone{{Items: []RailItem{
+		{Label: "Inbox", Icon: IconInbox, Href: "/admin/inbox", Badge: "12"}, {Label: "Home", Icon: IconHome, Href: "/home"}}}}}))
+	has(t, got, `<span class="c-rail__badge">12</span>`)
+	if strings.Count(got, "c-rail__badge") != 1 {
+		t.Errorf("one badge only:\n%s", got)
+	}
+}
