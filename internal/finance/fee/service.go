@@ -25,13 +25,23 @@ type Deps struct {
 	Tx         Tx
 	Invoices   InvoiceRepo
 	Structures StructureRepo
+	Credits    CreditRepo
+	Gaps       GapRepo
+	Waivers    WaiverRepo
+	Schemes    SchemeRepo
+	Awards     AwardRepo
 	Programmes ProgrammeReader
 	Students   StudentDirectory
 	Holds      HoldReader
 	Calendar   CalendarReader
+	Roles      RoleCatalogue
+	Tenants    Tenants
 	Access     access.Authorizer
 	Clock      clock.Clock
 }
+
+// Module is the catalogue code of Fees & billing: the daily job runs where it is switched on.
+const Module = "M17"
 
 type Service struct{ d Deps }
 
@@ -66,7 +76,8 @@ func (s *Service) GetMyFees(ctx context.Context) (FeesView, error) {
 			return err
 		}
 		v = buildView(year, inv, holds, s.d.Calendar.Today(ctx), s.d.Clock.Now(), i18n.LocaleFrom(ctx))
-		return nil
+		v.Credit, err = s.d.Credits.CreditBalance(ctx, studentID)
+		return err
 	})
 	return v, err
 }

@@ -28,6 +28,24 @@ type StructureInstalment struct {
 	BlocksRegistration bool    `json:"blocksRegistration" doc:"BR-FIN-001: missing this deadline places a registration hold"`
 }
 
+// FeePenalty is a structure's late-payment penalty (P2-09).
+type FeePenalty struct {
+	Amount    int64  `json:"amount" minimum:"1" doc:"Whole XAF francs (flat), or basis points of the late instalment (percent: 500 = 5 %)"`
+	Type      string `json:"type" enum:"flat,percent"`
+	AfterDays int    `json:"afterDays" minimum:"0" maximum:"365" doc:"Added once the instalment is this many days late and still unpaid"`
+	Mode      string `json:"mode" enum:"per_instalment,once"`
+	Cap       int64  `json:"cap,omitempty" minimum:"0" doc:"Most a student pays in penalties on one invoice; 0: no cap"`
+}
+
+// FeeHoldSettings are a structure's fee-hold settings (P2-09 Fee holds).
+type FeeHoldSettings struct {
+	GraceDays   int      `json:"graceDays" minimum:"0" maximum:"365" doc:"Days after a due date before the hold starts"`
+	IgnoreBelow int64    `json:"ignoreBelow" minimum:"0" doc:"Overdue amounts below this (XAF) don't put anyone on hold"`
+	Blocks      []string `json:"blocks" minItems:"1" uniqueItems:"true" enum:"registration,results,transcripts,exams,hall" doc:"What a student on a fee hold can't do"`
+	LiftRoles   []string `json:"liftRoles" maxItems:"12" doc:"Roles that may lift a fee hold by hand (role keys); the Bursar always can"`
+	Reasons     []string `json:"reasons" maxItems:"10" doc:"Reasons offered when lifting by hand"`
+}
+
 type FeeStructure struct {
 	ID             string                `json:"id" format:"uuid"`
 	AcademicYearID string                `json:"academicYearId" format:"uuid"`
@@ -42,6 +60,8 @@ type FeeStructure struct {
 	Total          int64                 `json:"total" doc:"Whole XAF francs"`
 	Items          []StructureItem       `json:"items"`
 	Instalments    []StructureInstalment `json:"instalments"`
+	Penalty        *FeePenalty           `json:"penalty" doc:"null: no late penalty"`
+	Holds          FeeHoldSettings       `json:"holds"`
 	Version        int                   `json:"version" doc:"Send it back on every change (optimistic lock)"`
 	CreatedAt      time.Time             `json:"createdAt"`
 	UpdatedAt      time.Time             `json:"updatedAt"`
@@ -64,6 +84,17 @@ type CreateFeeStructureInput struct {
 		Category       string                `json:"category" minLength:"2" maxLength:"40" pattern:"^[a-z][a-z0-9_]+$" example:"regular"`
 		Items          []StructureItem       `json:"items,omitempty" maxItems:"9"`
 		Instalments    []StructureInstalment `json:"instalments,omitempty" maxItems:"12"`
+		Penalty        *FeePenalty           `json:"penalty,omitempty"`
+		Holds          *FeeHoldSettings      `json:"holds,omitempty" doc:"Default: no grace, block registration, only the Bursar lifts"`
+	}
+}
+
+type UpdateFeeStructureRulesInput struct {
+	StructureID string `path:"structureId" format:"uuid"`
+	Body        struct {
+		Version int             `json:"version" minimum:"1"`
+		Penalty *FeePenalty     `json:"penalty,omitempty" doc:"Absent or null: no late penalty"`
+		Holds   FeeHoldSettings `json:"holds"`
 	}
 }
 
@@ -204,9 +235,18 @@ func RegisterFeeStructures(api huma.API, svc *fee.Service) {
 		if err != nil {
 			return nil, err
 		}
+		var rules *fee.StructureRules
+		if in.Body.Penalty != nil || in.Body.Holds != nil {
+			holds := FeeHoldSettings{Blocks: []string{fee.BlockRegistration}}
+			if in.Body.Holds != nil {
+				holds = *in.Body.Holds
+			}
+			r := fromRules(in.Body.Penalty, holds)
+			rules = &r
+		}
 		v, err := svc.CreateStructure(ctx, fee.StructureInput{YearID: uuid.MustParse(in.Body.AcademicYearID),
 			ProgrammeID: uuid.MustParse(in.Body.ProgrammeID), Level: in.Body.Level, Category: in.Body.Category,
-			Items: items, Instalments: instalments})
+			Items: items, Instalments: instalments, Rules: rules})
 		if err != nil {
 			return nil, err
 		}
@@ -297,6 +337,13 @@ func RegisterFeeStructures(api huma.API, svc *fee.Service) {
 		return one(svc.UpdateStructure(ctx, uuid.MustParse(in.StructureID), in.Body.Version, items, instalments))
 	})
 
+	rules := op("updateFeeStructureRules", http.MethodPut, "/v1/fee-structures/{structureId}/rules", "Set a draft's late penalty and fee-hold settings (Bursar)")
+	rules.Description = "Snapshotted onto every invoice issued from the structure. Lift roles must be roles of the catalogue; " +
+		"the Bursar is always added. A save that changes nothing returns it with the same version."
+	huma.Register(api, rules, func(ctx context.Context, in *UpdateFeeStructureRulesInput) (*FeeStructureOutput, error) {
+		return one(svc.UpdateStructureRules(ctx, uuid.MustParse(in.StructureID), in.Body.Version, fromRules(in.Body.Penalty, in.Body.Holds)))
+	})
+
 	del := op("deleteFeeStructure", http.MethodDelete, "/v1/fee-structures/{structureId}", "Delete a draft fee structure (Bursar)")
 	del.DefaultStatus = http.StatusNoContent
 	huma.Register(api, del, func(ctx context.Context, in *DeleteFeeStructureInput) (*struct{}, error) {
@@ -377,7 +424,34 @@ func toFeeStructure(v fee.StructureView) FeeStructure {
 		out.Instalments = append(out.Instalments, StructureInstalment{Seq: in.Seq, Percent: float64(in.BasisPoints) / 100,
 			DueOn: in.DueOn.Format(time.DateOnly), BlocksRegistration: in.BlocksRegistration})
 	}
+	out.Penalty, out.Holds = toRules(v.Rules)
 	return out
+}
+
+func toRules(r fee.StructureRules) (*FeePenalty, FeeHoldSettings) {
+	h := FeeHoldSettings{GraceDays: r.Holds.GraceDays, IgnoreBelow: int64(r.Holds.IgnoreBelow), Blocks: nonNilStrings(r.Holds.Blocks),
+		LiftRoles: nonNilStrings(r.Holds.LiftRoles), Reasons: nonNilStrings(r.Holds.Reasons)}
+	if p := r.Penalty; p != nil {
+		return &FeePenalty{Amount: p.Amount, Type: string(p.Type), AfterDays: p.AfterDays, Mode: string(p.Mode), Cap: int64(p.Cap)}, h
+	}
+	return nil, h
+}
+
+func fromRules(p *FeePenalty, h FeeHoldSettings) fee.StructureRules {
+	r := fee.StructureRules{Holds: fee.HoldSettings{GraceDays: h.GraceDays, IgnoreBelow: money.XAF(h.IgnoreBelow), Blocks: h.Blocks,
+		LiftRoles: h.LiftRoles, Reasons: h.Reasons}}
+	if p != nil {
+		r.Penalty = &fee.Penalty{Amount: p.Amount, Type: fee.PenaltyType(p.Type), AfterDays: p.AfterDays, Mode: fee.PenaltyMode(p.Mode),
+			Cap: money.XAF(p.Cap)}
+	}
+	return r
+}
+
+func nonNilStrings(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
 
 func fromContents(items []StructureItem, instalments []StructureInstalment) ([]fee.StructureItem, []fee.StructureInstalment, error) {

@@ -14,13 +14,13 @@ import (
 //
 //	Basic                     internal/server/adapter
 //	ForPerson                 internal/server/adapter
-//	CurrentFor                internal/server/adapter · port fee.StudentDirectory
+//	CurrentFor                internal/server/adapter
 //	IsEnrolledForCurrentYear  —
 //	CurrentInProgramme        port programme.Students
 //	CurrentByFaculty          port orgunit.StudentCounter
 //	InProgrammes              port orgunit.StudentCounter
 //	AnyStudents               port institution.Students
-//	Categories                port fee.StudentDirectory
+//	Categories                internal/server/adapter
 //	Holder                    internal/server/adapter
 //	HolderByMatricule         internal/server/adapter
 //	EnrolledCounts            internal/server/adapter
@@ -28,6 +28,8 @@ import (
 //	EnrolledPage              internal/server/adapter
 //	EnrolledTally             internal/server/adapter
 //	Rows                      internal/server/adapter
+//	Profiles                  internal/server/adapter
+//	Matching                  internal/server/adapter
 //
 // End of service index.
 
@@ -211,4 +213,39 @@ func (d *Directory) Rows(ctx context.Context, ids []uuid.UUID) ([]Row, error) {
 		return []Row{}, nil
 	}
 	return d.store.Rows(ctx, ids)
+}
+
+// ProfileRow is what finance reads about a student (M17): scholarship eligibility and fee lists.
+type ProfileRow struct {
+	ID, ProgrammeID, FacultyID uuid.UUID
+	Matricule, Name            string
+	Level                      int
+	Category, Sex              string
+	Status                     Status
+}
+
+// MatchQuery: every condition given must hold; nil or empty means any.
+type MatchQuery struct {
+	MinLevel, MaxLevel    *int
+	Faculties, Programmes []uuid.UUID
+	Categories            []string
+	Sex                   string
+	Limit                 int
+}
+
+// Profiles are the students with these ids.
+func (d *Directory) Profiles(ctx context.Context, ids []uuid.UUID) ([]ProfileRow, error) {
+	if len(ids) == 0 {
+		return []ProfileRow{}, nil
+	}
+	return d.store.Profiles(ctx, ids)
+}
+
+// Matching lists the active students enrolled this year who meet q, by matricule.
+func (d *Directory) Matching(ctx context.Context, q MatchQuery) ([]ProfileRow, error) {
+	year, err := d.calendar.CurrentYearID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return d.store.Matching(ctx, year, q)
 }

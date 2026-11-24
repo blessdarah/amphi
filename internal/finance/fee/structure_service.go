@@ -22,91 +22,92 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	CreateStructure      API (RegisterFeeStructures) · web POST /admin/fees/structures
-//	GetStructure         API (RegisterFeeStructures)
-//	ListStructures       API (RegisterFeeStructures) · web GET /admin/fees/structures ·
-//	                       web POST /admin/fees/structures · web POST /admin/fees/structures/bulk ·
-//	                       web POST /admin/fees/structures/copy
-//	UpdateStructure      API (RegisterFeeStructures) · web POST /admin/fees/structures/{id}
-//	DeleteStructure      API (RegisterFeeStructures) · web POST /admin/fees/structures/bulk ·
-//	                       web POST /admin/fees/structures/{id}/delete
-//	PublishStructure     API (RegisterFeeStructures) · web POST /admin/fees/structures/bulk ·
-//	                       web POST /admin/fees/structures/{id}/publish
-//	NewStructureVersion  API (RegisterFeeStructures) · web POST /admin/fees/structures/{id}/new-version
-//	CopyStructures       API (RegisterFeeStructures) · web POST /admin/fees/structures/copy
-//	PreviewStructure     API (RegisterFeeStructures) · web GET /admin/fees/structures/{id} ·
-//	                       web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
-//	                       web POST /admin/fees/structures/{id}/new-version ·
-//	                       web POST /admin/fees/structures/{id}/publish
-//	StructureCoverage    API (RegisterFeeStructures) · web GET /admin/fees/structures ·
-//	                       web POST /admin/fees/structures · web POST /admin/fees/structures/bulk ·
-//	                       web POST /admin/fees/structures/copy
-//	CanManageStructures  web GET /admin/fees/structures · web GET /admin/fees/structures/{id} ·
-//	                       web POST /admin/fees/structures · web POST /admin/fees/structures/bulk ·
-//	                       web POST /admin/fees/structures/copy · web POST /admin/fees/structures/{id} ·
-//	                       web POST /admin/fees/structures/{id}/delete ·
-//	                       web POST /admin/fees/structures/{id}/new-version ·
-//	                       web POST /admin/fees/structures/{id}/publish
-//	CanReadStructures    web GET /admin/admissions · web GET /admin/admissions/applications/{id} ·
-//	                       web GET /admin/admissions/new · web GET /admin/admissions/{intake} ·
-//	                       web GET /admin/admissions/{intake}/{page} ·
-//	                       web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/announcements ·
-//	                       web GET /admin/announcements/new · web GET /admin/fees/structures ·
-//	                       web GET /admin/fees/structures/{id} · web GET /admin/matriculation ·
-//	                       web GET /admin/matriculation/import · web GET /admin/matriculation/migrate ·
-//	                       web GET /admin/offerings · web GET /admin/offerings/{id}/class-list ·
-//	                       web GET /admin/reconciliation · web GET /admin/registration ·
-//	                       web GET /admin/registration/exceptions · web GET /admin/registration/not-registered ·
-//	                       web GET /admin/roles · web GET /admin/roles/duties · web GET /admin/roles/history ·
-//	                       web GET /admin/roles/preview · web GET /admin/roles/{key} · web GET /admin/rules ·
-//	                       web GET /admin/rules/history · web GET /admin/rules/{id} ·
-//	                       web GET /admin/rules/{id}/sections/{section} · web GET /admin/scopes ·
-//	                       web GET /admin/structure · web GET /admin/structure/import ·
-//	                       web GET /admin/structure/{id} · web GET /admin/students ·
-//	                       web GET /admin/students/corrections · web GET /admin/students/documents ·
-//	                       web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
-//	                       web POST /admin/admissions/applications/{id}/documents/{key}/{verb} ·
-//	                       web POST /admin/admissions/applications/{id}/{verb} · web POST /admin/admissions/new ·
-//	                       web POST /admin/admissions/{intake}/{page} ·
-//	                       web POST /admin/admissions/{intake}/{page}/{item} ·
-//	                       web POST /admin/admissions/{intake}/{page}/{item}/{verb} · web POST /admin/announcements ·
-//	                       web POST /admin/announcements/bulk · web POST /admin/announcements/{id}/retract ·
-//	                       web POST /admin/fees/structures · web POST /admin/fees/structures/bulk ·
-//	                       web POST /admin/fees/structures/copy · web POST /admin/fees/structures/{id} ·
-//	                       web POST /admin/fees/structures/{id}/delete ·
-//	                       web POST /admin/fees/structures/{id}/new-version ·
-//	                       web POST /admin/fees/structures/{id}/publish · web POST /admin/matriculation/batch ·
-//	                       web POST /admin/matriculation/import · web POST /admin/matriculation/migrate ·
-//	                       web POST /admin/matriculation/preview · web POST /admin/offerings/bulk ·
-//	                       web POST /admin/offerings/decision · web POST /admin/offerings/save ·
-//	                       web POST /admin/offerings/start · web POST /admin/offerings/submit ·
-//	                       web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
-//	                       web POST /admin/reconciliation/bulk · web POST /admin/reconciliation/import ·
-//	                       web POST /admin/reconciliation/lines/{id}/assign ·
-//	                       web POST /admin/reconciliation/lines/{id}/close ·
-//	                       web POST /admin/reconciliation/slips/{id}/confirm ·
-//	                       web POST /admin/reconciliation/slips/{id}/reject ·
-//	                       web POST /admin/registration/exceptions/bulk ·
-//	                       web POST /admin/registration/exceptions/{id}/decide ·
-//	                       web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
-//	                       web POST /admin/roles/{key}/bulk · web POST /admin/rules ·
-//	                       web POST /admin/rules/{id}/approve · web POST /admin/rules/{id}/delete ·
-//	                       web POST /admin/rules/{id}/reject · web POST /admin/rules/{id}/sections/{section} ·
-//	                       web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw ·
-//	                       web POST /admin/scopes/assign · web POST /admin/structure/appointments/{id}/{verb} ·
-//	                       web POST /admin/structure/bulk · web POST /admin/structure/departments/{id}/archive ·
-//	                       web POST /admin/structure/departments/{id}/edit ·
-//	                       web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
-//	                       web POST /admin/structure/heads · web POST /admin/structure/import ·
-//	                       web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
-//	                       web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
-//	                       web POST /admin/structure/{id}/refuse · web POST /admin/students/corrections/bulk ·
-//	                       web POST /admin/students/corrections/{id}/decide · web POST /admin/students/documents/bulk ·
-//	                       web POST /admin/students/documents/{id}/review ·
-//	                       web POST /admin/students/status-requests/bulk ·
-//	                       web POST /admin/students/status-requests/{id}/decide ·
-//	                       web POST /admin/students/status-requests/{id}/record ·
-//	                       web POST /admin/students/{id}/status-requests
+//	CreateStructure       API (RegisterFeeStructures) · web POST /admin/fees/structures
+//	GetStructure          API (RegisterFeeStructures)
+//	ListStructures        API (RegisterFeeStructures) · web GET /admin/fees/structures ·
+//	                        web POST /admin/fees/structures · web POST /admin/fees/structures/bulk ·
+//	                        web POST /admin/fees/structures/copy
+//	UpdateStructure       API (RegisterFeeStructures) · web POST /admin/fees/structures/{id}
+//	UpdateStructureRules  API (RegisterFeeStructures)
+//	DeleteStructure       API (RegisterFeeStructures) · web POST /admin/fees/structures/bulk ·
+//	                        web POST /admin/fees/structures/{id}/delete
+//	PublishStructure      API (RegisterFeeStructures) · web POST /admin/fees/structures/bulk ·
+//	                        web POST /admin/fees/structures/{id}/publish
+//	NewStructureVersion   API (RegisterFeeStructures) · web POST /admin/fees/structures/{id}/new-version
+//	CopyStructures        API (RegisterFeeStructures) · web POST /admin/fees/structures/copy
+//	PreviewStructure      API (RegisterFeeStructures) · web GET /admin/fees/structures/{id} ·
+//	                        web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
+//	                        web POST /admin/fees/structures/{id}/new-version ·
+//	                        web POST /admin/fees/structures/{id}/publish
+//	StructureCoverage     API (RegisterFeeStructures) · web GET /admin/fees/structures ·
+//	                        web POST /admin/fees/structures · web POST /admin/fees/structures/bulk ·
+//	                        web POST /admin/fees/structures/copy
+//	CanManageStructures   web GET /admin/fees/structures · web GET /admin/fees/structures/{id} ·
+//	                        web POST /admin/fees/structures · web POST /admin/fees/structures/bulk ·
+//	                        web POST /admin/fees/structures/copy · web POST /admin/fees/structures/{id} ·
+//	                        web POST /admin/fees/structures/{id}/delete ·
+//	                        web POST /admin/fees/structures/{id}/new-version ·
+//	                        web POST /admin/fees/structures/{id}/publish
+//	CanReadStructures     web GET /admin/admissions · web GET /admin/admissions/applications/{id} ·
+//	                        web GET /admin/admissions/new · web GET /admin/admissions/{intake} ·
+//	                        web GET /admin/admissions/{intake}/{page} ·
+//	                        web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/announcements ·
+//	                        web GET /admin/announcements/new · web GET /admin/fees/structures ·
+//	                        web GET /admin/fees/structures/{id} · web GET /admin/matriculation ·
+//	                        web GET /admin/matriculation/import · web GET /admin/matriculation/migrate ·
+//	                        web GET /admin/offerings · web GET /admin/offerings/{id}/class-list ·
+//	                        web GET /admin/reconciliation · web GET /admin/registration ·
+//	                        web GET /admin/registration/exceptions · web GET /admin/registration/not-registered ·
+//	                        web GET /admin/roles · web GET /admin/roles/duties · web GET /admin/roles/history ·
+//	                        web GET /admin/roles/preview · web GET /admin/roles/{key} · web GET /admin/rules ·
+//	                        web GET /admin/rules/history · web GET /admin/rules/{id} ·
+//	                        web GET /admin/rules/{id}/sections/{section} · web GET /admin/scopes ·
+//	                        web GET /admin/structure · web GET /admin/structure/import ·
+//	                        web GET /admin/structure/{id} · web GET /admin/students ·
+//	                        web GET /admin/students/corrections · web GET /admin/students/documents ·
+//	                        web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
+//	                        web POST /admin/admissions/applications/{id}/documents/{key}/{verb} ·
+//	                        web POST /admin/admissions/applications/{id}/{verb} · web POST /admin/admissions/new ·
+//	                        web POST /admin/admissions/{intake}/{page} ·
+//	                        web POST /admin/admissions/{intake}/{page}/{item} ·
+//	                        web POST /admin/admissions/{intake}/{page}/{item}/{verb} · web POST /admin/announcements ·
+//	                        web POST /admin/announcements/bulk · web POST /admin/announcements/{id}/retract ·
+//	                        web POST /admin/fees/structures · web POST /admin/fees/structures/bulk ·
+//	                        web POST /admin/fees/structures/copy · web POST /admin/fees/structures/{id} ·
+//	                        web POST /admin/fees/structures/{id}/delete ·
+//	                        web POST /admin/fees/structures/{id}/new-version ·
+//	                        web POST /admin/fees/structures/{id}/publish · web POST /admin/matriculation/batch ·
+//	                        web POST /admin/matriculation/import · web POST /admin/matriculation/migrate ·
+//	                        web POST /admin/matriculation/preview · web POST /admin/offerings/bulk ·
+//	                        web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	                        web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	                        web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
+//	                        web POST /admin/reconciliation/bulk · web POST /admin/reconciliation/import ·
+//	                        web POST /admin/reconciliation/lines/{id}/assign ·
+//	                        web POST /admin/reconciliation/lines/{id}/close ·
+//	                        web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                        web POST /admin/reconciliation/slips/{id}/reject ·
+//	                        web POST /admin/registration/exceptions/bulk ·
+//	                        web POST /admin/registration/exceptions/{id}/decide ·
+//	                        web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
+//	                        web POST /admin/roles/{key}/bulk · web POST /admin/rules ·
+//	                        web POST /admin/rules/{id}/approve · web POST /admin/rules/{id}/delete ·
+//	                        web POST /admin/rules/{id}/reject · web POST /admin/rules/{id}/sections/{section} ·
+//	                        web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw ·
+//	                        web POST /admin/scopes/assign · web POST /admin/structure/appointments/{id}/{verb} ·
+//	                        web POST /admin/structure/bulk · web POST /admin/structure/departments/{id}/archive ·
+//	                        web POST /admin/structure/departments/{id}/edit ·
+//	                        web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	                        web POST /admin/structure/heads · web POST /admin/structure/import ·
+//	                        web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
+//	                        web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
+//	                        web POST /admin/structure/{id}/refuse · web POST /admin/students/corrections/bulk ·
+//	                        web POST /admin/students/corrections/{id}/decide · web POST /admin/students/documents/bulk ·
+//	                        web POST /admin/students/documents/{id}/review ·
+//	                        web POST /admin/students/status-requests/bulk ·
+//	                        web POST /admin/students/status-requests/{id}/decide ·
+//	                        web POST /admin/students/status-requests/{id}/record ·
+//	                        web POST /admin/students/{id}/status-requests
 //
 // End of service index.
 
@@ -124,6 +125,7 @@ type StructureInput struct {
 	Category            string
 	Items               []StructureItem
 	Instalments         []StructureInstalment
+	Rules               *StructureRules // nil: no penalty, default hold settings
 }
 
 // StructureView is a structure with what it means today.
@@ -155,6 +157,11 @@ func (s *Service) CreateStructure(ctx context.Context, in StructureInput) (Struc
 			s.d.Calendar.Today(ctx), s.d.Clock.Now())
 		if err != nil {
 			return err
+		}
+		if in.Rules != nil {
+			if c.Rules, err = in.Rules.normalise(s.roleExists); err != nil {
+				return err
+			}
 		}
 		current, err := s.d.Structures.PublishedStructure(ctx, c)
 		if err != nil {
@@ -272,6 +279,37 @@ func (s *Service) UpdateStructure(ctx context.Context, id uuid.UUID, version int
 	})
 	return v, err
 }
+
+// UpdateStructureRules replaces a draft's late penalty and fee-hold settings (P2-09). Lift
+// roles must be roles of the catalogue; the Bursar is always one. A save that changes nothing
+// writes nothing and keeps the version.
+func (s *Service) UpdateStructureRules(ctx context.Context, id uuid.UUID, version int, rules StructureRules) (StructureView, error) {
+	var v StructureView
+	err := s.d.Tx.Tx(ctx, func(ctx context.Context) error {
+		c, err := s.loadForChange(ctx, id, version)
+		if err != nil {
+			return err
+		}
+		before := c
+		changed, err := c.SetRules(rules, s.roleExists, s.d.Clock.Now())
+		if err != nil {
+			return err
+		}
+		if changed {
+			if err := s.d.Structures.UpdateStructure(ctx, c, false); err != nil {
+				return err
+			}
+			if err := s.recordStructure(ctx, AuditStructureRules, EventStructureUpdated, &before, c); err != nil {
+				return err
+			}
+		}
+		v, err = s.viewOf(ctx, c)
+		return err
+	})
+	return v, err
+}
+
+func (s *Service) roleExists(key string) bool { return s.d.Roles != nil && s.d.Roles.RoleExists(key) }
 
 // DeleteStructure removes a draft. A published structure stays: invoices point at it.
 func (s *Service) DeleteStructure(ctx context.Context, id uuid.UUID, version int) error {

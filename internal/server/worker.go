@@ -52,6 +52,8 @@ func registerSubscribers(r *outbox.Registry, a *App) {
 	r.Subscribe(payment.EventConfirmed, fee.SubscriberAllocatePayment, a.fee.OnPaymentConfirmed)
 	r.Subscribe(fee.EventInvoiceBalanceChanged, hold.SubscriberLiftOnPayment, a.hold.OnBalanceChanged)
 	r.Subscribe(fee.EventInvoiceBalanceChanged, payment.SubscriberIssueReceipt, a.payment.OnBalanceChanged)
+	// finance/fee: a student enrolled for a year gets their invoice from the published structure (LLD M17 §10.1).
+	r.Subscribe(student.EventEnrolled, fee.SubscriberIssueOnEnrolment, a.fee.OnStudentEnrolled)
 	// An acceptance fee recorded puts the person on M06's ready list (LLD M05 §4).
 	r.Subscribe(admission.EventAdmissionFeeConfirmed, student.SubscriberEnrolFromAdmission, a.student.OnAdmissionFeeConfirmed)
 	// Events that affect a student become notifications in their inbox (S-26, ADR-013).
@@ -81,6 +83,7 @@ func (a *App) RunWorker(ctx context.Context) error {
 	g.Go(func() error { return d.Run(gctx) })
 	g.Go(func() error { return a.runPaymentChecks(gctx) })
 	g.Go(func() error { return a.runAdmissionJobs(gctx) })
+	g.Go(func() error { return a.runFeeJobs(gctx) })
 	g.Go(func() error {
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 			return err
@@ -131,6 +134,29 @@ func (a *App) runAdmissionJobs(ctx context.Context) error {
 			if _, err := a.admission.RunJobs(ctx); err != nil && ctx.Err() == nil {
 				slog.ErrorContext(ctx, "admission jobs failed", "err", err)
 			}
+		}
+	}
+}
+
+// runFeeJobs adds late penalties and announces overdue instalments, once a day in each school
+// with Fees & billing on (LLD M17 §10.1). It runs at start-up and then every few hours: each run
+// changes only what is due, so running more often than daily is harmless.
+// TODO(ADR-003 spike): a River periodic job at 00:05 Douala.
+func (a *App) runFeeJobs(ctx context.Context) error {
+	run := func() {
+		if _, err := a.fee.RunDaily(ctx); err != nil && ctx.Err() == nil {
+			slog.ErrorContext(ctx, "fee daily job failed", "err", err)
+		}
+	}
+	run()
+	t := time.NewTicker(6 * time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+			run()
 		}
 	}
 }

@@ -68,7 +68,8 @@ type Structure struct {
 	Status      StructureStatus
 	Items       []StructureItem
 	Instalments []StructureInstalment
-	Version     int // optimistic lock
+	Rules       StructureRules // late penalty and fee-hold settings (P2-09)
+	Version     int            // optimistic lock
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	PublishedAt *time.Time
@@ -130,7 +131,7 @@ func NewStructure(id uuid.UUID, year StructureYear, p StructureProgramme, level 
 		return Structure{}, invalidStructure("category", "2 to 40 lowercase letters, digits or _")
 	}
 	s := Structure{ID: id, YearID: year.ID, ProgrammeID: p.ID, Level: level, Category: category, Number: number,
-		Status: StructureDraft, Version: 1, CreatedAt: now, UpdatedAt: now}
+		Status: StructureDraft, Rules: StructureRules{Holds: DefaultHoldSettings()}, Version: 1, CreatedAt: now, UpdatedAt: now}
 	if err := s.setContents(items, instalments); err != nil {
 		return Structure{}, err
 	}
@@ -267,7 +268,7 @@ func (s Structure) NextVersion(id uuid.UUID, number int, now time.Time) (Structu
 	next := s
 	next.ID, next.Number, next.Status, next.Version = id, number, StructureDraft, 1
 	next.CreatedAt, next.UpdatedAt, next.PublishedAt, next.PublishedBy = now, now, nil, nil
-	next.Items, next.Instalments = slices.Clone(s.Items), slices.Clone(s.Instalments)
+	next.Items, next.Instalments, next.Rules = slices.Clone(s.Items), slices.Clone(s.Instalments), s.Rules.clone()
 	return next, nil
 }
 
@@ -279,6 +280,7 @@ func (s Structure) CopyToYear(id uuid.UUID, from, to StructureYear, now time.Tim
 	next.CreatedAt, next.UpdatedAt, next.PublishedAt, next.PublishedBy = now, now, nil, nil
 	next.Items = slices.Clone(s.Items)
 	next.Instalments = slices.Clone(s.Instalments)
+	next.Rules = s.Rules.clone()
 	for i := range next.Instalments {
 		next.Instalments[i].DueOn = next.Instalments[i].DueOn.AddDate(years, 0, 0)
 	}
@@ -311,18 +313,5 @@ type SampleInstalment struct {
 // SplitInstalments turns percentages into whole francs. Each is rounded down and, when they
 // total 100 %, the last takes what is left, so the amounts always add up to the total.
 func (s Structure) SplitInstalments() []SampleInstalment {
-	total, sum := int64(s.Total()), 0
-	out := make([]SampleInstalment, 0, len(s.Instalments))
-	var given int64
-	for _, in := range s.Instalments {
-		a := total / fullPercent * int64(in.BasisPoints)
-		a += total % fullPercent * int64(in.BasisPoints) / fullPercent
-		given += a
-		sum += in.BasisPoints
-		out = append(out, SampleInstalment{Seq: in.Seq, Amount: money.XAF(a), DueOn: in.DueOn, BlocksRegistration: in.BlocksRegistration})
-	}
-	if sum == fullPercent && len(out) > 0 {
-		out[len(out)-1].Amount += money.XAF(total - given)
-	}
-	return out
+	return splitAmounts(s.Total(), s.Instalments)
 }

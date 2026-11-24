@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"unisys/internal/database"
+	"unisys/internal/finance/fee"
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/institution"
@@ -92,6 +93,9 @@ func (a *App) UseIdentityProvider(p staff.IdentityProvider) {
 	a.admission = newAdmission(a, a.inf)
 	a.handler = newRouter(a.cfg, a.inf, a)
 }
+
+// Fees is the fee service, for tests that run its jobs and subscribers directly.
+func (a *App) Fees() *fee.Service { return a.fee }
 
 // Admissions is the admissions service, for tests that run its jobs directly.
 func (a *App) Admissions() *admission.Service { return a.admission }

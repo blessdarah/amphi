@@ -102,6 +102,30 @@ select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
 from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
 where s.tenant_id = $1 and s.id = any(sqlc.arg(ids)::uuid[]);
 
+-- name: StudentProfiles :many
+-- What finance reads about students: eligibility for scholarships, fee lists (M17).
+select s.id, s.matricule, s.programme_id, s.faculty_id, s.level, s.category, coalesce(p.sex, '')::text as sex, s.status,
+       p.family_name, p.given_names
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and s.id = any(sqlc.arg(ids)::uuid[]);
+
+-- name: MatchingStudents :many
+-- Active students enrolled in the year who meet every condition given (scholarship eligibility, M17).
+select s.id, s.matricule, s.programme_id, s.faculty_id, s.level, s.category, coalesce(p.sex, '')::text as sex, s.status,
+       p.family_name, p.given_names
+from students s
+join student_year_enrolments e on e.tenant_id = s.tenant_id and e.student_id = s.id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = sqlc.arg(tenant_id) and e.academic_year_id = sqlc.arg(academic_year_id) and s.status = 'active'
+  and (sqlc.narg(min_level)::int is null or s.level >= sqlc.narg(min_level))
+  and (sqlc.narg(max_level)::int is null or s.level <= sqlc.narg(max_level))
+  and (cardinality(sqlc.arg(faculties)::uuid[]) = 0 or s.faculty_id = any(sqlc.arg(faculties)::uuid[]))
+  and (cardinality(sqlc.arg(programmes)::uuid[]) = 0 or s.programme_id = any(sqlc.arg(programmes)::uuid[]))
+  and (cardinality(sqlc.arg(categories)::text[]) = 0 or s.category = any(sqlc.arg(categories)::text[]))
+  and (sqlc.arg(sex)::text = '' or p.sex = sqlc.arg(sex)::text)
+order by s.matricule
+limit sqlc.arg(row_limit);
+
 -- ---------- matriculation (A-13) ----------
 
 -- name: NextMatriculeNumber :one

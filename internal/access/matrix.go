@@ -68,8 +68,12 @@ var Matrix = []Area{
 	{Key: "communications", Group: "students", Module: "M28", Cells: map[Verb]Cell{
 		VerbCreate: acts(AnnouncementSend), VerbEdit: acts(AnnouncementSend)}},
 	{Key: "fees", Group: "money", Module: "M17", Cells: map[Verb]Cell{
-		VerbView: acts(FeeInvoiceRead, FeeStructureRead, PaymentRead), VerbCreate: acts(PaymentInitiate), VerbEdit: acts(PaymentSlipConfirm),
+		VerbView: acts(FeeInvoiceRead, FeeStructureRead, PaymentRead), VerbCreate: acts(PaymentInitiate, FeeInvoiceIssue), VerbEdit: acts(PaymentSlipConfirm),
 		VerbApprove: acts(PaymentApprove), VerbConfigure: acts(FeeStructureManage)}},
+	// finance/fee, second slice: scholarships and waivers (P2-11)
+	{Key: "scholarships", Group: "money", Module: "M17", Cells: map[Verb]Cell{
+		VerbView: acts(FeeSchemeRead), VerbCreate: acts(FeeSchemeManage, FeeWaiverRequest, FeeAwardNominate),
+		VerbEdit: acts(FeeSchemeManage), VerbApprove: acts(FeeSchemeApprove, FeeWaiverApprove, FeeAwardApprove)}},
 	{Key: "staff", Group: "staff", Module: "M04", Cells: map[Verb]Cell{
 		VerbView: acts(StaffRead), VerbCreate: acts(StaffManage), VerbEdit: acts(StaffManage)}},
 	{Key: "roles", Group: "setup", Module: "M04", Cells: map[Verb]Cell{
@@ -138,5 +142,9 @@ var Duties = []Duty{
 	{Key: "marks_approve", Rule: "BR-ACCESS-001", Area: "courses"},
 	{Key: "marks_publish", Rule: "BR-ACCESS-002", Area: "courses"},
 	{Key: "payment_approve", Rule: "BR-ACCESS-003", Area: "fees"},
+	// finance/fee, second slice (proposed rule numbers)
+	{Key: "own_waiver", Rule: "BR-ACCESS-021", Area: "scholarships", Enforced: true},
+	{Key: "own_scheme", Rule: "BR-ACCESS-022", Area: "scholarships", Enforced: true},
+	{Key: "own_nomination", Rule: "BR-ACCESS-023", Area: "scholarships", Enforced: true},
 	{Key: "claim_approve", Rule: "BR-ACCESS-006", Area: "staff"},
 }

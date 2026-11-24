@@ -102,10 +102,12 @@ func buildModules(a *App, inf *infra) {
 
 	a.hold = hold.NewService(hold.Deps{Tx: inf.db, Store: hold.NewStore(), Clock: inf.clock})
 
+	feeStore := fee.NewStore()
 	a.fee = fee.NewService(fee.Deps{
-		Tx: inf.db, Invoices: fee.NewStore(), Structures: fee.NewStore(), Programmes: adapter.FeeProgrammes(a.programmeDir),
-		Students: a.studentDir, Holds: adapter.FeeHolds(a.holdDir), Calendar: adapter.FeeCalendar(a.calendarDir),
-		Access: inf.access, Clock: inf.clock,
+		Tx: inf.db, Invoices: feeStore, Structures: feeStore, Credits: feeStore, Gaps: feeStore, Waivers: feeStore,
+		Schemes: feeStore, Awards: feeStore, Programmes: adapter.FeeProgrammes(a.programmeDir),
+		Students: adapter.FeeStudents(a.studentDir), Holds: adapter.FeeHolds(a.holdDir), Calendar: adapter.FeeCalendar(a.calendarDir),
+		Roles: adapter.FeeRoles(), Tenants: moduleTenants{db: inf.db, tenants: inf.tenants}, Access: inf.access, Clock: inf.clock,
 	})
 
 	a.feeDir = fee.NewDirectory(fee.NewStore(), adapter.FeeCalendar(a.calendarDir))

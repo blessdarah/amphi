@@ -2051,6 +2051,9 @@ components:
           minLength: 2
           pattern: ^[a-z][a-z0-9_]+$
           type: string
+        holds:
+          $ref: "#/components/schemas/FeeHoldSettings"
+          description: "Default: no grace, block registration, only the Bursar lifts"
         instalments:
           items:
             $ref: "#/components/schemas/StructureInstalment"
@@ -2069,6 +2072,8 @@ components:
           minimum: 100
           multipleOf: 100
           type: integer
+        penalty:
+          $ref: "#/components/schemas/FeePenalty"
         programmeId:
           format: uuid
           type: string
@@ -2878,6 +2883,32 @@ components:
         - departmentId
         - approve
       type: object
+    DecideScholarshipAwardsInputBody:
+      additionalProperties: false
+      properties:
+        awardIds:
+          items:
+            type: string
+          maxItems: 200
+          minItems: 1
+          type: array
+        reason:
+          description: Rejecting only
+          maxLength: 500
+          type: string
+      required:
+        - awardIds
+      type: object
+    DecideScholarshipAwardsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ScholarshipAwardOutcome"
+          type: array
+      required:
+        - items
+      type: object
     DecisionBody:
       additionalProperties: false
       properties:
@@ -3459,6 +3490,34 @@ components:
       required:
         - items
       type: object
+    FeeAllocation:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          type: integer
+        at:
+          format: date-time
+          type: string
+        paymentId:
+          description: The payment, or the credit ledger entry when source is credit
+          format: uuid
+          type: string
+        seq:
+          format: int64
+          type: integer
+        source:
+          enum:
+            - payment
+            - credit
+          type: string
+      required:
+        - paymentId
+        - seq
+        - amount
+        - at
+        - source
+      type: object
     FeeCoverageCell:
       additionalProperties: false
       properties:
@@ -3520,24 +3579,377 @@ components:
         - cells
         - missing
       type: object
+    FeeCreditEntry:
+      additionalProperties: false
+      properties:
+        amount:
+          description: + credit, − used
+          format: int64
+          type: integer
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        invoiceId:
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - overpayment
+            - invoice_excess
+            - applied
+          type: string
+      required:
+        - id
+        - amount
+        - kind
+        - createdAt
+      type: object
+    FeeDecideInputBody:
+      additionalProperties: false
+      properties:
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    FeeDecideWithReasonInputBody:
+      additionalProperties: false
+      properties:
+        reason:
+          description: Required to reject or return; optional to revoke when a Dean asked
+          maxLength: 500
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    FeeHoldSettings:
+      additionalProperties: false
+      properties:
+        blocks:
+          description: What a student on a fee hold can't do
+          items:
+            enum:
+              - registration
+              - results
+              - transcripts
+              - exams
+              - hall
+            type: string
+          minItems: 1
+          type: array
+          uniqueItems: true
+        graceDays:
+          description: Days after a due date before the hold starts
+          format: int64
+          maximum: 365
+          minimum: 0
+          type: integer
+        ignoreBelow:
+          description: Overdue amounts below this (XAF) don't put anyone on hold
+          format: int64
+          minimum: 0
+          type: integer
+        liftRoles:
+          description: Roles that may lift a fee hold by hand (role keys); the Bursar always can
+          items:
+            type: string
+          maxItems: 12
+          type: array
+        reasons:
+          description: Reasons offered when lifting by hand
+          items:
+            type: string
+          maxItems: 10
+          type: array
+      required:
+        - graceDays
+        - ignoreBelow
+        - blocks
+        - liftRoles
+        - reasons
+      type: object
+    FeeInvoice:
+      additionalProperties: false
+      properties:
+        allocations:
+          items:
+            $ref: "#/components/schemas/FeeAllocation"
+          type: array
+        blocking:
+          description: Instalments putting the student on a fee hold
+          items:
+            format: int64
+            type: integer
+          type: array
+        credited:
+          description: Paid beyond what is owed after a later discount or waiver, moved to credit
+          format: int64
+          type: integer
+        holds:
+          $ref: "#/components/schemas/FeeHoldSettings"
+          description: Snapshotted from the structure at issue
+        id:
+          format: uuid
+          type: string
+        instalments:
+          items:
+            $ref: "#/components/schemas/InstalmentView"
+          type: array
+        issuedAt:
+          format: date-time
+          type: string
+        lines:
+          items:
+            $ref: "#/components/schemas/FeeLine"
+          type: array
+        overdue:
+          description: Left on instalments past their due date and grace days
+          format: int64
+          type: integer
+        penalty:
+          $ref: "#/components/schemas/FeePenalty"
+          description: Snapshotted from the structure at issue
+        status:
+          enum:
+            - issued
+            - partially_paid
+            - paid
+            - waived
+          type: string
+        structureId:
+          format: uuid
+          type: string
+        summary:
+          $ref: "#/components/schemas/FeesSummary"
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - structureId
+        - status
+        - issuedAt
+        - version
+        - summary
+        - credited
+        - lines
+        - instalments
+        - allocations
+        - overdue
+        - blocking
+        - penalty
+        - holds
+      type: object
+    FeeInvoiceCounts:
+      additionalProperties: false
+      properties:
+        all:
+          format: int64
+          type: integer
+        balance:
+          format: int64
+          type: integer
+        billed:
+          format: int64
+          type: integer
+        byStatus:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+        collected:
+          format: int64
+          type: integer
+        missing:
+          description: Students without an invoice
+          format: int64
+          type: integer
+        overdue:
+          format: int64
+          type: integer
+        withCredit:
+          format: int64
+          type: integer
+      required:
+        - all
+        - byStatus
+        - overdue
+        - withCredit
+        - missing
+        - billed
+        - collected
+        - balance
+      type: object
+    FeeInvoiceGap:
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+        level:
+          format: int64
+          type: integer
+        programmeId:
+          format: uuid
+          type: string
+        reason:
+          enum:
+            - no_structure
+          type: string
+        recordedAt:
+          format: date-time
+          type: string
+      required:
+        - programmeId
+        - level
+        - category
+        - reason
+        - recordedAt
+      type: object
+    FeeInvoiceRow:
+      additionalProperties: false
+      properties:
+        blocking:
+          items:
+            format: int64
+            type: integer
+          type: array
+        category:
+          type: string
+        credit:
+          format: int64
+          type: integer
+        invoiceId:
+          format: uuid
+          type: string
+        issuedAt:
+          format: date-time
+          type: string
+        level:
+          format: int64
+          type: integer
+        nextDue:
+          format: date
+          type: string
+        overdue:
+          format: int64
+          type: integer
+        programmeId:
+          format: uuid
+          type: string
+        status:
+          enum:
+            - issued
+            - partially_paid
+            - paid
+            - waived
+          type: string
+        student:
+          $ref: "#/components/schemas/FeeStudent"
+        summary:
+          $ref: "#/components/schemas/FeesSummary"
+      required:
+        - invoiceId
+        - student
+        - programmeId
+        - level
+        - category
+        - status
+        - summary
+        - overdue
+        - blocking
+        - credit
+        - issuedAt
+      type: object
     FeeLine:
       additionalProperties: false
       properties:
         amount:
-          description: Whole XAF francs
+          description: Whole XAF francs; a discount is negative
           format: int64
           type: integer
         item:
+          description: A fee item, penalty:<seq>, penalty, scholarship:<awardId> or scholarship_reversal:<awardId>
           examples:
             - tuition
           type: string
-        label:
-          description: Localised (EN/FR)
+        kind:
+          enum:
+            - charge
+            - discount
+            - reversal
+            - penalty
           type: string
+        label:
+          description: Localised (EN/FR); a discount shows its scheme's name
+          type: string
+        seq:
+          description: A penalty's instalment
+          format: int64
+          type: integer
       required:
         - item
         - label
         - amount
+        - kind
+      type: object
+    FeeMissingInvoice:
+      additionalProperties: false
+      properties:
+        missing:
+          $ref: "#/components/schemas/FeeInvoiceGap"
+        structureReady:
+          description: "A structure is published for the student now: issuing will work"
+          type: boolean
+        student:
+          $ref: "#/components/schemas/FeeStudent"
+      required:
+        - student
+        - missing
+        - structureReady
+      type: object
+    FeePenalty:
+      additionalProperties: false
+      properties:
+        afterDays:
+          description: Added once the instalment is this many days late and still unpaid
+          format: int64
+          maximum: 365
+          minimum: 0
+          type: integer
+        amount:
+          description: "Whole XAF francs (flat), or basis points of the late instalment (percent: 500 = 5 %)"
+          format: int64
+          minimum: 1
+          type: integer
+        cap:
+          description: "Most a student pays in penalties on one invoice; 0: no cap"
+          format: int64
+          minimum: 0
+          type: integer
+        mode:
+          enum:
+            - per_instalment
+            - once
+          type: string
+        type:
+          enum:
+            - flat
+            - percent
+          type: string
+      required:
+        - amount
+        - type
+        - afterDays
+        - mode
       type: object
     FeeStructure:
       additionalProperties: false
@@ -3556,6 +3968,8 @@ components:
         createdAt:
           format: date-time
           type: string
+        holds:
+          $ref: "#/components/schemas/FeeHoldSettings"
         id:
           format: uuid
           type: string
@@ -3576,6 +3990,9 @@ components:
           description: v1, v2 … for this year, programme, level and category
           format: int64
           type: integer
+        penalty:
+          $ref: "#/components/schemas/FeePenalty"
+          description: "null: no late penalty"
         phase:
           description: "approved: published, its year hasn't started. closed: its year has ended"
           enum:
@@ -3629,6 +4046,8 @@ components:
         - total
         - items
         - instalments
+        - penalty
+        - holds
         - version
         - createdAt
         - updatedAt
@@ -3665,6 +4084,108 @@ components:
         - checks
         - ready
       type: object
+    FeeStudent:
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+        facultyId:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        level:
+          format: int64
+          type: integer
+        matricule:
+          type: string
+        name:
+          type: string
+        programmeId:
+          format: uuid
+          type: string
+      required:
+        - id
+        - matricule
+        - name
+        - programmeId
+        - facultyId
+        - level
+        - category
+      type: object
+    FeeWaiver:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          type: integer
+        canDecide:
+          description: The caller may approve or reject it
+          type: boolean
+        decidedAt:
+          format: date-time
+          type: string
+        decidedBy:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        invoiceId:
+          format: uuid
+          type: string
+        limit:
+          description: The most it could be now (what the covered lines still owe); 0 in lists
+          format: int64
+          type: integer
+        lines:
+          description: Fee items covered; penalty covers every late penalty
+          items:
+            type: string
+          type: array
+        percent:
+          description: When asked as a percentage of the lines
+          format: double
+          type: number
+        reason:
+          type: string
+        rejectReason:
+          type: string
+        requestedAt:
+          format: date-time
+          type: string
+        requestedBy:
+          format: uuid
+          type: string
+        sponsor:
+          type: string
+        status:
+          enum:
+            - requested
+            - approved
+            - rejected
+          type: string
+        student:
+          $ref: "#/components/schemas/FeeStudent"
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - invoiceId
+        - student
+        - lines
+        - amount
+        - sponsor
+        - reason
+        - status
+        - requestedBy
+        - requestedAt
+        - limit
+        - canDecide
+        - version
+      type: object
     FeesSummary:
       additionalProperties: false
       properties:
@@ -3672,12 +4193,22 @@ components:
           description: Whole XAF francs, never below 0
           format: int64
           type: integer
+        charges:
+          format: int64
+          type: integer
         currency:
           enum:
             - XAF
           type: string
+        discounts:
+          description: 0 or less
+          format: int64
+          type: integer
         paid:
           description: Whole XAF francs
+          format: int64
+          type: integer
+        penalties:
           format: int64
           type: integer
         total:
@@ -3694,6 +4225,9 @@ components:
         - waived
         - balance
         - currency
+        - charges
+        - discounts
+        - penalties
       type: object
     FeesView:
       additionalProperties: false
@@ -3706,6 +4240,10 @@ components:
           description: Drives the offline "Last updated" label (ADR-010)
           format: date-time
           type: string
+        credit:
+          description: "Account credit in whole XAF francs: overpayments, used by the next invoice"
+          format: int64
+          type: integer
         holds:
           items:
             $ref: "#/components/schemas/HoldView"
@@ -3734,6 +4272,7 @@ components:
         - lines
         - waivers
         - holds
+        - credit
         - asOf
       type: object
     FieldError:
@@ -4253,9 +4792,12 @@ components:
       additionalProperties: false
       properties:
         amount:
-          description: Whole XAF francs
+          description: "Whole XAF francs: its share plus its penalties"
           format: int64
           type: integer
+        blocking:
+          description: "BR-FIN-001: going overdue on it puts the student on a fee hold"
+          type: boolean
         dueOn:
           examples:
             - "2026-10-15"
@@ -4263,6 +4805,10 @@ components:
           type: string
         paid:
           description: Whole XAF francs
+          format: int64
+          type: integer
+        remaining:
+          description: Left to pay, after discounts and waivers (they come off the oldest instalment first)
           format: int64
           type: integer
         seq:
@@ -4279,7 +4825,9 @@ components:
         - amount
         - dueOn
         - paid
+        - remaining
         - status
+        - blocking
       type: object
     Institution:
       additionalProperties: false
@@ -4796,6 +5344,48 @@ components:
         - version
         - createdAt
       type: object
+    IssueInvoiceInputBody:
+      additionalProperties: false
+      properties:
+        academicYearId:
+          description: "Default: the current year"
+          format: uuid
+          type: string
+      type: object
+    IssueInvoiceOutputBody:
+      additionalProperties: false
+      properties:
+        invoiceId:
+          format: uuid
+          type: string
+      required:
+        - invoiceId
+      type: object
+    IssueMissingInvoicesInputBody:
+      additionalProperties: false
+      properties:
+        academicYearId:
+          description: "Default: the current year"
+          format: uuid
+          type: string
+      type: object
+    IssueMissingInvoicesOutputBody:
+      additionalProperties: false
+      properties:
+        issued:
+          description: Students who got their invoice
+          items:
+            type: string
+          type: array
+        still:
+          description: "Students still without one: no structure yet"
+          items:
+            type: string
+          type: array
+      required:
+        - issued
+        - still
+      type: object
     Item:
       additionalProperties: false
       properties:
@@ -5255,6 +5845,48 @@ components:
       required:
         - items
       type: object
+    ListFeeWaiversOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeeWaiver"
+          type: array
+      required:
+        - items
+      type: object
+    ListInvoicesOutputBody:
+      additionalProperties: false
+      properties:
+        academicYear:
+          type: string
+        counts:
+          $ref: "#/components/schemas/FeeInvoiceCounts"
+          description: The whole year, before the filters
+        items:
+          items:
+            $ref: "#/components/schemas/FeeInvoiceRow"
+          type: array
+        total:
+          description: After the filters
+          format: int64
+          type: integer
+      required:
+        - academicYear
+        - items
+        - total
+        - counts
+      type: object
+    ListMissingInvoicesOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeeMissingInvoice"
+          type: array
+      required:
+        - items
+      type: object
     ListPeopleOutputBody:
       additionalProperties: false
       properties:
@@ -5266,6 +5898,37 @@ components:
           type: string
       required:
         - items
+      type: object
+    ListScholarshipSchemesOutputBody:
+      additionalProperties: false
+      properties:
+        atCap:
+          format: int64
+          type: integer
+        budgeted:
+          description: The caps of the active schemes
+          format: int64
+          type: integer
+        counts:
+          additionalProperties:
+            format: int64
+            type: integer
+          description: Schemes per status
+          type: object
+        items:
+          items:
+            $ref: "#/components/schemas/ScholarshipScheme"
+          type: array
+        waiting:
+          description: Pending for the Vice-Chancellor
+          format: int64
+          type: integer
+      required:
+        - items
+        - counts
+        - budgeted
+        - atCap
+        - waiting
       type: object
     ListYearsOutputBody:
       additionalProperties: false
@@ -5716,6 +6379,33 @@ components:
         - dueOn
         - overdue
         - payable
+      type: object
+    NominateScholarshipInputBody:
+      additionalProperties: false
+      properties:
+        note:
+          maxLength: 2000
+          type: string
+        studentIds:
+          items:
+            type: string
+          maxItems: 200
+          minItems: 1
+          type: array
+      required:
+        - studentIds
+      type: object
+    NominateScholarshipOutputBody:
+      additionalProperties: false
+      properties:
+        nomination:
+          $ref: "#/components/schemas/ScholarshipNomination"
+        overBudget:
+          description: These awards take the scheme past its budget (allowed, flagged)
+          type: boolean
+      required:
+        - nomination
+        - overBudget
       type: object
     NotRegisteredOutputBody:
       additionalProperties: false
@@ -6803,6 +7493,40 @@ components:
         - kind
         - reason
       type: object
+    RequestFeeWaiverInputBody:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Whole XAF francs; or give percent
+          format: int64
+          minimum: 0
+          type: integer
+        lines:
+          description: Fee item codes, or penalty
+          items:
+            type: string
+          maxItems: 10
+          minItems: 1
+          type: array
+        percent:
+          description: Of the covered lines, at most two decimals
+          format: double
+          maximum: 100
+          minimum: 0
+          type: number
+        reason:
+          maxLength: 500
+          minLength: 1
+          type: string
+        sponsor:
+          maxLength: 120
+          minLength: 1
+          type: string
+      required:
+        - lines
+        - sponsor
+        - reason
+      type: object
     RequestUploadInputBody:
       additionalProperties: false
       properties:
@@ -7382,6 +8106,406 @@ components:
       required:
         - ca
         - exam
+      type: object
+    ScholarshipAward:
+      additionalProperties: false
+      properties:
+        amount:
+          description: "The discount: estimated at nomination, as applied once on an invoice"
+          format: int64
+          type: integer
+        createdAt:
+          format: date-time
+          type: string
+        decidedAt:
+          format: date-time
+          type: string
+        decidedBy:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        invoiceId:
+          format: uuid
+          type: string
+        nominatedBy:
+          format: uuid
+          type: string
+        nominationId:
+          format: uuid
+          type: string
+        otherAwards:
+          description: The student's other live awards this year
+          items:
+            type: string
+          type: array
+        overBudget:
+          type: boolean
+        rejectReason:
+          type: string
+        revokeReason:
+          type: string
+        revokeRequestedAt:
+          format: date-time
+          type: string
+        revokeRequestedBy:
+          format: uuid
+          type: string
+        revokedAt:
+          format: date-time
+          type: string
+        schemeCode:
+          type: string
+        schemeId:
+          format: uuid
+          type: string
+        schemeName:
+          type: string
+        status:
+          enum:
+            - nominated
+            - approved
+            - rejected
+            - revoked
+          type: string
+        student:
+          $ref: "#/components/schemas/FeeStudent"
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - schemeId
+        - schemeCode
+        - schemeName
+        - nominationId
+        - student
+        - amount
+        - overBudget
+        - status
+        - nominatedBy
+        - otherAwards
+        - version
+        - createdAt
+      type: object
+    ScholarshipAwardOutcome:
+      additionalProperties: false
+      properties:
+        award:
+          $ref: "#/components/schemas/ScholarshipAward"
+        awardId:
+          format: uuid
+          type: string
+        error:
+          description: An error code when this one wasn't done
+          type: string
+      required:
+        - awardId
+      type: object
+    ScholarshipAwardsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ScholarshipAward"
+          type: array
+      required:
+        - items
+      type: object
+    ScholarshipEligibility:
+      additionalProperties: false
+      properties:
+        categories:
+          description: "Student categories; empty: any"
+          items:
+            type: string
+          type: array
+        faculties:
+          description: "Faculty ids; empty: any"
+          items:
+            type: string
+          type: array
+        maxLevel:
+          format: int64
+          maximum: 900
+          minimum: 100
+          multipleOf: 100
+          type: integer
+        minCgpa:
+          description: Stored; checked after results (M15)
+          format: double
+          maximum: 4
+          minimum: 0
+          type: number
+        minLevel:
+          format: int64
+          maximum: 900
+          minimum: 100
+          multipleOf: 100
+          type: integer
+        programmes:
+          description: "Programme ids; empty: any"
+          items:
+            type: string
+          type: array
+        sex:
+          enum:
+            - female
+            - male
+          type: string
+      required:
+        - faculties
+        - programmes
+        - categories
+      type: object
+    ScholarshipMatchCountOutputBody:
+      additionalProperties: false
+      properties:
+        count:
+          description: Current students meeting the conditions now (CGPA aside)
+          format: int64
+          type: integer
+      required:
+        - count
+      type: object
+    ScholarshipNomination:
+      additionalProperties: false
+      properties:
+        awards:
+          items:
+            $ref: "#/components/schemas/ScholarshipAward"
+          type: array
+        budgetLeft:
+          description: "The scheme's budget left this year; absent: no cap"
+          format: int64
+          type: integer
+        facultyId:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        needed:
+          description: What the waiting ones would cost
+          format: int64
+          type: integer
+        nominatedAt:
+          format: date-time
+          type: string
+        nominatedBy:
+          format: uuid
+          type: string
+        note:
+          type: string
+        schemeCode:
+          type: string
+        schemeId:
+          format: uuid
+          type: string
+        schemeName:
+          type: string
+        waiting:
+          description: Nominations still to decide
+          format: int64
+          type: integer
+      required:
+        - id
+        - schemeId
+        - schemeCode
+        - schemeName
+        - facultyId
+        - note
+        - nominatedBy
+        - nominatedAt
+        - awards
+        - waiting
+        - needed
+      type: object
+    ScholarshipNominationQueueOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ScholarshipNomination"
+          type: array
+      required:
+        - items
+      type: object
+    ScholarshipScheme:
+      additionalProperties: false
+      properties:
+        approvedAt:
+          format: date-time
+          type: string
+        approvedBy:
+          format: uuid
+          type: string
+        archivedAt:
+          format: date-time
+          type: string
+        atCap:
+          type: boolean
+        budgetCap:
+          description: "0: no cap"
+          format: int64
+          type: integer
+        canApprove:
+          type: boolean
+        canManage:
+          type: boolean
+        canNominate:
+          type: boolean
+        code:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        eligibility:
+          $ref: "#/components/schemas/ScholarshipEligibility"
+        fundedBy:
+          type: string
+        id:
+          format: uuid
+          type: string
+        items:
+          items:
+            type: string
+          type: array
+        left:
+          description: "Budget left this year; absent: no cap"
+          format: int64
+          type: integer
+        name:
+          type: string
+        nominations:
+          format: int64
+          type: integer
+        pending:
+          description: Nominations waiting for the Bursar
+          format: int64
+          type: integer
+        recipients:
+          format: int64
+          type: integer
+        renewal:
+          enum:
+            - none
+            - yearly
+            - yearly_cgpa
+          type: string
+        returnReason:
+          type: string
+        spent:
+          description: Approved awards this year
+          format: int64
+          type: integer
+        status:
+          enum:
+            - draft
+            - pending
+            - active
+            - archived
+          type: string
+        submittedAt:
+          format: date-time
+          type: string
+        submittedBy:
+          format: uuid
+          type: string
+        type:
+          enum:
+            - percent
+            - fixed
+            - full
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        value:
+          description: "percent: 0–100; fixed: whole XAF; full: 0"
+          format: double
+          type: number
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - code
+        - name
+        - type
+        - value
+        - items
+        - eligibility
+        - renewal
+        - budgetCap
+        - fundedBy
+        - status
+        - spent
+        - pending
+        - recipients
+        - nominations
+        - atCap
+        - canManage
+        - canApprove
+        - canNominate
+        - version
+        - createdAt
+        - updatedAt
+      type: object
+    ScholarshipSchemeBody:
+      additionalProperties: false
+      properties:
+        budgetCap:
+          description: "Per academic year, whole XAF; 0: no cap"
+          format: int64
+          minimum: 0
+          type: integer
+        code:
+          examples:
+            - VCM
+          pattern: ^[A-Z0-9][A-Z0-9-]{1,19}$
+          type: string
+        eligibility:
+          $ref: "#/components/schemas/ScholarshipEligibility"
+        fundedBy:
+          description: "Empty: the university; else the sponsor"
+          maxLength: 120
+          type: string
+        items:
+          description: Fee items covered; penalty covers late penalties
+          items:
+            type: string
+          minItems: 1
+          type: array
+        name:
+          maxLength: 120
+          minLength: 2
+          type: string
+        renewal:
+          enum:
+            - none
+            - yearly
+            - yearly_cgpa
+          type: string
+        type:
+          enum:
+            - percent
+            - fixed
+            - full
+          type: string
+        value:
+          description: "percent: 0–100 (two decimals); fixed: whole XAF; full: ignored"
+          format: double
+          minimum: 0
+          type: number
+      required:
+        - code
+        - name
+        - type
+        - value
+        - items
+        - eligibility
       type: object
     SemesterBody:
       additionalProperties: false
@@ -8294,6 +9418,52 @@ components:
         - students
         - vacant
       type: object
+    StudentFees:
+      additionalProperties: false
+      properties:
+        academicYear:
+          type: string
+        asOf:
+          format: date-time
+          type: string
+        awards:
+          items:
+            $ref: "#/components/schemas/ScholarshipAward"
+          type: array
+        credit:
+          format: int64
+          type: integer
+        creditLedger:
+          items:
+            $ref: "#/components/schemas/FeeCreditEntry"
+          type: array
+        holds:
+          items:
+            $ref: "#/components/schemas/HoldView"
+          type: array
+        invoice:
+          $ref: "#/components/schemas/FeeInvoice"
+          description: "null: no invoice for the year"
+        missing:
+          $ref: "#/components/schemas/FeeInvoiceGap"
+          description: "The enrolment found no published structure: issue it once one is published"
+        student:
+          $ref: "#/components/schemas/FeeStudent"
+        waivers:
+          items:
+            $ref: "#/components/schemas/FeeWaiver"
+          type: array
+      required:
+        - student
+        - academicYear
+        - invoice
+        - credit
+        - creditLedger
+        - waivers
+        - awards
+        - holds
+        - asOf
+      type: object
     StudentImportItem:
       additionalProperties: false
       properties:
@@ -8682,6 +9852,22 @@ components:
         - items
         - instalments
       type: object
+    UpdateFeeStructureRulesInputBody:
+      additionalProperties: false
+      properties:
+        holds:
+          $ref: "#/components/schemas/FeeHoldSettings"
+        penalty:
+          $ref: "#/components/schemas/FeePenalty"
+          description: "Absent or null: no late penalty"
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - holds
+      type: object
     UpdateInstitutionInputBody:
       additionalProperties: false
       properties:
@@ -9013,6 +10199,65 @@ components:
           type: integer
       required:
         - version
+      type: object
+    UpdateScholarshipSchemeInputBody:
+      additionalProperties: false
+      properties:
+        budgetCap:
+          description: "Per academic year, whole XAF; 0: no cap"
+          format: int64
+          minimum: 0
+          type: integer
+        code:
+          examples:
+            - VCM
+          pattern: ^[A-Z0-9][A-Z0-9-]{1,19}$
+          type: string
+        eligibility:
+          $ref: "#/components/schemas/ScholarshipEligibility"
+        fundedBy:
+          description: "Empty: the university; else the sponsor"
+          maxLength: 120
+          type: string
+        items:
+          description: Fee items covered; penalty covers late penalties
+          items:
+            type: string
+          minItems: 1
+          type: array
+        name:
+          maxLength: 120
+          minLength: 2
+          type: string
+        renewal:
+          enum:
+            - none
+            - yearly
+            - yearly_cgpa
+          type: string
+        type:
+          enum:
+            - percent
+            - fixed
+            - full
+          type: string
+        value:
+          description: "percent: 0–100 (two decimals); fixed: whole XAF; full: ignored"
+          format: double
+          minimum: 0
+          type: number
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - code
+        - name
+        - type
+        - value
+        - items
+        - eligibility
       type: object
     UpdateStaffInputBody:
       additionalProperties: false
@@ -17313,6 +18558,69 @@ paths:
       summary: Publish a draft; it replaces the version in force (Bursar)
       tags:
         - Fee structures
+  /v1/fee-structures/{structureId}/rules:
+    put:
+      description: Snapshotted onto every invoice issued from the structure. Lift roles must be roles of the catalogue; the Bursar is always added. A save that changes nothing returns it with the same version.
+      operationId: updateFeeStructureRules
+      parameters:
+        - in: path
+          name: structureId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFeeStructureRulesInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeStructure"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Set a draft's late penalty and fee-hold settings (Bursar)
+      tags:
+        - Fee structures
   /v1/files:
     post:
       operationId: requestFileUpload
@@ -18084,6 +19392,304 @@ paths:
       summary: Switch a module on or off (system administrator)
       tags:
         - Modules
+  /v1/invoices:
+    get:
+      operationId: listInvoices
+      parameters:
+        - description: "Default: the current year"
+          explode: false
+          in: query
+          name: academicYearId
+          schema:
+            description: "Default: the current year"
+            format: uuid
+            type: string
+        - explode: false
+          in: query
+          name: programmeId
+          schema:
+            format: uuid
+            type: string
+        - explode: false
+          in: query
+          name: level
+          schema:
+            format: int64
+            type: integer
+        - explode: false
+          in: query
+          name: status
+          schema:
+            enum:
+              - issued
+              - partially_paid
+              - paid
+              - waived
+            type: string
+        - explode: false
+          in: query
+          name: overdue
+          schema:
+            enum:
+              - "true"
+              - "false"
+            type: string
+        - explode: false
+          in: query
+          name: hasCredit
+          schema:
+            enum:
+              - "true"
+              - "false"
+            type: string
+        - description: Matricule prefix or part of the name
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Matricule prefix or part of the name
+            maxLength: 100
+            type: string
+        - explode: false
+          in: query
+          name: offset
+          schema:
+            format: int64
+            minimum: 0
+            type: integer
+        - description: Default 50
+          explode: false
+          in: query
+          name: limit
+          schema:
+            description: Default 50
+            format: int64
+            maximum: 500
+            minimum: 0
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListInvoicesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: A year's invoices, filtered, with counts (Bursar, cashier)
+      tags:
+        - Fees
+  /v1/invoices/issue-missing:
+    post:
+      operationId: issueMissingInvoices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueMissingInvoicesInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueMissingInvoicesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Issue every missing invoice that now has a structure (Bursar)
+      tags:
+        - Fees
+  /v1/invoices/missing:
+    get:
+      description: "Students whose enrolment found no published fee structure. `structureReady`: one is published now."
+      operationId: listMissingInvoices
+      parameters:
+        - description: "Default: the current year"
+          explode: false
+          in: query
+          name: academicYearId
+          schema:
+            description: "Default: the current year"
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMissingInvoicesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Students without an invoice for a year (Bursar, cashier)
+      tags:
+        - Fees
+  /v1/invoices/{invoiceId}/waivers:
+    post:
+      description: "An amount or a percentage of the covered lines. `waiver.exceeds_balance` (409, `params.limit`): more than the lines still owe."
+      operationId: requestWaiver
+      parameters:
+        - in: path
+          name: invoiceId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestFeeWaiverInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeWaiver"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Request a waiver on an invoice (Bursar, cashier)
+      tags:
+        - Waivers
   /v1/matriculation/batches:
     post:
       description: "Each candidate is handled on their own: a failure doesn't stop the batch, and sending the same ids again finishes the rest without duplicates."
@@ -22952,6 +24558,1021 @@ paths:
       summary: "The role catalogue: which roles can be granted, and over what (anyone signed in)"
       tags:
         - Roles
+  /v1/scholarship-awards/approve:
+    post:
+      description: "Each approved award becomes a discount line on the student's invoice for the year (or when it is issued). Each award is decided on its own: see `error`."
+      operationId: approveScholarshipAwards
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecideScholarshipAwardsInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecideScholarshipAwardsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Approve nominations (Bursar, not the nominator)
+      tags:
+        - Scholarships
+  /v1/scholarship-awards/reject:
+    post:
+      operationId: rejectScholarshipAwards
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecideScholarshipAwardsInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecideScholarshipAwardsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Reject nominations: not selected (Bursar)"
+      tags:
+        - Scholarships
+  /v1/scholarship-awards/{id}/request-revoke:
+    post:
+      operationId: requestScholarshipRevoke
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeDecideWithReasonInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipAward"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Ask the Bursar to revoke an award (Dean of the student's faculty)
+      tags:
+        - Scholarships
+  /v1/scholarship-awards/{id}/revoke:
+    post:
+      description: Its discount is given back on the invoice as a reversal line. The reason may be left out when a Dean asked.
+      operationId: revokeScholarshipAward
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeDecideWithReasonInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipAward"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Revoke an award (Bursar)
+      tags:
+        - Scholarships
+  /v1/scholarship-nominations:
+    get:
+      operationId: listScholarshipNominations
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipNominationQueueOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "ScholarshipNomination batches waiting for the Bursar (a Dean: their faculty's)"
+      tags:
+        - Scholarships
+  /v1/scholarship-nominations/{id}:
+    get:
+      operationId: getScholarshipNomination
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipNomination"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One nomination batch with its awards
+      tags:
+        - Scholarships
+  /v1/scholarship-schemes:
+    get:
+      operationId: listScholarshipSchemes
+      parameters:
+        - explode: false
+          in: query
+          name: status
+          schema:
+            enum:
+              - draft
+              - pending
+              - active
+              - archived
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListScholarshipSchemesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: List scholarship schemes with this year's budget (Bursar, VC, Dean)
+      tags:
+        - Scholarships
+    post:
+      operationId: createScholarshipScheme
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScholarshipSchemeBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipScheme"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Draft a scholarship scheme (Bursar)
+      tags:
+        - Scholarships
+  /v1/scholarship-schemes/match-count:
+    post:
+      operationId: countScholarshipMatches
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScholarshipEligibility"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipMatchCountOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: How many current students meet these conditions now
+      tags:
+        - Scholarships
+  /v1/scholarship-schemes/{id}:
+    get:
+      operationId: getScholarshipScheme
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipScheme"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Get a scholarship scheme (Bursar, VC, Dean)
+      tags:
+        - Scholarships
+    put:
+      operationId: updateScholarshipScheme
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateScholarshipSchemeInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipScheme"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Change a draft scheme (Bursar)
+      tags:
+        - Scholarships
+  /v1/scholarship-schemes/{id}/approve:
+    post:
+      description: "`scholarship.same_user` (409): you submitted it."
+      operationId: approveScholarshipScheme
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeDecideInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipScheme"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Approve a submitted scheme (Vice-Chancellor, not the submitter)
+      tags:
+        - Scholarships
+  /v1/scholarship-schemes/{id}/archive:
+    post:
+      operationId: archiveScholarshipScheme
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeDecideInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipScheme"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Archive a scheme: no more nominations (Bursar)"
+      tags:
+        - Scholarships
+  /v1/scholarship-schemes/{id}/nominations:
+    post:
+      description: Students of one faculty, enrolled this year, meeting the scheme's conditions (CGPA aside). Over budget is allowed and flagged. `scholarship.already_nominated`, `scholarship.not_eligible`, `scholarship.not_in_faculty` (409).
+      operationId: nominateScholarship
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NominateScholarshipInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NominateScholarshipOutputBody"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Nominate students of my faculty (Dean)
+      tags:
+        - Scholarships
+  /v1/scholarship-schemes/{id}/recipients:
+    get:
+      operationId: listScholarshipRecipients
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: "Default: the current year"
+          explode: false
+          in: query
+          name: academicYearId
+          schema:
+            description: "Default: the current year"
+            format: uuid
+            type: string
+        - description: "Default: all"
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: "Default: all"
+            enum:
+              - nominated
+              - approved
+              - rejected
+              - revoked
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipAwardsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: A scheme's awards for a year (Bursar, VC; a Dean their faculty's)
+      tags:
+        - Scholarships
+  /v1/scholarship-schemes/{id}/return:
+    post:
+      operationId: returnScholarshipScheme
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeDecideWithReasonInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipScheme"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Return a submitted scheme with a reason (Vice-Chancellor)
+      tags:
+        - Scholarships
+  /v1/scholarship-schemes/{id}/submit:
+    post:
+      operationId: submitScholarshipScheme
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeDecideInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScholarshipScheme"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Send a draft scheme to the Vice-Chancellor (Bursar)
+      tags:
+        - Scholarships
   /v1/semesters/{semesterId}/offerings:
     get:
       operationId: listOfferings
@@ -24848,6 +27469,378 @@ paths:
       summary: Enter a status change for a student (A-14)
       tags:
         - Status changes
+  /v1/students/{studentId}/fees:
+    get:
+      operationId: getStudentFees
+      parameters:
+        - in: path
+          name: studentId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: "Default: the current year"
+          explode: false
+          in: query
+          name: academicYearId
+          schema:
+            description: "Default: the current year"
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentFees"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: A student's fees for a year (Bursar, cashier)
+      tags:
+        - Fees
+  /v1/students/{studentId}/invoice:
+    post:
+      description: "From the structure published for the student's programme, level and category. An invoice already issued is returned as it is. `fee.no_structure` (409): none is published yet."
+      operationId: issueInvoice
+      parameters:
+        - in: path
+          name: studentId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueInvoiceInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueInvoiceOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Issue a student's invoice now (Bursar)
+      tags:
+        - Fees
+  /v1/waivers:
+    get:
+      operationId: listWaivers
+      parameters:
+        - explode: false
+          in: query
+          name: status
+          schema:
+            enum:
+              - requested
+              - approved
+              - rejected
+            type: string
+        - explode: false
+          in: query
+          name: invoiceId
+          schema:
+            format: uuid
+            type: string
+        - explode: false
+          in: query
+          name: studentId
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListFeeWaiversOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: List waivers, newest first (Bursar, cashier)
+      tags:
+        - Waivers
+  /v1/waivers/pending:
+    get:
+      operationId: listPendingWaivers
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListFeeWaiversOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Waivers waiting on me (Bursar; not my own requests)
+      tags:
+        - Waivers
+  /v1/waivers/{id}/approve:
+    post:
+      description: "`waiver.same_user` (409): you requested it. Checked again against what the lines still owe."
+      operationId: approveWaiver
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeDecideInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeWaiver"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Approve a waiver (Bursar, not the requester)
+      tags:
+        - Waivers
+  /v1/waivers/{id}/reject:
+    post:
+      operationId: rejectWaiver
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeDecideWithReasonInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeWaiver"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Reject a waiver with a reason (Bursar, not the requester)
+      tags:
+        - Waivers
 security:
   - bearer: []
 servers:
@@ -24896,6 +27889,10 @@ tags:
     name: Bank slips
   - description: Checking slips and bank statements (M18, A-10).
     name: Reconciliation
+  - description: "One-off waivers on an invoice: requested by bursary staff, decided by the Bursar (M17)."
+    name: Waivers
+  - description: Scholarship schemes, nominations and awards (M17, P2-11).
+    name: Scholarships
   - description: What is blocking a student from an action, and how to clear it (ADR-008).
     name: Eligibility
   - description: The ready list, preview, batch matriculation and migration from the old system (A-13).
@@ -24953,6 +27950,8 @@ x-tagGroups:
       - Payments
       - Bank slips
       - Reconciliation
+      - Waivers
+      - Scholarships
   - name: Lifecycle
     tags:
       - Eligibility

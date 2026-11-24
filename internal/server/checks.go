@@ -87,6 +87,8 @@ func i18nKeys(a *App) []string {
 		"fee.no_invoice", "student.not_found", "calendar.no_current_year",
 		"hold.registration", "hold.registration.unpaid_instalment", "hold.documents", "hold.results")
 	keys = append(keys, fee.StructureErrorCodes...)
+	keys = append(keys, fee.ScholarshipErrorCodes...)
+	keys = append(keys, "fee.item.penalty", "fee.line.penalty")
 	keys = append(keys, payment.ErrorCodes...)
 	keys = append(keys, registration.ErrorCodes...)
 	keys = append(keys, notification.ErrorCodes...)

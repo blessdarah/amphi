@@ -79,6 +79,8 @@ type Store interface {
 	EnrolledPage(ctx context.Context, yearID uuid.UUID, q EnrolledQuery) ([]Row, error)
 	EnrolledTally(ctx context.Context, yearID uuid.UUID, q EnrolledQuery, started []uuid.UUID) ([]EnrolledCount, error)
 	Rows(ctx context.Context, ids []uuid.UUID) ([]Row, error)
+	Profiles(ctx context.Context, ids []uuid.UUID) ([]ProfileRow, error)
+	Matching(ctx context.Context, yearID uuid.UUID, q MatchQuery) ([]ProfileRow, error)
 	CountCurrentByFaculty(ctx context.Context) (map[uuid.UUID]int, error)
 	CountInProgrammes(ctx context.Context, programmes []uuid.UUID) (int, error)
 }

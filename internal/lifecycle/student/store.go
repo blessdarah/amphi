@@ -988,3 +988,56 @@ func (PGStore) Rows(ctx context.Context, ids []uuid.UUID) ([]Row, error) {
 	}
 	return out, nil
 }
+
+func (PGStore) Profiles(ctx context.Context, ids []uuid.UUID) ([]ProfileRow, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).StudentProfiles(ctx, db.StudentProfilesParams{TenantID: tid, Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ProfileRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ProfileRow{ID: r.ID, ProgrammeID: r.ProgrammeID, FacultyID: r.FacultyID, Matricule: r.Matricule,
+			Name: r.GivenNames + " " + r.FamilyName, Level: int(r.Level), Category: r.Category, Sex: r.Sex, Status: Status(r.Status)})
+	}
+	return out, nil
+}
+
+func (PGStore) Matching(ctx context.Context, yearID uuid.UUID, q MatchQuery) ([]ProfileRow, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p := db.MatchingStudentsParams{TenantID: tid, AcademicYearID: yearID, Faculties: q.Faculties, Programmes: q.Programmes,
+		Categories: q.Categories, Sex: q.Sex, RowLimit: int32(q.Limit)}
+	if p.Faculties == nil {
+		p.Faculties = []uuid.UUID{}
+	}
+	if p.Programmes == nil {
+		p.Programmes = []uuid.UUID{}
+	}
+	if p.Categories == nil {
+		p.Categories = []string{}
+	}
+	if q.MinLevel != nil {
+		l := int32(*q.MinLevel)
+		p.MinLevel = &l
+	}
+	if q.MaxLevel != nil {
+		l := int32(*q.MaxLevel)
+		p.MaxLevel = &l
+	}
+	rows, err := db.New(database.Conn(ctx)).MatchingStudents(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ProfileRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ProfileRow{ID: r.ID, ProgrammeID: r.ProgrammeID, FacultyID: r.FacultyID, Matricule: r.Matricule,
+			Name: r.GivenNames + " " + r.FamilyName, Level: int(r.Level), Category: r.Category, Sex: r.Sex, Status: Status(r.Status)})
+	}
+	return out, nil
+}

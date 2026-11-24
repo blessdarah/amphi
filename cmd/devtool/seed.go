@@ -51,6 +51,9 @@ var tenants = []tenantSeed{
 			{"student01", "paid instalment 1, no hold"},
 			{"student40", "part-paid instalment 1, registration hold"},
 			{"student50", "nothing paid, registration hold"},
+			{"student02", "has 25 000 XAF of account credit (M17)"},
+			{"student45", "part-paid, overdue, a waiver waiting for the Bursar (M17)"},
+			{"cashier", "cashier: requests waivers (M17), confirms bank slips"},
 			{"bursar", "bursar (institution)"},
 			{"hod_csc", "HOD, Computer Science: manages CSC courses"},
 			{"hod_mat", "HOD, Mathematics: manages MAT courses"},
@@ -437,6 +440,9 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 					id(s, "hold:"+key), t.ID, sid, inv.String()+":1")
 			}
 		}
+		if t.Students >= 50 {
+			seedFeeRelief(q, s, t.ID, structure, faculty, year, bursar, cashier, vc, dean)
+		}
 		if slices.Contains(t.Enabled, "M05") {
 			seedAdmissions(q, s, t.ID, mat, programme, year, user, person, grant, staffMember)
 		}
@@ -587,4 +593,46 @@ func invoiceStatus(n, total int) string {
 		return "partially_paid"
 	}
 	return "issued"
+}
+
+// seedFeeRelief is the M17 second slice demo (LLD M17 §10.1): a late penalty and fee-hold
+// settings on the published structure (invoices already issued keep their own snapshot), an
+// active scholarship scheme with a nomination waiting for the Bursar, a scheme waiting for the
+// Vice-Chancellor, a waiver waiting for the Bursar, and a student with credit. Students 36–50
+// have an overdue first instalment already.
+func seedFeeRelief(q func(string, ...any), s string, tid, structure, faculty, year, bursar, cashier, vc, dean uuid.UUID) {
+	q(`update fee_structures set penalty_amount = 10000, penalty_type = 'flat', penalty_after_days = 15, penalty_mode = 'per_instalment',
+	     penalty_cap = 20000, hold_grace_days = 15, hold_ignore_below = 5000, hold_blocks = '{registration,results,transcripts}',
+	     hold_lift_roles = '{bursar,director_student_affairs}',
+	     hold_reasons = '{"Payment promise signed","Scholarship pending","Payment not yet matched"}'
+	   where tenant_id = $1 and id = $2 and penalty_amount is null`, tid, structure)
+
+	vcm, wis := id(s, "scheme:VCM"), id(s, "scheme:WIS")
+	q(`insert into scholarship_schemes (id, tenant_id, code, name, type, value, items, min_level, faculty_ids, renewal, budget_cap,
+	     funded_by, status, created_by, submitted_by, submitted_at, approved_by, approved_at, version, created_at, updated_at)
+	   values ($1,$2,'VCM','Vice-Chancellor''s Merit Award','full',0,'{tuition}',200,$3,'yearly_cgpa',2500000,'','active',$4,$4,
+	     '2026-08-20',$5,'2026-09-02',3,'2026-08-18','2026-09-02') on conflict do nothing`,
+		vcm, tid, []uuid.UUID{faculty}, bursar, vc)
+	q(`insert into scholarship_schemes (id, tenant_id, code, name, type, value, items, faculty_ids, sex, budget_cap, funded_by, status,
+	     created_by, submitted_by, submitted_at, version, created_at, updated_at)
+	   values ($1,$2,'WIS','Women in STEM Bursary','fixed',75000,'{tuition}',$3,'female',2250000,'MTN Foundation','pending',$4,$4,
+	     '2026-11-20',2,'2026-11-18','2026-11-20') on conflict do nothing`, wis, tid, []uuid.UUID{faculty}, bursar)
+	nom := id(s, "nomination:VCM:1")
+	q(`insert into scholarship_nominations (id, tenant_id, scheme_id, academic_year_id, faculty_id, note, nominated_by, nominated_at)
+	   values ($1,$2,$3,$4,$5,'Top of the 200 level after the first sitting.',$6,'2026-11-12T09:40:00Z') on conflict do nothing`,
+		nom, tid, vcm, year, faculty, dean)
+	for _, key := range []string{"student05", "student07"} {
+		q(`insert into scholarship_awards (id, tenant_id, scheme_id, nomination_id, academic_year_id, student_id, amount, status,
+		     nominated_by, created_at)
+		   values ($1,$2,$3,$4,$5,$6,300000,'nominated',$7,'2026-11-12T09:40:00Z') on conflict do nothing`,
+			id(s, "award:VCM:"+key), tid, vcm, nom, year, id(s, "student:"+key), dean)
+	}
+
+	q(`insert into waivers (id, tenant_id, invoice_id, student_id, sponsor, reason, amount, status, requested_by, requested_at, lines)
+	   values ($1,$2,$3,$4,'Bamenda Diocese','Orphan support, letter on file',50000,'requested',$5,'2026-11-20T10:15:00Z','{tuition}')
+	   on conflict do nothing`, id(s, "waiver:student45"), tid, id(s, "invoice:student45"), id(s, "student:student45"), cashier)
+
+	q(`insert into student_credits (id, tenant_id, student_id, amount, kind, source_ref, created_at)
+	   values ($1,$2,$3,25000,'overpayment',$4,'2026-10-02T11:00:00Z') on conflict do nothing`,
+		id(s, "credit:student02"), tid, id(s, "student:student02"), id(s, "payment:student02:extra").String())
 }
