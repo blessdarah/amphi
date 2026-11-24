@@ -327,7 +327,20 @@ func TestWebOfferingsAndWindow(t *testing.T) {
 		t.Fatalf("approve: %d %s", st, to)
 	}
 	_, body, _ = hod.get(s.page("show", "approved"))
-	contains(t, "approved", body, "Approved", "Class list", "Withdraw")
+	contains(t, "approved", body, "Approved", "Class list", "Withdraw", "4 offerings match", "1–4 of 4", "+ Filter", "Tuesday")
+	// The records table: a day filter is a chip; the tabs and the search keep it.
+	_, body, _ = hod.get(s.page("show", "approved", "day", "2"))
+	contains(t, "day filter", body, "Day is", "Tuesday", "1 offering matches", "CSC211", "1–1 of 1",
+		`href="/admin/offerings?dept=`+s.csc.String()+`&amp;semester=`+s.semester+`&amp;show=approved"`,
+		`href="/admin/offerings?day=2&amp;dept=`+s.csc.String()+`&amp;semester=`+s.semester+`"`,
+		`name="day" value="2"`)
+	if strings.Contains(body, "CSC221") {
+		t.Fatal("CSC221 isn't on Tuesday")
+	}
+	_, body, _ = hod.get(s.page("q", "CSC22", "lecturer", s.lecturerID))
+	contains(t, "search and lecturer", body, "CSC221", "Lecturer is", "lect Test", "1 offering matches")
+	_, body, _ = hod.get(s.page("lecturer", "none"))
+	contains(t, "no lecturer", body, "Lecturer is", "No lecturer", "No offering matches")
 
 	// An approved offering keeps its group and slots: the drawer shows them read-only.
 	ids = s.offeringIDs()
@@ -342,7 +355,7 @@ func TestWebOfferingsAndWindow(t *testing.T) {
 	// The class list: nobody registered yet.
 	st, body, _ = dean.get("/admin/offerings/" + ids["CSC201 G1"][0] + "/class-list")
 	mustStatus(t, "class list", st, 200, body)
-	contains(t, "class list", body, "Class list", "Nobody registered yet")
+	contains(t, "class list", body, "Class list", "Nobody registered yet", `type="search" name="q"`, "0 students match", "0–0 of 0")
 
 	// Withdraw the second group (nobody on it).
 	g2 := ids["CSC201 G2"]
@@ -366,9 +379,28 @@ func TestWebOfferingsAndWindow(t *testing.T) {
 	if st, _, _ := webSession(t, s.a, s.slug, "stu2").get(board); st != 403 {
 		t.Fatalf("a student on the board: %d", st)
 	}
-	st, body, _ = registrar.get("/admin/registration/not-registered?semester=" + s.semester + "&programme=" + s.programme + "&level=200")
+	nr := "/admin/registration/not-registered?semester=" + s.semester + "&programme=" + s.programme + "&level=200"
+	st, body, _ = registrar.get(nr)
 	mustStatus(t, "not registered", st, 200, body)
-	contains(t, "not registered", body, "25SC0001", "25SC0003", "In draft", "Not started")
+	contains(t, "not registered", body, "25SC0001", "25SC0003", "In draft", "Not started",
+		"4 students match", "1–4 of 4", "Level is", ">Level 200<",
+		`href="/admin/registration/not-registered?programme=`+s.programme+`&amp;semester=`+s.semester+`"`, // the level chip
+		`href="/admin/registration/not-registered?level=200&amp;programme=`+s.programme+`&amp;semester=`+s.semester+`&amp;state=started"`)
+	// Paged in the query: the draft tab, a search, a page past the end.
+	_, body, _ = registrar.get(nr + "&state=started")
+	contains(t, "in draft", body, "25SC0001", "1 student matches", "1–1 of 1", `name="state" value="started"`)
+	if strings.Contains(body, "25SC0002") {
+		t.Fatal("stu2 hasn't started")
+	}
+	_, body, _ = registrar.get(nr + "&state=not_started&q=25SC0003")
+	contains(t, "search", body, "25SC0003", "1 student matches")
+	if strings.Contains(body, "25SC0004") {
+		t.Fatal("search")
+	}
+	_, body, _ = registrar.get(nr + "&q=nobody")
+	contains(t, "no match", body, "No student matches", "0 students match")
+	_, body, _ = registrar.get(nr + "&page=7")
+	contains(t, "past the end", body, "25SC0004", "1–4 of 4")
 
 	// The Registrar approves a late registration, with its last day.
 	s.closeWindow()
@@ -394,7 +426,13 @@ func TestWebOfferingsAndWindow(t *testing.T) {
 		t.Fatalf("approve late: %d %s", st, to)
 	}
 	_, body, _ = registrar.get(ex + "&status=approved")
-	contains(t, "approved queue", body, "I was in hospital", "Approved")
+	contains(t, "approved queue", body, "I was in hospital", "Approved", "1 request matches", "1–1 of 1")
+	_, body, _ = registrar.get(ex + "&status=approved&kind=late&q=hospital")
+	contains(t, "filtered queue", body, "I was in hospital", "Request is", "Late registration",
+		`href="/admin/registration/exceptions?q=hospital&amp;semester=`+s.semester+`&amp;status=approved"`, // the chip
+		`href="/admin/registration/exceptions?kind=late&amp;q=hospital&amp;semester=`+s.semester+`"`)       // the Waiting tab keeps both
+	_, body, _ = registrar.get(ex + "&kind=over_credit")
+	contains(t, "nothing over-credit", body, "No request matches")
 }
 
 // Announcements in the web app (US-M28-06, 08): the HOD's audiences are their department and
@@ -438,7 +476,13 @@ func TestWebAnnouncements(t *testing.T) {
 		t.Fatalf("retract: %d %s", st, to)
 	}
 	_, body, _ = hod.get("/admin/announcements")
-	contains(t, "retracted", body, "Retracted")
+	contains(t, "retracted", body, "Retracted", "1 announcement matches", "1–1 of 1", "+ Filter")
+	_, body, _ = hod.get("/admin/announcements?status=published")
+	contains(t, "published tab", body, "No announcement matches")
+	_, body, _ = hod.get("/admin/announcements?status=retracted&audience=department&q=lab")
+	contains(t, "filtered sent", body, "Lab closed Friday", "Audience is", "Department",
+		`href="/admin/announcements?q=lab&amp;status=retracted"`, // the chip
+		`href="/admin/announcements?audience=department&amp;q=lab&amp;status=published"`, `name="audience" value="department"`)
 	if st, _, _ := hod.post("/admin/announcements/"+id[1]+"/retract", url.Values{"version": {"2"}}); st != 422 {
 		t.Fatalf("retract twice: %d", st)
 	}

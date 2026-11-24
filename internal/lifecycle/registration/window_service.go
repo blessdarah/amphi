@@ -29,7 +29,8 @@ import (
 //	                     web POST /admin/registration/exceptions/{id}/decide
 //	DecideException    API (RegisterRegistration) · web POST /admin/registration/exceptions/{id}/decide
 //	Progress           API (RegisterRegistration) · web GET /admin/registration
-//	NotRegistered      API (RegisterRegistration) · web GET /admin/registration/not-registered
+//	NotRegistered      API (RegisterRegistration)
+//	NotRegisteredPage  web GET /admin/registration/not-registered
 //
 // End of service index.
 
@@ -403,6 +404,106 @@ func (s *Service) NotRegistered(ctx context.Context, semester, programme uuid.UU
 			out = append(out, NotRegisteredRow{StudentRow: st, Started: started, Blocked: res.Blocked})
 		}
 		slices.SortFunc(out, func(a, b NotRegisteredRow) int { return cmp.Compare(a.Matricule, b.Matricule) })
+		return nil
+	})
+	return out, err
+}
+
+// NotRegisteredQuery is a page of who hasn't registered: a programme, optionally a level, a state
+// (StateStarted: a draft exists; StateNotStarted: none) and a search, paged in the query.
+type NotRegisteredQuery struct {
+	Semester, Programme uuid.UUID
+	Level               *int
+	State               string
+	Q                   string // matricule prefix or part of a name
+	Offset, Limit       int
+}
+
+const (
+	StateStarted    = "started"
+	StateNotStarted = "not_started"
+)
+
+// NotRegisteredList is a page of NotRegisteredRow with what the filters count across every page.
+type NotRegisteredList struct {
+	Rows   []NotRegisteredRow
+	Total  int            // with every filter
+	States map[string]int // "" (all), started, not_started: with the level and the search
+	Levels map[int]int    // per level: with the state and the search
+}
+
+// NotRegisteredPage is NotRegistered for the web list: filtered, counted and paged in the query,
+// with what blocks each student on the page only.
+func (s *Service) NotRegisteredPage(ctx context.Context, q NotRegisteredQuery) (NotRegisteredList, error) {
+	out := NotRegisteredList{Rows: []NotRegisteredRow{}, States: map[string]int{}, Levels: map[int]int{}}
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if _, err := s.staffUser(ctx); err != nil {
+			return err
+		}
+		p, err := s.d.Programmes.Get(ctx, q.Programme)
+		if err != nil {
+			return err
+		}
+		if err := s.requireDept(ctx, access.RegistrationMonitor, p.DepartmentID); err != nil {
+			return err
+		}
+		if _, err := s.d.Calendar.Semester(ctx, q.Semester); err != nil {
+			return err
+		}
+		statuses, err := s.d.Store.ProgrammeStatuses(ctx, q.Semester, q.Programme)
+		if err != nil {
+			return err
+		}
+		registered, started := []uuid.UUID{}, []uuid.UUID{}
+		for id, st := range statuses {
+			if st == StatusRegistered {
+				registered = append(registered, id)
+			} else {
+				started = append(started, id)
+			}
+		}
+		eq := EnrolledQuery{ProgrammeID: q.Programme, Level: q.Level, Q: q.Q, Exclude: registered,
+			Offset: max(q.Offset, 0), Limit: min(max(q.Limit, 1), maxNotRegistered)}
+		tally, err := s.d.Students.EnrolledTally(ctx, eq, started)
+		if err != nil {
+			return err
+		}
+		for _, t := range tally {
+			state := StateNotStarted
+			if t.Started {
+				state = StateStarted
+			}
+			atLevel := q.Level == nil || *q.Level == t.Level
+			inState := q.State == "" || q.State == state
+			if atLevel {
+				out.States[""] += t.N
+				out.States[state] += t.N
+			}
+			if inState {
+				out.Levels[t.Level] += t.N
+			}
+			if atLevel && inState {
+				out.Total += t.N
+			}
+		}
+		switch q.State {
+		case StateStarted:
+			eq.Only = started
+		case StateNotStarted:
+			eq.Exclude = append(slices.Clip(registered), started...)
+		}
+		students, err := s.d.Students.EnrolledPage(ctx, eq)
+		if err != nil {
+			return err
+		}
+		for _, st := range students {
+			res, err := s.d.Eligibility.Check(ctx, st.ID, gate.RegistrationSubmit)
+			if err != nil {
+				return err
+			}
+			_, began := statuses[st.ID]
+			out.Rows = append(out.Rows, NotRegisteredRow{StudentRow: st, Started: began, Blocked: res.Blocked})
+		}
 		return nil
 	})
 	return out, err

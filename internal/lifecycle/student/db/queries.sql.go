@@ -422,6 +422,139 @@ func (q *Queries) EnrolledIn(ctx context.Context, arg EnrolledInParams) ([]Enrol
 	return items, nil
 }
 
+const enrolledPage = `-- name: EnrolledPage :many
+select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
+from students s
+join student_year_enrolments e on e.tenant_id = s.tenant_id and e.student_id = s.id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and e.academic_year_id = $2 and s.status = 'active'
+  and s.programme_id = $3
+  and ($4::int is null or s.level = $4)
+  and not (s.id = any($5::uuid[]))
+  and ($6::uuid[] is null or s.id = any($6::uuid[]))
+  and ($7::text is null or s.matricule ilike $7 || '%'
+       or p.family_name ilike '%' || $7 || '%' or p.given_names ilike '%' || $7 || '%')
+order by s.matricule
+limit $9 offset $8
+`
+
+type EnrolledPageParams struct {
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          *int32
+	Exclude        []uuid.UUID
+	OnlyIds        []uuid.UUID
+	Q              *string
+	RowOffset      int32
+	RowLimit       int32
+}
+
+type EnrolledPageRow struct {
+	ID          uuid.UUID
+	Matricule   string
+	ProgrammeID uuid.UUID
+	Level       int32
+	FamilyName  string
+	GivenNames  string
+}
+
+// A page of EnrolledIn without the excluded students and, when only_ids is set, just those (the
+// not-registered list: exclude who registered). q: matricule prefix or part of a name.
+func (q *Queries) EnrolledPage(ctx context.Context, arg EnrolledPageParams) ([]EnrolledPageRow, error) {
+	rows, err := q.db.Query(ctx, enrolledPage,
+		arg.TenantID,
+		arg.AcademicYearID,
+		arg.ProgrammeID,
+		arg.Level,
+		arg.Exclude,
+		arg.OnlyIds,
+		arg.Q,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EnrolledPageRow
+	for rows.Next() {
+		var i EnrolledPageRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Matricule,
+			&i.ProgrammeID,
+			&i.Level,
+			&i.FamilyName,
+			&i.GivenNames,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const enrolledTally = `-- name: EnrolledTally :many
+select s.level, (s.id = any($1::uuid[]))::boolean as started, count(*)::int as n
+from students s
+join student_year_enrolments e on e.tenant_id = s.tenant_id and e.student_id = s.id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $2 and e.academic_year_id = $3 and s.status = 'active'
+  and s.programme_id = $4
+  and not (s.id = any($5::uuid[]))
+  and ($6::text is null or s.matricule ilike $6 || '%'
+       or p.family_name ilike '%' || $6 || '%' or p.given_names ilike '%' || $6 || '%')
+group by s.level, 2
+`
+
+type EnrolledTallyParams struct {
+	Started        []uuid.UUID
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Exclude        []uuid.UUID
+	Q              *string
+}
+
+type EnrolledTallyRow struct {
+	Level   int32
+	Started bool
+	N       int32
+}
+
+// How many students EnrolledPage has on every page, by level and whether they are in started
+// (the not-registered list's tabs and level filter).
+func (q *Queries) EnrolledTally(ctx context.Context, arg EnrolledTallyParams) ([]EnrolledTallyRow, error) {
+	rows, err := q.db.Query(ctx, enrolledTally,
+		arg.Started,
+		arg.TenantID,
+		arg.AcademicYearID,
+		arg.ProgrammeID,
+		arg.Exclude,
+		arg.Q,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EnrolledTallyRow
+	for rows.Next() {
+		var i EnrolledTallyRow
+		if err := rows.Scan(&i.Level, &i.Started, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const findExistingStudent = `-- name: FindExistingStudent :one
 select s.id from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
 where s.tenant_id = $1

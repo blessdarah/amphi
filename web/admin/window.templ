@@ -136,8 +136,11 @@ templ notRegisteredView(v web.View, shell c.ShellProps, p notRegisteredPage) {
 	@c.Shell(shell) {
 		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admin.window.not_registered"),
 			Sub: join(" · ", p.Code, levelIf(v, p.Level)), Crumbs: windowCrumbs(v, p.Sem, v.T("web.admin.window.not_registered"))})
-		@c.TableCard(c.TableCardProps{Count: count(v.T(plural(len(p.Rows), "web.admin.window.n_student", "web.admin.window.n_students")), len(p.Rows))}) {
-			if len(p.Rows) == 0 {
+		@c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.window.state_filter"), p.Tabs, p.Search),
+			Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+			if len(p.Rows) == 0 && p.Filtered {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.window.no_student_matches"), Body: v.T("web.structure.none_body")})
+			} else if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.admin.window.all_registered"), Body: v.T("web.admin.window.all_registered_body")})
 			} else {
 				<table class="c-table">
@@ -197,10 +200,12 @@ templ exceptionsView(v web.View, shell c.ShellProps, p exceptionsPage) {
 		if p.Notice != "" {
 			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
 		}
-		@windowTabs(v, p.Sem, "exceptions", 0)
-		@c.TableCard(c.TableCardProps{Toolbar: exceptionsToolbar(v, p),
-			Count: count(v.T(plural(len(p.Rows), "web.admin.window.n_request", "web.admin.window.n_requests")), len(p.Rows))}) {
-			if len(p.Rows) == 0 {
+		@windowTabs(v, p.Sem, "exceptions", p.Pending)
+		@c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search),
+			Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+			if len(p.Rows) == 0 && p.Filtered {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.window.no_request_matches"), Body: v.T("web.structure.none_body")})
+			} else if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconInbox, Title: v.T("web.admin.window.no_requests"), Body: v.T("web.admin.window.no_requests_body")})
 			} else {
 				<table class="c-table">
@@ -234,7 +239,7 @@ templ exceptionsView(v web.View, shell c.ShellProps, p exceptionsPage) {
 								</td>
 								<td class="x-actions">
 									if row.Decide {
-										<a href={ templ.SafeURL(exceptionsBack(p, "decide", row.E.ID.String())) } aria-label={ v.T("web.admin.window.decide") + " · " + row.E.Student.Name }>{ v.T("web.admin.window.decide") }</a>
+										<a href={ templ.SafeURL(termStay(p.T, "decide", row.E.ID.String())) } aria-label={ v.T("web.admin.window.decide") + " · " + row.E.Student.Name }>{ v.T("web.admin.window.decide") }</a>
 									}
 								</td>
 							</tr>
@@ -249,23 +254,16 @@ templ exceptionsView(v web.View, shell c.ShellProps, p exceptionsPage) {
 	}
 }
 
-templ exceptionsToolbar(v web.View, p exceptionsPage) {
-	@c.FilterTabs(v.T("web.admin.window.filter"), []c.Tab{
-		{Label: v.T("web.admin.window.status.pending"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "kind", p.Kind), Active: p.Status == "pending"},
-		{Label: v.T("web.admin.window.status.approved"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "kind", p.Kind, "status", "approved"), Active: p.Status == "approved"},
-		{Label: v.T("web.admin.window.status.refused"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "kind", p.Kind, "status", "refused"), Active: p.Status == "refused"},
-	})
-	@c.FilterTabs(v.T("web.admin.window.kind_filter"), []c.Tab{
-		{Label: v.T("web.admin.window.kind.all"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "status", showParamPending(p.Status)), Active: p.Kind == ""},
-		{Label: v.T("web.admin.window.kind.late"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "status", showParamPending(p.Status), "kind", "late"), Active: p.Kind == "late"},
-		{Label: v.T("web.admin.window.kind.over_credit"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "status", showParamPending(p.Status), "kind", "over_credit"), Active: p.Kind == "over_credit"},
-	})
+// termToolbar is a records table's toolbar: its filter tabs and the search box.
+templ termToolbar(label string, tabs []c.Tab, search c.SearchProps) {
+	@c.FilterTabs(label, tabs)
+	@c.Search(search)
 }
 
 // decideDialog approves a request (a late registration with its last day) or refuses it with a
 // note the student reads.
 templ decideDialog(v web.View, p exceptionsPage, f *decideForm) {
-	@c.Dialog(c.DialogProps{ID: "decide", CloseURL: exceptionsBack(p),
+	@c.Dialog(c.DialogProps{ID: "decide", CloseURL: termStay(p.T),
 		Title: strconvReplace(v.T("web.admin.window.decide_title"), "{name}", f.E.Student.Name), Body: exceptionKindText(v, f.E.Exception)}) {
 		if f.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})

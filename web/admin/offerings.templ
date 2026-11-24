@@ -20,7 +20,7 @@ templ offeringsView(v web.View, shell c.ShellProps, p offeringsPage) {
 					@offeringsHidden(p)
 					@c.Button(c.ButtonProps{Label: v.T("web.admin.offerings.start"), Variant: c.Secondary})
 				</form>
-				@c.LinkButton(c.LinkButtonProps{Label: "+ " + v.T("web.admin.offerings.add"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "add", "1"), Variant: c.Secondary})
+				@c.LinkButton(c.LinkButtonProps{Label: "+ " + v.T("web.admin.offerings.add"), Href: termStay(p.T, "add", "1"), Variant: c.Secondary})
 				if p.Counts["draft"] > 0 {
 					<form method="post" action="/admin/offerings/submit" class="x-inline">
 						@web.CSRFField(v)
@@ -30,7 +30,7 @@ templ offeringsView(v web.View, shell c.ShellProps, p offeringsPage) {
 				}
 			}
 			if p.Approve && p.Counts["submitted"] > 0 {
-				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.offerings.return"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "return", "1"), Variant: c.Secondary})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.offerings.return"), Href: termStay(p.T, "return", "1"), Variant: c.Secondary})
 				<form method="post" action="/admin/offerings/decision" class="x-inline">
 					@web.CSRFField(v)
 					@offeringsHidden(p)
@@ -126,21 +126,9 @@ templ offeringsBanner(v web.View, p offeringsPage) {
 	}
 }
 
-templ offeringsToolbar(v web.View, p offeringsPage) {
-	@c.FilterTabs(v.T("web.admin.offerings.filter"), []c.Tab{
-		{Label: v.T("web.admin.offerings.tab.all"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String()), Count: strconv.Itoa(p.Counts["all"]), Active: p.Show == "all"},
-		{Label: v.T("web.admin.offerings.tab.draft"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "show", "draft"), Count: strconv.Itoa(p.Counts["draft"]), Active: p.Show == "draft"},
-		{Label: v.T("web.admin.offerings.tab.submitted"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "show", "submitted"), Count: strconv.Itoa(p.Counts["submitted"]), Active: p.Show == "submitted"},
-		{Label: v.T("web.admin.offerings.tab.approved"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "show", "approved"), Count: strconv.Itoa(p.Counts["approved"]), Active: p.Show == "approved"},
-		{Label: v.T("web.admin.offerings.tab.withdrawn"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "show", "withdrawn"), Count: strconv.Itoa(p.Counts["withdrawn"]), Active: p.Show == "withdrawn"},
-	})
-	@c.Search(c.SearchProps{Action: "/admin/offerings", Value: p.Q, Placeholder: v.T("web.admin.offerings.search"),
-		Hidden: map[string]string{"semester": p.Sem.ID(), "dept": p.Dept.ID.String(), "show": showParam(p.Show)}})
-}
-
 templ offeringsTable(v web.View, p offeringsPage) {
-	@c.TableCard(c.TableCardProps{Toolbar: offeringsToolbar(v, p), Footer: readyLine(v, p.All),
-		Count: count(v.T(plural(len(p.Rows), "web.admin.offerings.n_offering", "web.admin.offerings.n_offerings")), len(p.Rows))}) {
+	@c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.offerings.filter"), p.Tabs, p.Search), Footer: readyLine(v, p.All),
+		Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
 		if len(p.Rows) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.offerings.none"), Body: v.T("web.structure.none_body")})
 		} else {
@@ -173,7 +161,7 @@ templ offeringsTable(v web.View, p offeringsPage) {
 							<td>
 								if len(x.Lecturers) == 0 {
 									if p.Manage && editable(x.Status) {
-										<a href={ templ.SafeURL(offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "edit", x.ID.String())) }>+ { v.T("web.admin.offerings.assign_lecturer") }</a>
+										<a href={ templ.SafeURL(termStay(p.T, "edit", x.ID.String())) }>+ { v.T("web.admin.offerings.assign_lecturer") }</a>
 									} else {
 										<span class="c-muted">—</span>
 									}
@@ -197,16 +185,16 @@ templ offeringsTable(v web.View, p offeringsPage) {
 							<td class="x-actions">
 								<span class="x-rowlinks">
 									if p.Manage && editable(x.Status) {
-										<a href={ templ.SafeURL(offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "edit", x.ID.String())) } aria-label={ v.T("web.edit") + " · " + x.CourseCode + " " + x.Group }>{ v.T("web.edit") }</a>
+										<a href={ templ.SafeURL(termStay(p.T, "edit", x.ID.String())) } aria-label={ v.T("web.edit") + " · " + x.CourseCode + " " + x.Group }>{ v.T("web.edit") }</a>
 									}
 									if x.Status == registration.OfferingApproved {
 										<a href={ templ.SafeURL("/admin/offerings/" + x.ID.String() + "/class-list") } aria-label={ v.T("web.admin.offerings.class_list") + " · " + x.CourseCode + " " + x.Group }>{ v.T("web.admin.offerings.class_list") }</a>
 									}
 									if p.Manage && x.Status == registration.OfferingApproved {
-										<a class="x-rowlinks__danger" href={ templ.SafeURL(offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "withdraw", x.ID.String())) }>{ v.T("web.admin.offerings.withdraw") }</a>
+										<a class="x-rowlinks__danger" href={ templ.SafeURL(termStay(p.T, "withdraw", x.ID.String())) }>{ v.T("web.admin.offerings.withdraw") }</a>
 									}
 									if p.Manage && x.Deletable() {
-										<a class="x-rowlinks__danger" href={ templ.SafeURL(offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "delete", x.ID.String())) }>{ v.T("web.admin.offerings.delete") }</a>
+										<a class="x-rowlinks__danger" href={ templ.SafeURL(termStay(p.T, "delete", x.ID.String())) }>{ v.T("web.admin.offerings.delete") }</a>
 									}
 								</span>
 							</td>
@@ -222,8 +210,8 @@ templ offeringsTable(v web.View, p offeringsPage) {
 // capacity, Assign lecturer). Find posts it back with do=search to look for a lecturer.
 templ offeringDrawer(v web.View, p offeringsPage, f *offeringForm) {
 	@c.Drawer(c.DrawerProps{ID: "offering-drawer", Title: offeringDrawerTitle(v, f), Sub: offeringsSub(v, p),
-		CloseURL: offeringsBack(p.Sem.ID(), p.Dept.ID.String()), CloseLbl: v.T("web.close"),
-		Footer: drawerFooter(v, "offering-form", offeringsBack(p.Sem.ID(), p.Dept.ID.String()), v.T(offeringSubmitKey(f)))}) {
+		CloseURL: termStay(p.T), CloseLbl: v.T("web.close"),
+		Footer: drawerFooter(v, "offering-form", termStay(p.T), v.T(offeringSubmitKey(f)))}) {
 		if f.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
 		}
@@ -366,7 +354,7 @@ func slotRowsText(v web.View, ss []slotRow) string {
 
 // returnDialog is the Dean sending the department's submitted offerings back, with a comment.
 templ returnDialog(v web.View, p offeringsPage, f *reasonForm) {
-	@c.Dialog(c.DialogProps{ID: "return", CloseURL: offeringsBack(p.Sem.ID(), p.Dept.ID.String()),
+	@c.Dialog(c.DialogProps{ID: "return", CloseURL: termStay(p.T),
 		Title: v.T("web.admin.offerings.return_title"), Body: v.T("web.admin.offerings.return_body")}) {
 		if f.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
@@ -379,7 +367,7 @@ templ returnDialog(v web.View, p offeringsPage, f *reasonForm) {
 				@c.Textarea(c.TextareaProps{ID: "comment", Name: "comment", Value: f.Reason, MaxLength: 1000, Rows: 3, Invalid: f.Errs["comment"] != ""})
 			}
 			<div class="c-dialog__actions">
-				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String()), Variant: c.Secondary})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: termStay(p.T), Variant: c.Secondary})
 				@c.Button(c.ButtonProps{Label: v.T("web.admin.offerings.return")})
 			</div>
 		</form>
@@ -388,14 +376,14 @@ templ returnDialog(v web.View, p offeringsPage, f *reasonForm) {
 
 // offeringConfirm withdraws an approved offering or deletes a draft.
 templ offeringConfirm(v web.View, p offeringsPage, x *registration.OfferingView, verb string) {
-	@c.Dialog(c.DialogProps{ID: verb, Danger: true, CloseURL: offeringsBack(p.Sem.ID(), p.Dept.ID.String()),
+	@c.Dialog(c.DialogProps{ID: verb, Danger: true, CloseURL: termStay(p.T),
 		Title: strconvReplace(v.T("web.admin.offerings."+verb+"_title"), "{name}", x.CourseCode+" "+x.Group), Body: v.T("web.admin.offerings." + verb + "_body")}) {
 		<form method="post" action={ templ.SafeURL("/admin/offerings/" + x.ID.String() + "/" + verb) } class="x-dialogform">
 			@web.CSRFField(v)
 			@offeringsHidden(p)
 			<input type="hidden" name="version" value={ strconv.Itoa(x.Version) }/>
 			<div class="c-dialog__actions">
-				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String()), Variant: c.Secondary})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: termStay(p.T), Variant: c.Secondary})
 				@c.Button(c.ButtonProps{Label: v.T("web.admin.offerings." + verb), Variant: c.Destructive})
 			</div>
 		</form>
@@ -408,9 +396,11 @@ templ classListView(v web.View, shell c.ShellProps, p classListPage) {
 		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: p.O.CourseCode + " " + p.O.Group + " · " + v.T("web.admin.offerings.class_list"),
 			Sub: join(" · ", p.O.Title(v.Locale), lecturerNames(p.O)),
 			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.admin.offerings.title"), Href: p.Back}, {Label: p.O.CourseCode + " " + p.O.Group}}})
-		@c.TableCard(c.TableCardProps{Count: count(v.T(plural(len(p.Students), "web.admin.window.n_student", "web.admin.window.n_students")), len(p.Students)),
+		@c.TableCard(c.TableCardProps{Toolbar: c.Search(p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager),
 			Footer: seatsText(v, p.O)}) {
-			if len(p.Students) == 0 {
+			if len(p.Students) == 0 && p.Filtered {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.window.no_student_matches"), Body: v.T("web.structure.none_body")})
+			} else if len(p.Students) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconStudents, Title: v.T("web.admin.offerings.class_empty"), Body: v.T("web.admin.offerings.class_empty_body")})
 			} else {
 				<table class="c-table">

@@ -474,6 +474,22 @@ func (PGStore) StatusesFor(ctx context.Context, semester uuid.UUID, students []u
 	return out, nil
 }
 
+func (PGStore) ProgrammeStatuses(ctx context.Context, semester, programme uuid.UUID) (map[uuid.UUID]Status, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := dbq.ProgrammeStatuses(ctx, db.ProgrammeStatusesParams{TenantID: tid, SemesterID: semester, ProgrammeID: programme})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]Status, len(rows))
+	for _, r := range rows {
+		out[r.StudentID] = Status(r.Status)
+	}
+	return out, nil
+}
+
 func (PGStore) ClassList(ctx context.Context, offering uuid.UUID) ([]uuid.UUID, error) {
 	dbq, tid, err := q(ctx)
 	if err != nil {

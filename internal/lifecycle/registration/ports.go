@@ -73,6 +73,7 @@ type Store interface {
 	ClaimKey(ctx context.Context, key string, r IdempotencyRecord) (IdempotencyRecord, error)
 	BoardCounts(ctx context.Context, semester uuid.UUID, programmes []uuid.UUID) ([]BoardCount, error)
 	StatusesFor(ctx context.Context, semester uuid.UUID, students []uuid.UUID) (map[uuid.UUID]Status, error)
+	ProgrammeStatuses(ctx context.Context, semester, programme uuid.UUID) (map[uuid.UUID]Status, error)
 	ClassList(ctx context.Context, offering uuid.UUID) ([]uuid.UUID, error) // registered students
 
 	// exceptions
@@ -111,6 +112,24 @@ type StudentRow struct {
 	Level       int
 }
 
+// EnrolledQuery pages a programme's enrolled students: optionally one level, a search (matricule
+// prefix or part of a name), without Exclude and, when Only isn't nil, just those.
+type EnrolledQuery struct {
+	ProgrammeID   uuid.UUID
+	Level         *int
+	Q             string
+	Exclude       []uuid.UUID
+	Only          []uuid.UUID
+	Offset, Limit int
+}
+
+// EnrolledCount is how many students EnrolledTally found at a level, started or not.
+type EnrolledCount struct {
+	Level   int
+	Started bool
+	N       int
+}
+
 // ProgrammeLevel keys the board.
 type ProgrammeLevel struct {
 	ProgrammeID uuid.UUID
@@ -122,6 +141,11 @@ type Students interface {
 	Basic(ctx context.Context, id uuid.UUID) (Student, error)
 	EnrolledCounts(ctx context.Context) (map[ProgrammeLevel]int, error) // active and enrolled this year
 	Enrolled(ctx context.Context, programme uuid.UUID, level *int) ([]StudentRow, error)
+	// EnrolledPage is a page of Enrolled, filtered and paged in the query; EnrolledTally counts
+	// it across every page by level and whether each student is in started (Level, Only, Offset
+	// and Limit don't apply to it).
+	EnrolledPage(ctx context.Context, q EnrolledQuery) ([]StudentRow, error)
+	EnrolledTally(ctx context.Context, q EnrolledQuery, started []uuid.UUID) ([]EnrolledCount, error)
 	Rows(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]StudentRow, error)
 }
 

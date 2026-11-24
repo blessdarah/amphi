@@ -57,39 +57,78 @@ func (h *handlers) windowBoard(w http.ResponseWriter, r *http.Request) {
 
 // ---------- who hasn't registered ----------
 
+// notRegisteredPage is a programme's students who haven't registered (Paper "09 Tables"): tabs by
+// state, search, a level filter and the pager. It can be a whole programme, so it is filtered,
+// counted and paged in the query (Registration.NotRegisteredPage).
 type notRegisteredPage struct {
 	Sem       semesterPick
 	Programme string
 	Code      string
 	Level     int
 	Rows      []registration.NotRegisteredRow
+	Tabs      []c.Tab
+	Search    c.SearchProps
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
+	Filtered  bool // a state, level or search is applied
 }
 
 func (h *handlers) notRegistered(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	v := web.NewView(r, "web.admin.window.not_registered")
-	q := r.URL.Query()
-	prog, err := uuid.Parse(q.Get("programme"))
+	t := termTable(r)
+	prog, err := uuid.Parse(t.Get("programme"))
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	p := notRegisteredPage{Sem: h.semesters(ctx, q.Get("semester")), Programme: prog.String()}
-	p.Level, _ = strconv.Atoi(q.Get("level"))
-	var level *int
-	if p.Level > 0 {
-		level = &p.Level
+	p := notRegisteredPage{Sem: h.semesters(ctx, t.Get("semester")), Programme: prog.String()}
+	level := termLevel(t)
+	if level != nil {
+		p.Level = *level
+	}
+	state := t.Get("state")
+	if state != registration.StateStarted && state != registration.StateNotStarted {
+		state = ""
 	}
 	if pr, err := h.d.Programmes.Get(ctx, prog); err == nil {
 		p.Code = pr.Code
 	}
+	list := registration.NotRegisteredList{States: map[string]int{}, Levels: map[int]int{}}
 	if p.Sem.Sel != nil {
-		if p.Rows, err = h.d.Registration.NotRegistered(ctx, p.Sem.Sel.ID, prog, level); err != nil {
+		t.Query.Set("semester", p.Sem.ID())
+		q := registration.NotRegisteredQuery{Semester: p.Sem.Sel.ID, Programme: prog, Level: level, State: state, Q: t.Get("q"),
+			Offset: t.Offset(), Limit: t.Size}
+		if list, err = h.d.Registration.NotRegisteredPage(ctx, q); err != nil {
 			h.problem(w, r, err)
 			return
 		}
+		if last := termLastPage(t, list.Total); t.Page > last { // past the end: the last page
+			t.Page = last
+			q.Offset = t.Offset()
+			if list, err = h.d.Registration.NotRegisteredPage(ctx, q); err != nil {
+				h.problem(w, r, err)
+				return
+			}
+		}
 	}
+	p.buildTable(v, t, state, list)
 	web.Render(w, r, http.StatusOK, v, notRegisteredView(v, h.studentsShell(r, v, "registration"), p))
+}
+
+// buildTable is the list's tabs, search, level filter and pager, from the page the service cut.
+func (p *notRegisteredPage) buildTable(v web.View, t web.Table, state string, list registration.NotRegisteredList) {
+	p.Rows, p.Filtered = list.Rows, state != "" || termLevel(t) != nil || t.Get("q") != ""
+	p.Tabs = nil
+	for _, s := range []struct{ value, key string }{{"", "all"}, {registration.StateStarted, "draft"}, {registration.StateNotStarted, "not_started"}} {
+		tb := termTab(t, "state", s.value, v.T("web.admin.window.state."+s.key), list.States[s.value])
+		tb.Active = state == s.value
+		p.Tabs = append(p.Tabs, tb)
+	}
+	p.Search = termSearch(t, v.T("web.admin.window.search_students"))
+	p.FilterBar = t.Filters(v, v.T(plural(list.Total, "web.admin.window.match_student", "web.admin.window.match_students")), list.Total,
+		termLevelFilter(v, t, list.Levels))
+	p.Pager = t.Pager(v, list.Total, len(list.Rows))
 }
 
 // gateText is what blocks a student, in the page's language.
@@ -103,12 +142,18 @@ func gateText(v web.View, reason string) string {
 // ---------- the exceptions queue ----------
 
 type exceptionsPage struct {
-	Sem    semesterPick
-	Kind   string // "", late, over_credit
-	Status string // pending, approved, refused
-	Rows   []exceptionRow
-	Decide *decideForm
-	Notice string
+	Sem       semesterPick
+	Status    string // pending, approved, refused
+	T         web.Table
+	Rows      []exceptionRow // this page
+	Pending   int
+	Tabs      []c.Tab
+	Search    c.SearchProps
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
+	Filtered  bool // a kind, level or search is applied
+	Decide    *decideForm
+	Notice    string
 }
 
 type exceptionRow struct {
@@ -128,47 +173,101 @@ func (h *handlers) exceptions(w http.ResponseWriter, r *http.Request) {
 	h.renderExceptions(w, r, http.StatusOK, nil)
 }
 
+// renderExceptions is the queue (Paper "09 Tables"): tabs by status, search, filters by kind and
+// level, and the pager. A semester's requests are few, so they are loaded whole and paged here.
 func (h *handlers) renderExceptions(w http.ResponseWriter, r *http.Request, status int, failed *decideForm) {
 	ctx := r.Context()
 	v := web.NewView(r, "web.admin.window.exceptions")
+	t := termTable(r, "decide")
 	q := r.URL.Query()
-	p := exceptionsPage{Sem: h.semesters(ctx, q.Get("semester")), Kind: q.Get("kind"), Status: q.Get("status"),
+	p := exceptionsPage{Sem: h.semesters(ctx, t.Get("semester")), Status: t.Get("status"),
 		Notice: noticeText(v, "window", q.Get("done"), "1")}
 	if p.Status != "approved" && p.Status != "refused" {
 		p.Status = "pending"
 	}
-	if p.Kind != "late" && p.Kind != "over_credit" {
-		p.Kind = ""
-	}
+	byStatus := map[string][]exceptionRow{}
 	if p.Sem.Sel != nil {
-		f := registration.ExceptionFilter{SemesterID: p.Sem.Sel.ID}
-		st := registration.ExceptionStatus(p.Status)
-		f.Status = &st
-		if p.Kind != "" {
-			k := registration.ExceptionKind(p.Kind)
-			f.Kind = &k
-		}
-		list, err := h.d.Registration.ListExceptions(ctx, f)
-		if err != nil {
-			h.problem(w, r, err)
-			return
-		}
-		for _, e := range list {
-			row := exceptionRow{E: e, Decide: e.Status == registration.ExceptionPending && h.d.Registration.CanDecideException(ctx, e.Kind, e.DepartmentID)}
-			p.Rows = append(p.Rows, row)
-			if row.Decide && failed == nil && q.Get("decide") == e.ID.String() {
-				p.Decide = &decideForm{E: e, Errs: map[string]string{}}
-				if e.Kind == registration.ExceptionLate && p.Sem.Sel != nil {
-					p.Decide.Until = time.Now().AddDate(0, 0, 7).Format(time.DateOnly)
-				}
+		t.Query.Set("semester", p.Sem.ID())
+		for _, st := range []registration.ExceptionStatus{registration.ExceptionPending, registration.ExceptionApproved, registration.ExceptionRefused} {
+			list, err := h.d.Registration.ListExceptions(ctx, registration.ExceptionFilter{SemesterID: p.Sem.Sel.ID, Status: &st})
+			if err != nil {
+				h.problem(w, r, err)
+				return
 			}
-			if failed != nil && failed.E.ID == e.ID {
-				failed.E = e
-				p.Decide = failed
+			for _, e := range list {
+				row := exceptionRow{E: e, Decide: e.Status == registration.ExceptionPending && h.d.Registration.CanDecideException(ctx, e.Kind, e.DepartmentID)}
+				byStatus[string(st)] = append(byStatus[string(st)], row)
 			}
 		}
 	}
+	for _, row := range byStatus[p.Status] {
+		e := row.E
+		if row.Decide && failed == nil && q.Get("decide") == e.ID.String() {
+			p.Decide = &decideForm{E: e, Errs: map[string]string{}}
+			if e.Kind == registration.ExceptionLate {
+				p.Decide.Until = time.Now().AddDate(0, 0, 7).Format(time.DateOnly)
+			}
+		}
+		if failed != nil && failed.E.ID == e.ID {
+			failed.E = e
+			p.Decide = failed
+		}
+	}
+	p.buildTable(v, t, byStatus)
 	web.Render(w, r, status, v, exceptionsView(v, h.studentsShell(r, v, "registration"), p))
+}
+
+// buildTable filters the queue (status tab, search, kind, level), counts what each tab and
+// filter would show, and cuts the page.
+func (p *exceptionsPage) buildTable(v web.View, t web.Table, byStatus map[string][]exceptionRow) {
+	p.Pending = len(byStatus["pending"])
+	kind, search, level := t.Get("kind"), t.Get("q"), termLevel(t)
+	tabs, kinds, levels := map[string]int{}, map[string]int{}, map[int]int{}
+	var rows []exceptionRow
+	for status, list := range byStatus {
+		for _, row := range list {
+			e := row.E
+			if search != "" && !matches(search, e.Student.Name, e.Student.Matricule, e.Reason) {
+				continue
+			}
+			inTab := status == p.Status
+			ofKind := kind == "" || string(e.Kind) == kind
+			atLevel := level == nil || e.Student.Level == *level
+			if ofKind && atLevel {
+				tabs[status]++
+			}
+			if inTab && atLevel {
+				kinds[string(e.Kind)]++
+			}
+			if inTab && ofKind {
+				levels[e.Student.Level]++
+			}
+			if inTab && ofKind && atLevel {
+				rows = append(rows, row)
+			}
+		}
+	}
+	p.Filtered = kind != "" || level != nil || search != ""
+	p.Tabs = nil
+	for _, s := range []string{"pending", "approved", "refused"} {
+		value := s
+		if s == "pending" {
+			value = ""
+		}
+		tb := termTab(t, "status", value, v.T("web.admin.window.status."+s), tabs[s])
+		tb.Active = p.Status == s
+		p.Tabs = append(p.Tabs, tb)
+	}
+	p.Search = termSearch(t, v.T("web.admin.window.search_requests"))
+	kindFilter := web.Filter{Key: "kind", Label: v.T("web.admin.window.col.request"), Options: []web.FilterValue{
+		{Value: "late", Label: v.T("web.admin.window.kind.late"), Count: kinds["late"]},
+		{Value: "over_credit", Label: v.T("web.admin.window.kind.over_credit"), Count: kinds["over_credit"]},
+	}}
+	p.FilterBar = t.Filters(v, v.T(plural(len(rows), "web.admin.window.match_request", "web.admin.window.match_requests")), len(rows),
+		kindFilter, termLevelFilter(v, t, levels))
+	p.Rows = web.Slice(&t, rows)
+	p.Pager = t.Pager(v, len(rows), len(p.Rows))
+	p.T = t
 }
 
 // decideExceptionPost is the decider's answer: approve (a late registration needs its last day)
@@ -289,17 +388,6 @@ func exceptionStatus(v web.View, e registration.Exception) (string, c.Tone) {
 }
 
 func boardBack(p semesterPick) string { return withQuery("/admin/registration", "semester", p.ID()) }
-
-func exceptionsBack(p exceptionsPage, more ...string) string {
-	return withQuery("/admin/registration/exceptions", append([]string{"semester", p.Sem.ID(), "kind", p.Kind, "status", showParamPending(p.Status)}, more...)...)
-}
-
-func showParamPending(s string) string {
-	if s == "pending" {
-		return ""
-	}
-	return s
-}
 
 // forbidden is the 403 for a page whose service has no list to refuse with.
 func forbidden() error { return apperr.Forbidden() }

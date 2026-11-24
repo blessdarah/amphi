@@ -1095,6 +1095,43 @@ func (q *Queries) OfferingsByIDs(ctx context.Context, arg OfferingsByIDsParams) 
 	return items, nil
 }
 
+const programmeStatuses = `-- name: ProgrammeStatuses :many
+select student_id, status from registrations
+where tenant_id = $1 and semester_id = $2 and programme_id = $3
+`
+
+type ProgrammeStatusesParams struct {
+	TenantID    uuid.UUID
+	SemesterID  uuid.UUID
+	ProgrammeID uuid.UUID
+}
+
+type ProgrammeStatusesRow struct {
+	StudentID uuid.UUID
+	Status    string
+}
+
+// Who has a registration for the semester in a programme (the not-registered list, paged).
+func (q *Queries) ProgrammeStatuses(ctx context.Context, arg ProgrammeStatusesParams) ([]ProgrammeStatusesRow, error) {
+	rows, err := q.db.Query(ctx, programmeStatuses, arg.TenantID, arg.SemesterID, arg.ProgrammeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProgrammeStatusesRow
+	for rows.Next() {
+		var i ProgrammeStatusesRow
+		if err := rows.Scan(&i.StudentID, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const registrationFor = `-- name: RegistrationFor :one
 select id, tenant_id, student_id, semester_id, programme_id, department_id, faculty_id, level, status, credit_min, credit_max, reference, registered_at, version, created_at, updated_at from registrations where tenant_id = $1 and student_id = $2 and semester_id = $3
 `

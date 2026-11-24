@@ -70,6 +70,36 @@ func (a registrationStudents) Enrolled(ctx context.Context, programme uuid.UUID,
 	return out, nil
 }
 
+func (a registrationStudents) EnrolledPage(ctx context.Context, q registration.EnrolledQuery) ([]registration.StudentRow, error) {
+	rows, err := a.d.EnrolledPage(ctx, student.EnrolledQuery(q))
+	if errors.Is(err, calendar.ErrNoCurrentYear) {
+		return []registration.StudentRow{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]registration.StudentRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, studentRow(r))
+	}
+	return out, nil
+}
+
+func (a registrationStudents) EnrolledTally(ctx context.Context, q registration.EnrolledQuery, started []uuid.UUID) ([]registration.EnrolledCount, error) {
+	rows, err := a.d.EnrolledTally(ctx, student.EnrolledQuery(q), started)
+	if errors.Is(err, calendar.ErrNoCurrentYear) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]registration.EnrolledCount, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, registration.EnrolledCount(r))
+	}
+	return out, nil
+}
+
 func (a registrationStudents) Rows(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]registration.StudentRow, error) {
 	rows, err := a.d.Rows(ctx, ids)
 	if err != nil {
