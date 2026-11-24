@@ -95,6 +95,9 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 				item("timetable", v.T("web.shell.timetable"), c.IconCalendar, "", ""),
 				item("results", v.T("web.shell.results"), c.IconCheck, "", ""),
 			}},
+			{Label: v.T("web.shell.academics_settings"), Items: []c.NavItem{
+				item("rules", v.T("web.rules.title"), c.IconSetup, rulesHref(h), ""),
+			}},
 		}
 		p.Footnote = v.T("web.shell.academics_note")
 	case "money":

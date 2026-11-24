@@ -20,19 +20,43 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Create     API POST /v1/academic-rules
-//	Get        API GET /v1/academic-rules/{rulesId}
-//	List       API GET /v1/academic-rules
-//	Update     API PATCH /v1/academic-rules/{rulesId}
-//	SetRules   API PUT /v1/academic-rules/{rulesId}/rules
-//	Check      API GET /v1/academic-rules/{rulesId}/checks
-//	Try        API GET /v1/academic-rules/{rulesId}/grade
-//	Submit     API POST /v1/academic-rules/{rulesId}/submit
-//	Withdraw   API POST /v1/academic-rules/{rulesId}/withdraw
-//	Approve    API POST /v1/academic-rules/{rulesId}/approve
-//	Reject     API POST /v1/academic-rules/{rulesId}/reject
-//	Delete     API DELETE /v1/academic-rules/{rulesId}
-//	Effective  API GET /v1/academic-rules/effective
+//	Create      API POST /v1/academic-rules · web POST /admin/rules
+//	Get         API GET /v1/academic-rules/{rulesId} · web GET /admin/rules/{id} ·
+//	              web GET /admin/rules/{id}/sections/{section} · web POST /admin/rules ·
+//	              web POST /admin/rules/{id}/approve · web POST /admin/rules/{id}/delete ·
+//	              web POST /admin/rules/{id}/reject · web POST /admin/rules/{id}/sections/{section} ·
+//	              web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw
+//	List        API GET /v1/academic-rules · web GET /admin/rules · web GET /admin/rules/history ·
+//	              web POST /admin/rules
+//	Update      API PATCH /v1/academic-rules/{rulesId}
+//	SetRules    API PUT /v1/academic-rules/{rulesId}/rules · web POST /admin/rules/{id}/sections/{section}
+//	Check       API GET /v1/academic-rules/{rulesId}/checks · web GET /admin/rules/{id} ·
+//	              web GET /admin/rules/{id}/sections/{section} · web POST /admin/rules ·
+//	              web POST /admin/rules/{id}/approve · web POST /admin/rules/{id}/delete ·
+//	              web POST /admin/rules/{id}/reject · web POST /admin/rules/{id}/sections/{section} ·
+//	              web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw
+//	Try         API GET /v1/academic-rules/{rulesId}/grade · web GET /admin/rules/{id}/sections/{section} ·
+//	              web POST /admin/rules/{id}/sections/{section}
+//	Submit      API POST /v1/academic-rules/{rulesId}/submit · web POST /admin/rules ·
+//	              web POST /admin/rules/{id}/submit
+//	Withdraw    API POST /v1/academic-rules/{rulesId}/withdraw · web POST /admin/rules/{id}/withdraw
+//	Approve     API POST /v1/academic-rules/{rulesId}/approve · web POST /admin/rules/{id}/approve
+//	Reject      API POST /v1/academic-rules/{rulesId}/reject · web POST /admin/rules/{id}/reject
+//	Delete      API DELETE /v1/academic-rules/{rulesId} · web POST /admin/rules/{id}/delete
+//	Effective   API GET /v1/academic-rules/effective · web GET /admin/rules · web GET /admin/rules/{id} ·
+//	              web GET /admin/rules/{id}/sections/{section} · web POST /admin/rules ·
+//	              web POST /admin/rules/{id}/approve · web POST /admin/rules/{id}/delete ·
+//	              web POST /admin/rules/{id}/reject · web POST /admin/rules/{id}/sections/{section} ·
+//	              web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw
+//	CanManage   web GET /admin/rules · web GET /admin/rules/history · web GET /admin/rules/{id} ·
+//	              web GET /admin/rules/{id}/sections/{section} · web POST /admin/rules ·
+//	              web POST /admin/rules/{id}/approve · web POST /admin/rules/{id}/delete ·
+//	              web POST /admin/rules/{id}/reject · web POST /admin/rules/{id}/sections/{section} ·
+//	              web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw
+//	CanApprove  web GET /admin/rules · web GET /admin/rules/history · web GET /admin/rules/{id} ·
+//	              web POST /admin/rules · web POST /admin/rules/{id}/approve ·
+//	              web POST /admin/rules/{id}/delete · web POST /admin/rules/{id}/reject ·
+//	              web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw
 //
 // End of service index.
 
@@ -448,6 +472,21 @@ func (s *Service) readable(ctx context.Context, id uuid.UUID) (Version, error) {
 		return Version{}, ErrNotFound
 	}
 	return v, nil
+}
+
+// CanManage: the caller drafts, submits, withdraws and discards changes (registrar). For the
+// web pages, which show an action only when the service would allow it.
+func (s *Service) CanManage(ctx context.Context) bool {
+	return signedIn(ctx) == nil && s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		return s.require(ctx, access.AcademicRulesManage, uuid.Nil)
+	}) == nil
+}
+
+// CanApprove: the caller approves or rejects changes (Vice-Chancellor).
+func (s *Service) CanApprove(ctx context.Context) bool {
+	return signedIn(ctx) == nil && s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		return s.require(ctx, access.AcademicRulesApprove, uuid.Nil)
+	}) == nil
 }
 
 // seesDrafts: the registrar and the Vice-Chancellor see changes before they are approved.

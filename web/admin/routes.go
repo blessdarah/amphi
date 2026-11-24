@@ -21,6 +21,7 @@ import (
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/programme"
 	"unisys/internal/foundation/roles"
+	"unisys/internal/foundation/rules"
 	"unisys/internal/foundation/setup"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
@@ -48,6 +49,7 @@ type Deps struct {
 	Notifications *notification.Service
 	Programmes    *programme.Service
 	Courses       *course.Service
+	Rules         *rules.Service // Academics → Academic rules (A-08)
 }
 
 type handlers struct{ d Deps }
@@ -106,6 +108,19 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/structure/{id}/archive", web.RequireUser(h.archiveFaculty))
 		mux.HandleFunc("POST /admin/structure/{id}/departments", web.RequireUser(h.addDepartment))
 		mux.HandleFunc("POST /admin/structure/{id}/bulk", web.RequireUser(h.bulkDepartments))
+
+		// Academics → Academic rules (A-08, Paper P1-08)
+		mux.HandleFunc("GET /admin/rules", web.RequireUser(h.rulesOverview))
+		mux.HandleFunc("POST /admin/rules", web.RequireUser(h.createRules))
+		mux.HandleFunc("GET /admin/rules/history", web.RequireUser(h.rulesHistory))
+		mux.HandleFunc("GET /admin/rules/{id}", web.RequireUser(h.rulesVersion))
+		mux.HandleFunc("POST /admin/rules/{id}/submit", web.RequireUser(h.submitRules))
+		mux.HandleFunc("POST /admin/rules/{id}/withdraw", web.RequireUser(h.withdrawRules))
+		mux.HandleFunc("POST /admin/rules/{id}/approve", web.RequireUser(h.approveRules))
+		mux.HandleFunc("POST /admin/rules/{id}/reject", web.RequireUser(h.rejectRules))
+		mux.HandleFunc("POST /admin/rules/{id}/delete", web.RequireUser(h.deleteRules))
+		mux.HandleFunc("GET /admin/rules/{id}/sections/{section}", web.RequireUser(h.rulesSection))
+		mux.HandleFunc("POST /admin/rules/{id}/sections/{section}", web.RequireUser(h.saveSection))
 
 		// Money → Fee structures (A-09, Paper P2-09) and Reconciliation (A-10, Paper P2-10)
 		mux.HandleFunc("GET /admin/fees/structures", web.RequireUser(h.feesList))

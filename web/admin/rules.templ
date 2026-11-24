@@ -1,0 +1,872 @@
+package admin
+
+import (
+	"slices"
+	"strconv"
+
+	"unisys/internal/foundation/rules"
+	"unisys/web"
+	c "unisys/web/components"
+	"unisys/web/dash"
+)
+
+// ---------- shared: the section cards (P1-08 overview) ----------
+
+// cardsMeta is how the cards of one page show: which sections, from which year, with an
+// Edit link, and how many faculties override each.
+type cardsMeta struct {
+	Shown     []rules.Section
+	From      map[rules.Section]int    // "From 2025/26"
+	Edit      map[rules.Section]string // where Edit goes; absent: no Edit
+	Locked    bool                     // show Edit greyed (pending: withdraw to change it)
+	Overrides map[rules.Section]int
+	Default   map[rules.Section]bool // an override's section that follows the university
+}
+
+func rulesCrumbList(v web.View, last string) []c.Crumb {
+	out := []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}}
+	if last == "" {
+		return append(out, c.Crumb{Label: v.T("web.rules.title")})
+	}
+	return append(out, c.Crumb{Label: v.T("web.rules.title"), Href: "/admin/rules"}, c.Crumb{Label: last})
+}
+
+// rulesLayout is the sections list on the left and the cards on the right.
+templ rulesLayout(v web.View, r rules.Rules, m cardsMeta, foot string) {
+	<div class="x-rules">
+		<nav class="x-rules__nav" aria-label={ v.T("web.rules.sections") }>
+			<p class="x-rules__navtitle">{ v.T("web.rules.sections") }</p>
+			for _, s := range m.Shown {
+				<a href={ templ.SafeURL("#" + string(s)) } class="x-rules__navitem">
+					<span>{ sectionTitle(v, s) }</span>
+					if s == rules.SectionScale && r.Scale != nil {
+						@c.CountPill(strconv.Itoa(len(r.Scale.Grades)), "", false)
+					}
+					if m.Overrides[s] > 0 {
+						<span class="x-rules__dot" aria-label={ v.T("web.rules.has_overrides") }></span>
+					}
+				</a>
+			}
+			if foot != "" {
+				<p class="x-rules__navfoot">{ foot }</p>
+			}
+		</nav>
+		<div class="x-rules__cards">
+			for _, s := range m.Shown {
+				@ruleCard(v, r, m, s)
+			}
+		</div>
+	</div>
+}
+
+templ ruleCard(v web.View, r rules.Rules, m cardsMeta, s rules.Section) {
+	<section class={ "c-card", "x-rulecard", templ.KV("x-rulecard--half", s == rules.SectionStanding || s == rules.SectionResits) } id={ string(s) }>
+		<header class="x-rulecard__head">
+			<span class={ "x-rulecard__icon", "x-rulecard__icon--" + string(s) } aria-hidden="true">
+				@c.Icon(sectionIcon(s), 18)
+			</span>
+			<div class="x-rulecard__title">
+				<h2 class="c-card__title">
+					{ sectionTitle(v, s) }
+					if n := m.Overrides[s]; n > 0 {
+						@c.Status(count(v.T(plural(n, "web.rules.n_override_one", "web.rules.n_override")), n), c.Warning)
+					}
+					if m.Default[s] {
+						@c.Tag(v.T("web.rules.university_default"), "stone")
+					}
+				</h2>
+				if s != rules.SectionStanding && s != rules.SectionResits {
+					<p class="x-muted">{ sectionSub(v, r, s) }</p>
+				}
+			</div>
+			<div class="x-rulecard__side">
+				if y := m.From[s]; y > 0 {
+					<span class="x-muted">{ strconvReplace(v.T("web.rules.from"), "{year}", yearLabel(y)) }</span>
+				}
+				if href, ok := m.Edit[s]; ok {
+					if m.Default[s] {
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.rules.override"), Href: href, Variant: c.Secondary, Size: c.Small,
+							Attrs: templ.Attributes{"aria-label": v.T("web.rules.override") + " · " + sectionTitle(v, s)}})
+					} else {
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.rules.edit"), Href: href, Variant: c.Secondary, Size: c.Small,
+							Attrs: templ.Attributes{"aria-label": v.T("web.rules.edit") + " · " + sectionTitle(v, s)}})
+					}
+				} else if m.Locked {
+					@c.Button(c.ButtonProps{Label: v.T("web.rules.edit"), Variant: c.Secondary, Size: c.Small, Type: "button", Disabled: true})
+				}
+			</div>
+		</header>
+		switch s {
+			case rules.SectionScale:
+				@scaleChips(v, r)
+			case rules.SectionWeights:
+				@weightsBar(v, r)
+			case rules.SectionPass:
+				@passTiles(v, r)
+			case rules.SectionStanding:
+				@standingRows(v, r)
+			case rules.SectionResits:
+				@resitRows(v, r)
+		}
+	</section>
+}
+
+templ notSet(v web.View) {
+	<p class="x-muted">{ v.T("web.rules.not_set") }</p>
+}
+
+templ scaleChips(v web.View, r rules.Rules) {
+	if r.Scale == nil || len(r.Scale.Grades) == 0 {
+		@notSet(v)
+	} else {
+		<ul class="x-grades">
+			for _, g := range r.Scale.Grades {
+				<li class={ "x-grade", "x-grade--" + gradeTone(g, r) }>
+					<span class="x-grade__top"><strong>{ g.Letter }</strong> { pointText(g.Point) }</span>
+					<span class="x-grade__range">{ strconv.Itoa(g.Min) + "–" + strconv.Itoa(g.Max) }</span>
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ weightsBar(v web.View, r rules.Rules) {
+	if r.Weights == nil {
+		@notSet(v)
+	} else {
+		<div class="x-weights">
+			<svg class="x-weights__bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label={ v.T("web.rules.weights.ca") + " " + percent(r.Weights.CA) + ", " + v.T("web.rules.weights.exam") + " " + percent(r.Weights.Exam) }>
+				<rect class="x-weights__ca" x="0" y="0" height="8" width={ strconv.Itoa(r.Weights.CA) }></rect>
+				<rect class="x-weights__exam" y="0" height="8" x={ strconv.Itoa(r.Weights.CA) } width={ strconv.Itoa(max(0, 100-r.Weights.CA)) }></rect>
+			</svg>
+			<span class="x-weights__key"><i class="x-weights__swatch x-weights__swatch--ca"></i>{ v.T("web.rules.weights.ca") + " " + percent(r.Weights.CA) }</span>
+			<span class="x-weights__key"><i class="x-weights__swatch x-weights__swatch--exam"></i>{ v.T("web.rules.weights.exam") + " " + percent(r.Weights.Exam) }</span>
+		</div>
+	}
+}
+
+templ passTiles(v web.View, r rules.Rules) {
+	if r.Pass == nil {
+		@notSet(v)
+	} else {
+		<dl class="x-ruletiles">
+			<div>
+				<dt>{ v.T("web.rules.pass.mark") }</dt>
+				<dd>
+					{ strconv.Itoa(r.Pass.PassMark) }
+					if g := gradeOf(r, r.Pass.PassMark); g != "" {
+						{ " (" + strconvReplace(v.T("web.rules.pass.grade"), "{grade}", g) + ")" }
+					}
+				</dd>
+			</div>
+			<div>
+				<dt>{ v.T("web.rules.pass.compensable") }</dt>
+				<dd>{ lettersRange(v, r, r.Pass.Compensable) }</dd>
+			</div>
+			<div>
+				<dt>{ v.T("web.rules.pass.condition") }</dt>
+				<dd>
+					if len(r.Pass.Compensable) == 0 {
+						{ v.T("web.rules.pass.no_compensation") }
+					} else {
+						{ strconvReplace(v.T("web.rules.pass.condition_text"), "{gpa}", gpaText(r.Pass.MinGPA), "{n}", strconv.Itoa(r.Pass.MaxCourses)) }
+					}
+				</dd>
+			</div>
+		</dl>
+	}
+}
+
+templ standingRows(v web.View, r rules.Rules) {
+	if r.Standing == nil {
+		@notSet(v)
+	} else {
+		<dl class="x-rulerows">
+			<div><dt>{ v.T("web.rules.standing.gpa") }</dt><dd>{ strconvReplace(v.T("web.rules.standing.gpa_text"), "{n}", strconv.Itoa(r.Standing.Decimals), "{rounding}", v.T("web.rules.gpa_rounding."+string(r.Standing.Rounding))) }</dd></div>
+			<div><dt>{ v.T("web.rules.standing.cgpa") }</dt><dd>{ v.T("web.rules.cgpa." + string(r.Standing.CGPA)) }</dd></div>
+			<div><dt>{ v.T("web.rules.standing.probation") }</dt><dd>{ strconvReplace(v.T("web.rules.standing.probation_text"), "{gpa}", gpaText(r.Standing.ProbationBelow)) }</dd></div>
+			<div>
+				<dt>{ v.T("web.rules.standing.withdrawal") }</dt>
+				<dd>
+					if r.Standing.WithdrawAfter == 0 {
+						{ v.T("web.rules.standing.never") }
+					} else {
+						{ strconvReplace(v.T("web.rules.standing.withdrawal_text"), "{n}", strconv.Itoa(r.Standing.WithdrawAfter)) }
+					}
+				</dd>
+			</div>
+		</dl>
+	}
+}
+
+templ resitRows(v web.View, r rules.Rules) {
+	if r.Resits == nil {
+		@notSet(v)
+	} else {
+		<dl class="x-rulerows">
+			<div>
+				<dt>{ v.T("web.rules.resits.who") }</dt>
+				<dd>
+					if len(r.Resits.Grades) == 0 {
+						{ v.T("web.rules.none") }
+					} else {
+						{ orList(v, r.Resits.Grades) }
+						if r.Resits.RequireCA {
+							{ ", " + v.T("web.rules.resits.ca_submitted") }
+						}
+					}
+				</dd>
+			</div>
+			<div>
+				<dt>{ v.T("web.rules.resits.cap") }</dt>
+				<dd>
+					if r.Resits.Cap == "" {
+						{ v.T("web.rules.resits.no_cap") }
+					} else if m := capMark(r); m >= 0 {
+						{ strconvReplace(v.T("web.rules.resits.cap_text"), "{grade}", r.Resits.Cap, "{mark}", strconv.Itoa(m)) }
+					} else {
+						{ r.Resits.Cap }
+					}
+				</dd>
+			</div>
+			<div><dt>{ v.T("web.rules.resits.fee") }</dt><dd>{ xafPer(v, r.Resits.Fee) }</dd></div>
+			<div><dt>{ v.T("web.rules.resits.carried") }</dt><dd>{ v.T("web.rules.resits.mark." + string(r.Resits.Mark)) }</dd></div>
+		</dl>
+	}
+}
+
+// ---------- the overview (P1-08 overview, empty state, Dean view) ----------
+
+templ rulesOverviewView(v web.View, shell c.ShellProps, p rulesPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.rules.title"), Crumbs: rulesCrumbList(v, "")}) {
+			if len(p.InForce.Sources) > 0 || p.Open != nil {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.rules.history"), Href: "/admin/rules/history", Variant: c.Secondary})
+			}
+			if p.Manage && p.Open == nil && len(p.InForce.Sources) > 0 && p.Tab == "university" {
+				<form method="post" action="/admin/rules" class="x-inline">
+					@web.CSRFField(v)
+					<input type="hidden" name="start" value="copy"/>
+					<input type="hidden" name="copy" value={ p.InForce.Sources[rules.SectionScale].VersionID.String() }/>
+					<input type="hidden" name="year" value={ strconv.Itoa(p.Earliest) }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.rules.start_change")})
+				</form>
+			}
+			if p.Manage && p.Tab == "faculties" && len(p.InForce.Sources) > 0 {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.rules.override.new"), Href: "/admin/rules?tab=faculties&new=1"})
+			}
+		}
+		<div class="x-moneymeta">
+			if len(p.InForce.Sources) > 0 {
+				<span class="c-tag c-mono">{ v.T("web.rules.rules") + " " + p.InForceLabel }</span>
+				@c.Status(strconvReplace(v.T("web.rules.phase.in_force"), "{year}", yearLabel(p.InForceSince)), c.Success)
+			} else {
+				@c.Status(v.T("web.rules.not_set_up"), c.Neutral)
+			}
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Open != nil {
+			@openBanner(v, *p.Open)
+		}
+		if !p.Manage && !p.Approve && len(p.InForce.Sources) > 0 {
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.rules.view_only"), Body: v.T("web.rules.view_only_body")})
+		}
+		if len(p.InForce.Sources) == 0 {
+			@rulesEmpty(v, p)
+		} else {
+			<div class="x-rules__tabsrow">
+				@c.FilterTabs(v.T("web.rules.scope"), []c.Tab{
+					{Label: v.T("web.rules.tab.university"), Href: "/admin/rules", Active: p.Tab == "university"},
+					{Label: v.T("web.rules.tab.faculties"), Href: "/admin/rules?tab=faculties", Count: strconv.Itoa(overrideCount(p)), Active: p.Tab == "faculties"},
+				})
+				<p class="x-muted">{ count(v.T(plural(len(p.Faculties), "web.rules.applies_one", "web.rules.applies")), len(p.Faculties)) }</p>
+			</div>
+			if p.Tab == "faculties" {
+				@facultyOverrides(v, p)
+			} else {
+				@rulesLayout(v, p.InForce.Rules, overviewMeta(p), v.T("web.rules.owner"))
+			}
+		}
+		if p.Defaults {
+			@defaultsDialog(v, p)
+		}
+		if p.NewOverride != nil {
+			@newOverrideDrawer(v, p)
+		}
+	}
+}
+
+templ openBanner(v web.View, x rules.View) {
+	if x.Status == rules.StatusPending {
+		@c.Alert(c.AlertProps{Tone: c.Warning, Title: strconvReplace(v.T("web.rules.open.pending"), "{year}", yearLabel(x.FromYear)),
+			Body: v.T("web.rules.open.pending_body"), Action: v.T("web.rules.open.view"), Href: "/admin/rules/" + x.ID.String()})
+	} else {
+		@c.Alert(c.AlertProps{Tone: c.Info, Title: strconvReplace(v.T("web.rules.open.draft"), "{year}", yearLabel(x.FromYear)),
+			Body: v.T("web.rules.open.draft_body"), Action: v.T("web.rules.open.view"), Href: "/admin/rules/" + x.ID.String()})
+	}
+}
+
+templ rulesEmpty(v web.View, p rulesPage) {
+	<div class="x-rulesempty">
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconChart, Title: strconvReplace(v.T("web.rules.empty.title"), "{school}", v.School),
+			Body: v.T("web.rules.empty.body")}) {
+			if p.Manage {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.rules.defaults.use"), Href: "/admin/rules?defaults=1"})
+				<form method="post" action="/admin/rules" class="x-inline">
+					@web.CSRFField(v)
+					<input type="hidden" name="start" value="blank"/>
+					<input type="hidden" name="year" value={ strconv.Itoa(p.Earliest) }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.rules.scratch"), Variant: c.Secondary})
+				</form>
+			}
+		}
+		if p.Manage {
+			@defaultsSummary(v)
+			<p class="x-muted x-rulesempty__foot">{ v.T("web.rules.empty.foot") }</p>
+		} else {
+			@c.Note(v.T("web.rules.empty.not_yours"))
+		}
+	</div>
+}
+
+// defaultsSummary is what "Use LMD defaults" creates, in one line per section.
+templ defaultsSummary(v web.View) {
+	<div class="c-card x-defaults">
+		<p class="x-rules__navtitle">{ v.T("web.rules.defaults.include") }</p>
+		<dl class="x-rulerows">
+			for _, s := range rules.Sections {
+				<div><dt>{ sectionTitle(v, s) }</dt><dd>{ v.T("web.rules.defaults." + string(s)) }</dd></div>
+			}
+		</dl>
+	</div>
+}
+
+templ defaultsDialog(v web.View, p rulesPage) {
+	@c.Dialog(c.DialogProps{ID: "defaults", CloseURL: "/admin/rules", Title: v.T("web.rules.defaults.title"), Body: v.T("web.rules.defaults.body")}) {
+		if p.DefaultsForm.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.DefaultsForm.Alert, Role: "alert"})
+		}
+		<div class="x-defaults__grades">
+			@scaleChips(v, rules.LMDDefaults())
+		</div>
+		<form method="post" action="/admin/rules" class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="start" value="defaults"/>
+			@c.Field(c.FieldProps{ID: "year", Label: v.T("web.rules.in_force_from"), Hint: v.T("web.rules.defaults.year_hint"), Error: p.DefaultsForm.Errs["year"]}) {
+				@c.Select(c.SelectProps{ID: "year", Name: "year", Options: p.DefaultsForm.Years, Selected: p.DefaultsForm.Year})
+			}
+			if p.DefaultsForm.SendOK {
+				<fieldset class="x-choice">
+					<legend class="c-field__label">{ v.T("web.rules.defaults.after") }</legend>
+					<label class="x-choice__item">
+						<input type="radio" name="send" value="0" checked?={ !p.DefaultsForm.Send }/>
+						<span><strong>{ v.T("web.rules.defaults.keep") }</strong><span class="x-muted">{ v.T("web.rules.defaults.keep_sub") }</span></span>
+					</label>
+					<label class="x-choice__item">
+						<input type="radio" name="send" value="1" checked?={ p.DefaultsForm.Send }/>
+						<span><strong>{ v.T("web.rules.defaults.send") }</strong><span class="x-muted">{ v.T("web.rules.defaults.send_sub") }</span></span>
+					</label>
+				</fieldset>
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: "/admin/rules", Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.rules.defaults.apply")})
+			</div>
+		</form>
+	}
+}
+
+templ facultyOverrides(v web.View, p rulesPage) {
+	@c.TableCard(c.TableCardProps{Footer: v.T("web.rules.override.foot")}) {
+		if len(p.Faculties) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconFaculty, Title: v.T("web.rules.override.no_faculties"), Body: v.T("web.rules.override.no_faculties_body")})
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.rules.col.faculty") }</th>
+						<th>{ v.T("web.rules.col.overrides") }</th>
+						<th>{ v.T("web.rules.col.version") }</th>
+						<th>{ v.T("web.rules.col.status") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, f := range p.Faculties {
+						if len(f.Versions) == 0 {
+							<tr>
+								<td class="c-cell__title">{ f.Name }</td>
+								<td><span class="c-muted">{ v.T("web.rules.override.none") }</span></td>
+								<td><span class="c-muted">—</span></td>
+								<td><span class="c-muted">—</span></td>
+							</tr>
+						}
+						for _, x := range f.Versions {
+							<tr>
+								<td><a class="c-cell__title" href={ templ.SafeURL("/admin/rules/" + x.ID.String()) }>{ f.Name }</a></td>
+								<td>
+									if len(x.Rules.Present()) == 0 {
+										<span class="c-muted">{ v.T("web.rules.override.empty") }</span>
+									} else {
+										{ sectionsText(v, x.Rules.Present()) }
+									}
+								</td>
+								<td class="c-mono">{ versionName(v, x) }</td>
+								<td>
+									@c.Status(versionStatus(v, x))
+								</td>
+							</tr>
+						}
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+templ newOverrideDrawer(v web.View, p rulesPage) {
+	@c.Drawer(c.DrawerProps{ID: "new-override", Title: v.T("web.rules.override.new"), Sub: v.T("web.rules.override.sub"),
+		CloseURL: "/admin/rules?tab=faculties", CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "new-override-form", "/admin/rules?tab=faculties", v.T("web.rules.override.create"))}) {
+		if p.NewOverride.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.NewOverride.Alert, Role: "alert"})
+		}
+		<form id="new-override-form" method="post" action="/admin/rules" class="x-assignform">
+			@web.CSRFField(v)
+			<input type="hidden" name="start" value="blank"/>
+			<input type="hidden" name="scope" value="faculty"/>
+			@c.Field(c.FieldProps{ID: "faculty", Label: v.T("web.rules.col.faculty"), Error: p.NewOverride.Errs["faculty"]}) {
+				@c.Select(c.SelectProps{ID: "faculty", Name: "faculty", Options: append([]c.Option{{Value: "", Label: v.T("web.rules.override.pick")}}, p.FacultyOptions...),
+					Selected: p.NewOverride.Faculty, Invalid: p.NewOverride.Errs["faculty"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "year", Label: v.T("web.rules.in_force_from"), Hint: v.T("web.rules.override.year_hint")}) {
+				@c.Select(c.SelectProps{ID: "year", Name: "year", Options: p.NewOverride.Years, Selected: p.NewOverride.Year})
+			}
+			@c.Note(v.T("web.rules.override.note"))
+		</form>
+	}
+}
+
+// ---------- one version (P1-08 draft, pending, approved and in force) ----------
+
+templ rulesVersionView(v web.View, shell c.ShellProps, p rulesVersionPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: versionTitle(v, p), Sub: p.Faculty, Crumbs: rulesCrumbList(v, versionName(v, p.V))}) {
+			if p.Editable {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.rules.discard"), Href: versionHref(p, "?discard=1"), Variant: c.Ghost})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.rules.submit"), Href: versionHref(p, "?submit=1")})
+			}
+			if p.V.Status == rules.StatusPending && p.Manage {
+				<form method="post" action={ templ.SafeURL(versionHref(p, "/withdraw")) } class="x-inline">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.V.Version.Version) }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.rules.withdraw"), Variant: c.Ghost})
+				</form>
+			}
+			if p.V.Status == rules.StatusPending && p.Approve {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.rules.reject"), Href: versionHref(p, "?reject=1"), Variant: c.Secondary})
+				<form method="post" action={ templ.SafeURL(versionHref(p, "/approve")) } class="x-inline">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.V.Version.Version) }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.rules.approve")})
+				</form>
+			}
+		}
+		<div class="x-moneymeta">
+			if p.V.Label() != "" {
+				<span class="c-tag c-mono">{ v.T("web.rules.rules") + " " + p.V.Label() }</span>
+			}
+			@c.Status(versionStatus(v, p.V))
+			<span class="x-muted">{ strconvReplace(v.T("web.rules.applies_from"), "{year}", yearLabel(p.V.FromYear)) }</span>
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		@versionBanner(v, p)
+		@rulesLayout(v, versionRules(p), versionMeta(p), versionFoot(v, p))
+		if p.Submit != nil {
+			@submitDialog(v, p)
+		}
+		if p.Reject != nil {
+			@c.Dialog(c.DialogProps{ID: "reject", Danger: true, CloseURL: versionHref(p, ""), Title: v.T("web.rules.reject.title"), Body: v.T("web.rules.reject.body")}) {
+				<form method="post" action={ templ.SafeURL(versionHref(p, "/reject")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.V.Version.Version) }/>
+					@c.Field(c.FieldProps{ID: "comment", Label: v.T("web.rules.reject.comment"), Error: p.Reject.Err}) {
+						@c.Textarea(c.TextareaProps{ID: "comment", Name: "comment", Value: p.Reject.Comment, MaxLength: 2000, Invalid: p.Reject.Err != ""})
+					}
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: versionHref(p, ""), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.rules.reject"), Variant: c.Destructive})
+					</div>
+				</form>
+			}
+		}
+		if p.Delete {
+			@c.Dialog(c.DialogProps{ID: "discard", Danger: true, CloseURL: versionHref(p, ""), Title: v.T("web.rules.discard.title"), Body: v.T("web.rules.discard.body")}) {
+				<form method="post" action={ templ.SafeURL(versionHref(p, "/delete")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.V.Version.Version) }/>
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: versionHref(p, ""), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.rules.discard"), Variant: c.Destructive})
+					</div>
+				</form>
+			}
+		}
+	}
+}
+
+templ versionBanner(v web.View, p rulesVersionPage) {
+	switch p.V.Status {
+		case rules.StatusDraft:
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: draftTitle(v, p), Body: v.T("web.rules.draft.body")})
+			@problemsAlert(v, p.Problems)
+		case rules.StatusPending:
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.rules.pending.title"), Body: pendingBody(v, p)})
+			@problemsAlert(v, p.Problems)
+		case rules.StatusRejected:
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.rules.rejected.title"), Body: p.V.Comment})
+		default:
+			if p.V.Onboarding() {
+				@c.Note(v.T("web.rules.approved.onboarding"))
+			} else if p.V.Comment != "" {
+				@c.Note(strconvReplace(v.T("web.rules.approved.comment"), "{comment}", p.V.Comment))
+			}
+	}
+}
+
+templ problemsAlert(v web.View, ps []rules.Problem) {
+	if len(ps) > 0 {
+		@c.Alert(c.AlertProps{Tone: c.Warning, Role: "alert", Title: count(v.T(plural(len(ps), "web.rules.problems_one", "web.rules.problems")), len(ps))}) {
+			<ul class="x-problems">
+				for _, pr := range ps {
+					<li>{ problemText(v, pr) }</li>
+				}
+			</ul>
+		}
+	}
+}
+
+templ submitDialog(v web.View, p rulesVersionPage) {
+	@c.Dialog(c.DialogProps{ID: "submit", CloseURL: versionHref(p, ""), Title: v.T("web.rules.submit.title"), Body: submitBody(v, p)}) {
+		@problemsAlert(v, p.Problems)
+		if len(p.V.Changes) > 0 {
+			<p class="x-muted">{ strconvReplace(v.T("web.rules.submit.changes"), "{sections}", sectionsText(v, p.V.Changes)) }</p>
+		}
+		<form method="post" action={ templ.SafeURL(versionHref(p, "/submit")) } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.V.Version.Version) }/>
+			@c.Field(c.FieldProps{ID: "year", Label: v.T("web.rules.in_force_from"), Error: p.Submit.Errs["year"], Hint: v.T("web.rules.submit.year_hint")}) {
+				@c.Select(c.SelectProps{ID: "year", Name: "year", Options: p.Submit.Years, Selected: p.Submit.Year, Invalid: p.Submit.Errs["year"] != ""})
+			}
+			if !p.Submit.Onboarding {
+				@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.rules.submit.reason"), Error: p.Submit.Errs["reason"], Hint: v.T("web.rules.submit.reason_hint")}) {
+					@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Submit.Reason, MaxLength: 2000, Invalid: p.Submit.Errs["reason"] != ""})
+				}
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.rules.submit.back"), Href: versionHref(p, ""), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: submitLabel(v, p), Disabled: len(p.Problems) > 0})
+			</div>
+		</form>
+	}
+}
+
+// ---------- a section's editor ----------
+
+templ rulesSectionView(v web.View, shell c.ShellProps, p rulesSectionPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: sectionTitle(v, p.Section), Sub: p.Faculty,
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.rules.title"), Href: "/admin/rules"},
+				{Label: versionName(v, p.V), Href: "/admin/rules/" + p.V.ID.String()}, {Label: sectionTitle(v, p.Section)}}}) {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.rules.back"), Href: "/admin/rules/" + p.V.ID.String(), Variant: c.Ghost})
+			@c.Button(c.ButtonProps{Label: v.T("web.rules.save"), Variant: c.Secondary, Attrs: templ.Attributes{"form": "section-form"}})
+			@c.Button(c.ButtonProps{Label: v.T("web.rules.save_submit"), Name: "then", Value: "submit", Attrs: templ.Attributes{"form": "section-form"}})
+		}
+		<div class="x-moneymeta">
+			@c.Status(versionStatus(v, p.V))
+			if len(p.Problems) > 0 {
+				@c.Status(count(v.T(plural(len(p.Problems), "web.rules.problems_one", "web.rules.problems")), len(p.Problems)), c.Danger)
+			} else {
+				@c.Status(v.T("web.rules.no_problems"), c.Success)
+			}
+			<span class="x-muted">{ strconvReplace(v.T("web.rules.applies_from"), "{year}", yearLabel(p.V.FromYear)) }</span>
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		<div class="x-feegrid">
+			<form id="section-form" method="post" action={ templ.SafeURL("/admin/rules/" + p.V.ID.String() + "/sections/" + string(p.Section)) } class="x-feemain">
+				@web.CSRFField(v)
+				<input type="hidden" name="version" value={ strconv.Itoa(p.V.Version.Version) }/>
+				if p.V.FacultyID != nil {
+					@c.Card(c.CardProps{}) {
+						<label class="c-check">
+							<input type="checkbox" name="override" value="1" checked?={ p.Form.Override }/>
+							<span>{ strconvReplace(v.T("web.rules.override.toggle"), "{faculty}", p.Faculty) }</span>
+						</label>
+						<p class="x-muted">{ v.T("web.rules.override.toggle_sub") }</p>
+					}
+				}
+				switch p.Section {
+					case rules.SectionScale:
+						@scaleForm(v, p)
+					case rules.SectionWeights:
+						@weightsForm(v, p)
+					case rules.SectionPass:
+						@passForm(v, p)
+					case rules.SectionStanding:
+						@standingForm(v, p)
+					case rules.SectionResits:
+						@resitsForm(v, p)
+				}
+			</form>
+			<aside class="x-feeside">
+				@tryCard(v, p)
+				@c.Card(c.CardProps{Title: v.T("web.rules.checks")}) {
+					if len(p.Problems) == 0 {
+						@c.Inline(c.InlineProps{Tone: c.Success, Text: v.T("web.rules.no_problems_long")})
+					} else {
+						<ul class="x-checks">
+							for _, pr := range p.Problems {
+								<li class="x-checks__item">
+									@c.Icon(c.IconCross, 14)
+									<span>{ problemText(v, pr) }</span>
+								</li>
+							}
+						</ul>
+					}
+					@c.Note(v.T("web.rules.not_regraded"))
+				}
+			</aside>
+		</div>
+	}
+}
+
+templ tryCard(v web.View, p rulesSectionPage) {
+	@c.Card(c.CardProps{Title: v.T("web.rules.try.title")}) {
+		<p class="x-muted">{ v.T("web.rules.try.sub") }</p>
+		<form method="get" action={ templ.SafeURL("/admin/rules/" + p.V.ID.String() + "/sections/" + string(p.Section)) } class="x-tryform">
+			@c.Field(c.FieldProps{ID: "mark", Label: v.T("web.rules.try.mark"), Error: p.TryErr}) {
+				@c.TextInput(c.InputProps{ID: "mark", Name: "mark", Value: p.Mark, Mono: true, Invalid: p.TryErr != "",
+					Attrs: templ.Attributes{"inputmode": "decimal", "placeholder": "54.5"}})
+			}
+			@c.Button(c.ButtonProps{Label: v.T("web.rules.try.go"), Variant: c.Secondary, Size: c.Small})
+		</form>
+		if t := p.Tried; t != nil {
+			<div class={ "x-tried", "x-tried--" + triedTone(t) } role="status">
+				<p class="x-tried__path c-mono">{ p.Mark } → { strconv.Itoa(t.Rounded) } → <strong>{ triedGrade(v, t) }</strong></p>
+				<p>{ triedText(v, t) }</p>
+			</div>
+		}
+	}
+}
+
+templ scaleForm(v web.View, p rulesSectionPage) {
+	@c.TableCard(c.TableCardProps{Toolbar: cardHead(v.T("web.rules.scale.grades"), v.T("web.rules.scale.grades_sub"))}) {
+		<table class="c-table x-scaletable">
+			<thead>
+				<tr>
+					<th>{ v.T("web.rules.scale.letter") }</th>
+					<th>{ v.T("web.rules.scale.min") }</th>
+					<th>{ v.T("web.rules.scale.max") }</th>
+					<th>{ v.T("web.rules.scale.point") }</th>
+					<th>{ v.T("web.rules.scale.remark_en") }</th>
+					<th>{ v.T("web.rules.scale.remark_fr") }</th>
+					<th><span class="x-rec__visually-hidden">{ v.T("web.rules.scale.remove") }</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				for i, g := range p.Form.Grades {
+					<tr>
+						<td>@gradeInput(v, i, "letter", g.Letter, true, 2, p.Form.Errs)</td>
+						<td>@gradeInput(v, i, "min", g.Min, true, 3, p.Form.Errs)</td>
+						<td>@gradeInput(v, i, "max", g.Max, true, 3, p.Form.Errs)</td>
+						<td>@gradeInput(v, i, "point", g.Point, true, 4, p.Form.Errs)</td>
+						<td>@gradeInput(v, i, "en", g.EN, false, 60, p.Form.Errs)</td>
+						<td>@gradeInput(v, i, "fr", g.FR, false, 60, p.Form.Errs)</td>
+						<td>
+							if g.Letter != "" {
+								<label class="c-check x-removebox">
+									<input type="checkbox" name={ "g" + strconv.Itoa(i) + ".remove" } value="1" aria-label={ v.T("web.rules.scale.remove") + " " + g.Letter }/>
+									<span>{ v.T("web.rules.scale.remove") }</span>
+								</label>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+	@c.Card(c.CardProps{}) {
+		@c.Field(c.FieldProps{ID: "rounding", Label: v.T("web.rules.scale.rounding"), Hint: v.T("web.rules.scale.rounding_hint")}) {
+			@c.Select(c.SelectProps{ID: "rounding", Name: "rounding", Options: roundingOptions(v), Selected: p.Form.Rounding})
+		}
+	}
+}
+
+templ gradeInput(v web.View, i int, key, val string, mono bool, maxLen int, errs map[string]string) {
+	@c.TextInput(c.InputProps{ID: "g" + strconv.Itoa(i) + "-" + key, Name: "g" + strconv.Itoa(i) + "." + key, Value: val, Mono: mono, MaxLength: maxLen,
+		Invalid: errs["g"+strconv.Itoa(i)+"."+key] != "",
+		Attrs: templ.Attributes{"aria-label": v.T("web.rules.scale."+gradeCol(key)) + " " + strconv.Itoa(i+1)}})
+}
+
+templ weightsForm(v web.View, p rulesSectionPage) {
+	@c.Card(c.CardProps{Title: v.T("web.rules.section.weights")}) {
+		<p class="x-muted">{ v.T("web.rules.weights.sub") }</p>
+		<div class="x-twofields">
+			@numField(v.T("web.rules.weights.ca"), "ca", p.Form.CA, "%", p.Form.Errs)
+			@numField(v.T("web.rules.weights.exam"), "exam", p.Form.Exam, "%", p.Form.Errs)
+		</div>
+		@c.Note(v.T("web.rules.weights.note"))
+	}
+}
+
+templ numField(label, name, val, unit string, errs map[string]string) {
+	@c.Field(c.FieldProps{ID: name, Label: label, Error: errs[name]}) {
+		<div class="x-amount">
+			@c.TextInput(c.InputProps{ID: name, Name: name, Value: val, Mono: true, Invalid: errs[name] != "", Attrs: templ.Attributes{"inputmode": "decimal"}})
+			if unit != "" {
+				<span class="x-muted">{ unit }</span>
+			}
+		</div>
+	}
+}
+
+templ letterChecks(name string, letters, chosen []string, label string) {
+	<fieldset class="x-letterchecks">
+		<legend class="c-field__label">{ label }</legend>
+		<div class="x-letterchecks__row">
+			for _, l := range letters {
+				<label class="c-check">
+					<input type="checkbox" name={ name } value={ l } checked?={ slices.Contains(chosen, l) }/>
+					<span class="c-mono">{ l }</span>
+				</label>
+			}
+		</div>
+	</fieldset>
+}
+
+templ passForm(v web.View, p rulesSectionPage) {
+	@c.Card(c.CardProps{Title: v.T("web.rules.section.pass")}) {
+		@numField(v.T("web.rules.pass.mark"), "passMark", p.Form.PassMark, "/ 100", p.Form.Errs)
+		@letterChecks("comp", p.Letters, p.Form.Comp, v.T("web.rules.pass.compensable"))
+		<div class="x-twofields">
+			@numField(v.T("web.rules.pass.min_gpa"), "minGpa", p.Form.MinGPA, "", p.Form.Errs)
+			@numField(v.T("web.rules.pass.max_courses"), "maxCourses", p.Form.MaxCour, "", p.Form.Errs)
+		</div>
+		@c.Note(v.T("web.rules.pass.note"))
+	}
+}
+
+templ standingForm(v web.View, p rulesSectionPage) {
+	@c.Card(c.CardProps{Title: v.T("web.rules.section.standing")}) {
+		<div class="x-twofields">
+			@c.Field(c.FieldProps{ID: "decimals", Label: v.T("web.rules.standing.decimals")}) {
+				@c.Select(c.SelectProps{ID: "decimals", Name: "decimals", Selected: p.Form.Decimals,
+					Options: []c.Option{{Value: "1", Label: "1"}, {Value: "2", Label: "2"}, {Value: "3", Label: "3"}}})
+			}
+			@c.Field(c.FieldProps{ID: "gpaRounding", Label: v.T("web.rules.standing.rounding")}) {
+				@c.Select(c.SelectProps{ID: "gpaRounding", Name: "gpaRounding", Options: roundingOptions(v), Selected: p.Form.GPARound})
+			}
+		</div>
+		@c.Field(c.FieldProps{ID: "cgpa", Label: v.T("web.rules.standing.cgpa")}) {
+			@c.Select(c.SelectProps{ID: "cgpa", Name: "cgpa", Selected: p.Form.CGPA, Options: []c.Option{
+				{Value: string(rules.CGPABestAttempt), Label: v.T("web.rules.cgpa.best_attempt")},
+				{Value: string(rules.CGPALatestAttempt), Label: v.T("web.rules.cgpa.latest_attempt")}}})
+		}
+		<div class="x-twofields">
+			@numField(v.T("web.rules.standing.probation_below"), "probation", p.Form.Probat, "", p.Form.Errs)
+			@numField(v.T("web.rules.standing.withdraw_after"), "withdrawAfter", p.Form.Withdraw, "", p.Form.Errs)
+		</div>
+		@c.Note(v.T("web.rules.standing.note"))
+	}
+}
+
+templ resitsForm(v web.View, p rulesSectionPage) {
+	@c.Card(c.CardProps{Title: v.T("web.rules.section.resits")}) {
+		@letterChecks("resit", p.Letters, p.Form.Resit, v.T("web.rules.resits.who"))
+		<label class="c-check">
+			<input type="checkbox" name="requireCa" value="1" checked?={ p.Form.ReqCA }/>
+			<span>{ v.T("web.rules.resits.require_ca") }</span>
+		</label>
+		<div class="x-twofields">
+			@c.Field(c.FieldProps{ID: "cap", Label: v.T("web.rules.resits.cap")}) {
+				@c.Select(c.SelectProps{ID: "cap", Name: "cap", Selected: p.Form.Cap, Options: capOptions(v, p.Letters)})
+			}
+			@numField(v.T("web.rules.resits.fee"), "fee", p.Form.Fee, "XAF", p.Form.Errs)
+		</div>
+		@c.Field(c.FieldProps{ID: "mark", Label: v.T("web.rules.resits.carried")}) {
+			@c.Select(c.SelectProps{ID: "mark", Name: "mark", Selected: p.Form.Mark, Options: []c.Option{
+				{Value: string(rules.ResitReplacesExam), Label: v.T("web.rules.resits.mark.replace_exam")},
+				{Value: string(rules.ResitReplacesMark), Label: v.T("web.rules.resits.mark.replace_mark")}}})
+		}
+	}
+}
+
+// ---------- the history (P1-08 rules history) ----------
+
+templ rulesHistoryView(v web.View, shell c.ShellProps, p rulesHistoryPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.rules.history"), Crumbs: rulesCrumbList(v, v.T("web.rules.history"))})
+		@c.TableCard(c.TableCardProps{Toolbar: historyTabs(v, p), Footer: v.T("web.rules.history.foot")}) {
+			if len(p.Items) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconClock, Title: v.T("web.rules.history.empty"), Body: v.T("web.rules.history.empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.rules.col.version") }</th>
+							<th>{ v.T("web.rules.col.change") }</th>
+							<th>{ v.T("web.rules.col.submitted") }</th>
+							<th>{ v.T("web.rules.col.decided") }</th>
+							<th>{ v.T("web.rules.col.effective") }</th>
+							<th>{ v.T("web.rules.col.status") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, x := range p.Items {
+							<tr>
+								<td class="c-mono">{ versionLabelOrDash(x) }</td>
+								<td>
+									<a class="c-cell__title" href={ templ.SafeURL("/admin/rules/" + x.ID.String()) }>{ changeTitle(v, x) }</a>
+									<p class="x-muted">{ scopeText(v, p, x) }</p>
+								</td>
+								<td>
+									if x.ProposedAt != nil {
+										{ dash.ShortDate(v, *x.ProposedAt) }
+									} else {
+										<span class="c-muted">—</span>
+									}
+								</td>
+								<td>
+									if x.DecidedAt != nil {
+										{ dash.ShortDate(v, *x.DecidedAt) }
+									} else {
+										<span class="c-muted">—</span>
+									}
+								</td>
+								<td>{ yearLabel(x.FromYear) }</td>
+								<td>
+									@c.Status(versionStatus(v, x))
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+templ historyTabs(v web.View, p rulesHistoryPage) {
+	@c.FilterTabs(v.T("web.rules.history"), p.Tabs)
+}

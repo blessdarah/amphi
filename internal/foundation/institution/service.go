@@ -21,10 +21,14 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Get               API GET /v1/institution · web GET /admin/scopes · web GET /setup/done ·
-//	                    web GET /setup/resume · web GET /setup/{slug} · web POST /admin/scopes/assign ·
-//	                    web POST /setup/campuses/add · web POST /setup/campuses/{id}/edit ·
-//	                    web POST /setup/identity/logo · web POST /setup/{slug}
+//	Get               API GET /v1/institution · web GET /admin/rules · web GET /admin/rules/{id} ·
+//	                    web GET /admin/scopes · web GET /setup/done · web GET /setup/resume ·
+//	                    web GET /setup/{slug} · web POST /admin/rules · web POST /admin/rules/{id}/approve ·
+//	                    web POST /admin/rules/{id}/delete · web POST /admin/rules/{id}/reject ·
+//	                    web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw ·
+//	                    web POST /admin/scopes/assign · web POST /setup/campuses/add ·
+//	                    web POST /setup/campuses/{id}/edit · web POST /setup/identity/logo ·
+//	                    web POST /setup/{slug}
 //	Update            API PATCH /v1/institution · web POST /setup/{slug}
 //	PreviewMatricule  API GET /v1/institution/matricule-format/preview · web GET /setup/done ·
 //	                    web GET /setup/ids/preview · web GET /setup/resume · web GET /setup/{slug} ·
