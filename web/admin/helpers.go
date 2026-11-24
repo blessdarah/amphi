@@ -117,3 +117,20 @@ func plural(n int, one, many string) string {
 	}
 	return many
 }
+
+// errReasonRequired is a bulk refusal posted without a reason (bulkWhy says so in words).
+var errReasonRequired = errors.New("reason required")
+
+// bulkWhy is why one row of a bulk action failed, in words: "" when it didn't. A row changed
+// since the page was loaded says so plainly.
+func bulkWhy(v web.View, err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, errReasonRequired):
+		return v.T("web.structure.refuse.reason_required")
+	case errCode(err) == string(apperr.CodeConflict) || strings.HasSuffix(errCode(err), "stale_version"):
+		return v.T("web.table.changed")
+	}
+	return message(v.Locale, err)
+}

@@ -88,6 +88,7 @@ func Pages(d Deps) web.Area {
 		// Academics → Faculties & departments (A-03, Paper P0-03)
 		mux.HandleFunc("GET /admin/structure", web.RequireUser(h.structureList))
 		mux.HandleFunc("POST /admin/structure/faculties", web.RequireUser(h.createFaculty))
+		mux.HandleFunc("POST /admin/structure/bulk", web.RequireUser(h.bulkFaculties))
 		mux.HandleFunc("GET /admin/structure/import", web.RequireUser(h.importPage))
 		mux.HandleFunc("POST /admin/structure/import", web.RequireUser(h.importUpload))
 		mux.HandleFunc("GET /admin/structure/import/template", web.RequireUser(h.importTemplate))

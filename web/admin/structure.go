@@ -75,7 +75,9 @@ type structurePage struct {
 	NotReady   []orgunit.Node
 	VC         string
 	Campuses   []c.Option
-	New        *unitForm // the New faculty drawer
+	New        *unitForm          // the New faculty drawer
+	Bulk       *c.BulkProps       // the Proposed tab, for who may approve: approve or refuse many at once
+	Report     *c.BulkReportProps // what a bulk action just did
 }
 
 type deptRow struct {
@@ -232,6 +234,7 @@ func (h *handlers) renderStructure(w http.ResponseWriter, r *http.Request, statu
 		p.VC = h.holderName(ctx, "vice_chancellor")
 	}
 	p.Campuses = campusOptions(ctx, h, v)
+	p.Report = web.BulkReportOf(r)
 	if form != nil {
 		p.New = form
 	} else if q.Get("new") == "1" && p.R.Manage {
@@ -278,6 +281,15 @@ func (p *structurePage) facultiesTable(v web.View, t web.Table) {
 	p.Faculties = web.Slice(&p.Table, rows)
 	p.FilterBar = p.Table.Filters(v, v.T(plural(len(rows), "web.structure.match_faculty", "web.structure.match_faculties")), len(rows), fs...)
 	p.Pager = p.Table.Pager(v, len(rows), len(p.Faculties))
+	if p.Show == string(orgunit.StatusProposed) && p.R.Approve && len(p.Faculties) > 0 {
+		p.Bulk = &c.BulkProps{Form: "faculties-bulk", Action: "/admin/structure/bulk", Hidden: p.Table.Bulk(v),
+			Selected: v.T("web.table.selected"), ClearLabel: v.T("web.table.clear_selection"),
+			Actions: []c.BulkAction{
+				{Label: v.T("web.structure.approve"), Value: "approve"},
+				{Label: v.T("web.structure.refuse"), Value: "refuse", Danger: true, Confirm: v.T("web.structure.bulk.refuse_body"),
+					Reason: v.T("web.table.reason"), Submit: v.T("web.structure.bulk.refuse_submit")},
+			}}
+	}
 }
 
 // departmentsTable filters and pages the Departments tab (active departments): by faculty,
@@ -861,6 +873,51 @@ func (h *handlers) refuseFaculty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	redirect(w, r, "/admin/structure?show=refused")
+}
+
+// bulkFaculties approves or refuses the proposed faculties ticked on the Proposed tab, each
+// with its own service call (the same rules, audit and version check as one at a time). The
+// answer is the tab again, with what was done and what couldn't be, by faculty.
+func (h *handlers) bulkFaculties(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := web.NewView(r, "web.structure.title")
+	b := web.BulkOf(r, "/admin/structure")
+	if b.Do != "approve" && b.Do != "refuse" {
+		http.Redirect(w, r, b.Back, http.StatusSeeOther)
+		return
+	}
+	s, err := h.d.Units.Structure(ctx, true)
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	names := map[uuid.UUID]string{}
+	for _, f := range s.Faculties {
+		names[f.ID] = f.Code + " · " + f.Name(v.Locale)
+	}
+	var run web.BulkRun
+	for _, it := range b.Items {
+		name, ok := names[it.ID]
+		if !ok {
+			continue // not a faculty: ignored
+		}
+		switch {
+		case b.Do == "approve":
+			_, err = h.d.Units.ApproveFaculty(ctx, it.ID, it.Version)
+		case b.Reason == "":
+			err = errReasonRequired
+		default:
+			_, err = h.d.Units.RefuseFaculty(ctx, it.ID, it.Version, b.Reason)
+		}
+		run.Add(name, bulkWhy(v, err))
+	}
+	report := run.Report(v, v.T(plural(run.OK, "web.structure.bulk.approved_one", "web.structure.bulk.approved")),
+		v.T(plural(len(run.Failed), "web.structure.bulk.failed_one", "web.structure.bulk.failed")))
+	if b.Do == "refuse" {
+		report = run.Report(v, v.T(plural(run.OK, "web.structure.bulk.refused_one", "web.structure.bulk.refused")),
+			v.T(plural(len(run.Failed), "web.structure.bulk.failed_one", "web.structure.bulk.failed")))
+	}
+	h.renderStructure(w, web.Replay(w, r, b, report), http.StatusOK, nil)
 }
 
 // archiveFaculty and archiveDepartment ask for the code typed out, then archive.

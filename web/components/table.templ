@@ -65,6 +65,7 @@ type TableCardProps struct {
 	Footer  string          // left of the footer, e.g. "System roles can't be deleted"
 	Count   string          // right of the footer when there is no Pager, e.g. "10 roles"
 	Pager   templ.Component // right of the footer: Pager
+	Bulk    templ.Component // left of the footer: BulkBar, shown once a row is ticked
 }
 
 templ TableCard(p TableCardProps) {
@@ -80,9 +81,12 @@ templ TableCard(p TableCardProps) {
 		<div class="c-tablecard__scroll">
 			{ children... }
 		</div>
-		if p.Footer != "" || p.Count != "" || p.Pager != nil {
+		if p.Footer != "" || p.Count != "" || p.Pager != nil || p.Bulk != nil {
 			<div class="c-tablecard__foot">
-				<span>{ p.Footer }</span>
+				if p.Bulk != nil {
+					@p.Bulk
+				}
+				<span class="c-tablecard__note">{ p.Footer }</span>
 				if p.Pager != nil {
 					@p.Pager
 				} else {
@@ -288,4 +292,105 @@ templ Mark(m MatrixMark, label string) {
 				—
 		}
 	</span>
+}
+
+// ---------- bulk selection (Paper "09 Tables": tick boxes and the dark action bar) ----------
+//
+// A table that acts on many rows at once has a tick box on each row and one in the header, all
+// belonging (form="…") to the bar's form in the footer, so no form wraps the table. The bar
+// shows once a box is ticked and counts them (CSS: :has and a counter); only "select all" needs
+// the few lines in static/table.js. Clear is a reset button.
+
+// BulkProps is the action bar. Each ticked row posts its BulkCheck value as "id".
+type BulkProps struct {
+	Form       string            // the form's id; the tick boxes name it
+	Action     string            // where the form posts
+	Hidden     map[string]string // the CSRF field and the table's state (so the answer comes back to it)
+	Selected   string            // "selected", after the count
+	ClearLabel string            // "Clear"
+	Actions    []BulkAction
+}
+
+// BulkAction is one button of the bar; it posts do=Value. With Confirm or Reason it first opens a
+// small panel over the bar that says what will happen (and asks why) before posting.
+type BulkAction struct {
+	Label   string
+	Value   string
+	Danger  bool
+	Confirm string // the panel's text, e.g. "Refuse the selected faculties?"; "" posts at once
+	Reason  string // the reason field's label; "" no field. The reason posts as "reason".
+	Submit  string // the panel's button; default Label
+}
+
+templ BulkBar(p BulkProps) {
+	<form class="c-bulk" id={ p.Form } method="post" action={ templ.SafeURL(p.Action) } aria-live="polite">
+		for k, v := range p.Hidden {
+			<input type="hidden" name={ k } value={ v }/>
+		}
+		<span class="c-bulk__count" data-label={ p.Selected }></span>
+		for _, a := range p.Actions {
+			if a.Confirm == "" && a.Reason == "" {
+				<button class={ classes("c-bulk__action", when("c-bulk__action--danger", a.Danger)) } type="submit" name="do" value={ a.Value }>{ a.Label }</button>
+			} else {
+				<details class="c-dropdown c-dropdown--up c-dropdown--start">
+					<summary class={ classes("c-bulk__action", when("c-bulk__action--danger", a.Danger)) }>{ a.Label }</summary>
+					<div class="c-menu c-bulk__ask">
+						if a.Confirm != "" {
+							<p class="c-bulk__asktext">{ a.Confirm }</p>
+						}
+						if a.Reason != "" {
+							<label class="c-bulk__reason">
+								<span>{ a.Reason }</span>
+								<textarea name="reason" rows="3" maxlength="500"></textarea>
+							</label>
+						}
+						@Button(ButtonProps{Label: or(a.Submit, a.Label), Variant: bulkVariant(a.Danger), Size: Small, Name: "do", Value: a.Value})
+					</div>
+				</details>
+			}
+		}
+		<button class="c-bulk__clear" type="reset">{ p.ClearLabel }</button>
+	</form>
+}
+
+func bulkVariant(danger bool) Variant {
+	if danger {
+		return Destructive
+	}
+	return Primary
+}
+
+// BulkAll is the header's tick box: it ticks every row of the page (static/table.js).
+templ BulkAll(form, label string) {
+	<input class="c-bulk__box c-bulk__all" type="checkbox" form={ form } aria-label={ label }/>
+}
+
+// BulkCheck is a row's tick box. value is the row's id and version, "id:version" (BulkValue), so a
+// row that changed since the page was loaded is reported instead of overwritten.
+templ BulkCheck(form, value, label string, checked bool) {
+	<input class="c-bulk__box c-bulk__check" type="checkbox" name="id" value={ value } form={ form } aria-label={ label } checked?={ checked }/>
+}
+
+// BulkReportProps is what happened to the ticked rows: how many it worked for, and each one it
+// didn't, by name, with why.
+type BulkReportProps struct {
+	Done    string // "3 faculties approved"
+	Failed  string // "2 couldn't be approved"
+	Reasons []BulkFailure
+}
+
+type BulkFailure struct{ Name, Why string }
+
+templ BulkReport(p BulkReportProps) {
+	if len(p.Reasons) == 0 {
+		@Alert(AlertProps{Tone: Success, Title: p.Done})
+	} else {
+		@Alert(AlertProps{Tone: Warning, Title: p.Failed, Body: p.Done, Role: "alert"}) {
+			<ul class="c-bulk__failures">
+				for _, f := range p.Reasons {
+					<li><strong>{ f.Name }</strong> · { f.Why }</li>
+				}
+			</ul>
+		}
+	}
 }

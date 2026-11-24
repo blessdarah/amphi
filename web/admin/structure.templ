@@ -114,13 +114,21 @@ templ facultiesToolbar(v web.View, p structurePage) {
 }
 
 templ facultiesTable(v web.View, p structurePage) {
-	@c.TableCard(c.TableCardProps{Toolbar: facultiesToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+	if p.Report != nil {
+		@c.BulkReport(*p.Report)
+	}
+	@c.TableCard(c.TableCardProps{Toolbar: facultiesToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 		if len(p.Faculties) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.structure.none"), Body: v.T("web.structure.none_body")})
 		} else {
 			<table class="c-table">
 				<thead>
 					<tr>
+						if p.Bulk != nil {
+							<th class="c-bulkcol">
+								@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+							</th>
+						}
 						<th>{ v.T("web.structure.col.faculty") }</th>
 						<th>{ v.T("web.structure.col.dean") }</th>
 						<th class="c-num">{ v.T("web.structure.col.depts") }</th>
@@ -131,6 +139,11 @@ templ facultiesTable(v web.View, p structurePage) {
 				<tbody>
 					for _, f := range p.Faculties {
 						<tr>
+							if p.Bulk != nil {
+								<td class="c-bulkcol">
+									@c.BulkCheck(p.Bulk.Form, c.BulkValue(f.ID.String(), f.Version), strconvReplace(v.T("web.table.select_row"), "{name}", f.Name(v.Locale)), false)
+								</td>
+							}
 							<td>
 								<div class="c-cell">
 									@c.Avatar(c.AvatarProps{Initials: shortCode(f.Code), Tone: unitTone(f.Unit)})

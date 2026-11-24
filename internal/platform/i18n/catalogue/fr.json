@@ -2304,5 +2304,19 @@
   "web.admin.announcements.priority_normal": "Normale",
   "web.admin.announcements.match_one": "{n} annonce correspond",
   "web.admin.announcements.match_many": "{n} annonces correspondent",
-  "web.admin.announcements.none": "Aucune annonce ne correspond"
+  "web.admin.announcements.none": "Aucune annonce ne correspond",
+  "web.table.selected": "sélectionné(s)",
+  "web.table.select_all": "Tout sélectionner sur cette page",
+  "web.table.select_row": "Sélectionner {name}",
+  "web.table.clear_selection": "Effacer",
+  "web.table.reason": "Motif",
+  "web.table.changed": "Il a changé depuis l'ouverture de la page. Regardez-le à nouveau.",
+  "web.structure.bulk.refuse_body": "Refuser les propositions sélectionnées ? Le registraire voit votre motif, et leurs codes redeviennent libres.",
+  "web.structure.bulk.refuse_submit": "Refuser la sélection",
+  "web.structure.bulk.approved": "{n} approuvées",
+  "web.structure.bulk.approved_one": "1 approuvée",
+  "web.structure.bulk.refused": "{n} refusées",
+  "web.structure.bulk.refused_one": "1 refusée",
+  "web.structure.bulk.failed": "{n} n'ont pas pu être traitées",
+  "web.structure.bulk.failed_one": "1 n'a pas pu être traitée"
 }

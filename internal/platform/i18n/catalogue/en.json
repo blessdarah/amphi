@@ -2304,5 +2304,19 @@
   "web.admin.announcements.priority_normal": "Normal",
   "web.admin.announcements.match_one": "{n} announcement matches",
   "web.admin.announcements.match_many": "{n} announcements match",
-  "web.admin.announcements.none": "No announcement matches"
+  "web.admin.announcements.none": "No announcement matches",
+  "web.table.selected": "selected",
+  "web.table.select_all": "Select all on this page",
+  "web.table.select_row": "Select {name}",
+  "web.table.clear_selection": "Clear",
+  "web.table.reason": "Reason",
+  "web.table.changed": "It changed since you loaded the page. Look at it again.",
+  "web.structure.bulk.refuse_body": "Refuse the selected proposals? The registrar sees your reason, and their codes become free again.",
+  "web.structure.bulk.refuse_submit": "Refuse selected",
+  "web.structure.bulk.approved": "{n} approved",
+  "web.structure.bulk.approved_one": "1 approved",
+  "web.structure.bulk.refused": "{n} refused",
+  "web.structure.bulk.refused_one": "1 refused",
+  "web.structure.bulk.failed": "{n} couldn't be done",
+  "web.structure.bulk.failed_one": "1 couldn't be done"
 }

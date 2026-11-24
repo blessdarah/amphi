@@ -190,6 +190,76 @@ func TestWebStructureOnceLive(t *testing.T) {
 	}
 }
 
+// Bulk decisions: the registrar proposes three faculties; on the Proposed tab the VC ticks them
+// and approves or refuses many at once. A row that changed since the page was loaded is named
+// in the report, not overwritten; a refusal needs a reason.
+func TestWebStructureBulkDecisions(t *testing.T) {
+	a := integrationApp(t)
+	slug := throwawaySchool(t)
+	addPeople(t, a, slug, map[string]string{"vc": "vice_chancellor"})
+	owner(t, a, slug, func(ctx context.Context, tx pgx.Tx, tid uuid.UUID) error {
+		_, err := tx.Exec(ctx, `update tenants set status = 'active' where id = $1`, tid)
+		return err
+	})
+	registrar, vc := webSession(t, a, slug, "registrar"), webSession(t, a, slug, "vc")
+	ids := map[string]uuid.UUID{}
+	for _, code := range []string{"LW", "MD", "AG"} {
+		_, _, to := registrar.post("/admin/structure/faculties", url.Values{"nameEn": {"Faculty " + code}, "nameFr": {"Faculté " + code}, "code": {code}, "type": {"faculty"}})
+		ids[code] = uuid.MustParse(strings.TrimPrefix(to, "/admin/structure/"))
+	}
+	box := func(code string, version int) string { return ids[code].String() + ":" + strconv.Itoa(version) }
+
+	// only who may approve gets the tick boxes and the bar
+	if st, body, _ := registrar.get("/admin/structure?show=proposed"); st != 200 || strings.Contains(body, `id="faculties-bulk"`) || strings.Contains(body, "c-bulk__check") {
+		t.Fatalf("registrar sees the bulk bar: %d", st)
+	}
+	st, body, _ := vc.get("/admin/structure?show=proposed")
+	if st != 200 || !strings.Contains(body, `<form class="c-bulk" id="faculties-bulk" method="post" action="/admin/structure/bulk"`) ||
+		!strings.Contains(body, `value="`+box("LW", 1)+`" form="faculties-bulk"`) || !strings.Contains(body, `class="c-bulk__box c-bulk__all" type="checkbox" form="faculties-bulk"`) ||
+		!strings.Contains(body, `name="back" value="/admin/structure?show=proposed"`) || !strings.Contains(body, "Refuse selected") {
+		t.Fatalf("vc proposed tab: %d", st)
+	}
+	// the Active tab has no bulk actions
+	if _, body, _ := vc.get("/admin/structure"); strings.Contains(body, `id="faculties-bulk"`) {
+		t.Fatal("bulk bar on the Active tab")
+	}
+
+	// approve LW and MD; MD's version is stale
+	st, body, _ = vc.post("/admin/structure/bulk", url.Values{"do": {"approve"}, "back": {"/admin/structure?show=proposed"},
+		"id": {box("LW", 1), box("MD", 7), "nonsense"}})
+	if st != 200 || !strings.Contains(body, "1 approved") || !strings.Contains(body, "1 couldn&#39;t be done") ||
+		!strings.Contains(body, "MD · Faculty MD") || !strings.Contains(body, "It changed since you loaded the page") {
+		t.Fatalf("bulk approve: %d\n%s", st, body)
+	}
+	s := mustStructure(t, a, slug)
+	if f, _ := s.Find(ids["LW"]); f.Status != orgunit.StatusActive {
+		t.Fatalf("LW: %s", f.Status)
+	}
+	if f, _ := s.Find(ids["MD"]); f.Status != orgunit.StatusProposed {
+		t.Fatalf("MD: %s", f.Status)
+	}
+
+	// refuse without a reason: nothing refused; with one: both
+	if _, body, _ := vc.post("/admin/structure/bulk", url.Values{"do": {"refuse"}, "back": {"/admin/structure?show=proposed"}, "id": {box("MD", 1)}}); !strings.Contains(body, "Give a reason.") {
+		t.Fatal("refused without a reason")
+	}
+	st, body, _ = vc.post("/admin/structure/bulk", url.Values{"do": {"refuse"}, "reason": {"", "Not in the strategic plan"},
+		"back": {"https://evil.example/admin/structure"}, "id": {box("MD", 1), box("AG", 1)}})
+	if st != 200 || !strings.Contains(body, "2 refused") {
+		t.Fatalf("bulk refuse: %d", st)
+	}
+	s = mustStructure(t, a, slug) // refused proposals leave the structure
+	for _, code := range []string{"MD", "AG"} {
+		if f, found := s.Find(ids[code]); found {
+			t.Fatalf("%s still there: %s", code, f.Status)
+		}
+	}
+	// the registrar can't post one
+	if st, body, _ := registrar.post("/admin/structure/bulk", url.Values{"do": {"approve"}, "id": {box("LW", 2)}}); st != 200 || !strings.Contains(body, "1 couldn&#39;t be done") {
+		t.Fatalf("registrar bulk: %d", st)
+	}
+}
+
 func mustStructure(t *testing.T, a *App, slug string) orgunit.Structure {
 	t.Helper()
 	st, err := a.Services().Orgunit.Structure(sessionCtx(t, a, slug), true)
