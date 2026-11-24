@@ -18,7 +18,7 @@ import (
 
 // The student app's frame (Paper "ST-00 · Student shell"): a top bar with the school, the five
 // sections, the language and the student; on a phone the sections move to a tab bar at the
-// bottom. Only Home is built; the other sections show greyed out.
+// bottom. Home and Courses (registration) are built; the other sections show greyed out.
 func studentFrame(v web.View, p homePage) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -354,7 +354,7 @@ func navItems(v web.View, section string) templ.Component {
 			key  string
 			icon c.IconName
 			href string
-		}{{"", c.IconHome, "/"}, {"courses", c.IconBook, ""}, {"fees", c.IconMoney, "/fees"}, {"results", c.IconAcademics, ""}, {"requests", c.IconList, ""}} {
+		}{{"", c.IconHome, "/"}, {"courses", c.IconBook, "/courses/registration"}, {"fees", c.IconMoney, "/fees"}, {"results", c.IconAcademics, ""}, {"requests", c.IconList, ""}} {
 			if s.href != "" {
 				{
 					templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer

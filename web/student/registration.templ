@@ -1,0 +1,684 @@
+package student
+
+import (
+	"strconv"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// Course registration (S-10, S-11; Paper "S03-W01 Registration · draft", "S03-W04 Review and
+// submit", "S03-W07 Blocked · fee hold" on Student S1 · Every semester). The data is in
+// registration.go.
+
+// regHead is the page header: where we are, the title, the line under it, the status pills.
+templ regHead(v web.View, p regPage) {
+	<header class="x-reg__head">
+		<div class="x-reg__headtext">
+			<p class="x-reg__crumb">{ p.Crumb }</p>
+			<h1 class="x-home__title">{ p.Title }</h1>
+			if p.Sub != "" {
+				<p class="x-home__sub">{ p.Sub }</p>
+			}
+		</div>
+		if p.StatusLbl != "" || p.Closes != "" {
+			<p class="x-reg__pills">
+				if p.StatusLbl != "" {
+					@c.Status(p.StatusLbl, statusTone(p.Status))
+				}
+				if p.Closes != "" {
+					@c.Tag(p.Closes, "blue")
+				}
+			</p>
+		}
+	</header>
+}
+
+func statusTone(s string) c.Tone {
+	if s == "registered" {
+		return c.Success
+	}
+	return c.Neutral
+}
+
+// regMessages are the notice, the error not about one course and the gates.
+templ regMessages(v web.View, p regPage) {
+	if p.Notice != "" {
+		@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice})
+	}
+	if p.Error != "" {
+		@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Error, Role: "alert"})
+	}
+	for _, g := range p.Gates {
+		@c.Alert(c.AlertProps{Tone: c.Danger, Title: g.Title, Body: g.Body, Action: g.Action, Href: g.Href, Role: "alert"})
+	}
+	if p.LateUntil != "" {
+		@c.Alert(c.AlertProps{Tone: c.Info, Title: p.LateUntil})
+	}
+	if p.Missing != "" {
+		@c.Note(p.Missing)
+	}
+}
+
+// editAttrs make a draft form swap only the registration in place when htmx runs; without
+// JavaScript it is an ordinary form post.
+func editAttrs() templ.Attributes {
+	return templ.Attributes{"hx-target": "#x-reg", "hx-select": "#x-reg", "hx-swap": "outerHTML", "hx-push-url": "false"}
+}
+
+// registrationView is S-10 and S-11's main screen: the gates, the draft or the registered list,
+// the credit counter, the electives to add and the change history.
+templ registrationView(v web.View, p regPage) {
+	@studentFrame(v, p.Frame) {
+		@regHead(v, p)
+		<div class="x-reg" id="x-reg">
+			@regMessages(v, p)
+			if p.Status == "" {
+				@regClosed(v, p)
+			} else {
+				<div class="x-sh__columns">
+					<div class="x-sh__main">
+						@linesCard(v, p)
+						if p.Status == "draft" && p.Editable {
+							@electivesCard(v, p)
+						}
+						if p.Status == "registered" {
+							@historyCard(v, p)
+						}
+					</div>
+					<aside class="x-sh__side">
+						@creditsCard(v, p)
+						@nextCard(v, p)
+					</aside>
+				</div>
+			}
+		</div>
+	}
+}
+
+// regClosed: no registration yet (the window hasn't opened, or closed before a draft).
+templ regClosed(v web.View, p regPage) {
+	<div class="x-sh__dashed">
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.student.registration.none.title"),
+			Body: v.T("web.student.registration.none.body")})
+	</div>
+	<p class="x-reg__links">
+		<a href="/courses/registration/requests">{ v.T("web.student.registration.requests.link") }</a>
+	</p>
+}
+
+// linesCard is the list of courses on the registration, required ones locked.
+templ linesCard(v web.View, p regPage) {
+	@c.TableCard(c.TableCardProps{Footer: v.T("web.student.registration.lines.foot"),
+		Count: countText(v, "web.student.registration.lines.count", len(p.Lines))}) {
+		<table class="c-table x-reg__table">
+			<caption class="x-reg__caption">{ v.T("web.student.registration.lines.caption") }</caption>
+			<thead>
+				<tr>
+					<th scope="col">{ v.T("web.student.registration.col.code") }</th>
+					<th scope="col">{ v.T("web.student.registration.col.course") }</th>
+					<th scope="col">{ v.T("web.student.registration.col.schedule") }</th>
+					<th scope="col">{ v.T("web.student.registration.col.lecturer") }</th>
+					<th scope="col" class="x-reg__num">{ v.T("web.student.registration.col.credits") }</th>
+					if p.Status == "draft" && p.Editable {
+						<th scope="col"><span class="x-reg__sr">{ v.T("web.student.registration.col.actions") }</span></th>
+					}
+				</tr>
+			</thead>
+			<tbody>
+				for _, l := range p.Lines {
+					<tr>
+						<td class="c-mono x-reg__code">{ l.Code }</td>
+						<td>
+							<span class="x-reg__title">{ l.Title }</span>
+							<span class="x-reg__meta">
+								@c.Tag(l.KindLbl, kindTone(l.Kind))
+								if l.Group != "" {
+									<span>{ v.T("web.student.registration.group") } { l.Group }</span>
+								}
+								if l.Locked {
+									<span class="x-reg__lock" title={ v.T("web.student.registration.locked") }>
+										@c.Icon(c.IconLock, 12)
+										{ v.T("web.student.registration.locked_short") }
+									</span>
+								}
+							</span>
+							if l.Closed {
+								@c.Inline(c.InlineProps{Tone: c.Warning, Text: v.T("web.student.registration.withdrawn")})
+							}
+							if l.Error != "" {
+								@c.Inline(c.InlineProps{Tone: c.Danger, Text: l.Error})
+							}
+						</td>
+						<td>{ l.Schedule }</td>
+						<td>{ l.Lecturers }</td>
+						<td class="x-reg__num">{ strconv.Itoa(l.Credits) }</td>
+						if p.Status == "draft" && p.Editable {
+							<td class="x-reg__act">
+								if !l.Locked {
+									<form method="post" action="/courses/registration/lines/remove" { editAttrs()... }>
+										@web.CSRFField(v)
+										<input type="hidden" name="registration" value={ p.RegID }/>
+										<input type="hidden" name="version" value={ strconv.Itoa(p.Version) }/>
+										<input type="hidden" name="offering" value={ l.OfferingID }/>
+										@c.Button(c.ButtonProps{Label: v.T("web.student.registration.remove"), Variant: c.Ghost, Size: c.Small,
+											Attrs: templ.Attributes{"aria-label": v.T("web.student.registration.remove") + " " + l.Code}})
+									</form>
+								}
+							</td>
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+		if len(p.Lines) == 0 {
+			@c.ListEmpty(c.IconBook, v.T("web.student.registration.lines.none"), v.T("web.student.registration.lines.none_body"))
+		}
+	}
+}
+
+func kindTone(k string) string {
+	switch k {
+	case "carry_over":
+		return "peach"
+	case "elective":
+		return "lilac"
+	}
+	return "blue"
+}
+
+func countText(v web.View, key string, n int) string {
+	return replaceN(v.T(key), n)
+}
+
+// electivesCard is the browser: approved offerings to add, with slots and seats left; another
+// group of a course already there switches it.
+templ electivesCard(v web.View, p regPage) {
+	<section class="x-sh__section" aria-labelledby="x-reg-electives">
+		<h2 class="x-sh__heading" id="x-reg-electives">{ v.T("web.student.registration.electives.title") }</h2>
+		<p class="x-reg__hint">{ v.T("web.student.registration.electives.sub") }</p>
+		if len(p.Electives) == 0 {
+			<div class="x-sh__card">
+				@c.ListEmpty(c.IconBook, v.T("web.student.registration.electives.none"), v.T("web.student.registration.electives.none_body"))
+			</div>
+		} else {
+			@c.TableCard(c.TableCardProps{}) {
+				<table class="c-table x-reg__table">
+					<thead>
+						<tr>
+							<th scope="col">{ v.T("web.student.registration.col.code") }</th>
+							<th scope="col">{ v.T("web.student.registration.col.course") }</th>
+							<th scope="col">{ v.T("web.student.registration.col.schedule") }</th>
+							<th scope="col">{ v.T("web.student.registration.col.seats") }</th>
+							<th scope="col" class="x-reg__num">{ v.T("web.student.registration.col.credits") }</th>
+							<th scope="col"><span class="x-reg__sr">{ v.T("web.student.registration.col.actions") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, o := range p.Electives {
+							<tr id={ "offering-" + o.ID }>
+								<td class="c-mono x-reg__code">{ o.Code }</td>
+								<td>
+									<span class="x-reg__title">{ o.Title }</span>
+									<span class="x-reg__meta">
+										@c.Tag(o.KindLbl, kindTone(o.Kind))
+										<span>{ v.T("web.student.registration.group") } { o.Group }</span>
+										if o.Lecturers != "" {
+											<span>{ o.Lecturers }</span>
+										}
+									</span>
+									if o.Error != "" {
+										@c.Inline(c.InlineProps{Tone: c.Danger, Text: o.Error, ID: "offering-" + o.ID + "-error"})
+									}
+								</td>
+								<td>{ o.Schedule }</td>
+								<td class={ templ.KV("x-reg__full", o.Full) }>{ o.Seats }</td>
+								<td class="x-reg__num">{ strconv.Itoa(o.Credits) }</td>
+								<td class="x-reg__act">
+									<form method="post" action="/courses/registration/lines" { editAttrs()... }>
+										@web.CSRFField(v)
+										<input type="hidden" name="registration" value={ p.RegID }/>
+										<input type="hidden" name="version" value={ strconv.Itoa(p.Version) }/>
+										<input type="hidden" name="offering" value={ o.ID }/>
+										if o.Switch {
+											@c.Button(c.ButtonProps{Label: v.T("web.student.registration.switch") + " " + o.Group, Variant: c.Secondary, Size: c.Small,
+												Disabled: o.Full, Attrs: templ.Attributes{"aria-label": v.T("web.student.registration.switch") + " " + o.Code + " " + o.Group}})
+										} else {
+											@c.Button(c.ButtonProps{Label: v.T("web.student.registration.add"), Variant: c.Secondary, Size: c.Small,
+												Disabled: o.Full, Attrs: templ.Attributes{"aria-label": v.T("web.student.registration.add") + " " + o.Code + " " + o.Group}})
+										}
+									</form>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	</section>
+}
+
+// creditsCard is the live credit counter against the semester's range.
+templ creditsCard(v web.View, p regPage) {
+	<section class="x-sh__card x-reg__credits" aria-labelledby="x-reg-credits">
+		<p class="x-reg__label" id="x-reg-credits">{ v.T("web.student.registration.credits.title") }</p>
+		<p class="x-reg__big">
+			<strong>{ strconv.Itoa(p.Total) }</strong>
+			if p.Max > 0 {
+				{ rangeText(v, p) }
+			}
+		</p>
+		if p.Max > 0 {
+			<span class="x-reg__track" aria-hidden="true">
+				<span class={ "x-reg__fill", "x-reg__fill--" + p.Range, "c-figure__bar--" + strconv.Itoa(p.Meter) }></span>
+			</span>
+			<p class="x-reg__scale">
+				<span>0</span>
+				<span>{ replaceN(v.T("web.student.registration.credits.min"), p.Min) }</span>
+				<span>{ replaceN(v.T("web.student.registration.credits.max"), p.Max) }</span>
+			</p>
+			<p class={ "x-reg__still", "x-reg__still--" + p.Range } role="status">{ p.Still }</p>
+		}
+	</section>
+}
+
+func rangeText(v web.View, p regPage) string {
+	return replacePairs(v.T("web.student.registration.credits.range"), "{min}", strconv.Itoa(p.Min), "{max}", strconv.Itoa(p.Max))
+}
+
+// nextCard is what to do next: review and submit, or add/drop once registered; and requests.
+templ nextCard(v web.View, p regPage) {
+	<section class="x-sh__card x-reg__next">
+		if p.Status == "draft" {
+			<h2 class="x-reg__cardtitle">{ v.T("web.student.registration.next.title") }</h2>
+			<p class="x-reg__hint">{ v.T("web.student.registration.next.body") }</p>
+			if p.Editable {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.registration.review.cta"), Href: "/courses/registration/review"})
+			}
+		} else {
+			<h2 class="x-reg__cardtitle">{ v.T("web.student.registration.reference") }</h2>
+			<p class="c-mono x-reg__ref">{ p.Reference }</p>
+			if p.When != "" {
+				<p class="x-reg__hint">{ p.When }</p>
+			}
+			if p.CanChange {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.registration.change.cta"), Href: "/courses/registration/change"})
+			}
+		}
+		<p class="x-reg__links">
+			<a href="/courses/registration/requests#over-credit">{ v.T("web.student.registration.requests.more_credits") }</a>
+			<a href="/courses/registration/requests">{ v.T("web.student.registration.requests.mine") }</a>
+		</p>
+	</section>
+}
+
+// historyCard is the add/drop log, newest first.
+templ historyCard(v web.View, p regPage) {
+	<section class="x-sh__section" aria-labelledby="x-reg-history">
+		<h2 class="x-sh__heading" id="x-reg-history">{ v.T("web.student.registration.history.title") }</h2>
+		<div class="x-sh__card">
+			if len(p.Changes) == 0 {
+				@c.ListEmpty(c.IconClock, v.T("web.student.registration.history.none"), v.T("web.student.registration.history.none_body"))
+			} else {
+				<ol class="x-reg__history">
+					for _, ch := range p.Changes {
+						<li>
+							<p class="x-reg__when">{ ch.When } · { ch.Credits }</p>
+							<p class="x-reg__diff">
+								for _, a := range ch.Added {
+									<span class="x-reg__plus">+ { a }</span>
+								}
+								for _, d := range ch.Dropped {
+									<span class="x-reg__minus">− { d }</span>
+								}
+							</p>
+						</li>
+					}
+				</ol>
+			}
+		</div>
+	</section>
+}
+
+// summaryList is a plain list of courses with credits (review, success).
+templ summaryList(v web.View, lines []lineView) {
+	<ul class="x-reg__summary">
+		for _, l := range lines {
+			<li>
+				<span class="c-mono x-reg__code">{ l.Code }</span>
+				<span class="x-reg__title">
+					{ l.Title }
+					<span class="x-reg__group">· { v.T("web.student.registration.group") } { l.Group } · { l.KindLbl }</span>
+					if l.Error != "" {
+						@c.Inline(c.InlineProps{Tone: c.Danger, Text: l.Error})
+					}
+				</span>
+				<span class="x-reg__num">{ strconv.Itoa(l.Credits) }</span>
+			</li>
+		}
+	</ul>
+}
+
+// reviewView is the review screen: the courses, the credits, "final on submit", Submit.
+templ reviewView(v web.View, p regPage) {
+	@studentFrame(v, p.Frame) {
+		<p class="x-reg__back"><a href="/courses/registration">← { v.T("web.student.registration.back") }</a></p>
+		@regHead(v, p)
+		<div class="x-reg" id="x-reg">
+			@regMessages(v, p)
+			<div class="x-sh__columns">
+				<div class="x-sh__main">
+					<section class="x-sh__card x-reg__review">
+						<p class="x-reg__label">{ v.T("web.student.registration.review.for") }</p>
+						<p class="x-reg__big">
+							<strong>{ strconv.Itoa(p.Total) }</strong>
+							{ replacePairs(v.T("web.student.registration.review.count"), "{n}", strconv.Itoa(len(p.Lines))) }
+						</p>
+						@summaryList(v, p.Lines)
+					</section>
+				</div>
+				<aside class="x-sh__side">
+					@creditsCard(v, p)
+					<section class="x-sh__card x-reg__next">
+						@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.student.registration.review.final"),
+							Body: v.T("web.student.registration.review.final_body")})
+						<form method="post" action="/courses/registration/submit" class="x-reg__submit">
+							@web.CSRFField(v)
+							<input type="hidden" name="registration" value={ p.RegID }/>
+							<input type="hidden" name="version" value={ strconv.Itoa(p.Version) }/>
+							<input type="hidden" name="key" value={ p.Key }/>
+							@c.Button(c.ButtonProps{Label: v.T("web.student.registration.review.submit"), Size: c.Large, Disabled: !p.CanSubmit})
+						</form>
+						if !p.CanSubmit {
+							<p class="x-reg__still x-reg__still--below">{ v.T("web.student.registration.review.blocked") }</p>
+						}
+					</section>
+				</aside>
+			</div>
+		</div>
+	}
+}
+
+// doneView is the success screen: registered, the reference, the courses.
+templ doneView(v web.View, p regPage) {
+	@studentFrame(v, p.Frame) {
+		<div class="x-reg" id="x-reg">
+			<section class="x-sh__card x-reg__done">
+				<span class="c-badge c-badge--md c-alert--success x-reg__donebadge" aria-hidden="true">
+					@c.Icon(c.IconCheck, 16)
+				</span>
+				<h1 class="x-home__title">{ p.Title }</h1>
+				<p class="x-home__sub">{ v.T("web.student.registration.done.body") }</p>
+				<p class="x-reg__label">{ v.T("web.student.registration.reference") }</p>
+				<p class="c-mono x-reg__ref">{ p.Reference }</p>
+				if p.When != "" {
+					<p class="x-reg__hint">{ p.When }</p>
+				}
+				<p class="x-reg__big">
+					<strong>{ strconv.Itoa(p.Total) }</strong>
+					{ replacePairs(v.T("web.student.registration.review.count"), "{n}", strconv.Itoa(len(p.Lines))) }
+				</p>
+				@summaryList(v, p.Lines)
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.registration.done.view"), Href: "/courses/registration", Variant: c.Secondary})
+			</section>
+		</div>
+	}
+}
+
+// addDropView is S-11: the registered list to drop from and the offerings to add, one change
+// set in one form (a GET to the review, so it works without JavaScript).
+templ addDropView(v web.View, p regPage) {
+	@studentFrame(v, p.Frame) {
+		<p class="x-reg__back"><a href="/courses/registration">← { v.T("web.student.registration.back") }</a></p>
+		@regHead(v, p)
+		<div class="x-reg" id="x-reg">
+			@regMessages(v, p)
+			<form method="get" action="/courses/registration/change/review" class="x-sh__columns">
+				<div class="x-sh__main">
+					<section class="x-sh__section" aria-labelledby="x-reg-drop">
+						<h2 class="x-sh__heading" id="x-reg-drop">{ v.T("web.student.registration.change.registered") }</h2>
+						<div class="x-sh__card">
+							<ul class="x-reg__picks">
+								for _, l := range p.Lines {
+									<li>
+										if l.Locked {
+											<span class="x-reg__lock" title={ v.T("web.student.registration.locked") }>
+												@c.Icon(c.IconLock, 14)
+											</span>
+										} else {
+											<input class="x-reg__check" type="checkbox" name="drop" value={ l.OfferingID } id={ "drop-" + l.OfferingID } checked?={ l.Drop }/>
+										}
+										<label for={ "drop-" + l.OfferingID } class="x-reg__pick">
+											<span class="c-mono x-reg__code">{ l.Code }</span>
+											<span class="x-reg__title">{ l.Title }</span>
+											<span class="x-reg__meta">
+												@c.Tag(l.KindLbl, kindTone(l.Kind))
+												<span>{ v.T("web.student.registration.group") } { l.Group }</span>
+												<span>{ l.Schedule }</span>
+											</span>
+											if l.Locked {
+												<span class="x-reg__hint">{ v.T("web.student.registration.change.locked") }</span>
+											}
+										</label>
+										<span class="x-reg__num">{ strconv.Itoa(l.Credits) }</span>
+									</li>
+								}
+							</ul>
+						</div>
+					</section>
+					<section class="x-sh__section" aria-labelledby="x-reg-add">
+						<h2 class="x-sh__heading" id="x-reg-add">{ v.T("web.student.registration.change.to_add") }</h2>
+						<div class="x-sh__card">
+							if len(p.Electives) == 0 {
+								@c.ListEmpty(c.IconBook, v.T("web.student.registration.electives.none"), v.T("web.student.registration.electives.none_body"))
+							} else {
+								<ul class="x-reg__picks">
+									for _, o := range p.Electives {
+										<li>
+											<input class="x-reg__check" type="checkbox" name="add" value={ o.ID } id={ "add-" + o.ID } checked?={ o.Add } disabled?={ o.Full }/>
+											<label for={ "add-" + o.ID } class="x-reg__pick">
+												<span class="c-mono x-reg__code">{ o.Code }</span>
+												<span class="x-reg__title">{ o.Title }</span>
+												<span class="x-reg__meta">
+													@c.Tag(o.KindLbl, kindTone(o.Kind))
+													<span>{ v.T("web.student.registration.group") } { o.Group }</span>
+													<span>{ o.Schedule }</span>
+													<span class={ templ.KV("x-reg__full", o.Full) }>{ o.Seats }</span>
+												</span>
+												if o.Switch {
+													<span class="x-reg__hint">{ v.T("web.student.registration.change.switch") }</span>
+												}
+												if o.Error != "" {
+													@c.Inline(c.InlineProps{Tone: c.Danger, Text: o.Error})
+												}
+											</label>
+											<span class="x-reg__num">{ strconv.Itoa(o.Credits) }</span>
+										</li>
+									}
+								</ul>
+							}
+						</div>
+					</section>
+				</div>
+				<aside class="x-sh__side">
+					@creditsCard(v, p)
+					<section class="x-sh__card x-reg__next">
+						<p class="x-reg__hint">{ v.T("web.student.registration.change.hint") }</p>
+						@c.Button(c.ButtonProps{Label: v.T("web.student.registration.change.review_cta")})
+					</section>
+				</aside>
+			</form>
+		</div>
+	}
+}
+
+// changeReviewView is the diff (+ added, − dropped), the credits after, and Confirm.
+templ changeReviewView(v web.View, p regPage) {
+	@studentFrame(v, p.Frame) {
+		<p class="x-reg__back"><a href={ templ.SafeURL("/courses/registration/change?" + p.Query) }>← { v.T("web.student.registration.change.edit") }</a></p>
+		@regHead(v, p)
+		<div class="x-reg" id="x-reg">
+			@regMessages(v, p)
+			<div class="x-sh__columns">
+				<div class="x-sh__main">
+					<section class="x-sh__card x-reg__review">
+						<ul class="x-reg__summary">
+							for _, o := range p.Adds {
+								<li class="x-reg__added">
+									<span class="x-reg__sign" aria-hidden="true">+</span>
+									<span class="c-mono x-reg__code">{ o.Code }</span>
+									<span class="x-reg__title">
+										<span class="x-reg__sr">{ v.T("web.student.registration.change.added") }</span>
+										{ o.Title }
+										<span class="x-reg__group">· { v.T("web.student.registration.group") } { o.Group } · { o.Schedule }</span>
+										if o.Error != "" {
+											@c.Inline(c.InlineProps{Tone: c.Danger, Text: o.Error})
+										}
+									</span>
+									<span class="x-reg__num">+{ strconv.Itoa(o.Credits) }</span>
+								</li>
+							}
+							for _, l := range p.Drops {
+								<li class="x-reg__dropped">
+									<span class="x-reg__sign" aria-hidden="true">−</span>
+									<span class="c-mono x-reg__code">{ l.Code }</span>
+									<span class="x-reg__title">
+										<span class="x-reg__sr">{ v.T("web.student.registration.change.dropped") }</span>
+										{ l.Title }
+										<span class="x-reg__group">· { v.T("web.student.registration.group") } { l.Group }</span>
+										if l.Error != "" {
+											@c.Inline(c.InlineProps{Tone: c.Danger, Text: l.Error})
+										}
+									</span>
+									<span class="x-reg__num">−{ strconv.Itoa(l.Credits) }</span>
+								</li>
+							}
+						</ul>
+						<p class="x-reg__after">
+							{ replacePairs(v.T("web.student.registration.change.after"), "{before}", strconv.Itoa(p.Total), "{after}", strconv.Itoa(p.After)) }
+						</p>
+					</section>
+				</div>
+				<aside class="x-sh__side">
+					<section class="x-sh__card x-reg__next">
+						<p class="x-reg__hint">{ v.T("web.student.registration.change.confirm_body") }</p>
+						<form method="post" action="/courses/registration/change" class="x-reg__submit">
+							@web.CSRFField(v)
+							<input type="hidden" name="registration" value={ p.RegID }/>
+							<input type="hidden" name="version" value={ strconv.Itoa(p.Version) }/>
+							<input type="hidden" name="key" value={ p.Key }/>
+							for _, o := range p.Adds {
+								<input type="hidden" name="add" value={ o.ID }/>
+							}
+							for _, l := range p.Drops {
+								<input type="hidden" name="drop" value={ l.OfferingID }/>
+							}
+							@c.Button(c.ButtonProps{Label: v.T("web.student.registration.change.confirm"), Size: c.Large, Disabled: !p.CanChange})
+						</form>
+					</section>
+				</aside>
+			</div>
+		</div>
+	}
+}
+
+// requestsView: ask to register late or for more credits, with a reason; my requests.
+templ requestsView(v web.View, p requestsPage) {
+	@studentFrame(v, p.Frame) {
+		<p class="x-reg__back"><a href="/courses/registration">← { v.T("web.student.registration.back") }</a></p>
+		<header class="x-reg__head">
+			<div class="x-reg__headtext">
+				<p class="x-reg__crumb">{ v.T("web.student.shell.courses") }</p>
+				<h1 class="x-home__title">{ v.T("web.student.registration.requests.title") }</h1>
+				<p class="x-home__sub">{ v.T("web.student.registration.requests.sub") }</p>
+			</div>
+		</header>
+		if p.Notice != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice})
+		}
+		if p.Error != "" && p.ErrField == "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Error, Role: "alert"})
+		}
+		<div class="x-sh__columns">
+			<div class="x-sh__main">
+				<section class="x-sh__section" aria-labelledby="x-reg-mine">
+					<h2 class="x-sh__heading" id="x-reg-mine">{ v.T("web.student.registration.requests.mine") }</h2>
+					<div class="x-sh__card">
+						if len(p.Items) == 0 {
+							@c.ListEmpty(c.IconList, v.T("web.student.registration.requests.none"), v.T("web.student.registration.requests.none_body"))
+						} else {
+							<ul class="x-reg__history">
+								for _, it := range p.Items {
+									<li>
+										<p class="x-reg__reqhead">
+											<strong>{ it.Kind }</strong>
+											@c.Status(it.Status, c.Tone(it.Tone))
+										</p>
+										<p class="x-reg__when">{ it.Asked }</p>
+										if it.Detail != "" {
+											<p class="x-reg__hint">{ it.Detail }</p>
+										}
+										<p class="x-reg__reason">{ it.Reason }</p>
+										if it.Note != "" {
+											@c.Note(it.Note)
+										}
+									</li>
+								}
+							</ul>
+						}
+					</div>
+				</section>
+			</div>
+			<aside class="x-sh__side">
+				<section class="x-sh__card x-reg__next" id="late">
+					<h2 class="x-reg__cardtitle">{ v.T("web.student.registration.requests.late_title") }</h2>
+					<p class="x-reg__hint">{ v.T("web.student.registration.requests.late_body") }</p>
+					<form method="post" action="/courses/registration/requests" class="x-reg__form">
+						@web.CSRFField(v)
+						<input type="hidden" name="kind" value="late"/>
+						@reasonField(v, p, "late")
+						@c.Button(c.ButtonProps{Label: v.T("web.student.registration.requests.send"), Variant: c.Secondary})
+					</form>
+				</section>
+				<section class="x-sh__card x-reg__next" id="over-credit">
+					<h2 class="x-reg__cardtitle">{ v.T("web.student.registration.requests.over_title") }</h2>
+					<p class="x-reg__hint">{ v.T("web.student.registration.requests.over_body") }</p>
+					<form method="post" action="/courses/registration/requests" class="x-reg__form">
+						@web.CSRFField(v)
+						<input type="hidden" name="kind" value="over_credit"/>
+						@c.Field(c.FieldProps{ID: "credits", Label: v.T("web.student.registration.requests.credits"), Error: fieldErr(p, "over_credit", "credits")}) {
+							@c.TextInput(c.InputProps{ID: "credits", Name: "credits", Type: "number", Value: formVal(p, "over_credit", p.Credits),
+								Invalid: fieldErr(p, "over_credit", "credits") != "", Attrs: templ.Attributes{"min": "1", "max": "60"}})
+						}
+						@reasonField(v, p, "over_credit")
+						@c.Button(c.ButtonProps{Label: v.T("web.student.registration.requests.send"), Variant: c.Secondary})
+					</form>
+				</section>
+			</aside>
+		</div>
+	}
+}
+
+templ reasonField(v web.View, p requestsPage, kind string) {
+	@c.Field(c.FieldProps{ID: "reason-" + kind, Label: v.T("web.student.registration.requests.reason"),
+		Hint: v.T("web.student.registration.requests.reason_hint"), Error: fieldErr(p, kind, "reason")}) {
+		@c.Textarea(c.TextareaProps{ID: "reason-" + kind, Name: "reason", Value: formVal(p, kind, p.Reason), MaxLength: 1000,
+			Invalid: fieldErr(p, kind, "reason") != ""})
+	}
+}
+
+// fieldErr is the error under one field of one of the two forms.
+func fieldErr(p requestsPage, kind, field string) string {
+	if p.Kind == kind && p.ErrField == field {
+		return p.Error
+	}
+	return ""
+}
+
+// formVal keeps what was typed in the form that came back with a problem.
+func formVal(p requestsPage, kind, val string) string {
+	if p.Kind == kind {
+		return val
+	}
+	return ""
+}

@@ -28,7 +28,7 @@ type homePage struct {
 	Name      string // shown in the top bar
 	Matricule string
 	Initials  string
-	Section   string // the frame's section that is on: "" Home, "fees"
+	Section   string // the frame's section that is on: "" Home, "courses", "fees", "requests"
 	Year      string // "2026/27"
 	Today     string // "Thu 19 Nov 2026 · Week 12"
 	Greeting  string

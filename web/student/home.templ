@@ -9,7 +9,7 @@ import (
 
 // The student app's frame (Paper "ST-00 · Student shell"): a top bar with the school, the five
 // sections, the language and the student; on a phone the sections move to a tab bar at the
-// bottom. Only Home is built; the other sections show greyed out.
+// bottom. Home and Courses (registration) are built; the other sections show greyed out.
 templ studentFrame(v web.View, p homePage) {
 	<div class="x-st">
 		<header class="x-st__bar">
@@ -59,7 +59,7 @@ templ navItems(v web.View, section string) {
 		key  string
 		icon c.IconName
 		href string
-	}{{"", c.IconHome, "/"}, {"courses", c.IconBook, ""}, {"fees", c.IconMoney, "/fees"}, {"results", c.IconAcademics, ""}, {"requests", c.IconList, ""}} {
+	}{{"", c.IconHome, "/"}, {"courses", c.IconBook, "/courses/registration"}, {"fees", c.IconMoney, "/fees"}, {"results", c.IconAcademics, ""}, {"requests", c.IconList, ""}} {
 		if s.href != "" {
 			<a
 				class={ "x-st__item", templ.KV("x-st__item--on", s.key == section) }

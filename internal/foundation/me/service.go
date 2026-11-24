@@ -20,7 +20,10 @@ import (
 //	Get        API GET /v1/me · web GET /admin/roles · web GET /admin/roles/duties ·
 //	             web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
 //	             web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/import ·
-//	             web GET /admin/structure/{id} · web GET /fees · web GET /fees/pay ·
+//	             web GET /admin/structure/{id} · web GET /courses/registration ·
+//	             web GET /courses/registration/change · web GET /courses/registration/change/review ·
+//	             web GET /courses/registration/done · web GET /courses/registration/requests ·
+//	             web GET /courses/registration/review · web GET /fees · web GET /fees/pay ·
 //	             web GET /fees/payments · web GET /fees/payments/{id} · web GET /fees/receipts/{id} ·
 //	             web GET /fees/receipts/{id}/pdf · web GET /fees/slips · web GET /fees/slips/new ·
 //	             web GET /fees/slips/{id} · web GET /home · web GET /{$} ·
@@ -32,7 +35,10 @@ import (
 //	             web POST /admin/structure/heads · web POST /admin/structure/import ·
 //	             web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
 //	             web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse ·
-//	             web POST /fees/pay · web POST /fees/slips · web POST /fees/slips/{id}
+//	             web POST /courses/registration/change · web POST /courses/registration/lines ·
+//	             web POST /courses/registration/lines/remove · web POST /courses/registration/requests ·
+//	             web POST /courses/registration/submit · web POST /fees/pay · web POST /fees/slips ·
+//	             web POST /fees/slips/{id}
 //
 // End of service index.
 
