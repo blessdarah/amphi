@@ -22,18 +22,20 @@ import (
 //	CreateYear      API POST /v1/academic-years
 //	GetYear         API GET /v1/academic-years/{yearId} · web GET /admin/offerings ·
 //	                  web GET /admin/registration · web GET /admin/registration/exceptions ·
-//	                  web GET /admin/registration/not-registered · web POST /admin/offerings/decision ·
-//	                  web POST /admin/offerings/save · web POST /admin/offerings/start ·
-//	                  web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
-//	                  web POST /admin/offerings/{id}/withdraw ·
+//	                  web GET /admin/registration/not-registered · web POST /admin/offerings/bulk ·
+//	                  web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	                  web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	                  web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
+//	                  web POST /admin/registration/exceptions/bulk ·
 //	                  web POST /admin/registration/exceptions/{id}/decide
 //	ListYears       API GET /v1/academic-years · web GET /admin/fees/structures · web GET /admin/offerings ·
 //	                  web GET /admin/registration · web GET /admin/registration/exceptions ·
 //	                  web GET /admin/registration/not-registered · web POST /admin/fees/structures ·
-//	                  web POST /admin/fees/structures/copy · web POST /admin/offerings/decision ·
+//	                  web POST /admin/fees/structures/bulk · web POST /admin/fees/structures/copy ·
+//	                  web POST /admin/offerings/bulk · web POST /admin/offerings/decision ·
 //	                  web POST /admin/offerings/save · web POST /admin/offerings/start ·
 //	                  web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
-//	                  web POST /admin/offerings/{id}/withdraw ·
+//	                  web POST /admin/offerings/{id}/withdraw · web POST /admin/registration/exceptions/bulk ·
 //	                  web POST /admin/registration/exceptions/{id}/decide
 //	EditYear        API PATCH /v1/academic-years/{yearId}
 //	Publish         API POST /v1/academic-years/{yearId}/publish

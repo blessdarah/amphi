@@ -24,8 +24,10 @@ import (
 //	GetFaculty         API GET /v1/faculties/{facultyId}
 //	ListFaculties      API GET /v1/faculties · web GET /admin/scopes · web POST /admin/scopes/assign
 //	EditFaculty        API PATCH /v1/faculties/{facultyId} · web POST /admin/structure/{id}/edit
-//	ApproveFaculty     API POST /v1/faculties/{facultyId}/approve · web POST /admin/structure/{id}/approve
-//	RefuseFaculty      API POST /v1/faculties/{facultyId}/refuse · web POST /admin/structure/{id}/refuse
+//	ApproveFaculty     API POST /v1/faculties/{facultyId}/approve · web POST /admin/structure/bulk ·
+//	                     web POST /admin/structure/{id}/approve
+//	RefuseFaculty      API POST /v1/faculties/{facultyId}/refuse · web POST /admin/structure/bulk ·
+//	                     web POST /admin/structure/{id}/refuse
 //	ArchiveFaculty     API POST /v1/faculties/{facultyId}/archive ·
 //	                     web POST /admin/structure/departments/{id}/archive ·
 //	                     web POST /admin/structure/{id}/archive
@@ -40,20 +42,20 @@ import (
 //	                     web POST /admin/structure/{id}/archive
 //	CanManage          web GET /admin/structure · web GET /admin/structure/import ·
 //	                     web GET /admin/structure/{id} · web POST /admin/structure/appointments/{id}/{verb} ·
-//	                     web POST /admin/structure/departments/{id}/archive ·
+//	                     web POST /admin/structure/bulk · web POST /admin/structure/departments/{id}/archive ·
 //	                     web POST /admin/structure/departments/{id}/edit ·
 //	                     web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	                     web POST /admin/structure/heads · web POST /admin/structure/{id}/archive ·
-//	                     web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
-//	                     web POST /admin/structure/{id}/refuse
+//	                     web POST /admin/structure/{id}/bulk · web POST /admin/structure/{id}/departments ·
+//	                     web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
 //	CanApprove         web GET /admin/structure · web GET /admin/structure/{id} · web GET /home ·
-//	                     web POST /admin/structure/appointments/{id}/{verb} ·
+//	                     web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
 //	                     web POST /admin/structure/departments/{id}/archive ·
 //	                     web POST /admin/structure/departments/{id}/edit ·
 //	                     web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	                     web POST /admin/structure/heads · web POST /admin/structure/{id}/archive ·
-//	                     web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
-//	                     web POST /admin/structure/{id}/refuse
+//	                     web POST /admin/structure/{id}/bulk · web POST /admin/structure/{id}/departments ·
+//	                     web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
 //
 // End of service index.
 

@@ -27,8 +27,9 @@ import (
 //	List      API GET /v1/programmes · web GET /admin/announcements · web GET /admin/announcements/new ·
 //	            web GET /admin/matriculation · web GET /admin/students ·
 //	            web GET /admin/students/documents · web GET /admin/students/{id} ·
-//	            web POST /admin/announcements · web POST /admin/announcements/{id}/retract ·
-//	            web POST /admin/matriculation/batch · web POST /admin/matriculation/preview ·
+//	            web POST /admin/announcements · web POST /admin/announcements/bulk ·
+//	            web POST /admin/announcements/{id}/retract · web POST /admin/matriculation/batch ·
+//	            web POST /admin/matriculation/preview · web POST /admin/students/documents/bulk ·
 //	            web POST /admin/students/documents/{id}/review ·
 //	            web POST /admin/students/{id}/status-requests
 //	Update    API PATCH /v1/programmes/{programmeId}

@@ -39,10 +39,11 @@ import (
 //	MyPreferences    API (Register) · web GET /inbox/preferences · web POST /inbox/preferences
 //	SetPreferences   API (Register) · web POST /inbox/preferences
 //	Announce         API (Register) · web POST /admin/announcements
-//	SentByMe         API (Register) · web GET /admin/announcements ·
+//	SentByMe         API (Register) · web GET /admin/announcements · web POST /admin/announcements/bulk ·
 //	                   web POST /admin/announcements/{id}/retract
 //	GetAnnouncement  API (Register) · web GET /inbox/announcements/{id}
-//	Retract          API (Register) · web POST /admin/announcements/{id}/retract
+//	Retract          API (Register) · web POST /admin/announcements/bulk ·
+//	                   web POST /admin/announcements/{id}/retract
 //	Handle           server
 //
 // End of service index.

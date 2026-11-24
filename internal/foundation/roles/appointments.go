@@ -22,26 +22,30 @@ import (
 //	ProposeHead      API POST /v1/head-appointments · web POST /admin/structure/faculties ·
 //	                   web POST /admin/structure/heads · web POST /admin/structure/{id}/departments
 //	ConfirmHead      API POST /v1/head-appointments/{appointmentId}/confirm ·
-//	                   web POST /admin/structure/appointments/{id}/{verb}
+//	                   web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
+//	                   web POST /admin/structure/{id}/bulk
 //	DeclineHead      API POST /v1/head-appointments/{appointmentId}/decline ·
-//	                   web POST /admin/structure/appointments/{id}/{verb}
+//	                   web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
+//	                   web POST /admin/structure/{id}/bulk
 //	WithdrawHead     API POST /v1/head-appointments/{appointmentId}/withdraw ·
-//	                   web POST /admin/structure/appointments/{id}/{verb}
-//	Appointments     API GET /v1/head-appointments · web GET /admin/structure/{id} · web GET /home ·
-//	                   web POST /admin/structure/appointments/{id}/{verb} ·
-//	                   web POST /admin/structure/departments/{id}/archive ·
+//	                   web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
+//	                   web POST /admin/structure/{id}/bulk
+//	Appointments     API GET /v1/head-appointments · web GET /admin/structure · web GET /admin/structure/{id} ·
+//	                   web GET /home · web POST /admin/structure/appointments/{id}/{verb} ·
+//	                   web POST /admin/structure/bulk · web POST /admin/structure/departments/{id}/archive ·
 //	                   web POST /admin/structure/departments/{id}/edit ·
-//	                   web POST /admin/structure/departments/{id}/move · web POST /admin/structure/heads ·
-//	                   web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
+//	                   web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	                   web POST /admin/structure/heads · web POST /admin/structure/{id}/archive ·
+//	                   web POST /admin/structure/{id}/bulk · web POST /admin/structure/{id}/departments ·
 //	                   web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
 //	CanProposeHeads  web GET /admin/structure · web GET /admin/structure/{id} · web GET /home ·
-//	                   web POST /admin/structure/appointments/{id}/{verb} ·
+//	                   web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
 //	                   web POST /admin/structure/departments/{id}/archive ·
 //	                   web POST /admin/structure/departments/{id}/edit ·
 //	                   web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	                   web POST /admin/structure/heads · web POST /admin/structure/{id}/archive ·
-//	                   web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
-//	                   web POST /admin/structure/{id}/refuse
+//	                   web POST /admin/structure/{id}/bulk · web POST /admin/structure/{id}/departments ·
+//	                   web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
 //
 // End of service index.
 

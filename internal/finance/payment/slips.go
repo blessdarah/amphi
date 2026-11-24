@@ -28,28 +28,33 @@ import (
 //	ResubmitSlip     API (RegisterPayments) · web POST /fees/slips · web POST /fees/slips/{id}
 //	ListMySlips      API (RegisterPayments) · web GET /fees · web GET /fees/slips · web GET /fees/slips/{id} ·
 //	                   web POST /fees/slips · web POST /fees/slips/{id}
-//	ListSlips        API (RegisterPayments) · web POST /admin/reconciliation/slips/{id}/confirm ·
+//	ListSlips        API (RegisterPayments) · web POST /admin/reconciliation/bulk ·
+//	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject
-//	PageSlips        web GET /admin/reconciliation · web POST /admin/reconciliation/import ·
-//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	PageSlips        web GET /admin/reconciliation · web POST /admin/reconciliation/bulk ·
+//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject
-//	PageLines        web GET /admin/reconciliation · web POST /admin/reconciliation/import ·
-//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	PageLines        web GET /admin/reconciliation · web POST /admin/reconciliation/bulk ·
+//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject
 //	SlipFileURL      API (RegisterPayments) · web GET /admin/reconciliation/slips/{id}/file
 //	ConfirmSlip      API (RegisterPayments) · web POST /admin/reconciliation/slips/{id}/confirm
-//	RejectSlip       API (RegisterPayments) · web POST /admin/reconciliation/slips/{id}/reject
-//	ApproveSlip      API (RegisterPayments) · web POST /admin/reconciliation/approve
-//	ApproveSlips     API (RegisterPayments) · web POST /admin/reconciliation/approve
+//	RejectSlip       API (RegisterPayments) · web POST /admin/reconciliation/bulk ·
+//	                   web POST /admin/reconciliation/slips/{id}/reject
+//	ApproveSlip      API (RegisterPayments) · web POST /admin/reconciliation/approve ·
+//	                   web POST /admin/reconciliation/bulk
+//	ApproveSlips     API (RegisterPayments)
 //	ImportStatement  API (RegisterPayments) · web POST /admin/reconciliation/import
-//	ListLines        API (RegisterPayments) · web POST /admin/reconciliation/lines/{id}/assign ·
+//	ListLines        API (RegisterPayments) · web POST /admin/reconciliation/bulk ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close
 //	AssignLine       API (RegisterPayments) · web POST /admin/reconciliation/lines/{id}/assign
-//	CloseLine        API (RegisterPayments) · web POST /admin/reconciliation/lines/{id}/close
+//	CloseLine        API (RegisterPayments) · web POST /admin/reconciliation/bulk ·
+//	                   web POST /admin/reconciliation/lines/{id}/close
 //	Reconciliation   API (RegisterPayments) · web GET /admin/announcements · web GET /admin/announcements/new ·
 //	                   web GET /admin/fees/structures · web GET /admin/fees/structures/{id} ·
 //	                   web GET /admin/matriculation · web GET /admin/matriculation/import ·
@@ -62,31 +67,37 @@ import (
 //	                   web GET /admin/structure/import · web GET /admin/structure/{id} · web GET /admin/students ·
 //	                   web GET /admin/students/corrections · web GET /admin/students/documents ·
 //	                   web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
-//	                   web POST /admin/announcements · web POST /admin/announcements/{id}/retract ·
-//	                   web POST /admin/fees/structures · web POST /admin/fees/structures/copy ·
+//	                   web POST /admin/announcements · web POST /admin/announcements/bulk ·
+//	                   web POST /admin/announcements/{id}/retract · web POST /admin/fees/structures ·
+//	                   web POST /admin/fees/structures/bulk · web POST /admin/fees/structures/copy ·
 //	                   web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
 //	                   web POST /admin/fees/structures/{id}/new-version ·
 //	                   web POST /admin/fees/structures/{id}/publish · web POST /admin/matriculation/batch ·
 //	                   web POST /admin/matriculation/import · web POST /admin/matriculation/migrate ·
-//	                   web POST /admin/matriculation/preview · web POST /admin/offerings/decision ·
-//	                   web POST /admin/offerings/save · web POST /admin/offerings/start ·
-//	                   web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
-//	                   web POST /admin/offerings/{id}/withdraw · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/matriculation/preview · web POST /admin/offerings/bulk ·
+//	                   web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	                   web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	                   web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
+//	                   web POST /admin/reconciliation/bulk · web POST /admin/reconciliation/import ·
 //	                   web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject ·
+//	                   web POST /admin/registration/exceptions/bulk ·
 //	                   web POST /admin/registration/exceptions/{id}/decide ·
-//	                   web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
-//	                   web POST /admin/structure/appointments/{id}/{verb} ·
+//	                   web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
+//	                   web POST /admin/roles/{key}/bulk · web POST /admin/scopes/assign ·
+//	                   web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
 //	                   web POST /admin/structure/departments/{id}/archive ·
 //	                   web POST /admin/structure/departments/{id}/edit ·
 //	                   web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	                   web POST /admin/structure/heads · web POST /admin/structure/import ·
-//	                   web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
-//	                   web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse ·
-//	                   web POST /admin/students/corrections/{id}/decide ·
+//	                   web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
+//	                   web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
+//	                   web POST /admin/structure/{id}/refuse · web POST /admin/students/corrections/bulk ·
+//	                   web POST /admin/students/corrections/{id}/decide · web POST /admin/students/documents/bulk ·
 //	                   web POST /admin/students/documents/{id}/review ·
+//	                   web POST /admin/students/status-requests/bulk ·
 //	                   web POST /admin/students/status-requests/{id}/decide ·
 //	                   web POST /admin/students/status-requests/{id}/record ·
 //	                   web POST /admin/students/{id}/status-requests
@@ -102,46 +113,52 @@ import (
 //	                   web GET /admin/structure/import · web GET /admin/structure/{id} · web GET /admin/students ·
 //	                   web GET /admin/students/corrections · web GET /admin/students/documents ·
 //	                   web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
-//	                   web POST /admin/announcements · web POST /admin/announcements/{id}/retract ·
-//	                   web POST /admin/fees/structures · web POST /admin/fees/structures/copy ·
+//	                   web POST /admin/announcements · web POST /admin/announcements/bulk ·
+//	                   web POST /admin/announcements/{id}/retract · web POST /admin/fees/structures ·
+//	                   web POST /admin/fees/structures/bulk · web POST /admin/fees/structures/copy ·
 //	                   web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
 //	                   web POST /admin/fees/structures/{id}/new-version ·
 //	                   web POST /admin/fees/structures/{id}/publish · web POST /admin/matriculation/batch ·
 //	                   web POST /admin/matriculation/import · web POST /admin/matriculation/migrate ·
-//	                   web POST /admin/matriculation/preview · web POST /admin/offerings/decision ·
-//	                   web POST /admin/offerings/save · web POST /admin/offerings/start ·
-//	                   web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
-//	                   web POST /admin/offerings/{id}/withdraw · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/matriculation/preview · web POST /admin/offerings/bulk ·
+//	                   web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	                   web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	                   web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
+//	                   web POST /admin/reconciliation/bulk · web POST /admin/reconciliation/import ·
 //	                   web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject ·
+//	                   web POST /admin/registration/exceptions/bulk ·
 //	                   web POST /admin/registration/exceptions/{id}/decide ·
-//	                   web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
-//	                   web POST /admin/structure/appointments/{id}/{verb} ·
+//	                   web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
+//	                   web POST /admin/roles/{key}/bulk · web POST /admin/scopes/assign ·
+//	                   web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
 //	                   web POST /admin/structure/departments/{id}/archive ·
 //	                   web POST /admin/structure/departments/{id}/edit ·
 //	                   web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	                   web POST /admin/structure/heads · web POST /admin/structure/import ·
-//	                   web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
-//	                   web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse ·
-//	                   web POST /admin/students/corrections/{id}/decide ·
+//	                   web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
+//	                   web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
+//	                   web POST /admin/structure/{id}/refuse · web POST /admin/students/corrections/bulk ·
+//	                   web POST /admin/students/corrections/{id}/decide · web POST /admin/students/documents/bulk ·
 //	                   web POST /admin/students/documents/{id}/review ·
+//	                   web POST /admin/students/status-requests/bulk ·
 //	                   web POST /admin/students/status-requests/{id}/decide ·
 //	                   web POST /admin/students/status-requests/{id}/record ·
 //	                   web POST /admin/students/{id}/status-requests
-//	CanConfirm       web GET /admin/reconciliation · web GET /home · web POST /admin/reconciliation/import ·
-//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	CanConfirm       web GET /admin/reconciliation · web GET /home · web POST /admin/reconciliation/bulk ·
+//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject
-//	CanApprove       web GET /admin/reconciliation · web GET /home · web POST /admin/reconciliation/import ·
-//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	CanApprove       web GET /admin/reconciliation · web GET /home · web POST /admin/reconciliation/bulk ·
+//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject
-//	Holders          web GET /admin/reconciliation · web POST /admin/reconciliation/import ·
-//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	Holders          web GET /admin/reconciliation · web POST /admin/reconciliation/bulk ·
+//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject

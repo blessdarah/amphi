@@ -21,14 +21,16 @@ import (
 //
 //	CreateOffering       API (RegisterOfferings) · web POST /admin/offerings/save
 //	StartFromCurriculum  API (RegisterOfferings) · web POST /admin/offerings/start
-//	ListOfferings        API (RegisterOfferings) · web GET /admin/offerings · web POST /admin/offerings/decision ·
-//	                       web POST /admin/offerings/save · web POST /admin/offerings/start ·
-//	                       web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
-//	                       web POST /admin/offerings/{id}/withdraw
+//	ListOfferings        API (RegisterOfferings) · web GET /admin/offerings · web POST /admin/offerings/bulk ·
+//	                       web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	                       web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	                       web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw
 //	GetOffering          API (RegisterOfferings) · web GET /admin/offerings/{id}/class-list
 //	UpdateOffering       API (RegisterOfferings) · web POST /admin/offerings/save
-//	WithdrawOffering     API (RegisterOfferings) · web POST /admin/offerings/{id}/withdraw
-//	DeleteOffering       API (RegisterOfferings) · web POST /admin/offerings/{id}/delete
+//	WithdrawOffering     API (RegisterOfferings) · web POST /admin/offerings/bulk ·
+//	                       web POST /admin/offerings/{id}/withdraw
+//	DeleteOffering       API (RegisterOfferings) · web POST /admin/offerings/bulk ·
+//	                       web POST /admin/offerings/{id}/delete
 //	SubmitOfferings      API (RegisterOfferings) · web POST /admin/offerings/submit
 //	DecideOfferings      API (RegisterOfferings) · web POST /admin/offerings/decision
 //	ClassList            API (RegisterOfferings) · web GET /admin/offerings/{id}/class-list

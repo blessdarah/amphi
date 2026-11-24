@@ -16,33 +16,36 @@ import (
 //
 //	Holders    web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
 //	             web GET /admin/scopes · web GET /admin/structure ·
-//	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
-//	             web POST /admin/structure/faculties
+//	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
+//	             web POST /admin/roles/{key}/bulk · web POST /admin/scopes/assign ·
+//	             web POST /admin/structure/bulk · web POST /admin/structure/faculties
 //	Summaries  web GET /admin/roles · web GET /admin/roles/{key} ·
-//	             web POST /admin/role-assignments/{id}/revoke
+//	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/{key}/bulk
 //	CanAssign  web GET /admin/roles · web GET /admin/roles/duties · web GET /admin/roles/history ·
 //	             web GET /admin/roles/{key} · web GET /admin/scopes · web GET /admin/structure ·
 //	             web GET /admin/structure/{id} · web GET /home ·
-//	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
-//	             web POST /admin/structure/appointments/{id}/{verb} ·
+//	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
+//	             web POST /admin/roles/{key}/bulk · web POST /admin/scopes/assign ·
+//	             web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
 //	             web POST /admin/structure/departments/{id}/archive ·
 //	             web POST /admin/structure/departments/{id}/edit ·
 //	             web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	             web POST /admin/structure/heads · web POST /admin/structure/{id}/archive ·
-//	             web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
-//	             web POST /admin/structure/{id}/refuse
+//	             web POST /admin/structure/{id}/bulk · web POST /admin/structure/{id}/departments ·
+//	             web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
 //	CanRead    web GET /admin/roles · web GET /admin/roles/duties · web GET /admin/roles/history ·
 //	             web GET /admin/roles/preview · web GET /admin/roles/{key} · web GET /admin/scopes ·
-//	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign
+//	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
+//	             web POST /admin/roles/{key}/bulk · web POST /admin/scopes/assign
 //	Person     web GET /admin/roles/preview · web GET /admin/scopes · web GET /admin/structure ·
 //	             web GET /admin/structure/{id} · web POST /admin/scopes/assign ·
-//	             web POST /admin/structure/appointments/{id}/{verb} ·
+//	             web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
 //	             web POST /admin/structure/departments/{id}/archive ·
 //	             web POST /admin/structure/departments/{id}/edit ·
 //	             web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	             web POST /admin/structure/heads · web POST /admin/structure/{id}/archive ·
-//	             web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
-//	             web POST /admin/structure/{id}/refuse
+//	             web POST /admin/structure/{id}/bulk · web POST /admin/structure/{id}/departments ·
+//	             web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
 //
 // End of service index.
 

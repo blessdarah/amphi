@@ -8,7 +8,9 @@ import "context"
 // this package, or not yet.
 //
 //	CanAnnounce  web GET /admin/announcements/new · web POST /admin/announcements
-//	CanSendTo    web GET /admin/announcements/new · web POST /admin/announcements
+//	CanSendTo    web GET /admin/announcements · web GET /admin/announcements/new ·
+//	               web POST /admin/announcements · web POST /admin/announcements/bulk ·
+//	               web POST /admin/announcements/{id}/retract
 //
 // End of service index.
 

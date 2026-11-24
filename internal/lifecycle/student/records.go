@@ -25,17 +25,20 @@ import (
 //	                     web POST /requests/status/{id}/cancel
 //	SubmitDocument     API PUT /v1/me/documents/{requirementId} · web POST /documents/{requirement}
 //	ReviewQueue        API GET /v1/documents/review · web GET /admin/students/documents ·
+//	                     web POST /admin/students/documents/bulk · web POST /admin/students/documents/{id}/review
+//	ReviewDocument     API POST /v1/documents/{id}/review · web POST /admin/students/documents/bulk ·
 //	                     web POST /admin/students/documents/{id}/review
-//	ReviewDocument     API POST /v1/documents/{id}/review · web POST /admin/students/documents/{id}/review
 //	RequestCorrection  API POST /v1/me/record-corrections · web POST /requests/correction
 //	MyCorrections      API GET /v1/me/record-corrections · web GET /profile · web GET /requests ·
 //	                     web POST /profile/contact · web POST /requests/correction/{id}/reply ·
 //	                     web POST /requests/status/{id}/cancel
 //	ReplyCorrection    API POST /v1/me/record-corrections/{id}/reply · web POST /requests/correction/{id}/reply
 //	Corrections        API GET /v1/record-corrections
-//	ListCorrections    web GET /admin/students/corrections · web POST /admin/students/corrections/{id}/decide
-//	CountCorrections   web GET /admin/students/corrections · web POST /admin/students/corrections/{id}/decide
-//	DecideCorrection   API POST /v1/record-corrections/{id}/decide ·
+//	ListCorrections    web GET /admin/students/corrections · web POST /admin/students/corrections/bulk ·
+//	                     web POST /admin/students/corrections/{id}/decide
+//	CountCorrections   web GET /admin/students/corrections · web POST /admin/students/corrections/bulk ·
+//	                     web POST /admin/students/corrections/{id}/decide
+//	DecideCorrection   API POST /v1/record-corrections/{id}/decide · web POST /admin/students/corrections/bulk ·
 //	                     web POST /admin/students/corrections/{id}/decide
 //	RequestMine        API POST /v1/me/status-requests · web POST /requests/status
 //	RequestFor         API POST /v1/students/{id}/status-requests · web POST /admin/students/{id}/status-requests
@@ -43,15 +46,15 @@ import (
 //	                     web POST /requests/correction/{id}/reply · web POST /requests/status/{id}/cancel
 //	Requests           API GET /v1/status-requests · web GET /admin/students/{id} ·
 //	                     web POST /admin/students/{id}/status-requests
-//	CountRequests      web GET /admin/students/status-requests ·
+//	CountRequests      web GET /admin/students/status-requests · web POST /admin/students/status-requests/bulk ·
 //	                     web POST /admin/students/status-requests/{id}/decide ·
 //	                     web POST /admin/students/status-requests/{id}/record
-//	ListRequests       web GET /admin/students/status-requests ·
+//	ListRequests       web GET /admin/students/status-requests · web POST /admin/students/status-requests/bulk ·
 //	                     web POST /admin/students/status-requests/{id}/decide ·
 //	                     web POST /admin/students/status-requests/{id}/record
-//	DecideRequest      API POST /v1/status-requests/{id}/decide ·
+//	DecideRequest      API POST /v1/status-requests/{id}/decide · web POST /admin/students/status-requests/bulk ·
 //	                     web POST /admin/students/status-requests/{id}/decide
-//	RecordRequest      API POST /v1/status-requests/{id}/record ·
+//	RecordRequest      API POST /v1/status-requests/{id}/record · web POST /admin/students/status-requests/bulk ·
 //	                     web POST /admin/students/status-requests/{id}/record
 //	ResubmitRequest    API POST /v1/status-requests/{id}/resubmit
 //	CancelRequest      API POST /v1/status-requests/{id}/cancel · web POST /requests/status/{id}/cancel

@@ -13,20 +13,20 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	CanReadOfferings     web GET /admin/offerings · web POST /admin/offerings/decision ·
-//	                       web POST /admin/offerings/save · web POST /admin/offerings/start ·
-//	                       web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
-//	                       web POST /admin/offerings/{id}/withdraw
-//	CanManageOfferings   web GET /admin/offerings · web POST /admin/offerings/decision ·
-//	                       web POST /admin/offerings/save · web POST /admin/offerings/start ·
-//	                       web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
-//	                       web POST /admin/offerings/{id}/withdraw
-//	CanApproveOfferings  web GET /admin/offerings · web POST /admin/offerings/decision ·
-//	                       web POST /admin/offerings/save · web POST /admin/offerings/start ·
-//	                       web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
-//	                       web POST /admin/offerings/{id}/withdraw
+//	CanReadOfferings     web GET /admin/offerings · web POST /admin/offerings/bulk ·
+//	                       web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	                       web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	                       web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw
+//	CanManageOfferings   web GET /admin/offerings · web POST /admin/offerings/bulk ·
+//	                       web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	                       web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	                       web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw
+//	CanApproveOfferings  web GET /admin/offerings · web POST /admin/offerings/bulk ·
+//	                       web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	                       web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	                       web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw
 //	CanFollowWindow      web GET /admin/registration
-//	CanDecideException   web GET /admin/registration/exceptions ·
+//	CanDecideException   web GET /admin/registration/exceptions · web POST /admin/registration/exceptions/bulk ·
 //	                       web POST /admin/registration/exceptions/{id}/decide
 //	FindLecturers        web POST /admin/offerings/save
 //

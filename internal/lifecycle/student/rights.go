@@ -14,11 +14,13 @@ import (
 // this package, or not yet.
 //
 //	RightsOn              web GET /admin/students/status-requests · web GET /admin/students/{id} ·
+//	                        web POST /admin/students/status-requests/bulk ·
 //	                        web POST /admin/students/status-requests/{id}/decide ·
 //	                        web POST /admin/students/status-requests/{id}/record ·
 //	                        web POST /admin/students/{id}/status-requests
 //	CanMatriculate        web GET /admin/matriculation/import · web GET /admin/matriculation/migrate
-//	CanDecideCorrections  web GET /admin/students/corrections · web POST /admin/students/corrections/{id}/decide
+//	CanDecideCorrections  web GET /admin/students/corrections · web POST /admin/students/corrections/bulk ·
+//	                        web POST /admin/students/corrections/{id}/decide
 //
 // End of service index.
 
