@@ -1,10 +1,10 @@
-# Alert rules. Prometheus evaluates them and shows them at /alerts. Sending them to people
-# needs Alertmanager, which isn't part of the stack yet.
+# Alert rules. Prometheus evaluates them and shows them at /alerts; Alertmanager decides who
+# hears about them (tools/alertmanager).
 groups:
   - name: services
     rules:
       - alert: ServiceDown
-        expr: up{job=~"api|worker"} == 0
+        expr: up{job=~"api|worker|alertmanager"} == 0
         for: 1m
         labels: { severity: critical }
         annotations:

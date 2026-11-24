@@ -54,6 +54,7 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=7d
       - --storage.tsdb.retention.size=256MB
+      - --web.external-url=http://localhost:9099
     ports: ["127.0.0.1:9099:9090"] # 9090 is the fake aggregator
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
@@ -61,6 +62,25 @@ services:
       - promdata:/prometheus
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # Sends Prometheus's alerts, here as email to Mailpit. At http://localhost:9093. Local only:
+  # it has no authentication.
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=http://localhost:9093
+    ports: ["127.0.0.1:9093:9093"]
+    volumes:
+      - ./tools/alertmanager:/etc/alertmanager:ro
+      - alertdata:/alertmanager
+    depends_on: { mailpit: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9093/-/ready"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -123,3 +143,4 @@ volumes:
   pgdata:
   s3data:
   promdata:
+  alertdata:

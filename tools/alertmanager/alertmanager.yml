@@ -1,0 +1,37 @@
+# Local Alertmanager (ADR-003 §8): who hears about an alert from tools/prometheus/alerts.yml.
+# Here every alert is an email to Mailpit (http://localhost:8025). In production, only the
+# receiver changes, once it is decided who is on call and through which channel.
+global:
+  smtp_smarthost: mailpit:1025
+  smtp_from: alerts@unisys.localhost
+  smtp_require_tls: false
+
+route:
+  receiver: ops-email
+  group_by: [alertname, job]
+  group_wait: 1m
+  group_interval: 10m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: ops-email
+      group_wait: 10s
+      group_interval: 2m
+      repeat_interval: 1h
+
+receivers:
+  - name: ops-email
+    email_configs:
+      - to: ops@unisys.localhost
+        send_resolved: true
+
+# One clear message when a service is down, not one per symptom. Dead letters are never
+# suppressed: they stay parked until someone resolves them, whatever else is happening.
+inhibit_rules:
+  - source_matchers: [alertname="ServiceDown", job="worker"]
+    target_matchers: [alertname="OutboxLagging"]
+  - source_matchers: [alertname="ServiceDown"]
+    target_matchers: [severity="warning"]
+    equal: [job]
+  - source_matchers: [alertname="ServiceDown", job="api"]
+    target_matchers: [alertname="HighErrorRate"]

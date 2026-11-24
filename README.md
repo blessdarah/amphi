@@ -86,10 +86,14 @@ Prometheus metrics (ADR-003 §8), scraped from `GET /metrics` on **internal port
 on `METRICS_ADDR` (off when empty), the worker on `WORKER_HEALTH_ADDR`. Never publish these ports.
 
 `make up` starts a local **Prometheus at <http://localhost:9099>**, which scrapes both every 15 s
-(`make` sets `METRICS_ADDR=127.0.0.1:9091` unless `.env` says otherwise). Check `/targets` for
-what it reaches and `/alerts` for the rules in `tools/prometheus/alerts.yml`: service down, 5xx
-rate, database pool nearly full, outbox lag (ADR-004) and dead letters. Alerts show there only:
-sending them to people needs Alertmanager, which isn't in the stack yet.
+(`make` sets `METRICS_ADDR=127.0.0.1:9091` unless `.env` says otherwise), and **Alertmanager at
+<http://localhost:9093>**, which emails firing alerts to Mailpit (<http://localhost:8025>).
+
+- Rules are in `tools/prometheus/alerts.yml`: service down, 5xx rate, database pool nearly full,
+  outbox lag (ADR-004) and dead letters. `/targets` and `/alerts` in Prometheus show their state.
+- Routing is in `tools/alertmanager/alertmanager.yml`: critical alerts notify within seconds and
+  repeat hourly, warnings are grouped, and a service being down suppresses its symptoms. Dead
+  letters are never suppressed. For production, only the receiver changes.
 
 | Metric | Labels |
 |---|---|
