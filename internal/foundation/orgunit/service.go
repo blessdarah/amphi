@@ -22,7 +22,11 @@ import (
 //
 //	CreateFaculty      API POST /v1/faculties · web POST /admin/structure/faculties
 //	GetFaculty         API GET /v1/faculties/{facultyId}
-//	ListFaculties      API GET /v1/faculties · web GET /admin/scopes · web POST /admin/scopes/assign
+//	ListFaculties      API GET /v1/faculties · web GET /admin/fees/scholarships/new ·
+//	                     web GET /admin/fees/scholarships/nominations · web GET /admin/fees/scholarships/{id} ·
+//	                     web GET /admin/fees/scholarships/{id}/{page} · web GET /admin/scopes ·
+//	                     web POST /admin/fees/scholarships · web POST /admin/fees/scholarships/{id}/{verb} ·
+//	                     web POST /admin/scopes/assign
 //	EditFaculty        API PATCH /v1/faculties/{facultyId} · web POST /admin/structure/{id}/edit
 //	ApproveFaculty     API POST /v1/faculties/{facultyId}/approve · web POST /admin/structure/bulk ·
 //	                     web POST /admin/structure/{id}/approve

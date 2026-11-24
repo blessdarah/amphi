@@ -21,23 +21,37 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	CreateScheme      API (RegisterRelief)
-//	UpdateScheme      API (RegisterRelief)
-//	SubmitScheme      API (RegisterRelief)
-//	ApproveScheme     API (RegisterRelief)
-//	ReturnScheme      API (RegisterRelief)
-//	ArchiveScheme     API (RegisterRelief)
-//	GetScheme         API (RegisterRelief)
-//	ListSchemes       API (RegisterRelief)
-//	MatchCount        API (RegisterRelief)
-//	SchemeRecipients  API (RegisterRelief)
-//	Nominate          API (RegisterRelief)
-//	ApproveAwards     API (RegisterRelief)
-//	RejectAwards      API (RegisterRelief)
-//	RequestRevoke     API (RegisterRelief)
-//	RevokeAward       API (RegisterRelief)
-//	NominationQueue   API (RegisterRelief)
-//	GetNomination     API (RegisterRelief)
+//	CreateScheme      API (RegisterRelief) · web POST /admin/fees/scholarships
+//	UpdateScheme      API (RegisterRelief) · web POST /admin/fees/scholarships/{id}/{verb}
+//	SubmitScheme      API (RegisterRelief) · web POST /admin/fees/scholarships ·
+//	                    web POST /admin/fees/scholarships/{id}/{verb}
+//	ApproveScheme     API (RegisterRelief) · web POST /admin/fees/scholarships/{id}/{verb}
+//	ReturnScheme      API (RegisterRelief) · web POST /admin/fees/scholarships/{id}/{verb}
+//	ArchiveScheme     API (RegisterRelief) · web POST /admin/fees/scholarships/{id}/{verb}
+//	GetScheme         API (RegisterRelief) · web GET /admin/fees/scholarships/{id} ·
+//	                    web GET /admin/fees/scholarships/{id}/{page} ·
+//	                    web POST /admin/fees/scholarships/{id}/{verb}
+//	ListSchemes       API (RegisterRelief) · web GET /admin/fees/scholarships ·
+//	                    web GET /admin/fees/scholarships/new · web POST /admin/fees/scholarships
+//	MatchCount        API (RegisterRelief) · web GET /admin/fees/scholarships/new ·
+//	                    web GET /admin/fees/scholarships/{id} · web POST /admin/fees/scholarships ·
+//	                    web POST /admin/fees/scholarships/{id}/{verb}
+//	SchemeRights      web GET /admin/fees/scholarships · web GET /admin/fees/scholarships/new ·
+//	                    web GET /admin/fees/scholarships/nominations · web GET /admin/fees/scholarships/{id} ·
+//	                    web GET /admin/fees/scholarships/{id}/{page} · web POST /admin/fees/scholarships ·
+//	                    web POST /admin/fees/scholarships/{id}/{verb}
+//	EligibleStudents  web GET /admin/fees/scholarships/{id}/{page} ·
+//	                    web POST /admin/fees/scholarships/{id}/{verb}
+//	SchemeRecipients  API (RegisterRelief) · web GET /admin/fees/scholarships/{id} ·
+//	                    web POST /admin/fees/scholarships/{id}/{verb}
+//	Nominate          API (RegisterRelief) · web POST /admin/fees/scholarships/{id}/{verb}
+//	ApproveAwards     API (RegisterRelief) · web POST /admin/fees/scholarships/{id}/{verb}
+//	RejectAwards      API (RegisterRelief) · web POST /admin/fees/scholarships/{id}/{verb}
+//	RequestRevoke     API (RegisterRelief) · web POST /admin/fees/scholarships/{id}/{verb}
+//	RevokeAward       API (RegisterRelief) · web POST /admin/fees/scholarships/{id}/{verb}
+//	NominationQueue   API (RegisterRelief) · web GET /admin/fees/scholarships/nominations
+//	GetNomination     API (RegisterRelief) · web GET /admin/fees/scholarships/{id}/{page} ·
+//	                    web POST /admin/fees/scholarships/{id}/{verb}
 //
 // End of service index.
 
@@ -233,6 +247,117 @@ func (s *Service) MatchCount(ctx context.Context, e Eligibility) (int, error) {
 		return err
 	})
 	return n, err
+}
+
+// SchemeRights is what the caller may do with scholarships, so the pages show only what the
+// service would allow: read (Bursar, VC, Deans), manage schemes and decide awards (Bursar),
+// approve schemes (VC), nominate and ask for revocations (Deans).
+type SchemeRights struct {
+	Read, Manage, Approve, Nominate, Decide bool
+}
+
+func (s *Service) SchemeRights(ctx context.Context) SchemeRights {
+	var r SchemeRights
+	_ = s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if a, ok := actor.From(ctx); !ok || a.Kind != actor.KindUser {
+			return nil
+		}
+		r.Read = s.requireSchemeReader(ctx) == nil
+		r.Manage = s.canAll(ctx, access.FeeSchemeManage)
+		r.Approve = s.canAll(ctx, access.FeeSchemeApprove)
+		r.Decide = s.canAll(ctx, access.FeeAwardApprove)
+		r.Nominate, _ = access.HasGrant(ctx, access.FeeAwardNominate)
+		return nil
+	})
+	return r
+}
+
+// Eligible is a student a Dean may nominate for a scheme: they meet its conditions now (CGPA
+// aside). Taken: already nominated for or holding it this year. Estimate: the discount it would
+// give them.
+type Eligible struct {
+	StudentProfile
+	Taken    bool
+	Estimate money.XAF
+	Others   []string // their other live awards this year (scheme names)
+}
+
+// EligibleStudents lists the current students of the caller's faculties who meet an active
+// scheme's conditions (CGPA aside), for the Dean's "Award students" page (P2-11).
+func (s *Service) EligibleStudents(ctx context.Context, schemeID uuid.UUID) ([]Eligible, error) {
+	var out []Eligible
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if a, ok := actor.From(ctx); !ok || a.Kind != actor.KindUser {
+			return apperr.Unauthorized()
+		}
+		ok, err := access.HasGrant(ctx, access.FeeAwardNominate)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return apperr.Forbidden()
+		}
+		sc, err := s.d.Schemes.GetScheme(ctx, schemeID, false)
+		if err != nil {
+			return err
+		}
+		if sc.Status != SchemeActive {
+			return ErrSchemeNotActive
+		}
+		year, err := s.d.Calendar.CurrentYear(ctx)
+		if err != nil {
+			return err
+		}
+		ps, err := s.d.Students.Matching(ctx, sc.Eligibility, maxMatching)
+		if err != nil {
+			return err
+		}
+		mine := map[uuid.UUID]bool{}
+		in := map[uuid.UUID]bool{}
+		for _, p := range ps {
+			ok, seen := mine[p.FacultyID]
+			if !seen {
+				f := p.FacultyID
+				d, err := s.d.Access.Can(ctx, access.FeeAwardNominate, access.Resource{Type: "scholarship_award", OrgUnit: &f})
+				ok = err == nil && d.Allowed
+				mine[p.FacultyID] = ok
+			}
+			in[p.ID] = ok
+		}
+		live := []AwardStatus{AwardNominated, AwardApproved}
+		names := map[uuid.UUID]string{}
+		for _, p := range ps {
+			if !in[p.ID] {
+				continue
+			}
+			e := Eligible{StudentProfile: p, Others: []string{}}
+			sid, yid := p.ID, year.ID
+			as, err := s.d.Awards.ListAwards(ctx, AwardFilter{StudentID: &sid, YearID: &yid, Statuses: live}, 50)
+			if err != nil {
+				return err
+			}
+			for _, a := range as {
+				if a.SchemeID == sc.ID {
+					e.Taken = true
+					continue
+				}
+				if _, ok := names[a.SchemeID]; !ok {
+					o, err := s.d.Schemes.GetScheme(ctx, a.SchemeID, false)
+					if err != nil {
+						return err
+					}
+					names[a.SchemeID] = o.Name
+				}
+				e.Others = append(e.Others, names[a.SchemeID])
+			}
+			if e.Estimate, err = s.estimate(ctx, sc, p, year.ID); err != nil {
+				return err
+			}
+			out = append(out, e)
+		}
+		return nil
+	})
+	return out, err
 }
 
 // AwardView is an award with its student and scheme.

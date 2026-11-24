@@ -143,6 +143,16 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/reconciliation/import", web.RequireUser(h.importStatement))
 		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/assign", web.RequireUser(h.assignLine))
 		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/close", web.RequireUser(h.closeLine))
+
+		// Money → Scholarships (M17, Paper P2-11). /{id}/{page} and /{id}/{verb} also carry a
+		// nomination (/nominations/{id}), so they don't overlap with /{id}/nominate.
+		mux.HandleFunc("GET /admin/fees/scholarships", web.RequireUser(h.scholarships))
+		mux.HandleFunc("POST /admin/fees/scholarships", web.RequireUser(h.createScheme))
+		mux.HandleFunc("GET /admin/fees/scholarships/new", web.RequireUser(h.newScheme))
+		mux.HandleFunc("GET /admin/fees/scholarships/nominations", web.RequireUser(h.nominationQueue))
+		mux.HandleFunc("GET /admin/fees/scholarships/{id}", web.RequireUser(h.schemeRecordPage))
+		mux.HandleFunc("GET /admin/fees/scholarships/{id}/{page}", web.RequireUser(h.schemeGet))
+		mux.HandleFunc("POST /admin/fees/scholarships/{id}/{verb}", web.RequireUser(h.schemePost))
 		h.studentRoutes(mux)
 		h.admissionIntakeRoutes(mux)
 	}

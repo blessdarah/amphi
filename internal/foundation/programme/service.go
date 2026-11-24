@@ -27,13 +27,16 @@ import (
 //	List      API GET /v1/programmes · web GET /admin/admissions/new ·
 //	            web GET /admin/admissions/{intake}/{page} ·
 //	            web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/announcements ·
-//	            web GET /admin/announcements/new · web GET /admin/matriculation ·
+//	            web GET /admin/announcements/new · web GET /admin/fees/scholarships/new ·
+//	            web GET /admin/fees/scholarships/nominations · web GET /admin/fees/scholarships/{id} ·
+//	            web GET /admin/fees/scholarships/{id}/{page} · web GET /admin/matriculation ·
 //	            web GET /admin/structure/{id} · web GET /admin/students ·
 //	            web GET /admin/students/documents · web GET /admin/students/{id} ·
 //	            web POST /admin/admissions/new · web POST /admin/admissions/{intake}/{page} ·
 //	            web POST /admin/admissions/{intake}/{page}/{item} ·
 //	            web POST /admin/admissions/{intake}/{page}/{item}/{verb} · web POST /admin/announcements ·
 //	            web POST /admin/announcements/bulk · web POST /admin/announcements/{id}/retract ·
+//	            web POST /admin/fees/scholarships · web POST /admin/fees/scholarships/{id}/{verb} ·
 //	            web POST /admin/matriculation/batch · web POST /admin/matriculation/preview ·
 //	            web POST /admin/structure/appointments/{id}/{verb} ·
 //	            web POST /admin/structure/departments/{id}/archive ·
