@@ -1,6 +1,9 @@
 package server
 
 import (
+	"context"
+	"time"
+
 	"unisys/internal/comms/notification"
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
@@ -10,6 +13,7 @@ import (
 	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/curriculum"
 	"unisys/internal/foundation/files"
+	"unisys/internal/foundation/inbox"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/me"
 	"unisys/internal/foundation/module"
@@ -23,6 +27,7 @@ import (
 	"unisys/internal/lifecycle/student"
 	"unisys/internal/platform/objectstore"
 	"unisys/internal/server/adapter"
+	"unisys/internal/tenancy"
 )
 
 // buildModules constructs each feature service, passing ports. Directories come first: every
@@ -155,4 +160,29 @@ func newStaff(a *App, inf *infra) *staff.Service {
 		Tx: inf.db, Store: staff.NewStore(), Identity: inf.identityProvider, Roles: adapter.StaffRoles(a.roles),
 		Access: inf.access, Clock: inf.clock,
 	})
+}
+
+// newInbox gathers every decision step's source (A-22). Built with the router, so services a
+// test swaps (payments, students) are the ones it asks.
+func (a *App) newInbox() *inbox.Service {
+	if a.inf == nil { // the OpenAPI document registers operations without services
+		return inbox.NewService(inbox.Deps{})
+	}
+	return inbox.NewService(inbox.Deps{
+		Sources: adapter.InboxSources(adapter.InboxModules{
+			Tx: a.inf.db, Units: a.orgunit, UnitDir: a.orgunitDir, Roles: a.roles, Curricula: a.curriculum, ProgrammeDir: a.programmeDir,
+			Rules: a.rules, Students: a.student, StudentDir: a.studentDir, Registration: a.registration, CalendarDir: a.calendarDir,
+			Payments: a.payment,
+		}),
+		People: adapter.InboxPeople(a.inf.db, a.rolesDir),
+		Clock:  a.inf.clock,
+	})
+}
+
+// schoolZone is the school's time zone (UTC when it has none).
+func schoolZone(ctx context.Context) *time.Location {
+	if t, ok := tenancy.From(ctx); ok && t.TimeZone != nil {
+		return t.TimeZone
+	}
+	return time.UTC
 }

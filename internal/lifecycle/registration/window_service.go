@@ -25,8 +25,8 @@ import (
 //	RequestOverCredit  API (RegisterRegistration) · web POST /courses/registration/requests
 //	MyExceptions       API (RegisterRegistration) · web GET /courses/registration/requests ·
 //	                     web POST /courses/registration/requests
-//	ListExceptions     API (RegisterRegistration) · web GET /admin/registration/exceptions ·
-//	                     web POST /admin/registration/exceptions/bulk ·
+//	ListExceptions     API (RegisterRegistration) · internal/server/adapter ·
+//	                     web GET /admin/registration/exceptions · web POST /admin/registration/exceptions/bulk ·
 //	                     web POST /admin/registration/exceptions/{id}/decide
 //	DecideException    API (RegisterRegistration) · web POST /admin/registration/exceptions/bulk ·
 //	                     web POST /admin/registration/exceptions/{id}/decide

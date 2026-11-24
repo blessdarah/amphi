@@ -28,7 +28,7 @@ import (
 //	ResubmitSlip     API (RegisterPayments) · web POST /fees/slips · web POST /fees/slips/{id}
 //	ListMySlips      API (RegisterPayments) · web GET /fees · web GET /fees/slips · web GET /fees/slips/{id} ·
 //	                   web POST /fees/slips · web POST /fees/slips/{id}
-//	ListSlips        API (RegisterPayments) · web POST /admin/reconciliation/bulk ·
+//	ListSlips        API (RegisterPayments) · internal/server/adapter · web POST /admin/reconciliation/bulk ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject
 //	PageSlips        web GET /admin/reconciliation · web POST /admin/reconciliation/bulk ·
@@ -157,18 +157,21 @@ import (
 //	                   web POST /admin/students/status-requests/{id}/decide ·
 //	                   web POST /admin/students/status-requests/{id}/record ·
 //	                   web POST /admin/students/{id}/status-requests
-//	CanConfirm       web GET /admin/reconciliation · web GET /home · web POST /admin/reconciliation/bulk ·
-//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
+//	CanConfirm       internal/server/adapter · web GET /admin/reconciliation · web GET /home ·
+//	                   web POST /admin/reconciliation/bulk · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject
-//	CanApprove       web GET /admin/reconciliation · web GET /home · web POST /admin/reconciliation/bulk ·
-//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
+//	CanApprove       internal/server/adapter · web GET /admin/reconciliation · web GET /home ·
+//	                   web POST /admin/reconciliation/bulk · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject
-//	Holders          web GET /admin/reconciliation · web POST /admin/reconciliation/bulk ·
-//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
+//	Holders          internal/server/adapter · web GET /admin/reconciliation ·
+//	                   web POST /admin/reconciliation/bulk · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject

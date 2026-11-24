@@ -26,8 +26,8 @@ import (
 //	              web POST /admin/rules/{id}/approve · web POST /admin/rules/{id}/delete ·
 //	              web POST /admin/rules/{id}/reject · web POST /admin/rules/{id}/sections/{section} ·
 //	              web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw
-//	List        API GET /v1/academic-rules · web GET /admin/rules · web GET /admin/rules/history ·
-//	              web POST /admin/rules
+//	List        API GET /v1/academic-rules · internal/server/adapter · web GET /admin/rules ·
+//	              web GET /admin/rules/history · web POST /admin/rules
 //	Update      API PATCH /v1/academic-rules/{rulesId}
 //	SetRules    API PUT /v1/academic-rules/{rulesId}/rules · web POST /admin/rules/{id}/sections/{section}
 //	Check       API GET /v1/academic-rules/{rulesId}/checks · web GET /admin/rules/{id} ·
@@ -53,8 +53,8 @@ import (
 //	              web POST /admin/rules/{id}/approve · web POST /admin/rules/{id}/delete ·
 //	              web POST /admin/rules/{id}/reject · web POST /admin/rules/{id}/sections/{section} ·
 //	              web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw
-//	CanApprove  web GET /admin/rules · web GET /admin/rules/history · web GET /admin/rules/{id} ·
-//	              web POST /admin/rules · web POST /admin/rules/{id}/approve ·
+//	CanApprove  internal/server/adapter · web GET /admin/rules · web GET /admin/rules/history ·
+//	              web GET /admin/rules/{id} · web POST /admin/rules · web POST /admin/rules/{id}/approve ·
 //	              web POST /admin/rules/{id}/delete · web POST /admin/rules/{id}/reject ·
 //	              web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw
 //

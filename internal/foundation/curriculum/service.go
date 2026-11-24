@@ -2,6 +2,8 @@ package curriculum
 
 import (
 	"context"
+	"slices"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -23,6 +25,7 @@ import (
 //	Create       API POST /v1/curricula
 //	Get          API GET /v1/curricula/{curriculumId}
 //	List         API GET /v1/curricula
+//	Waiting      internal/server/adapter
 //	Update       API PATCH /v1/curricula/{curriculumId}
 //	SetContents  API PUT /v1/curricula/{curriculumId}/contents
 //	Check        API GET /v1/curricula/{curriculumId}/checks
@@ -183,6 +186,50 @@ func (s *Service) List(ctx context.Context, f Filter, limit int) (Page, error) {
 		return err
 	})
 	return p, err
+}
+
+// Waiting lists the versions in review whose current stage the caller decides (their Inbox,
+// A-22), oldest submission first: the stage's action on the programme's department, not their
+// own submission, and not a second stage of the same round.
+func (s *Service) Waiting(ctx context.Context, limit int) ([]View, error) {
+	if err := signedIn(ctx); err != nil {
+		return nil, err
+	}
+	var out []View
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		for _, st := range []Status{StatusAtViceDean, StatusAtDean, StatusAtSenate} {
+			items, err := s.d.Store.List(ctx, Filter{Status: &st}, 200)
+			if err != nil {
+				return err
+			}
+			for _, v := range items {
+				if s.require(ctx, stageActions[st], v.ID, v.DepartmentID) != nil {
+					continue
+				}
+				full, err := s.d.Store.Get(ctx, v.ID) // with its decisions, for the round
+				if err != nil {
+					return err
+				}
+				if _, err := full.decidable(userID(ctx)); err != nil {
+					continue
+				}
+				out = append(out, View{Version: full})
+			}
+		}
+		return nil
+	})
+	slices.SortFunc(out, func(a, b View) int { return timeOf(a.SubmittedAt).Compare(timeOf(b.SubmittedAt)) })
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, err
+}
+
+func timeOf(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return *t
 }
 
 // Update changes the intake year or the notes of an editable version.

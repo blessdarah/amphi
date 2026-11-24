@@ -12,6 +12,7 @@ const (
 	tagProgrammes  = "Programmes"
 	tagCurricula   = "Curricula"
 	tagRules       = "Academic rules"
+	tagInbox       = "Inbox"
 	tagRoles       = "Roles"
 	tagPeople      = "People"
 	tagStaff       = "Staff"
@@ -26,6 +27,7 @@ const (
 func Tags() []*huma.Tag {
 	return []*huma.Tag{
 		{Name: tagFiles, Description: "Private uploads: a signed slot, a confirmation, a short-lived link (ADR-011)."},
+		{Name: tagInbox, Description: "Everything waiting on the caller's decision, gathered from every module (A-22). Decisions stay in each module."},
 		{Name: tagMe, Description: "The signed-in user: account, roles held today, staff or student record, modules switched on. Sign-in itself is at the identity provider."},
 		{Name: tagInstitution, Description: "The school itself: its profile, its set-up checks, and taking it live (M01 A)."},
 		{Name: tagModules, Description: "The modules the institution bought, and switching them on or off (A-01, M30)."},

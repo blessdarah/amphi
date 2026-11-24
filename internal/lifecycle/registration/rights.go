@@ -21,7 +21,7 @@ import (
 //	                       web POST /admin/offerings/decision · web POST /admin/offerings/save ·
 //	                       web POST /admin/offerings/start · web POST /admin/offerings/submit ·
 //	                       web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw
-//	CanApproveOfferings  web GET /admin/offerings · web POST /admin/offerings/bulk ·
+//	CanApproveOfferings  internal/server/adapter · web GET /admin/offerings · web POST /admin/offerings/bulk ·
 //	                       web POST /admin/offerings/decision · web POST /admin/offerings/save ·
 //	                       web POST /admin/offerings/start · web POST /admin/offerings/submit ·
 //	                       web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw
@@ -76,7 +76,8 @@ import (
 //	                       web POST /admin/students/status-requests/{id}/decide ·
 //	                       web POST /admin/students/status-requests/{id}/record ·
 //	                       web POST /admin/students/{id}/status-requests
-//	CanDecideException   web GET /admin/registration/exceptions · web POST /admin/registration/exceptions/bulk ·
+//	CanDecideException   internal/server/adapter · web GET /admin/registration/exceptions ·
+//	                       web POST /admin/registration/exceptions/bulk ·
 //	                       web POST /admin/registration/exceptions/{id}/decide
 //	FindLecturers        web POST /admin/offerings/save
 //

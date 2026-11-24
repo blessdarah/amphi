@@ -98,8 +98,15 @@ func TestCurriculumChain(t *testing.T) {
 			t.Fatalf("%s at the Vice-Dean stage: %d %v", name, st, b)
 		}
 	}
+	// It waits in the Vice-Dean's Inbox (A-22), and in nobody else's.
+	if !inInbox(t, vdp, "curriculum", id) || inInbox(t, hod, "curriculum", id) || inInbox(t, dean, "curriculum", id) {
+		t.Fatal("inbox at the Vice-Dean stage")
+	}
 	if st, v = vdp.Do("POST", "/v1/curricula/"+id+"/approve", map[string]any{"version": 4, "comment": "Fine"}); st != 200 || v["status"] != "at_dean" {
 		t.Fatalf("forward: %d %v", st, v)
+	}
+	if !inInbox(t, dean, "curriculum", id) || inInbox(t, vdp, "curriculum", id) {
+		t.Fatal("inbox at the Dean stage")
 	}
 
 	// The Dean returns it; a comment is required.
@@ -223,4 +230,19 @@ func problem(chk map[string]any, code string) map[string]any {
 		}
 	}
 	return nil
+}
+
+// inInbox: the caller's Inbox (A-22) holds the item of this kind and id.
+func inInbox(t *testing.T, c caller, kind, id string) bool {
+	t.Helper()
+	st, b := c.Do("GET", "/v1/inbox?kind="+kind, nil)
+	if st != 200 {
+		t.Fatalf("inbox: %d %v", st, b)
+	}
+	for _, it := range b["items"].([]any) {
+		if it.(map[string]any)["id"] == id {
+			return true
+		}
+	}
+	return false
 }

@@ -30,9 +30,10 @@ import (
 //	WithdrawHead     API POST /v1/head-appointments/{appointmentId}/withdraw ·
 //	                   web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
 //	                   web POST /admin/structure/{id}/bulk
-//	Appointments     API GET /v1/head-appointments · web GET /admin/structure · web GET /admin/structure/{id} ·
-//	                   web GET /home · web POST /admin/structure/appointments/{id}/{verb} ·
-//	                   web POST /admin/structure/bulk · web POST /admin/structure/departments/{id}/archive ·
+//	Appointments     API GET /v1/head-appointments · internal/server/adapter · web GET /admin/structure ·
+//	                   web GET /admin/structure/{id} · web GET /home ·
+//	                   web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
+//	                   web POST /admin/structure/departments/{id}/archive ·
 //	                   web POST /admin/structure/departments/{id}/edit ·
 //	                   web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	                   web POST /admin/structure/heads · web POST /admin/structure/{id}/archive ·

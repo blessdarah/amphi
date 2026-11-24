@@ -2,6 +2,7 @@ package roles
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 //	CurrentHeads  internal/server/adapter
 //	PendingHeads  internal/server/adapter
 //	ActiveFor     internal/server/adapter
+//	Names         internal/server/adapter
 //
 // End of service index.
 
@@ -78,4 +80,21 @@ func (d *Directory) PendingHeads(ctx context.Context) (map[uuid.UUID]Head, error
 // ActiveFor is the roles a user holds at a moment (/v1/me). Reading your own roles needs no permission.
 func (d *Directory) ActiveFor(ctx context.Context, user uuid.UUID, at time.Time) ([]Assignment, error) {
 	return d.store.List(ctx, Filter{UserID: &user, State: "active"}, at, 200)
+}
+
+// Names is the name of each user, from their person record: anyone with an account, staff or
+// not. Unknown users are left out. Offered to the Inbox (A-22: who asked). Call inside a Tx.
+func (d *Directory) Names(ctx context.Context, users []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := make(map[uuid.UUID]string, len(users))
+	for _, id := range users {
+		p, err := d.store.User(ctx, id)
+		if errors.Is(err, ErrUnknownUser) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[id] = strings.TrimSpace(p.GivenNames + " " + p.FamilyName)
+	}
+	return out, nil
 }

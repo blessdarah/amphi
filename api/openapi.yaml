@@ -3669,6 +3669,149 @@ components:
         - id
         - code
       type: object
+    InboxBox:
+      additionalProperties: false
+      properties:
+        byGroup:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+        byKind:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+        items:
+          description: Most urgent first
+          items:
+            $ref: "#/components/schemas/InboxItem"
+          type: array
+        overdue:
+          format: int64
+          type: integer
+        total:
+          description: Everything waiting on you, before filters
+          format: int64
+          type: integer
+        unavailable:
+          description: "Steps that failed to answer: their items may be missing"
+          items:
+            type: string
+          type: array
+      required:
+        - items
+        - total
+        - overdue
+        - byGroup
+        - byKind
+      type: object
+    InboxCountOutputBody:
+      additionalProperties: false
+      properties:
+        overdue:
+          format: int64
+          type: integer
+        total:
+          format: int64
+          type: integer
+      required:
+        - total
+        - overdue
+      type: object
+    InboxItem:
+      additionalProperties: false
+      properties:
+        bulk:
+          description: "Low-risk kind: the module's page decides many at once"
+          type: boolean
+        detail:
+          description: What is asked, in the module's words
+          examples:
+            - suspend
+          type: string
+        due:
+          description: Since plus the target for its kind
+          format: date-time
+          type: string
+        fromId:
+          description: Who asked; absent when a student or the system did
+          format: uuid
+          type: string
+        fromName:
+          type: string
+        group:
+          enum:
+            - academics
+            - students
+            - money
+          type: string
+        href:
+          description: Where it is decided (a staff page, or the API for curricula)
+          type: string
+        id:
+          description: "The record to decide; offerings: the department"
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - faculty_proposal
+            - head_appointment
+            - curriculum
+            - academic_rules
+            - offerings
+            - status_request
+            - status_record
+            - record_correction
+            - student_document
+            - late_registration
+            - over_credit
+            - slip_check
+            - slip_approval
+          type: string
+        reference:
+          description: "A code people quote: a matricule, a unit code, a slip reference"
+          examples:
+            - UBa24SC001
+          type: string
+        scopeId:
+          description: The unit it concerns
+          format: uuid
+          type: string
+        semesterId:
+          format: uuid
+          type: string
+        since:
+          description: When it started waiting on a decision
+          format: date-time
+          type: string
+        subject:
+          description: Who or what it is about
+          examples:
+            - Ndi Clovis Tamfu
+          type: string
+        version:
+          description: Send back when deciding
+          format: int64
+          type: integer
+        when:
+          enum:
+            - overdue
+            - today
+            - this_week
+            - later
+          type: string
+      required:
+        - kind
+        - group
+        - id
+        - subject
+        - since
+        - due
+        - when
+        - bulk
+        - href
+      type: object
     InboxOutputBody:
       additionalProperties: false
       properties:
@@ -14278,6 +14421,100 @@ paths:
       summary: Withdraw a head appointment nobody has decided yet (registrar)
       tags:
         - Roles
+  /v1/inbox:
+    get:
+      description: Each module says, as you, what you may decide now, so its own access and separation-of-duties rules apply; what you asked for yourself is never here. Decide through the module (href). Due is the time waiting plus a target per kind; `when` places it today in the school's time zone.
+      operationId: getInbox
+      parameters:
+        - explode: false
+          in: query
+          name: group
+          schema:
+            enum:
+              - academics
+              - students
+              - money
+            type: string
+        - explode: false
+          in: query
+          name: kind
+          schema:
+            enum:
+              - faculty_proposal
+              - head_appointment
+              - curriculum
+              - academic_rules
+              - offerings
+              - status_request
+              - status_record
+              - record_correction
+              - student_document
+              - late_registration
+              - over_credit
+              - slip_check
+              - slip_approval
+            type: string
+        - description: In the subject, detail, reference or who asked
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: In the subject, detail, reference or who asked
+            maxLength: 100
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxBox"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Everything waiting on my decision, across modules (anyone signed in)
+      tags:
+        - Inbox
+  /v1/inbox/count:
+    get:
+      operationId: countInbox
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxCountOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: How many decisions wait on me, and how many are overdue (the rail's badge)
+      tags:
+        - Inbox
   /v1/institution:
     get:
       operationId: getInstitution
@@ -20555,6 +20792,8 @@ servers:
 tags:
   - description: "Private uploads: a signed slot, a confirmation, a short-lived link (ADR-011)."
     name: Files
+  - description: Everything waiting on the caller's decision, gathered from every module (A-22). Decisions stay in each module.
+    name: Inbox
   - description: "The signed-in user: account, roles held today, staff or student record, modules switched on. Sign-in itself is at the identity provider."
     name: Me
   - description: "The school itself: its profile, its set-up checks, and taking it live (M01 A)."
@@ -20619,6 +20858,7 @@ x-tagGroups:
   - name: Foundation
     tags:
       - Files
+      - Inbox
       - Me
       - Institution
       - Modules
