@@ -20,16 +20,24 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Create    API POST /v1/programmes
-//	Get       API GET /v1/programmes/{programmeId} · web GET /admin/registration/not-registered ·
+//	Create    API POST /v1/programmes · web POST /admin/programmes
+//	Get       API GET /v1/programmes/{programmeId} · web GET /admin/courses/{id} ·
+//	            web GET /admin/programmes/{id} · web GET /admin/registration/not-registered ·
 //	            web GET /admin/students/{id} · web GET /profile · web GET /{$} ·
+//	            web POST /admin/courses/{id}/delete · web POST /admin/courses/{id}/edit ·
+//	            web POST /admin/courses/{id}/retire · web POST /admin/curricula/{id}/add ·
+//	            web POST /admin/curricula/{id}/details · web POST /admin/curricula/{id}/groups ·
+//	            web POST /admin/curricula/{id}/groups/remove · web POST /admin/curricula/{id}/remove ·
+//	            web POST /admin/curricula/{id}/{verb} · web POST /admin/programmes/{id}/curricula ·
+//	            web POST /admin/programmes/{id}/edit · web POST /admin/programmes/{id}/{verb} ·
 //	            web POST /admin/students/{id}/status-requests · web POST /profile/contact
 //	List      API GET /v1/programmes · web GET /admin/announcements · web GET /admin/announcements/new ·
-//	            web GET /admin/matriculation · web GET /admin/structure/{id} · web GET /admin/students ·
-//	            web GET /admin/students/documents · web GET /admin/students/{id} ·
-//	            web POST /admin/announcements · web POST /admin/announcements/bulk ·
-//	            web POST /admin/announcements/{id}/retract · web POST /admin/matriculation/batch ·
-//	            web POST /admin/matriculation/preview · web POST /admin/structure/appointments/{id}/{verb} ·
+//	            web GET /admin/matriculation · web GET /admin/programmes · web GET /admin/structure/{id} ·
+//	            web GET /admin/students · web GET /admin/students/documents ·
+//	            web GET /admin/students/{id} · web POST /admin/announcements ·
+//	            web POST /admin/announcements/bulk · web POST /admin/announcements/{id}/retract ·
+//	            web POST /admin/matriculation/batch · web POST /admin/matriculation/preview ·
+//	            web POST /admin/programmes · web POST /admin/structure/appointments/{id}/{verb} ·
 //	            web POST /admin/structure/departments/{id}/archive ·
 //	            web POST /admin/structure/departments/{id}/edit ·
 //	            web POST /admin/structure/departments/{id}/move · web POST /admin/structure/heads ·
@@ -38,11 +46,11 @@ import (
 //	            web POST /admin/structure/{id}/refuse · web POST /admin/students/documents/bulk ·
 //	            web POST /admin/students/documents/{id}/review ·
 //	            web POST /admin/students/{id}/status-requests
-//	Update    API PATCH /v1/programmes/{programmeId}
-//	Activate  API POST /v1/programmes/{programmeId}/activate
-//	Close     API POST /v1/programmes/{programmeId}/close
-//	Retire    API POST /v1/programmes/{programmeId}/retire
-//	Delete    API DELETE /v1/programmes/{programmeId}
+//	Update    API PATCH /v1/programmes/{programmeId} · web POST /admin/programmes/{id}/edit
+//	Activate  API POST /v1/programmes/{programmeId}/activate · web POST /admin/programmes/{id}/{verb}
+//	Close     API POST /v1/programmes/{programmeId}/close · web POST /admin/programmes/{id}/{verb}
+//	Retire    API POST /v1/programmes/{programmeId}/retire · web POST /admin/programmes/{id}/{verb}
+//	Delete    API DELETE /v1/programmes/{programmeId} · web POST /admin/programmes/{id}/{verb}
 //
 // End of service index.
 

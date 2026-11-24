@@ -15,6 +15,7 @@ import (
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
+	"unisys/internal/foundation/curriculum"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/me"
 	"unisys/internal/foundation/module"
@@ -49,7 +50,8 @@ type Deps struct {
 	Notifications *notification.Service
 	Programmes    *programme.Service
 	Courses       *course.Service
-	Rules         *rules.Service // Academics → Academic rules (A-08)
+	Rules         *rules.Service      // Academics → Academic rules (A-08)
+	Curricula     *curriculum.Service // Academics → Programmes: curriculum versions and their approval (A-07)
 }
 
 type handlers struct{ d Deps }
@@ -108,6 +110,28 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/structure/{id}/archive", web.RequireUser(h.archiveFaculty))
 		mux.HandleFunc("POST /admin/structure/{id}/departments", web.RequireUser(h.addDepartment))
 		mux.HandleFunc("POST /admin/structure/{id}/bulk", web.RequireUser(h.bulkDepartments))
+
+		// Academics → Course bank (US-M03, Paper P1-06)
+		mux.HandleFunc("GET /admin/courses", web.RequireUser(h.coursesList))
+		mux.HandleFunc("POST /admin/courses", web.RequireUser(h.createCourse))
+		mux.HandleFunc("GET /admin/courses/{id}", web.RequireUser(h.courseRecord))
+		mux.HandleFunc("POST /admin/courses/{id}/edit", web.RequireUser(h.editCourse))
+		mux.HandleFunc("POST /admin/courses/{id}/retire", web.RequireUser(h.retireCourse))
+		mux.HandleFunc("POST /admin/courses/{id}/delete", web.RequireUser(h.deleteCourse))
+
+		// Academics → Programmes and their curricula (US-M02, A-07, Paper P1-07)
+		mux.HandleFunc("GET /admin/programmes", web.RequireUser(h.programmesList))
+		mux.HandleFunc("POST /admin/programmes", web.RequireUser(h.createProgramme))
+		mux.HandleFunc("GET /admin/programmes/{id}", web.RequireUser(h.programmeRecord))
+		mux.HandleFunc("POST /admin/programmes/{id}/edit", web.RequireUser(h.editProgramme))
+		mux.HandleFunc("POST /admin/programmes/{id}/curricula", web.RequireUser(h.newVersion))
+		mux.HandleFunc("POST /admin/programmes/{id}/{verb}", web.RequireUser(h.programmeVerb))
+		mux.HandleFunc("POST /admin/curricula/{id}/add", web.RequireUser(h.addCourses))
+		mux.HandleFunc("POST /admin/curricula/{id}/remove", web.RequireUser(h.removeCourse))
+		mux.HandleFunc("POST /admin/curricula/{id}/groups", web.RequireUser(h.addGroup))
+		mux.HandleFunc("POST /admin/curricula/{id}/groups/remove", web.RequireUser(h.removeGroup))
+		mux.HandleFunc("POST /admin/curricula/{id}/details", web.RequireUser(h.versionDetails))
+		mux.HandleFunc("POST /admin/curricula/{id}/{verb}", web.RequireUser(h.versionAction))
 
 		// Academics → Academic rules (A-08, Paper P1-08)
 		mux.HandleFunc("GET /admin/rules", web.RequireUser(h.rulesOverview))

@@ -27,6 +27,8 @@ type Store interface {
 	LatestApproved(ctx context.Context, programmeID uuid.UUID, before int) (Version, error)
 	CourseInApproved(ctx context.Context, courseID uuid.UUID) (bool, error)
 	CoursesInSemester(ctx context.Context, semester int) ([]uuid.UUID, error) // approved versions only
+	// Placements is every place a course has in any version, newest version of each programme first.
+	Placements(ctx context.Context, courseID uuid.UUID) ([]Placement, error)
 }
 
 // Programmes reads the programme a version belongs to (M02 programme part). ErrUnknownProgramme

@@ -73,7 +73,7 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 	case "home": // Home has the rail only (Paper P6-22)
 	case "academics":
 		p.Title, p.Tag = v.T("web.shell.academics"), ""
-		faculties := ""
+		faculties, programmes, courses := "", 0, 0
 		if s, err := h.d.Units.Structure(ctx, false); err == nil {
 			n := 0
 			for _, f := range s.Faculties {
@@ -82,13 +82,19 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 				}
 			}
 			faculties = strconv.Itoa(n)
+			for _, f := range s.Faculties {
+				for _, d := range f.Departments {
+					programmes += d.Programmes
+					courses += d.Courses
+				}
+			}
 		}
 		p.Groups = []c.NavGroup{
 			{Items: []c.NavItem{item("overview", v.T("web.shell.overview"), c.IconGrid, "", "")}},
 			{Label: v.T("web.shell.structure"), Items: []c.NavItem{
 				item("structure", v.T("web.shell.faculties_depts"), c.IconInstitution, "/admin/structure", faculties),
-				item("programmes", v.T("web.shell.programmes"), c.IconAcademics, "", ""),
-				item("courses", v.T("web.shell.course_bank"), c.IconBook, "", ""),
+				item("programmes", v.T("web.shell.programmes"), c.IconAcademics, "/admin/programmes", panelCount(programmes)),
+				item("courses", v.T("web.shell.course_bank"), c.IconBook, "/admin/courses", panelCount(courses)),
 			}},
 			{Label: v.T("web.shell.teaching"), Items: []c.NavItem{
 				item("offerings", v.T("web.shell.offerings"), c.IconList, "/admin/offerings", ""),
@@ -135,4 +141,12 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 	}
 	p.SignOut = signOut(v)
 	return p
+}
+
+// panelCount is a count for the panel, empty when there is nothing yet.
+func panelCount(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return strconv.Itoa(n)
 }

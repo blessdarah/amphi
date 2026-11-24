@@ -237,7 +237,7 @@ templ programmesPanel(v web.View, p facultyPage) {
 						<tr>
 							<td>
 								<div class="c-cell__text">
-									<span class="c-cell__title">{ progName(v, r.P) }</span>
+									<a class="c-cell__title" href={ templ.SafeURL("/admin/programmes/" + r.P.ID.String()) }>{ progName(v, r.P) }</a>
 									<span class="c-cell__sub">{ progQual(v, r.P) }</span>
 								</div>
 							</td>

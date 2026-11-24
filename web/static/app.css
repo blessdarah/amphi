@@ -919,3 +919,111 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
   .x-rules__nav { position: static; }
 }
 .x-rulecard .c-card__title { font-size: 15px; line-height: 20px; }
+
+/* ---------- Academics → Course bank and Programmes (P1-06, P1-07) ---------- */
+.x-threefields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.x-lead { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: var(--radius-lg); flex-shrink: 0; }
+.x-lead--course { background: var(--color-primary-tint); color: var(--color-primary); }
+.x-lead--prog { background: var(--color-primary-tint); color: var(--color-primary); font: 600 15px/1 var(--font-sans); letter-spacing: 0.02em; }
+.x-prose { margin: 0; font: 14px/22px var(--font-sans); color: var(--color-text); white-space: pre-line; }
+.x-subhead { margin: 16px 0 6px; font: 600 13px/18px var(--font-sans); color: var(--color-text); }
+.x-bullets { margin: 0; padding-left: 18px; font: 14px/22px var(--font-sans); color: var(--color-text); }
+.x-usedin { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.x-usedin li { display: flex; flex-direction: column; gap: 2px; }
+.x-facts--side { margin-top: 16px; padding: 0 4px; }
+.x-flagrow td:first-child { box-shadow: inset 3px 0 0 var(--color-warning); }
+.x-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--color-text-subtle); cursor: pointer; }
+.x-iconbtn:hover { background: var(--sand-100); color: var(--color-danger); }
+.x-iconbtn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+
+/* the version bar: one chip per version, the programme total on the right */
+.x-currbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.x-currbar__versions { display: flex; gap: 8px; flex-wrap: wrap; }
+.x-vchip { display: inline-flex; align-items: baseline; gap: 8px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-bg); font: 13px/18px var(--font-sans); color: var(--color-text-muted); text-decoration: none; }
+.x-vchip strong { color: var(--color-text); font-weight: 600; }
+.x-vchip:hover { border-color: var(--color-border-strong); }
+.x-vchip--on { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
+.x-currbar__total { font: 13px/18px var(--font-sans); }
+.x-currbar__total strong { margin-left: 6px; color: var(--color-text); font-size: 14px; }
+.x-currnotes { margin: -4px 0 0; font: 13px/20px var(--font-sans); }
+
+/* the checks that stop submission */
+.x-problems { flex-direction: column; align-items: stretch; gap: 6px; }
+.x-problems__title { margin: 0; font: 600 14px/20px var(--font-sans); color: var(--color-danger); }
+.x-problems ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.x-problems li { font: 13px/20px var(--font-sans); color: var(--color-text); }
+.x-problems li a { margin-left: 8px; font-weight: 500; color: var(--color-primary); }
+
+/* a level: its rule-line header, then the two semesters side by side */
+.x-level { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 16px; }
+.x-level__head { display: flex; align-items: center; gap: 12px; }
+.x-level__head h2 { margin: 0; font: 600 18px/24px var(--font-sans); letter-spacing: -0.01em; color: var(--color-text); }
+.x-level__rule { flex: 1; height: 1px; background: var(--color-border); }
+.x-level__cr { font: 600 14px/20px var(--font-sans); color: var(--color-text); white-space: nowrap; }
+.x-level__sems { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.x-sem { padding: 0; gap: 0; scroll-margin-top: 16px; overflow: hidden; }
+.x-sem--bad { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
+.x-sem__head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; flex-wrap: wrap; }
+.x-sem__head h3 { margin: 0; font: 600 14px/20px var(--font-sans); color: var(--color-text); }
+.x-sem__credits { margin-left: auto; display: inline-flex; gap: 10px; font: 13px/18px var(--font-sans); color: var(--color-text-muted); }
+.x-sem__credits strong { color: var(--color-text); }
+.x-sembar { display: block; width: calc(100% - 32px); height: 4px; margin: 0 16px 8px; }
+.x-sembar__track { fill: var(--sand-100); }
+.x-sembar--ok .x-sembar__fill { fill: var(--color-success); }
+.x-sembar--under .x-sembar__fill { fill: var(--color-warning); }
+.x-sembar--over .x-sembar__fill { fill: var(--color-danger); }
+.x-sem__empty { margin: 0; padding: 12px 16px; font-size: 13px; }
+.x-sem__rows { list-style: none; margin: 0; padding: 0; }
+.x-sem__row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px 6px 16px; border-top: 1px solid var(--color-border); }
+.x-sem__row--bad { background: var(--color-danger-tint); }
+.x-sem__row--group { background: var(--color-row-alt); }
+.x-sem__title { flex: 1; min-width: 0; display: flex; flex-direction: column; font: 14px/20px var(--font-sans); color: var(--color-text); }
+.x-sem__title a { color: inherit; text-decoration: none; }
+.x-sem__title a:hover { color: var(--cobalt-700); text-decoration: underline; }
+.x-sem__cr { width: 44px; flex-shrink: 0; text-align: right; font: 600 14px/20px var(--font-sans); color: var(--color-text); }
+.x-sem__row .x-inline { width: 28px; flex-shrink: 0; }
+.x-sem__foot { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--color-border); }
+.x-sem__foot .x-cardlink { display: inline-flex; align-items: center; gap: 4px; }
+.x-sem__split { margin-left: auto; font-size: 12px; }
+
+/* what changed against the version in force */
+.x-diff { padding: 0; overflow: hidden; }
+.x-diff__rows { list-style: none; margin: 0; padding: 0; }
+.x-diff__row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 16px; border-top: 1px solid var(--color-border); }
+.x-diff__row:first-child { border-top: 0; }
+.x-diff__row--added { background: var(--color-success-tint); box-shadow: inset 3px 0 0 var(--color-success); }
+.x-diff__row--removed { background: var(--color-danger-tint); box-shadow: inset 3px 0 0 var(--color-danger); }
+.x-diff__row--removed .x-sem__title { text-decoration: line-through; color: var(--color-text-muted); }
+.x-diff__row--changed { background: var(--color-info-tint); box-shadow: inset 3px 0 0 var(--color-info); }
+.x-diff__mark { width: 14px; font: 600 14px/20px var(--font-sans); color: var(--color-text-muted); }
+.x-diff__what { font: 13px/18px var(--font-sans); color: var(--color-text-muted); white-space: nowrap; }
+.x-diffsum { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
+
+/* the approval route */
+.x-chain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.x-chain__step { position: relative; display: flex; gap: 12px; padding: 0 0 16px; }
+.x-chain__step:last-child { padding-bottom: 0; }
+.x-chain__step::before { content: ""; position: absolute; left: 9px; top: 22px; bottom: 2px; width: 2px; background: var(--color-border); }
+.x-chain__step:last-child::before { display: none; }
+.x-chain__step > div { display: flex; flex-direction: column; gap: 2px; font: 14px/20px var(--font-sans); color: var(--color-text); }
+.x-chain__dot { width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--color-border-strong); background: var(--color-bg); }
+.x-chain__step--done .x-chain__dot { border-color: var(--color-success); background: var(--color-success); }
+.x-chain__step--now .x-chain__dot { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-tint); }
+.x-chain__note { margin: 4px 0 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--color-surface); font: 13px/20px var(--font-sans); color: var(--color-text); }
+
+/* the Add courses drawer */
+.x-drawersearch { display: flex; gap: 8px; margin: 0 0 16px; }
+.x-drawersearch .c-input { flex: 1; }
+.x-pick { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); max-height: 420px; overflow-y: auto; }
+.x-pick li + li { border-top: 1px solid var(--color-border); }
+.x-pick__row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; }
+.x-pick__row:hover { background: var(--color-row-alt); }
+.x-pick__row:has(input:checked) { background: var(--color-primary-tint); }
+.x-pick__row input { width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--color-primary); }
+
+@media (max-width: 960px) {
+  .x-level__sems, .x-threefields { grid-template-columns: 1fr; }
+  .x-diff__what { display: none; }
+}

@@ -1,0 +1,687 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/foundation/curriculum"
+	"unisys/internal/foundation/programme"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- Curriculum (P1-07 · Programme record · Curriculum, Validation errors, Empty) ----------
+
+templ currActions(v web.View, p programmePage) {
+	if t := p.Curr; t.Shown != nil {
+		if t.Edit {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.curr.delete"), Href: tabHref(p, "deletev=1"), Variant: c.Ghost})
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.curr.details"), Href: tabHref(p, "details=1"), Variant: c.Secondary})
+			if t.Report.OK() {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.curr.submit"), Href: tabHref(p, "submit=1")})
+			} else {
+				@c.Button(c.ButtonProps{Label: v.T("web.curr.submit"), Type: "button", Disabled: true})
+			}
+		}
+		if t.Decide {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.curr.decide.return"), Href: tabHref(p, "decide=return"), Variant: c.Secondary})
+			@c.LinkButton(c.LinkButtonProps{Label: approveLabel(v, t.Shown.Status), Href: tabHref(p, "decide=approve")})
+		}
+	}
+	if p.Curr.Manage && (p.P.Status == programme.StatusDraft || p.P.Status == programme.StatusActive) && !hasOpen(p) {
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.curr.new"), Href: progHref(p, "tab=curriculum&newv=1"), Variant: newVersionVariant(p)})
+	}
+}
+
+// hasOpen: a version is still being built or approved, so a new one waits.
+func hasOpen(p programmePage) bool {
+	for _, x := range p.Versions {
+		if x.Status != curriculum.StatusApproved {
+			return true
+		}
+	}
+	return false
+}
+
+func newVersionVariant(p programmePage) c.Variant {
+	if len(p.Versions) == 0 {
+		return c.Primary
+	}
+	return c.Secondary
+}
+
+func approveLabel(v web.View, s curriculum.Status) string {
+	return v.T("web.curr.decide.approve_" + string(s))
+}
+
+templ curriculumPanel(v web.View, p programmePage) {
+	if t := p.Curr; t.Shown == nil {
+		<section class="c-tablecard">
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconBook, Title: v.T("web.curr.empty"), Body: v.T("web.curr.empty_body")}) {
+				if t.Manage && (p.P.Status == programme.StatusDraft || p.P.Status == programme.StatusActive) {
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.curr.new"), Href: progHref(p, "tab=curriculum&newv=1")})
+				}
+			}
+		</section>
+	} else {
+		if t.Edit && len(t.Problems) > 0 {
+			@currProblems(v, t)
+		}
+		if t.Shown.Status == curriculum.StatusReturned {
+			if d := lastReturn(t.Shown.Version); d != nil {
+				@c.Alert(c.AlertProps{Tone: c.Warning, Title: strconvReplace(v.T("web.curr.returned_by"), "{stage}", stageName(v, d.Stage)), Body: d.Comment})
+			}
+		}
+		<div class="x-currbar">
+			<nav class="x-currbar__versions" aria-label={ v.T("web.curr.versions") }>
+				for _, x := range p.Versions {
+					<a href={ templ.SafeURL(progHref(p, "tab=curriculum&cv="+x.ID.String())) } class={ "x-vchip", templ.KV("x-vchip--on", x.ID == t.Shown.ID) }
+						aria-current={ ariaCurrent(x.ID == t.Shown.ID) }>
+						<strong>{ "v" + strconv.Itoa(x.Number) }</strong>
+						<span>{ curriculumStatusText(v, x) }</span>
+					</a>
+				}
+			</nav>
+			<span class="x-muted x-currbar__total">
+				{ v.T("web.curr.total") }
+				<strong>{ totalText(t.Report, p.P.TotalCredits) }</strong>
+			</span>
+		</div>
+		if t.Shown.Notes != "" {
+			<p class="x-muted x-currnotes">{ t.Shown.Notes }</p>
+		}
+		<div class="x-rules__tabsrow">
+			@c.FilterTabs(v.T("web.curr.show"), []c.Tab{
+				{Label: v.T("web.curr.view.all"), Href: progHref(p, "tab=curriculum&cv="+t.Shown.ID.String()), Active: t.View == "all"},
+				{Label: v.T("web.curr.view.changes"), Href: progHref(p, "tab=curriculum&view=changes&cv="+t.Shown.ID.String()), Count: changeCount(t), Active: t.View == "changes"},
+			})
+			if t.Changes != nil && t.Changes.Base != nil {
+				<p class="x-muted">{ strconvReplace(v.T("web.curr.against"), "{v}", versionLabel(*t.Changes.Base)) }</p>
+			}
+		</div>
+		if t.View == "changes" {
+			@changesView(v, p)
+		} else {
+			for _, lb := range t.Levels {
+				@levelSection(v, p, lb)
+			}
+		}
+	}
+}
+
+func ariaCurrent(on bool) string {
+	if on {
+		return "true"
+	}
+	return "false"
+}
+
+// totalText is "177 / 180" for the common path, or each option's total.
+func totalText(r curriculum.Report, total int) string {
+	if len(r.Totals) == 1 {
+		return strconv.Itoa(r.Totals[0].Credits) + " / " + strconv.Itoa(total)
+	}
+	s := ""
+	for i, pt := range r.Totals {
+		if i > 0 {
+			s += " · "
+		}
+		s += pt.Option + " " + strconv.Itoa(pt.Credits)
+	}
+	return s + " / " + strconv.Itoa(total)
+}
+
+func changeCount(t *currTab) string {
+	if t.Changes == nil {
+		return ""
+	}
+	return strconv.Itoa(len(t.Changes.Diff.Added) + len(t.Changes.Diff.Removed) + len(t.Changes.Diff.Changed))
+}
+
+func lastReturn(x curriculum.Version) *curriculum.Decision {
+	for i := len(x.Decisions) - 1; i >= 0; i-- {
+		if x.Decisions[i].Outcome == curriculum.OutcomeReturned {
+			return &x.Decisions[i]
+		}
+		if x.Decisions[i].Outcome == curriculum.OutcomeSubmitted {
+			return nil
+		}
+	}
+	return nil
+}
+
+templ currProblems(v web.View, t *currTab) {
+	<div class="c-alert c-alert--danger x-problems" role="status">
+		<p class="x-problems__title">{ count(v.T(plural(len(t.Problems), "web.curr.problems_one", "web.curr.problems")), len(t.Problems)) }</p>
+		<ul>
+			for _, pl := range t.Problems {
+				<li>
+					<span>{ pl.Text }</span>
+					if pl.Href != "" {
+						<a href={ templ.SafeURL(pl.Href) }>{ v.T("web.curr.go_to") }</a>
+					}
+				</li>
+			}
+		</ul>
+	</div>
+}
+
+templ levelSection(v web.View, p programmePage, lb levelBlock) {
+	<section class="x-level" id={ "l" + strconv.Itoa(lb.Level) }>
+		<header class="x-level__head">
+			<h2>{ progLevelLabel(v, lb.Level) }</h2>
+			<span class="x-muted">{ strconvReplace(v.T(plural(lb.Courses, "web.curr.level_sub_one", "web.curr.level_sub")), "{year}", strconv.Itoa(lb.Level), "{n}", strconv.Itoa(lb.Courses)) }</span>
+			<span class="x-level__rule"></span>
+			if lb.OK {
+				@c.Status(v.T("web.curr.on_target"), c.Success)
+			}
+			<strong class="x-level__cr">{ strconvReplace(v.T("web.curr.cr"), "{n}", lb.Credits) }</strong>
+		</header>
+		<div class="x-level__sems">
+			for _, sb := range lb.Semesters {
+				@semesterCard(v, p, sb)
+			}
+		</div>
+	</section>
+}
+
+templ semesterCard(v web.View, p programmePage, sb semBlock) {
+	<section class={ "c-card", "x-sem", templ.KV("x-sem--bad", sb.Problem && p.Curr.Edit) } id={ "l" + strconv.Itoa(sb.Level) + "s" + strconv.Itoa(sb.Semester) }>
+		<header class="x-sem__head">
+			<h3>{ strconvReplace(v.T("web.curr.semester"), "{n}", strconv.Itoa(sb.Semester)) }</h3>
+			<span class="x-muted">{ count(v.T(plural(len(sb.Entries), "web.curr.n_course_one", "web.curr.n_course")), len(sb.Entries)) }</span>
+			<span class="x-sem__credits">
+				for _, sc := range sb.Credits {
+					<span>
+						if sc.Option != "" {
+							<span class="c-mono">{ sc.Option }</span>
+						}
+						<strong>{ strconv.Itoa(sc.Credits) }</strong>
+						{ " / " + strconvReplace(v.T("web.curr.cr"), "{n}", strconv.Itoa(target(p.P))) }
+					</span>
+				}
+			</span>
+			if sb.Problem && p.Curr.Edit {
+				@c.Status(v.T("web.curr.to_fix"), c.Warning)
+			} else if len(sb.Entries) > 0 {
+				@c.Status(v.T("web.curr.on_target"), c.Success)
+			}
+		</header>
+		@semBar(sb, target(p.P))
+		if len(sb.Entries) == 0 && len(sb.Groups) == 0 {
+			<p class="x-muted x-sem__empty">{ v.T("web.curr.sem_empty") }</p>
+		}
+		<ul class="x-sem__rows">
+			for _, e := range sb.Entries {
+				<li class={ "x-sem__row", templ.KV("x-sem__row--bad", e.Bad) }>
+					<span class="c-tag c-mono">{ spacedCode(e.E.CourseCode) }</span>
+					<span class="x-sem__title">
+						<a href={ templ.SafeURL("/admin/courses/" + e.E.CourseID.String()) }>{ e.Title }</a>
+						if e.Bad {
+							<span class="c-cell__sub x-danger">{ v.T("web.curr.course_not_active") }</span>
+						}
+					</span>
+					if e.E.Option != "" {
+						@c.Tag(e.E.Option, "teal")
+					}
+					if e.E.Kind == curriculum.KindElective {
+						@c.Tag(v.T("web.curr.kind.elective")+" · "+e.E.Group, "lilac")
+					} else {
+						@c.Tag(v.T("web.curr.kind.core"), "blue")
+					}
+					<span class="x-sem__cr">{ strconv.Itoa(e.E.Credits) }</span>
+					if p.Curr.Edit {
+						<form method="post" action={ templ.SafeURL("/admin/curricula/" + p.Curr.Shown.ID.String() + "/remove") } class="x-inline">
+							@web.CSRFField(v)
+							<input type="hidden" name="version" value={ strconv.Itoa(p.Curr.Shown.Version.Version) }/>
+							<input type="hidden" name="course" value={ e.E.CourseID.String() }/>
+							<input type="hidden" name="option" value={ e.E.Option }/>
+							<button type="submit" class="x-iconbtn" aria-label={ strconvReplace(v.T("web.curr.remove"), "{code}", spacedCode(e.E.CourseCode)) }>
+								@c.Icon(c.IconClose, 14)
+							</button>
+						</form>
+					}
+				</li>
+			}
+			for _, g := range sb.Groups {
+				<li class="x-sem__row x-sem__row--group">
+					<span class="c-tag c-mono">{ g.Code }</span>
+					<span class="x-sem__title">
+						{ firstOf(map[bool]string{true: g.NameFR, false: g.NameEN}[v.Locale == "fr"], g.NameEN) }
+						<span class="c-cell__sub">{ strconvReplace(v.T("web.curr.group.min"), "{n}", strconv.Itoa(g.MinCredits)) }</span>
+					</span>
+					if g.Option != "" {
+						@c.Tag(g.Option, "teal")
+					}
+					@c.Tag(v.T("web.curr.group.label"), "lilac")
+					<span class="x-sem__cr">{ strconv.Itoa(g.MinCredits) }</span>
+					if p.Curr.Edit {
+						<form method="post" action={ templ.SafeURL("/admin/curricula/" + p.Curr.Shown.ID.String() + "/groups/remove") } class="x-inline">
+							@web.CSRFField(v)
+							<input type="hidden" name="version" value={ strconv.Itoa(p.Curr.Shown.Version.Version) }/>
+							<input type="hidden" name="code" value={ g.Code }/>
+							<button type="submit" class="x-iconbtn" aria-label={ strconvReplace(v.T("web.curr.group.remove"), "{code}", g.Code) }>
+								@c.Icon(c.IconClose, 14)
+							</button>
+						</form>
+					}
+				</li>
+			}
+		</ul>
+		<footer class="x-sem__foot">
+			if p.Curr.Edit {
+				<a class="x-cardlink" href={ templ.SafeURL(tabHref(p, "add="+strconv.Itoa(sb.Level)+"-"+strconv.Itoa(sb.Semester))) }>
+					@c.Icon(c.IconPlus, 14)
+					{ v.T("web.curr.add") }
+				</a>
+				<a class="x-cardlink" href={ templ.SafeURL(tabHref(p, "group="+strconv.Itoa(sb.Level)+"-"+strconv.Itoa(sb.Semester))) }>{ v.T("web.curr.group.add") }</a>
+			}
+			<span class="x-muted x-sem__split">{ strconvReplace(v.T("web.curr.split"), "{core}", strconv.Itoa(sb.Core), "{elective}", strconv.Itoa(sb.Elective)) }</span>
+		</footer>
+	</section>
+}
+
+// semBar is the semester's progress towards its share of the total, in SVG (no inline styles).
+templ semBar(sb semBlock, goal int) {
+	if goal > 0 {
+		<svg class={ "x-sembar", semBarTone(sb, goal) } viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">
+			<rect class="x-sembar__track" x="0" y="0" width="100" height="4"></rect>
+			<rect class="x-sembar__fill" x="0" y="0" height="4" width={ strconv.Itoa(semPercent(sb, goal)) }></rect>
+		</svg>
+	}
+}
+
+func semCredits(sb semBlock) int {
+	n := 0
+	for _, sc := range sb.Credits {
+		n = max(n, sc.Credits)
+	}
+	return n
+}
+
+func semPercent(sb semBlock, goal int) int { return min(100, semCredits(sb)*100/goal) }
+
+func semBarTone(sb semBlock, goal int) string {
+	switch n := semCredits(sb); {
+	case n == goal:
+		return "x-sembar--ok"
+	case n > goal:
+		return "x-sembar--over"
+	}
+	return "x-sembar--under"
+}
+
+// ---------- what changed (P1-07 · Dean review · v3 vs v4) ----------
+
+templ changesView(v web.View, p programmePage) {
+	if d := p.Curr.Changes; d == nil || (len(d.Diff.Added)+len(d.Diff.Removed)+len(d.Diff.Changed)) == 0 {
+		<section class="c-tablecard">
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.curr.no_changes"), Body: v.T("web.curr.no_changes_body")})
+		</section>
+	} else {
+		<section class="c-card x-diff">
+			<ul class="x-diff__rows">
+				for _, e := range d.Diff.Removed {
+					@diffRow(v, p, "removed", e, curriculum.Entry{})
+				}
+				for _, e := range d.Diff.Added {
+					@diffRow(v, p, "added", e, curriculum.Entry{})
+				}
+				for _, ch := range d.Diff.Changed {
+					@diffRow(v, p, "changed", ch.After, ch.Before)
+				}
+			</ul>
+		</section>
+	}
+}
+
+templ diffRow(v web.View, p programmePage, kind string, e, before curriculum.Entry) {
+	<li class={ "x-diff__row", "x-diff__row--" + kind }>
+		<span class="x-diff__mark" aria-hidden="true">{ map[string]string{"added": "+", "removed": "−", "changed": "→"}[kind] }</span>
+		<span class="c-tag c-mono">{ spacedCode(e.CourseCode) }</span>
+		<span class="x-sem__title">
+			{ entryTitle(v, p, e) }
+			<span class="c-cell__sub">{ entryPlace(v, e) }</span>
+		</span>
+		<span class="x-diff__what">
+			if kind == "changed" {
+				{ strconvReplace(v.T("web.curr.diff.changed"), "{from}", entryPlace(v, before)) }
+			} else {
+				{ v.T("web.curr.diff." + kind) }
+			}
+		</span>
+		<span class="x-sem__cr">{ strconv.Itoa(e.Credits) }</span>
+	</li>
+}
+
+func entryTitle(v web.View, p programmePage, e curriculum.Entry) string {
+	if cr, ok := p.Curr.Titles[e.CourseID]; ok {
+		return courseTitle(v, cr)
+	}
+	return e.CourseCode
+}
+
+// entryPlace is "Level 300 · Semester 1 · Core", like a placement.
+func entryPlace(v web.View, e curriculum.Entry) string {
+	return placeText(v, curriculum.Placement{Level: e.Level, Semester: e.Semester, Option: e.Option, Kind: e.Kind})
+}
+
+// ---------- Approvals ----------
+
+templ approvalsPanel(v web.View, p programmePage) {
+	if t := p.Curr; t == nil || t.Shown == nil {
+		<section class="c-tablecard">
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.curr.no_approvals"), Body: v.T("web.curr.no_approvals_body")})
+		</section>
+	} else {
+		<div class="x-overview">
+			<div class="x-overview__main">
+				@c.Card(c.CardProps{Title: strconvReplace(v.T("web.curr.chain"), "{v}", versionLabel(t.Shown.Version))}) {
+					<ol class="x-chain">
+						for _, st := range approvalChain(t.Shown.Version) {
+							<li class={ "x-chain__step", templ.KV("x-chain__step--done", st.Done != nil), templ.KV("x-chain__step--now", st.Now) }>
+								<span class="x-chain__dot" aria-hidden="true"></span>
+								<div>
+									<strong>{ stageName(v, st.Stage) }</strong>
+									if st.Done != nil {
+										<span class="c-cell__sub">{ decisionText(v, *st.Done) + " · " + decisionWhen(v, st.Done.At) }</span>
+										if st.Done.Comment != "" {
+											<p class="x-chain__note">{ st.Done.Comment }</p>
+										}
+										if st.Done.Reference != "" {
+											<span class="c-cell__sub">{ strconvReplace(v.T("web.curr.reference_text"), "{ref}", st.Done.Reference) }</span>
+										}
+									} else if st.Now {
+										<span class="c-cell__sub">{ v.T("web.curr.waiting") }</span>
+									}
+								</div>
+							</li>
+						}
+					</ol>
+				}
+			</div>
+			<div class="x-overview__side">
+				@c.Card(c.CardProps{Title: v.T("web.curr.decisions")}) {
+					if len(t.Shown.Decisions) == 0 {
+						<p class="x-muted">{ v.T("web.curr.no_decisions") }</p>
+					} else {
+						<ol class="x-activity">
+							for i := len(t.Shown.Decisions) - 1; i >= 0; i-- {
+								<li>
+									<span class="x-activity__text">{ stageName(v, t.Shown.Decisions[i].Stage) + " · " + decisionText(v, t.Shown.Decisions[i]) }</span>
+									<span class="x-muted">{ decisionWhen(v, t.Shown.Decisions[i].At) }</span>
+									if t.Shown.Decisions[i].Comment != "" {
+										<span class="x-muted">{ "“" + t.Shown.Decisions[i].Comment + "”" }</span>
+									}
+								</li>
+							}
+						</ol>
+					}
+				}
+			</div>
+		</div>
+	}
+}
+
+// ---------- overlays ----------
+
+templ currOverlayView(v web.View, p programmePage) {
+	switch o := p.Curr.O; o.Kind {
+		case "add":
+			if p.Curr.Shown != nil {
+				@addCoursesDrawer(v, p, o)
+			}
+		case "group":
+			if p.Curr.Shown != nil {
+				@currGroupDialog(v, p, o)
+			}
+		case "newv":
+			@newVersionDialog(v, p, o)
+		case "details":
+			if p.Curr.Shown != nil {
+				@currDetailsDialog(v, p, o)
+			}
+		case "submit":
+			if p.Curr.Shown != nil {
+				@currSubmitDialog(v, p, o)
+			}
+		case "decide":
+			if p.Curr.Shown != nil {
+				@currDecideDialog(v, p, o)
+			}
+		case "deletev":
+			if p.Curr.Shown != nil {
+				@c.Dialog(c.DialogProps{ID: "deletev", Danger: true, CloseURL: tabHref(p, ""),
+					Title: strconvReplace(v.T("web.curr.delete_title"), "{v}", versionLabel(p.Curr.Shown.Version)), Body: v.T("web.curr.delete_body")}) {
+					@overlayAlert(o)
+					<form method="post" action={ templ.SafeURL("/admin/curricula/" + p.Curr.Shown.ID.String() + "/delete") } class="x-dialogform">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(p.Curr.Shown.Version.Version) }/>
+						<div class="c-dialog__actions">
+							@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: tabHref(p, ""), Variant: c.Secondary})
+							@c.Button(c.ButtonProps{Label: v.T("web.curr.delete"), Variant: c.Destructive})
+						</div>
+					</form>
+				}
+			}
+	}
+}
+
+templ overlayAlert(o *currOverlay) {
+	if o.Alert != "" {
+		@c.Alert(c.AlertProps{Tone: c.Danger, Title: o.Alert, Role: "alert"})
+	}
+}
+
+func placeTitle(v web.View, p programmePage, o *currOverlay) string {
+	return progName(v, p.P) + " · " + progLevelLabel(v, o.Level) + " · " + strconvReplace(v.T("web.curr.semester"), "{n}", strconv.Itoa(o.Semester))
+}
+
+templ addCoursesDrawer(v web.View, p programmePage, o *currOverlay) {
+	@c.Drawer(c.DrawerProps{ID: "add-courses", Title: v.T("web.curr.add"), Sub: placeTitle(v, p, o), CloseURL: tabHref(p, ""), CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "add-form", tabHref(p, ""), v.T("web.curr.add.submit"))}) {
+		@overlayAlert(o)
+		<form method="get" action={ templ.SafeURL("/admin/programmes/" + p.P.ID.String()) } class="x-drawersearch" role="search">
+			<input type="hidden" name="tab" value="curriculum"/>
+			<input type="hidden" name="cv" value={ p.Curr.Shown.ID.String() }/>
+			<input type="hidden" name="add" value={ strconv.Itoa(o.Level) + "-" + strconv.Itoa(o.Semester) }/>
+			@c.TextInput(c.InputProps{ID: "cq", Name: "cq", Value: o.Query, Placeholder: v.T("web.curr.add.search"), Attrs: templ.Attributes{"aria-label": v.T("web.curr.add.search")}})
+			@c.Button(c.ButtonProps{Label: v.T("web.curr.add.find"), Variant: c.Secondary})
+		</form>
+		<form id="add-form" method="post" action={ templ.SafeURL("/admin/curricula/" + p.Curr.Shown.ID.String() + "/add") } class="x-assignform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.Curr.Shown.Version.Version) }/>
+			<input type="hidden" name="level" value={ strconv.Itoa(o.Level) }/>
+			<input type="hidden" name="semester" value={ strconv.Itoa(o.Semester) }/>
+			<input type="hidden" name="cq" value={ o.Query }/>
+			if o.Errs["course"] != "" {
+				@c.Inline(c.InlineProps{Tone: c.Danger, Text: o.Errs["course"]})
+			}
+			if len(o.Found) == 0 {
+				<p class="x-muted">{ v.T("web.curr.add.none") }</p>
+			} else {
+				<ul class="x-pick">
+					for _, cr := range o.Found {
+						<li>
+							<label class="x-pick__row">
+								<input type="checkbox" name="course" value={ cr.ID.String() } checked?={ picked(o, cr.ID.String()) }/>
+								<span class="c-tag c-mono">{ spacedCode(cr.Code) }</span>
+								<span class="x-sem__title">
+									{ courseTitle(v, cr) }
+									<span class="c-cell__sub">{ otherTitle(v, cr) }</span>
+								</span>
+								<span class="x-sem__cr">{ creditText(v, cr.Credits) }</span>
+							</label>
+						</li>
+					}
+				</ul>
+				if o.More > 0 {
+					<p class="x-muted">{ count(v.T("web.curr.add.more"), o.More) }</p>
+				}
+			}
+			@c.Field(c.FieldProps{ID: "kind", Label: v.T("web.curr.add.as")}) {
+				@c.Segmented(c.SegmentedProps{ID: "kind", Name: "kind", Selected: o.Kind2, Options: []c.Option{
+					{Value: "core", Label: v.T("web.curr.kind.core")}, {Value: "elective", Label: v.T("web.curr.kind.elective")}}})
+			}
+			if len(o.Groups) > 0 {
+				@c.Field(c.FieldProps{ID: "group", Label: v.T("web.curr.add.group"), Hint: v.T("web.curr.add.group_hint"), Error: o.Errs["group"]}) {
+					@c.Select(c.SelectProps{ID: "group", Name: "group", Options: append([]c.Option{{Value: "", Label: "—"}}, o.Groups...), Selected: o.Group, Invalid: o.Errs["group"] != ""})
+				}
+			} else {
+				if o.Errs["group"] != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: o.Errs["group"]})
+				}
+				@c.Note(v.T("web.curr.add.no_groups"))
+			}
+			if len(o.Options) > 1 {
+				@c.Field(c.FieldProps{ID: "option", Label: v.T("web.curr.add.for")}) {
+					@c.Select(c.SelectProps{ID: "option", Name: "option", Options: o.Options, Selected: o.Option})
+				}
+			}
+		</form>
+	}
+}
+
+func picked(o *currOverlay, id string) bool {
+	for _, x := range o.Picked {
+		if x == id {
+			return true
+		}
+	}
+	return false
+}
+
+templ currGroupDialog(v web.View, p programmePage, o *currOverlay) {
+	@c.Dialog(c.DialogProps{ID: "group", CloseURL: tabHref(p, ""), Title: v.T("web.curr.group.add"), Body: placeTitle(v, p, o)}) {
+		@overlayAlert(o)
+		<form method="post" action={ templ.SafeURL("/admin/curricula/" + p.Curr.Shown.ID.String() + "/groups") } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.Curr.Shown.Version.Version) }/>
+			<input type="hidden" name="level" value={ strconv.Itoa(o.Level) }/>
+			<input type="hidden" name="semester" value={ strconv.Itoa(o.Semester) }/>
+			<div class="x-twofields">
+				@c.Field(c.FieldProps{ID: "code", Label: v.T("web.curr.group.code"), Hint: v.T("web.curr.group.code_hint")}) {
+					@c.TextInput(c.InputProps{ID: "code", Name: "code", Value: o.Code, Mono: true, Required: true, MaxLength: 12, Placeholder: "OPT1"})
+				}
+				@c.Field(c.FieldProps{ID: "min", Label: v.T("web.curr.group.min_label"), Error: o.Errs["min"]}) {
+					@c.TextInput(c.InputProps{ID: "min", Name: "min", Value: o.Min, Type: "number", Required: true, Invalid: o.Errs["min"] != ""})
+				}
+			</div>
+			@c.LangField(c.LangFieldProps{Label: v.T("web.curr.group.name"), MaxLength: 200, Required: true,
+				EN: c.LangText{ID: "name_en", Name: "name_en", Value: o.NameEN}, FR: c.LangText{ID: "name_fr", Name: "name_fr", Value: o.NameFR}})
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: tabHref(p, ""), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.curr.group.add")})
+			</div>
+		</form>
+	}
+}
+
+templ newVersionDialog(v web.View, p programmePage, o *currOverlay) {
+	@c.Dialog(c.DialogProps{ID: "newv", CloseURL: progHref(p, "tab=curriculum"), Title: v.T("web.curr.new"), Body: v.T("web.curr.new_body")}) {
+		@overlayAlert(o)
+		<form method="post" action={ templ.SafeURL("/admin/programmes/" + p.P.ID.String() + "/curricula") } class="x-dialogform">
+			@web.CSRFField(v)
+			@c.Field(c.FieldProps{ID: "year", Label: v.T("web.curr.from_year"), Hint: v.T("web.curr.from_year_hint"), Error: o.Errs["year"]}) {
+				@c.Select(c.SelectProps{ID: "year", Name: "year", Options: o.Years, Selected: o.Year, Invalid: o.Errs["year"] != ""})
+			}
+			if len(o.Copies) > 1 {
+				@c.Field(c.FieldProps{ID: "copy", Label: v.T("web.curr.copy_from"), Hint: v.T("web.curr.copy_hint")}) {
+					@c.Select(c.SelectProps{ID: "copy", Name: "copy", Options: o.Copies, Selected: o.Copy})
+				}
+			}
+			@c.Field(c.FieldProps{ID: "notes", Label: v.T("web.curr.notes"), Optional: v.T("web.optional")}) {
+				@c.Textarea(c.TextareaProps{ID: "notes", Name: "notes", Value: o.Notes, Rows: 3, MaxLength: 2000})
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: progHref(p, "tab=curriculum"), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.curr.create")})
+			</div>
+		</form>
+	}
+}
+
+templ currDetailsDialog(v web.View, p programmePage, o *currOverlay) {
+	@c.Dialog(c.DialogProps{ID: "details", CloseURL: tabHref(p, ""), Title: v.T("web.curr.details"), Body: versionLabel(p.Curr.Shown.Version)}) {
+		@overlayAlert(o)
+		<form method="post" action={ templ.SafeURL("/admin/curricula/" + p.Curr.Shown.ID.String() + "/details") } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.Curr.Shown.Version.Version) }/>
+			@c.Field(c.FieldProps{ID: "year", Label: v.T("web.curr.from_year"), Hint: v.T("web.curr.from_year_hint"), Error: o.Errs["year"]}) {
+				@c.TextInput(c.InputProps{ID: "year", Name: "year", Value: o.Year, Type: "number", Invalid: o.Errs["year"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "notes", Label: v.T("web.curr.notes"), Optional: v.T("web.optional")}) {
+				@c.Textarea(c.TextareaProps{ID: "notes", Name: "notes", Value: o.Notes, Rows: 3, MaxLength: 2000})
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: tabHref(p, ""), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.save")})
+			</div>
+		</form>
+	}
+}
+
+templ currSubmitDialog(v web.View, p programmePage, o *currOverlay) {
+	@c.Dialog(c.DialogProps{ID: "submit", CloseURL: tabHref(p, ""), Title: strconvReplace(v.T("web.curr.submit_title"), "{v}", versionLabel(p.Curr.Shown.Version)),
+		Body: v.T("web.curr.submit_body")}) {
+		@overlayAlert(o)
+		if d := p.Curr.Changes; d != nil {
+			<p class="x-diffsum">
+				@c.Tag(count(v.T("web.curr.diff.n_added"), len(d.Diff.Added)), "sage")
+				@c.Tag(count(v.T("web.curr.diff.n_changed"), len(d.Diff.Changed)), "blue")
+				@c.Tag(count(v.T("web.curr.diff.n_removed"), len(d.Diff.Removed)), "rose")
+				<span class="x-muted">{ totalText(p.Curr.Report, p.P.TotalCredits) + " · " + v.T("web.curr.checks_pass") }</span>
+			</p>
+		}
+		<ol class="x-chain">
+			for _, st := range []curriculum.Stage{curriculum.StageViceDean, curriculum.StageDean, curriculum.StageSenate} {
+				<li class="x-chain__step"><span class="x-chain__dot" aria-hidden="true"></span><div><strong>{ stageName(v, st) }</strong></div></li>
+			}
+		</ol>
+		<form method="post" action={ templ.SafeURL("/admin/curricula/" + p.Curr.Shown.ID.String() + "/submit") } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.Curr.Shown.Version.Version) }/>
+			@c.Note(v.T("web.curr.submit_note"))
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: tabHref(p, ""), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.curr.submit")})
+			</div>
+		</form>
+	}
+}
+
+templ currDecideDialog(v web.View, p programmePage, o *currOverlay) {
+	@c.Dialog(c.DialogProps{ID: "decide", Danger: o.Verb == "return", CloseURL: tabHref(p, ""),
+		Title: currDecideTitle(v, p, o), Body: v.T("web.curr.decide." + o.Verb + "_body")}) {
+		@overlayAlert(o)
+		<form method="post" action={ templ.SafeURL("/admin/curricula/" + p.Curr.Shown.ID.String() + "/" + o.Verb) } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.Curr.Shown.Version.Version) }/>
+			@c.Field(c.FieldProps{ID: "comment", Label: v.T("web.curr.decide.comment"), Optional: commentOptional(v, o.Verb), Error: o.Errs["comment"],
+				Hint: v.T("web.curr.decide.comment_hint")}) {
+				@c.Textarea(c.TextareaProps{ID: "comment", Name: "comment", Value: o.Comment, Rows: 3, MaxLength: 2000, Invalid: o.Errs["comment"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "reference", Label: v.T("web.curr.decide.reference"), Optional: v.T("web.optional"), Hint: v.T("web.curr.decide.reference_hint")}) {
+				@c.TextInput(c.InputProps{ID: "reference", Name: "reference", Value: o.Reference, MaxLength: 200})
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: tabHref(p, ""), Variant: c.Secondary})
+				if o.Verb == "return" {
+					@c.Button(c.ButtonProps{Label: v.T("web.curr.decide.return"), Variant: c.Destructive})
+				} else {
+					@c.Button(c.ButtonProps{Label: approveLabel(v, p.Curr.Shown.Status)})
+				}
+			</div>
+		</form>
+	}
+}
+
+func currDecideTitle(v web.View, p programmePage, o *currOverlay) string {
+	return strconvReplace(v.T("web.curr.decide."+o.Verb+"_title"), "{v}", versionLabel(p.Curr.Shown.Version))
+}
+
+func commentOptional(v web.View, verb string) string {
+	if verb == "return" {
+		return ""
+	}
+	return v.T("web.optional")
+}

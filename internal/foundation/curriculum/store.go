@@ -264,3 +264,30 @@ func (PGStore) CoursesInSemester(ctx context.Context, semester int) ([]uuid.UUID
 	}
 	return db.New(database.Conn(ctx)).CoursesInSemester(ctx, db.CoursesInSemesterParams{TenantID: tid, Semester: int32(semester)})
 }
+
+// placementsSQL is hand-written (not in queries.sql) until sqlc runs again on this toolchain.
+const placementsSQL = `select v.programme_id, v.id, v.number, v.from_year, v.status, e.level, e.semester, e.option_code, e.kind
+from curriculum_entries e
+join curriculum_versions v on v.tenant_id = e.tenant_id and v.id = e.version_id
+where e.tenant_id = $1 and e.course_id = $2
+order by v.programme_id, v.number desc, e.level, e.semester, e.option_code`
+
+func (PGStore) Placements(ctx context.Context, courseID uuid.UUID) ([]Placement, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := database.Conn(ctx).Query(ctx, placementsSQL, tid, courseID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Placement, error) {
+		var p Placement
+		var number, year, level, semester int32
+		var status, kind string
+		err := r.Scan(&p.ProgrammeID, &p.VersionID, &number, &year, &status, &level, &semester, &p.Option, &kind)
+		p.Number, p.FromYear, p.Level, p.Semester = int(number), int(year), int(level), int(semester)
+		p.Status, p.Kind = Status(status), Kind(kind)
+		return p, err
+	})
+}

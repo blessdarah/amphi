@@ -22,18 +22,40 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Create       API POST /v1/curricula
-//	Get          API GET /v1/curricula/{curriculumId}
-//	List         API GET /v1/curricula
+//	Create       API POST /v1/curricula · web POST /admin/programmes/{id}/curricula
+//	Get          API GET /v1/curricula/{curriculumId} · web GET /admin/programmes/{id} ·
+//	               web POST /admin/curricula/{id}/add · web POST /admin/curricula/{id}/details ·
+//	               web POST /admin/curricula/{id}/groups · web POST /admin/curricula/{id}/groups/remove ·
+//	               web POST /admin/curricula/{id}/remove · web POST /admin/curricula/{id}/{verb} ·
+//	               web POST /admin/programmes/{id}/curricula · web POST /admin/programmes/{id}/edit ·
+//	               web POST /admin/programmes/{id}/{verb}
+//	List         API GET /v1/curricula · web GET /admin/programmes · web GET /admin/programmes/{id} ·
+//	               web POST /admin/curricula/{id}/add · web POST /admin/curricula/{id}/details ·
+//	               web POST /admin/curricula/{id}/groups · web POST /admin/curricula/{id}/groups/remove ·
+//	               web POST /admin/curricula/{id}/remove · web POST /admin/curricula/{id}/{verb} ·
+//	               web POST /admin/programmes · web POST /admin/programmes/{id}/curricula ·
+//	               web POST /admin/programmes/{id}/edit · web POST /admin/programmes/{id}/{verb}
 //	Waiting      internal/server/adapter
-//	Update       API PATCH /v1/curricula/{curriculumId}
-//	SetContents  API PUT /v1/curricula/{curriculumId}/contents
-//	Check        API GET /v1/curricula/{curriculumId}/checks
-//	Compare      API GET /v1/curricula/{curriculumId}/diff
-//	Submit       API POST /v1/curricula/{curriculumId}/submit
-//	Approve      API POST /v1/curricula/{curriculumId}/approve
-//	Return       API POST /v1/curricula/{curriculumId}/return
-//	Delete       API DELETE /v1/curricula/{curriculumId}
+//	Update       API PATCH /v1/curricula/{curriculumId} · web POST /admin/curricula/{id}/details
+//	SetContents  API PUT /v1/curricula/{curriculumId}/contents · web POST /admin/curricula/{id}/add ·
+//	               web POST /admin/curricula/{id}/groups · web POST /admin/curricula/{id}/groups/remove ·
+//	               web POST /admin/curricula/{id}/remove
+//	Check        API GET /v1/curricula/{curriculumId}/checks · web GET /admin/programmes/{id} ·
+//	               web POST /admin/curricula/{id}/add · web POST /admin/curricula/{id}/details ·
+//	               web POST /admin/curricula/{id}/groups · web POST /admin/curricula/{id}/groups/remove ·
+//	               web POST /admin/curricula/{id}/remove · web POST /admin/curricula/{id}/{verb} ·
+//	               web POST /admin/programmes/{id}/curricula · web POST /admin/programmes/{id}/edit ·
+//	               web POST /admin/programmes/{id}/{verb}
+//	Compare      API GET /v1/curricula/{curriculumId}/diff · web GET /admin/programmes/{id} ·
+//	               web POST /admin/curricula/{id}/add · web POST /admin/curricula/{id}/details ·
+//	               web POST /admin/curricula/{id}/groups · web POST /admin/curricula/{id}/groups/remove ·
+//	               web POST /admin/curricula/{id}/remove · web POST /admin/curricula/{id}/{verb} ·
+//	               web POST /admin/programmes/{id}/curricula · web POST /admin/programmes/{id}/edit ·
+//	               web POST /admin/programmes/{id}/{verb}
+//	Submit       API POST /v1/curricula/{curriculumId}/submit · web POST /admin/curricula/{id}/{verb}
+//	Approve      API POST /v1/curricula/{curriculumId}/approve · web POST /admin/curricula/{id}/{verb}
+//	Return       API POST /v1/curricula/{curriculumId}/return · web POST /admin/curricula/{id}/{verb}
+//	Delete       API DELETE /v1/curricula/{curriculumId} · web POST /admin/curricula/{id}/{verb}
 //
 // End of service index.
 

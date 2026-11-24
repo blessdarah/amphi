@@ -1,0 +1,469 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/foundation/curriculum"
+	"unisys/internal/foundation/programme"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- the list (P1-07 · Programmes list) ----------
+
+func progsCrumbs(v web.View, last string) []c.Crumb {
+	out := []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}}
+	if last == "" {
+		return append(out, c.Crumb{Label: v.T("web.progs.title")})
+	}
+	return append(out, c.Crumb{Label: v.T("web.progs.title"), Href: "/admin/programmes"}, c.Crumb{Label: last})
+}
+
+templ programmesView(v web.View, shell c.ShellProps, p programmesPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.progs.title"), Sub: v.T("web.progs.sub"), Crumbs: progsCrumbs(v, "")}) {
+			if p.Manage {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.progs.new"), Href: programmesHref(p, "new=1")})
+			}
+		}
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash, Role: "status"})
+		}
+		if len(p.Waiting) > 0 {
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: count(v.T(plural(len(p.Waiting), "web.progs.waiting_one", "web.progs.waiting")), len(p.Waiting)),
+				Body: v.T("web.progs.waiting_body"), Action: v.T("web.progs.review"),
+				Href: "/admin/programmes/" + p.Waiting[0].ProgrammeID.String() + "?tab=curriculum&cv=" + p.Waiting[0].ID.String()})
+		} else if p.InApproval > 0 {
+			@c.Banner(c.BannerProps{Tone: c.Info, Title: count(v.T(plural(p.InApproval, "web.progs.in_approval_one", "web.progs.in_approval")), p.InApproval)})
+		}
+		if p.Counts["all"] == 0 {
+			<section class="c-tablecard">
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconAcademics, Title: v.T("web.progs.empty"), Body: v.T("web.progs.empty_body")}) {
+					if p.Manage {
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.progs.new"), Href: programmesHref(p, "new=1")})
+					}
+				}
+			</section>
+		} else {
+			@c.TableCard(c.TableCardProps{Toolbar: progsToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager),
+				Footer: progsFoot(v, p)}) {
+				if len(p.Rows) == 0 {
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.progs.none"), Body: v.T("web.courses.none_body")})
+				} else {
+					<table class="c-table">
+						<thead>
+							<tr>
+								<th>{ v.T("web.progs.col.programme") }</th>
+								<th>{ v.T("web.progs.col.cycle") }</th>
+								<th>{ v.T("web.progs.col.department") }</th>
+								<th>{ v.T("web.progs.col.duration") }</th>
+								<th class="c-num">{ v.T("web.progs.col.credits") }</th>
+								<th>{ v.T("web.progs.col.curriculum") }</th>
+								<th>{ v.T("web.progs.col.status") }</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, row := range p.Rows {
+								<tr class={ templ.KV("x-flagrow", row.P.Status == programme.StatusActive && row.InForce == nil) }>
+									<td>
+										<div class="c-cell__text">
+											<a class="c-cell__title" href={ templ.SafeURL("/admin/programmes/" + row.P.ID.String()) }>{ progName(v, row.P) }</a>
+											<span class="c-cell__sub c-mono">{ row.P.Code }</span>
+										</div>
+									</td>
+									<td>
+										@c.Tag(v.T("web.structure.progs.cycle." + string(row.P.Cycle)), "stone")
+									</td>
+									<td>{ row.Dept.Name }</td>
+									<td class="x-nowrap">{ durationText(v, row.P.Levels) }</td>
+									<td class="c-num">{ strconv.Itoa(row.P.TotalCredits) }</td>
+									<td>
+										@currCell(v, row)
+									</td>
+									<td>
+										@c.Status(programmeStatus(v, row.P.Status))
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				}
+			}
+		}
+		if p.New != nil {
+			@progDrawer(v, p.New, programmesHref(p, ""), true)
+		}
+	}
+}
+
+templ currCell(v web.View, row progListRow) {
+	<div class="c-cell__text">
+		if row.InForce == nil && row.Open == nil {
+			if row.P.Status == programme.StatusActive || row.P.Status == programme.StatusDraft {
+				<a class="x-cardlink" href={ templ.SafeURL("/admin/programmes/" + row.P.ID.String() + "?tab=curriculum") }>{ v.T("web.progs.build") }</a>
+			} else {
+				<span class="x-muted">—</span>
+			}
+		} else {
+			<span>
+				if row.InForce != nil {
+					{ "v" + strconv.Itoa(row.InForce.Number) }
+				}
+				if row.InForce != nil && row.Open != nil {
+					{ " → " }
+				}
+				if row.Open != nil {
+					{ "v" + strconv.Itoa(row.Open.Number) }
+				}
+			</span>
+			if row.Open != nil {
+				<span class="c-cell__sub">{ curriculumStatusText(v, *row.Open) }</span>
+			} else if row.InForce != nil {
+				<span class="c-cell__sub">{ strconvReplace(v.T("web.progs.since"), "{year}", yearLabel(row.InForce.FromYear)) }</span>
+			}
+		}
+	</div>
+}
+
+func curriculumStatusText(v web.View, x curriculum.View) string {
+	s, _ := curriculumStatus(v, x)
+	return s + " · " + yearLabel(x.FromYear)
+}
+
+templ progsToolbar(v web.View, p programmesPage) {
+	@c.FilterTabs(v.T("web.progs.filter"), p.Tabs)
+	@c.Search(p.Search)
+}
+
+func progsFoot(v web.View, p programmesPage) string {
+	if p.NoCurr == 0 {
+		return ""
+	}
+	return count(v.T(plural(p.NoCurr, "web.progs.no_curr_one", "web.progs.no_curr")), p.NoCurr)
+}
+
+// ---------- the drawer (New programme, Edit) ----------
+
+templ progDrawer(v web.View, f *progForm, closeURL string, isNew bool) {
+	@c.Drawer(c.DrawerProps{ID: "programme", Title: progDrawerTitle(v, isNew), Sub: progDrawerSub(v, f, isNew), CloseURL: closeURL,
+		CloseLbl: v.T("web.close"), Footer: moneyDrawerFooter(v, "programme-form", closeURL, progDrawerSubmit(v, isNew))}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		<form id="programme-form" method="post" action={ templ.SafeURL(progFormAction(isNew)) } class="x-assignform">
+			@web.CSRFField(v)
+			if isNew {
+				@c.Field(c.FieldProps{ID: "dept", Label: v.T("web.progs.field.dept"), Error: f.Errs["dept"], Hint: v.T("web.progs.field.dept_hint")}) {
+					@c.Select(c.SelectProps{ID: "dept", Name: "dept", Options: f.Depts, Selected: f.Dept, Invalid: f.Errs["dept"] != ""})
+				}
+				@c.Field(c.FieldProps{ID: "code", Label: v.T("web.progs.field.code"), Error: f.Errs["code"], Hint: v.T("web.progs.field.code_hint")}) {
+					@c.TextInput(c.InputProps{ID: "code", Name: "code", Value: f.Code, Mono: true, Required: true, MaxLength: 40, Invalid: f.Errs["code"] != "", Placeholder: "BSC-CSC"})
+				}
+			} else {
+				<input type="hidden" name="version" value={ strconv.Itoa(f.Version) }/>
+			}
+			if f.Structural {
+				<input type="hidden" name="structural" value="1"/>
+			}
+			@c.LangField(c.LangFieldProps{Label: v.T("web.progs.field.name"), MaxLength: 200, Required: true, Error: f.Errs["name"],
+				EN: c.LangText{ID: "name_en", Name: "name_en", Value: f.NameEN, Invalid: f.Errs["name"] != ""},
+				FR: c.LangText{ID: "name_fr", Name: "name_fr", Value: f.NameFR, Invalid: f.Errs["name"] != ""}})
+			@c.LangField(c.LangFieldProps{Label: v.T("web.progs.field.qual"), MaxLength: 200, Required: true, Error: f.Errs["qual"], Hint: v.T("web.progs.field.qual_hint"),
+				EN: c.LangText{ID: "qual_en", Name: "qual_en", Value: f.QualEN, Invalid: f.Errs["qual"] != ""},
+				FR: c.LangText{ID: "qual_fr", Name: "qual_fr", Value: f.QualFR, Invalid: f.Errs["qual"] != ""}})
+			<div class="x-twofields">
+				@c.Field(c.FieldProps{ID: "cycle", Label: v.T("web.progs.col.cycle"), Error: f.Errs["cycle"]}) {
+					@c.Select(c.SelectProps{ID: "cycle", Name: "cycle", Selected: f.Cycle, Disabled: !f.Structural, Options: []c.Option{
+						{Value: string(programme.CycleLicence), Label: v.T("web.structure.progs.cycle.licence")},
+						{Value: string(programme.CycleMaster), Label: v.T("web.structure.progs.cycle.master")},
+						{Value: string(programme.CycleDoctorat), Label: v.T("web.structure.progs.cycle.doctorat")},
+					}})
+				}
+				@c.Field(c.FieldProps{ID: "mode", Label: v.T("web.progs.field.mode"), Error: f.Errs["mode"]}) {
+					@c.Select(c.SelectProps{ID: "mode", Name: "mode", Selected: f.Mode, Options: []c.Option{
+						{Value: string(programme.ModeFullTime), Label: v.T("web.progs.mode.full_time")},
+						{Value: string(programme.ModePartTime), Label: v.T("web.progs.mode.part_time")},
+						{Value: string(programme.ModeEvening), Label: v.T("web.progs.mode.evening")},
+						{Value: string(programme.ModeDistance), Label: v.T("web.progs.mode.distance")},
+					}})
+				}
+			</div>
+			if !f.Structural {
+				<input type="hidden" name="cycle" value={ f.Cycle }/>
+			}
+			<div class="x-twofields">
+				@c.Field(c.FieldProps{ID: "levels", Label: v.T("web.progs.field.levels"), Error: f.Errs["levels"], Hint: v.T("web.progs.field.levels_hint")}) {
+					@c.TextInput(c.InputProps{ID: "levels", Name: "levels", Value: f.Levels, Type: "number", Disabled: !f.Structural, Invalid: f.Errs["levels"] != ""})
+				}
+				@c.Field(c.FieldProps{ID: "credits", Label: v.T("web.progs.field.credits"), Error: f.Errs["credits"]}) {
+					@c.TextInput(c.InputProps{ID: "credits", Name: "credits", Value: f.Credits, Type: "number", Disabled: !f.Structural, Invalid: f.Errs["credits"] != ""})
+				}
+			</div>
+			@c.Field(c.FieldProps{ID: "min_sem", Label: v.T("web.progs.field.limits"), Optional: v.T("web.optional"), Error: f.Errs["limits"], Hint: v.T("web.progs.field.limits_hint")}) {
+				<div class="x-twofields">
+					@c.TextInput(c.InputProps{ID: "min_sem", Name: "min_sem", Value: f.MinSem, Type: "number", Prefix: v.T("web.progs.min"), Disabled: !f.Structural, Invalid: f.Errs["limits"] != ""})
+					@c.TextInput(c.InputProps{ID: "max_sem", Name: "max_sem", Value: f.MaxSem, Type: "number", Prefix: v.T("web.progs.max"), Disabled: !f.Structural, Invalid: f.Errs["limits"] != ""})
+				</div>
+			}
+			if !f.Structural {
+				@c.Note(v.T("web.progs.structure_locked"))
+				<input type="hidden" name="min_sem" value={ f.MinSem }/>
+				<input type="hidden" name="max_sem" value={ f.MaxSem }/>
+			} else if isNew {
+				@c.Note(v.T("web.progs.new_note"))
+			}
+		</form>
+	}
+}
+
+func progDrawerTitle(v web.View, isNew bool) string {
+	if isNew {
+		return v.T("web.progs.new")
+	}
+	return v.T("web.progs.edit")
+}
+
+func progDrawerSub(v web.View, f *progForm, isNew bool) string {
+	if isNew {
+		return v.T("web.progs.new_sub")
+	}
+	return f.Code
+}
+
+func progDrawerSubmit(v web.View, isNew bool) string {
+	if isNew {
+		return v.T("web.progs.create")
+	}
+	return v.T("web.save")
+}
+
+func progFormAction(isNew bool) string {
+	if isNew {
+		return "/admin/programmes"
+	}
+	return ""
+}
+
+// ---------- one programme (P1-07 · Programme record) ----------
+
+func progHref(p programmePage, query string) string {
+	u := "/admin/programmes/" + p.P.ID.String()
+	if query == "" {
+		return u
+	}
+	return u + "?" + query
+}
+
+// tabHref is the page on its current tab (and version), plus extra.
+func tabHref(p programmePage, extra string) string {
+	q := ""
+	if p.Tab != "overview" {
+		q = "tab=" + p.Tab
+	}
+	if p.Curr != nil && p.Curr.Shown != nil {
+		q += "&cv=" + p.Curr.Shown.ID.String()
+		if p.Curr.View == "changes" {
+			q += "&view=changes"
+		}
+	}
+	if extra != "" {
+		q += "&" + extra
+	}
+	if len(q) > 0 && q[0] == '&' {
+		q = q[1:]
+	}
+	return progHref(p, q)
+}
+
+templ programmeView(v web.View, shell c.ShellProps, p programmePage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: progName(v, p.P), Crumbs: progsCrumbs(v, progName(v, p.P)), Lead: progLead(p.P.Code)}) {
+			@progActions(v, p)
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.P.Code }</span>
+			@c.Status(programmeStatus(v, p.P.Status))
+			if p.InForce != nil {
+				@c.Status(strconvReplace(v.T("web.progs.in_force"), "{v}", "v"+strconv.Itoa(p.InForce.Number)), c.Info)
+			}
+			<span class="x-muted">{ join(" · ", p.Dept.Faculty, p.Dept.Name, durationText(v, p.P.Levels), creditText(v, p.P.TotalCredits)) }</span>
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash, Role: "status"})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		@c.UnderlineTabs(v.T("web.progs.sections"), []c.Tab{
+			{Label: v.T("web.progs.tab.overview"), Href: progHref(p, ""), Active: p.Tab == "overview"},
+			{Label: v.T("web.progs.tab.curriculum"), Href: progHref(p, "tab=curriculum"), Count: strconv.Itoa(len(p.Versions)), Active: p.Tab == "curriculum"},
+			{Label: v.T("web.progs.tab.approvals"), Href: progHref(p, "tab=approvals"), Active: p.Tab == "approvals"},
+			{Label: v.T("web.progs.tab.history"), Href: progHref(p, "tab=history"), Active: p.Tab == "history"},
+		})
+		switch p.Tab {
+			case "curriculum":
+				@curriculumPanel(v, p)
+			case "approvals":
+				@approvalsPanel(v, p)
+			case "history":
+				@academicHistory(v, p.History, progHref(p, "tab=history"))
+			default:
+				@progOverview(v, p)
+		}
+		if p.Edit != nil {
+			@progDrawer(v, p.Edit, progHref(p, ""), false)
+		}
+		if p.Do != "" {
+			@progVerbDialog(v, p)
+		}
+		if p.Curr != nil && p.Curr.O != nil {
+			@currOverlayView(v, p)
+		}
+	}
+}
+
+templ progLead(code string) {
+	<span class="x-lead x-lead--prog" aria-hidden="true">{ progInitials(code) }</span>
+}
+
+// progActions are the header's buttons: on Overview the programme's own, on Curriculum the
+// shown version's.
+templ progActions(v web.View, p programmePage) {
+	if p.Tab == "curriculum" && p.Curr != nil {
+		@currActions(v, p)
+	} else if p.Tab == "overview" {
+		for _, verb := range p.allowedVerbs() {
+			if verb == "delete" {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.progs.verb.delete"), Href: progHref(p, "do=delete"), Variant: c.Ghost})
+			}
+		}
+		for _, verb := range p.allowedVerbs() {
+			if verb == "close" || verb == "retire" {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.progs.verb." + verb), Href: progHref(p, "do="+verb), Variant: c.Secondary})
+			}
+		}
+		if p.Manage && p.P.Status != programme.StatusRetired {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.progs.edit"), Href: progHref(p, "edit=1"), Variant: c.Secondary})
+		}
+		for _, verb := range p.allowedVerbs() {
+			if verb == "activate" {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.progs.verb.activate"), Href: progHref(p, "do=activate")})
+			}
+		}
+	}
+}
+
+templ progOverview(v web.View, p programmePage) {
+	<div class="x-overview">
+		<div class="x-overview__main">
+			@c.Card(c.CardProps{Title: v.T("web.progs.facts")}) {
+				<dl class="x-facts">
+					<div><dt>{ v.T("web.progs.fact.name_en") }</dt><dd>{ p.P.NameEN }</dd></div>
+					<div><dt>{ v.T("web.progs.fact.name_fr") }</dt><dd>{ p.P.NameFR }</dd></div>
+					<div><dt>{ v.T("web.progs.field.qual") }</dt><dd>{ progQual(v, p.P) }</dd></div>
+					<div><dt>{ v.T("web.progs.col.cycle") }</dt><dd>{ v.T("web.structure.progs.cycle." + string(p.P.Cycle)) }</dd></div>
+					<div><dt>{ v.T("web.progs.col.duration") }</dt><dd>{ durationText(v, p.P.Levels) }</dd></div>
+					<div><dt>{ v.T("web.progs.field.credits") }</dt><dd>{ strconv.Itoa(p.P.TotalCredits) }</dd></div>
+					<div><dt>{ v.T("web.progs.field.mode") }</dt><dd>{ v.T("web.progs.mode." + string(p.P.Mode)) }</dd></div>
+					<div><dt>{ v.T("web.progs.field.limits") }</dt><dd>{ limitsText(v, p.P) }</dd></div>
+					<div><dt>{ v.T("web.progs.field.dept") }</dt><dd>{ join(" · ", p.Dept.Name, p.Dept.Faculty) }</dd></div>
+					<div>
+						<dt>{ v.T("web.progs.fact.contributors") }</dt>
+						<dd>
+							if len(p.Contrib) == 0 {
+								—
+							} else {
+								for i, d := range p.Contrib {
+									if i > 0 {
+										{ ", " }
+									}
+									{ d.Name }
+								}
+							}
+						</dd>
+					</div>
+				</dl>
+			}
+			if len(p.P.Options) > 0 {
+				@c.Card(c.CardProps{Title: v.T("web.progs.options")}) {
+					<ul class="x-usedin">
+						for _, o := range p.P.Options {
+							<li>
+								<span class="c-cell__title">{ o.Code + " · " + firstOf(map[bool]string{true: o.NameFR, false: o.NameEN}[v.Locale == "fr"], o.NameEN) }</span>
+								<span class="c-cell__sub">{ strconvReplace(v.T("web.progs.option_from"), "{level}", progLevelLabel(v, o.FromLevel)) }</span>
+							</li>
+						}
+					</ul>
+				}
+			}
+		</div>
+		<div class="x-overview__side">
+			@c.Card(c.CardProps{Title: v.T("web.progs.tab.curriculum")}) {
+				if len(p.Versions) == 0 {
+					<p class="x-muted">{ v.T("web.curr.none") }</p>
+				} else {
+					<ul class="x-usedin">
+						for _, x := range p.Versions {
+							<li>
+								<a class="c-cell__title" href={ templ.SafeURL(progHref(p, "tab=curriculum&cv="+x.ID.String())) }>{ versionLabel(x.Version) }</a>
+								<span class="c-cell__sub">{ curriculumStatusText(v, x) }</span>
+							</li>
+						}
+					</ul>
+				}
+				<a class="x-cardlink" href={ templ.SafeURL(progHref(p, "tab=curriculum")) }>{ v.T("web.progs.open_curriculum") }</a>
+			}
+			<dl class="x-facts x-facts--side">
+				<div><dt>{ v.T("web.progs.fact.created") }</dt><dd>{ shortDate(v, p.P.CreatedAt) }</dd></div>
+				if p.P.ActivatedAt != nil {
+					<div><dt>{ v.T("web.progs.fact.activated") }</dt><dd>{ shortDate(v, *p.P.ActivatedAt) }</dd></div>
+				}
+				if p.P.ClosedAt != nil {
+					<div><dt>{ v.T("web.progs.fact.closed") }</dt><dd>{ shortDate(v, *p.P.ClosedAt) }</dd></div>
+				}
+			</dl>
+		</div>
+	</div>
+}
+
+templ progVerbDialog(v web.View, p programmePage) {
+	@c.Dialog(c.DialogProps{ID: "verb", Danger: p.Do == "delete" || p.Do == "retire", CloseURL: progHref(p, ""),
+		Title: strconvReplace(v.T("web.progs.confirm."+p.Do), "{name}", progName(v, p.P)), Body: v.T("web.progs.confirm." + p.Do + "_body")}) {
+		<form method="post" action={ templ.SafeURL("/admin/programmes/" + p.P.ID.String() + "/" + p.Do) } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.P.Version) }/>
+			if p.Do == "close" || p.Do == "retire" {
+				@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.progs.reason"), Hint: v.T("web.courses.retire.reason_hint"), Error: whyError(p.Why)}) {
+					@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: whyReason(p.Why), Rows: 3, MaxLength: 500, Invalid: whyError(p.Why) != ""})
+				}
+			} else if whyError(p.Why) != "" {
+				@c.Alert(c.AlertProps{Tone: c.Danger, Title: whyError(p.Why), Role: "alert"})
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: progHref(p, ""), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.progs.verb." + p.Do), Variant: verbVariant(p.Do)})
+			</div>
+		</form>
+	}
+}
+
+func verbVariant(verb string) c.Variant {
+	if verb == "delete" || verb == "retire" {
+		return c.Destructive
+	}
+	return c.Primary
+}
+
+func whyError(f *retireForm) string {
+	if f == nil {
+		return ""
+	}
+	return f.Error
+}
+
+func whyReason(f *retireForm) string {
+	if f == nil {
+		return ""
+	}
+	return f.Reason
+}
