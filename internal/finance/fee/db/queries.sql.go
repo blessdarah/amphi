@@ -12,6 +12,53 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteDraftStructure = `-- name: DeleteDraftStructure :execrows
+delete from fee_structures
+where tenant_id = $1 and id = $2 and row_version = $3 and status = 'draft'
+`
+
+type DeleteDraftStructureParams struct {
+	TenantID   uuid.UUID
+	ID         uuid.UUID
+	RowVersion int32
+}
+
+func (q *Queries) DeleteDraftStructure(ctx context.Context, arg DeleteDraftStructureParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDraftStructure, arg.TenantID, arg.ID, arg.RowVersion)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteStructureInstalments = `-- name: DeleteStructureInstalments :exec
+delete from fee_structure_instalments where tenant_id = $1 and structure_id = $2
+`
+
+type DeleteStructureInstalmentsParams struct {
+	TenantID    uuid.UUID
+	StructureID uuid.UUID
+}
+
+func (q *Queries) DeleteStructureInstalments(ctx context.Context, arg DeleteStructureInstalmentsParams) error {
+	_, err := q.db.Exec(ctx, deleteStructureInstalments, arg.TenantID, arg.StructureID)
+	return err
+}
+
+const deleteStructureItems = `-- name: DeleteStructureItems :exec
+delete from fee_structure_items where tenant_id = $1 and structure_id = $2
+`
+
+type DeleteStructureItemsParams struct {
+	TenantID    uuid.UUID
+	StructureID uuid.UUID
+}
+
+func (q *Queries) DeleteStructureItems(ctx context.Context, arg DeleteStructureItemsParams) error {
+	_, err := q.db.Exec(ctx, deleteStructureItems, arg.TenantID, arg.StructureID)
+	return err
+}
+
 const getInvoiceForYear = `-- name: GetInvoiceForYear :one
 select id, student_id, academic_year_id, structure_id, status, total, version
 from invoices
@@ -47,6 +94,183 @@ func (q *Queries) GetInvoiceForYear(ctx context.Context, arg GetInvoiceForYearPa
 		&i.Version,
 	)
 	return i, err
+}
+
+const getStructure = `-- name: GetStructure :one
+select id, academic_year_id, programme_id, level, category, version, status, published_at, published_by,
+       row_version, created_at, updated_at
+from fee_structures where tenant_id = $1 and id = $2
+`
+
+type GetStructureParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+type GetStructureRow struct {
+	ID             uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          int32
+	Category       string
+	Version        int32
+	Status         string
+	PublishedAt    *time.Time
+	PublishedBy    *uuid.UUID
+	RowVersion     int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+func (q *Queries) GetStructure(ctx context.Context, arg GetStructureParams) (GetStructureRow, error) {
+	row := q.db.QueryRow(ctx, getStructure, arg.TenantID, arg.ID)
+	var i GetStructureRow
+	err := row.Scan(
+		&i.ID,
+		&i.AcademicYearID,
+		&i.ProgrammeID,
+		&i.Level,
+		&i.Category,
+		&i.Version,
+		&i.Status,
+		&i.PublishedAt,
+		&i.PublishedBy,
+		&i.RowVersion,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getStructureForUpdate = `-- name: GetStructureForUpdate :one
+select id, academic_year_id, programme_id, level, category, version, status, published_at, published_by,
+       row_version, created_at, updated_at
+from fee_structures where tenant_id = $1 and id = $2 for update
+`
+
+type GetStructureForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+type GetStructureForUpdateRow struct {
+	ID             uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          int32
+	Category       string
+	Version        int32
+	Status         string
+	PublishedAt    *time.Time
+	PublishedBy    *uuid.UUID
+	RowVersion     int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+func (q *Queries) GetStructureForUpdate(ctx context.Context, arg GetStructureForUpdateParams) (GetStructureForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getStructureForUpdate, arg.TenantID, arg.ID)
+	var i GetStructureForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.AcademicYearID,
+		&i.ProgrammeID,
+		&i.Level,
+		&i.Category,
+		&i.Version,
+		&i.Status,
+		&i.PublishedAt,
+		&i.PublishedBy,
+		&i.RowVersion,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertStructure = `-- name: InsertStructure :exec
+
+insert into fee_structures (id, tenant_id, academic_year_id, programme_id, level, category, version, status,
+                            row_version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+`
+
+type InsertStructureParams struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          int32
+	Category       string
+	Version        int32
+	Status         string
+	RowVersion     int32
+	CreatedAt      time.Time
+}
+
+// ---------- fee structures (A-09) ----------
+func (q *Queries) InsertStructure(ctx context.Context, arg InsertStructureParams) error {
+	_, err := q.db.Exec(ctx, insertStructure,
+		arg.ID,
+		arg.TenantID,
+		arg.AcademicYearID,
+		arg.ProgrammeID,
+		arg.Level,
+		arg.Category,
+		arg.Version,
+		arg.Status,
+		arg.RowVersion,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertStructureInstalment = `-- name: InsertStructureInstalment :exec
+insert into fee_structure_instalments (tenant_id, structure_id, seq, percent, due_on, blocks_registration)
+values ($1, $2, $3,
+        ($4::int / 100.0)::numeric(5, 2), $5, $6)
+`
+
+type InsertStructureInstalmentParams struct {
+	TenantID           uuid.UUID
+	StructureID        uuid.UUID
+	Seq                int32
+	BasisPoints        int32
+	DueOn              time.Time
+	BlocksRegistration bool
+}
+
+func (q *Queries) InsertStructureInstalment(ctx context.Context, arg InsertStructureInstalmentParams) error {
+	_, err := q.db.Exec(ctx, insertStructureInstalment,
+		arg.TenantID,
+		arg.StructureID,
+		arg.Seq,
+		arg.BasisPoints,
+		arg.DueOn,
+		arg.BlocksRegistration,
+	)
+	return err
+}
+
+const insertStructureItem = `-- name: InsertStructureItem :exec
+insert into fee_structure_items (tenant_id, structure_id, item_code, amount) values ($1, $2, $3, $4)
+`
+
+type InsertStructureItemParams struct {
+	TenantID    uuid.UUID
+	StructureID uuid.UUID
+	ItemCode    string
+	Amount      int64
+}
+
+func (q *Queries) InsertStructureItem(ctx context.Context, arg InsertStructureItemParams) error {
+	_, err := q.db.Exec(ctx, insertStructureItem,
+		arg.TenantID,
+		arg.StructureID,
+		arg.ItemCode,
+		arg.Amount,
+	)
+	return err
 }
 
 const listApprovedWaivers = `-- name: ListApprovedWaivers :many
@@ -206,4 +430,285 @@ func (q *Queries) ListInvoiceLines(ctx context.Context, arg ListInvoiceLinesPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const listStructureInstalments = `-- name: ListStructureInstalments :many
+select structure_id, seq, (percent * 100)::int as basis_points, due_on, blocks_registration
+from fee_structure_instalments
+where tenant_id = $1 and structure_id = any($2::uuid[])
+order by structure_id, seq
+`
+
+type ListStructureInstalmentsParams struct {
+	TenantID     uuid.UUID
+	StructureIds []uuid.UUID
+}
+
+type ListStructureInstalmentsRow struct {
+	StructureID        uuid.UUID
+	Seq                int32
+	BasisPoints        int32
+	DueOn              time.Time
+	BlocksRegistration bool
+}
+
+func (q *Queries) ListStructureInstalments(ctx context.Context, arg ListStructureInstalmentsParams) ([]ListStructureInstalmentsRow, error) {
+	rows, err := q.db.Query(ctx, listStructureInstalments, arg.TenantID, arg.StructureIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStructureInstalmentsRow
+	for rows.Next() {
+		var i ListStructureInstalmentsRow
+		if err := rows.Scan(
+			&i.StructureID,
+			&i.Seq,
+			&i.BasisPoints,
+			&i.DueOn,
+			&i.BlocksRegistration,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStructureItems = `-- name: ListStructureItems :many
+select structure_id, item_code, amount from fee_structure_items
+where tenant_id = $1 and structure_id = any($2::uuid[])
+order by structure_id, amount desc, item_code
+`
+
+type ListStructureItemsParams struct {
+	TenantID     uuid.UUID
+	StructureIds []uuid.UUID
+}
+
+type ListStructureItemsRow struct {
+	StructureID uuid.UUID
+	ItemCode    string
+	Amount      int64
+}
+
+func (q *Queries) ListStructureItems(ctx context.Context, arg ListStructureItemsParams) ([]ListStructureItemsRow, error) {
+	rows, err := q.db.Query(ctx, listStructureItems, arg.TenantID, arg.StructureIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStructureItemsRow
+	for rows.Next() {
+		var i ListStructureItemsRow
+		if err := rows.Scan(&i.StructureID, &i.ItemCode, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStructures = `-- name: ListStructures :many
+select id, academic_year_id, programme_id, level, category, version, status, published_at, published_by,
+       row_version, created_at, updated_at
+from fee_structures
+where tenant_id = $1
+  and ($2::uuid is null or academic_year_id = $2)
+  and ($3::uuid is null or programme_id = $3)
+  and ($4::int is null or level = $4)
+  and ($5::text is null or category = $5)
+  and ($6::text is null or status = $6)
+order by academic_year_id, programme_id, level, category, version desc
+limit $7
+`
+
+type ListStructuresParams struct {
+	TenantID       uuid.UUID
+	AcademicYearID *uuid.UUID
+	ProgrammeID    *uuid.UUID
+	Level          *int32
+	Category       *string
+	Status         *string
+	RowLimit       int32
+}
+
+type ListStructuresRow struct {
+	ID             uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          int32
+	Category       string
+	Version        int32
+	Status         string
+	PublishedAt    *time.Time
+	PublishedBy    *uuid.UUID
+	RowVersion     int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+func (q *Queries) ListStructures(ctx context.Context, arg ListStructuresParams) ([]ListStructuresRow, error) {
+	rows, err := q.db.Query(ctx, listStructures,
+		arg.TenantID,
+		arg.AcademicYearID,
+		arg.ProgrammeID,
+		arg.Level,
+		arg.Category,
+		arg.Status,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStructuresRow
+	for rows.Next() {
+		var i ListStructuresRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AcademicYearID,
+			&i.ProgrammeID,
+			&i.Level,
+			&i.Category,
+			&i.Version,
+			&i.Status,
+			&i.PublishedAt,
+			&i.PublishedBy,
+			&i.RowVersion,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nextStructureNumber = `-- name: NextStructureNumber :one
+select (coalesce(max(version), 0) + 1)::int as next from fee_structures
+where tenant_id = $1 and academic_year_id = $2 and programme_id = $3 and level = $4 and category = $5
+`
+
+type NextStructureNumberParams struct {
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          int32
+	Category       string
+}
+
+func (q *Queries) NextStructureNumber(ctx context.Context, arg NextStructureNumberParams) (int32, error) {
+	row := q.db.QueryRow(ctx, nextStructureNumber,
+		arg.TenantID,
+		arg.AcademicYearID,
+		arg.ProgrammeID,
+		arg.Level,
+		arg.Category,
+	)
+	var next int32
+	err := row.Scan(&next)
+	return next, err
+}
+
+const publishedStructureForUpdate = `-- name: PublishedStructureForUpdate :one
+select id, academic_year_id, programme_id, level, category, version, status, published_at, published_by,
+       row_version, created_at, updated_at
+from fee_structures
+where tenant_id = $1 and academic_year_id = $2 and programme_id = $3 and level = $4 and category = $5
+  and status = 'published'
+for update
+`
+
+type PublishedStructureForUpdateParams struct {
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          int32
+	Category       string
+}
+
+type PublishedStructureForUpdateRow struct {
+	ID             uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          int32
+	Category       string
+	Version        int32
+	Status         string
+	PublishedAt    *time.Time
+	PublishedBy    *uuid.UUID
+	RowVersion     int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+func (q *Queries) PublishedStructureForUpdate(ctx context.Context, arg PublishedStructureForUpdateParams) (PublishedStructureForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, publishedStructureForUpdate,
+		arg.TenantID,
+		arg.AcademicYearID,
+		arg.ProgrammeID,
+		arg.Level,
+		arg.Category,
+	)
+	var i PublishedStructureForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.AcademicYearID,
+		&i.ProgrammeID,
+		&i.Level,
+		&i.Category,
+		&i.Version,
+		&i.Status,
+		&i.PublishedAt,
+		&i.PublishedBy,
+		&i.RowVersion,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateStructure = `-- name: UpdateStructure :execrows
+update fee_structures
+set status = $1, published_at = $2, published_by = $3,
+    row_version = $4, updated_at = $5
+where tenant_id = $6 and id = $7 and row_version = $4::int - 1
+`
+
+type UpdateStructureParams struct {
+	Status      string
+	PublishedAt *time.Time
+	PublishedBy *uuid.UUID
+	RowVersion  int32
+	UpdatedAt   time.Time
+	TenantID    uuid.UUID
+	ID          uuid.UUID
+}
+
+// Optimistic lock: only if the row is still at the version before this change.
+func (q *Queries) UpdateStructure(ctx context.Context, arg UpdateStructureParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateStructure,
+		arg.Status,
+		arg.PublishedAt,
+		arg.PublishedBy,
+		arg.RowVersion,
+		arg.UpdatedAt,
+		arg.TenantID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

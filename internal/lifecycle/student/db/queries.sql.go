@@ -167,3 +167,28 @@ func (q *Queries) IsEnrolledFor(ctx context.Context, arg IsEnrolledForParams) (b
 	err := row.Scan(&exists)
 	return exists, err
 }
+
+const listCategories = `-- name: ListCategories :many
+select distinct category from students where tenant_id = $1 order by category
+`
+
+// The student categories in use (the fee structures matrix, A-09).
+func (q *Queries) ListCategories(ctx context.Context, tenantID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listCategories, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var category string
+		if err := rows.Scan(&category); err != nil {
+			return nil, err
+		}
+		items = append(items, category)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

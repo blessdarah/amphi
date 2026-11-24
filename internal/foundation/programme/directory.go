@@ -15,6 +15,7 @@ import (
 //	CountOpenByDepartment  internal/server/adapter
 //	IDsInDepartment        internal/server/adapter
 //	Get                    internal/server/adapter
+//	Active                 internal/server/adapter
 //
 // End of service index.
 
@@ -44,3 +45,24 @@ func (d *Directory) IDsInDepartment(ctx context.Context, department uuid.UUID) (
 func (d *Directory) Get(ctx context.Context, id uuid.UUID) (Programme, error) {
 	return d.store.Get(ctx, id)
 }
+
+// Active lists the programmes open for intake, by code (the fee structures matrix, A-09).
+func (d *Directory) Active(ctx context.Context) ([]Programme, error) {
+	st := StatusActive
+	var out []Programme
+	f := Filter{Status: &st}
+	for {
+		page, err := d.store.List(ctx, f, activePageSize)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, page...)
+		if len(page) < activePageSize {
+			return out, nil
+		}
+		last := page[len(page)-1].Code
+		f.After = &last
+	}
+}
+
+const activePageSize = 200

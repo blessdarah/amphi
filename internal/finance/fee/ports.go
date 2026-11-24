@@ -20,6 +20,7 @@ type InvoiceRepo interface {
 // StudentDirectory: only what fee uses from lifecycle/student.
 type StudentDirectory interface {
 	CurrentFor(ctx context.Context, personID uuid.UUID) (uuid.UUID, error)
+	Categories(ctx context.Context) ([]string, error) // the student categories in use (A-09 matrix)
 }
 
 // ActiveHold is fee's view of a hold.
@@ -45,4 +46,30 @@ type AcademicYear struct {
 type CalendarReader interface {
 	CurrentYear(ctx context.Context) (AcademicYear, error)
 	Today(ctx context.Context) time.Time
+	Year(ctx context.Context, id uuid.UUID) (StructureYear, error) // ErrUnknownYear
+}
+
+// ProgrammeReader: what fee structures use from foundation/programme. Call inside a Tx.
+type ProgrammeReader interface {
+	Programme(ctx context.Context, id uuid.UUID) (StructureProgramme, error) // ErrUnknownProgramme
+	ActiveProgrammes(ctx context.Context) ([]StructureProgramme, error)      // by code
+}
+
+// StructureFilter narrows a list of fee structures; nil means any.
+type StructureFilter struct {
+	YearID, ProgrammeID *uuid.UUID
+	Level               *int
+	Category            *string
+	Status              *StructureStatus
+}
+
+// StructureRepo persists fee structures with their items and instalments (store.go). Call inside a Tx.
+type StructureRepo interface {
+	InsertStructure(ctx context.Context, s Structure) error                       // ErrStructureExists when a draft is already open
+	GetStructure(ctx context.Context, id uuid.UUID, lock bool) (Structure, error) // ErrStructureNotFound
+	ListStructures(ctx context.Context, f StructureFilter, limit int) ([]Structure, error)
+	PublishedStructure(ctx context.Context, s Structure) (*Structure, error) // the one in force for s's key, locked; nil if none
+	NextStructureNumber(ctx context.Context, s Structure) (int, error)
+	UpdateStructure(ctx context.Context, s Structure, contents bool) error // ErrStructureStale unless still at s.Version-1
+	DeleteStructure(ctx context.Context, s Structure) error                // drafts only
 }

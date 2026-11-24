@@ -9,6 +9,7 @@ const (
 	StudentDocumentUpload       Action = "student.document.upload"
 	StudentDocumentReview       Action = "student.document.review"
 	FeeInvoiceRead              Action = "fee.invoice.read"
+	FeeStructureRead            Action = "fee.structure.read"
 	FeeStructureManage          Action = "fee.structure.manage"
 	PaymentInitiate             Action = "payment.initiate"
 	PaymentSlipConfirm          Action = "payment.slip.confirm"

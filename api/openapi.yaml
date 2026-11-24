@@ -515,6 +515,50 @@ components:
       required:
         - type
       type: object
+    CopyFeeStructuresInputBody:
+      additionalProperties: false
+      properties:
+        fromYearId:
+          format: uuid
+          type: string
+        toYearId:
+          format: uuid
+          type: string
+      required:
+        - fromYearId
+        - toYearId
+      type: object
+    CopyFeeStructuresOutputBody:
+      additionalProperties: false
+      properties:
+        created:
+          items:
+            $ref: "#/components/schemas/FeeStructure"
+          type: array
+        skipped:
+          items:
+            $ref: "#/components/schemas/CopySkipped"
+          type: array
+      required:
+        - created
+        - skipped
+      type: object
+    CopySkipped:
+      additionalProperties: false
+      properties:
+        reason:
+          enum:
+            - exists
+            - programme_not_active
+            - level_removed
+          type: string
+        structureId:
+          format: uuid
+          type: string
+      required:
+        - structureId
+        - reason
+      type: object
     Course:
       additionalProperties: false
       properties:
@@ -824,6 +868,46 @@ components:
         - code
         - nameEn
         - nameFr
+      type: object
+    CreateFeeStructureInputBody:
+      additionalProperties: false
+      properties:
+        academicYearId:
+          format: uuid
+          type: string
+        category:
+          examples:
+            - regular
+          maxLength: 40
+          minLength: 2
+          pattern: ^[a-z][a-z0-9_]+$
+          type: string
+        instalments:
+          items:
+            $ref: "#/components/schemas/StructureInstalment"
+          maxItems: 12
+          type: array
+        items:
+          items:
+            $ref: "#/components/schemas/StructureItem"
+          maxItems: 9
+          type: array
+        level:
+          examples:
+            - 200
+          format: int64
+          maximum: 900
+          minimum: 100
+          multipleOf: 100
+          type: integer
+        programmeId:
+          format: uuid
+          type: string
+      required:
+        - academicYearId
+        - programmeId
+        - level
+        - category
       type: object
     CreateProgrammeInputBody:
       additionalProperties: false
@@ -1767,6 +1851,67 @@ components:
       required:
         - items
       type: object
+    FeeCoverageCell:
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+        draftId:
+          format: uuid
+          type: string
+        level:
+          format: int64
+          type: integer
+        programmeCode:
+          type: string
+        programmeId:
+          format: uuid
+          type: string
+        publishedId:
+          format: uuid
+          type: string
+        state:
+          enum:
+            - none
+            - draft
+            - published
+            - published_with_draft
+          type: string
+        total:
+          description: Of the published structure, else the draft
+          format: int64
+          type: integer
+      required:
+        - programmeId
+        - programmeCode
+        - level
+        - category
+        - state
+        - total
+      type: object
+    FeeCoverageOutputBody:
+      additionalProperties: false
+      properties:
+        academicYear:
+          type: string
+        categories:
+          items:
+            type: string
+          type: array
+        cells:
+          items:
+            $ref: "#/components/schemas/FeeCoverageCell"
+          type: array
+        missing:
+          description: Cells with no published fees
+          format: int64
+          type: integer
+      required:
+        - academicYear
+        - categories
+        - cells
+        - missing
+      type: object
     FeeLine:
       additionalProperties: false
       properties:
@@ -1785,6 +1930,132 @@ components:
         - item
         - label
         - amount
+      type: object
+    FeeStructure:
+      additionalProperties: false
+      properties:
+        academicYear:
+          examples:
+            - 2027/28
+          type: string
+        academicYearId:
+          format: uuid
+          type: string
+        category:
+          examples:
+            - regular
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        instalments:
+          items:
+            $ref: "#/components/schemas/StructureInstalment"
+          type: array
+        items:
+          items:
+            $ref: "#/components/schemas/StructureItem"
+          type: array
+        level:
+          examples:
+            - 200
+          format: int64
+          type: integer
+        number:
+          description: v1, v2 … for this year, programme, level and category
+          format: int64
+          type: integer
+        phase:
+          description: "approved: published, its year hasn't started. closed: its year has ended"
+          enum:
+            - draft
+            - approved
+            - active
+            - closed
+            - superseded
+          type: string
+        programmeCode:
+          examples:
+            - BSC-CSC
+          type: string
+        programmeId:
+          format: uuid
+          type: string
+        publishedAt:
+          format: date-time
+          type: string
+        publishedBy:
+          format: uuid
+          type: string
+        status:
+          enum:
+            - draft
+            - published
+            - superseded
+          type: string
+        total:
+          description: Whole XAF francs
+          format: int64
+          type: integer
+        updatedAt:
+          format: date-time
+          type: string
+        version:
+          description: Send it back on every change (optimistic lock)
+          format: int64
+          type: integer
+      required:
+        - id
+        - academicYearId
+        - academicYear
+        - programmeId
+        - programmeCode
+        - level
+        - category
+        - number
+        - status
+        - phase
+        - total
+        - items
+        - instalments
+        - version
+        - createdAt
+        - updatedAt
+      type: object
+    FeeStructurePreviewOutputBody:
+      additionalProperties: false
+      properties:
+        checks:
+          items:
+            $ref: "#/components/schemas/StructureCheck"
+          type: array
+        instalments:
+          items:
+            $ref: "#/components/schemas/PreviewInstalment"
+          type: array
+        lines:
+          items:
+            $ref: "#/components/schemas/PreviewLine"
+          type: array
+        ready:
+          description: "Every check passes: it can be published"
+          type: boolean
+        structure:
+          $ref: "#/components/schemas/FeeStructure"
+        total:
+          description: Whole XAF francs
+          format: int64
+          type: integer
+      required:
+        - structure
+        - lines
+        - total
+        - instalments
+        - checks
+        - ready
       type: object
     FeesSummary:
       additionalProperties: false
@@ -2469,6 +2740,16 @@ components:
       required:
         - items
       type: object
+    ListFeeStructuresOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeeStructure"
+          type: array
+      required:
+        - items
+      type: object
     ListPeopleOutputBody:
       additionalProperties: false
       properties:
@@ -2814,6 +3095,44 @@ components:
         - familyName
         - active
       type: object
+    PreviewInstalment:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Whole XAF francs; the instalments add up to the total
+          format: int64
+          type: integer
+        blocksRegistration:
+          type: boolean
+        dueOn:
+          format: date
+          type: string
+        seq:
+          format: int64
+          type: integer
+      required:
+        - seq
+        - amount
+        - dueOn
+        - blocksRegistration
+      type: object
+    PreviewLine:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Whole XAF francs
+          format: int64
+          type: integer
+        code:
+          type: string
+        label:
+          description: In the caller's language
+          type: string
+      required:
+        - code
+        - label
+        - amount
+      type: object
     Problem:
       additionalProperties: false
       properties:
@@ -3066,6 +3385,16 @@ components:
         - unitId
         - role
         - userId
+      type: object
+    PublishFeeStructureInputBody:
+      additionalProperties: false
+      properties:
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
       type: object
     ReactivateCampusInputBody:
       additionalProperties: false
@@ -3419,6 +3748,75 @@ components:
       required:
         - version
       type: object
+    StructureCheck:
+      additionalProperties: false
+      properties:
+        code:
+          enum:
+            - total_positive
+            - instalments_total_100
+            - due_dates_in_year
+            - due_dates_in_order
+          type: string
+        ok:
+          type: boolean
+      required:
+        - code
+        - ok
+      type: object
+    StructureInstalment:
+      additionalProperties: false
+      properties:
+        blocksRegistration:
+          description: "BR-FIN-001: missing this deadline places a registration hold"
+          type: boolean
+        dueOn:
+          examples:
+            - "2027-10-15"
+          format: date
+          type: string
+        percent:
+          description: At most two decimals
+          examples:
+            - 40.5
+          exclusiveMinimum: 0
+          format: double
+          maximum: 100
+          type: number
+        seq:
+          description: Set from the order given
+          format: int64
+          readOnly: true
+          type: integer
+      required:
+        - percent
+        - dueOn
+        - blocksRegistration
+      type: object
+    StructureItem:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Whole XAF francs
+          format: int64
+          minimum: 0
+          type: integer
+        code:
+          enum:
+            - registration
+            - tuition
+            - faculty_dues
+            - lab
+            - insurance
+            - id_card
+            - medical
+            - sports
+            - library
+          type: string
+      required:
+        - code
+        - amount
+      type: object
     StructureOutputBody:
       additionalProperties: false
       properties:
@@ -3630,6 +4028,30 @@ components:
           type: integer
       required:
         - version
+      type: object
+    UpdateFeeStructureInputBody:
+      additionalProperties: false
+      properties:
+        instalments:
+          description: The whole list, in payment order
+          items:
+            $ref: "#/components/schemas/StructureInstalment"
+          maxItems: 12
+          type: array
+        items:
+          description: "The whole list: it replaces the current one"
+          items:
+            $ref: "#/components/schemas/StructureItem"
+          maxItems: 9
+          type: array
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - items
+        - instalments
       type: object
     UpdateInstitutionInputBody:
       additionalProperties: false
@@ -7397,6 +7819,621 @@ paths:
       summary: Refuse a proposed faculty (Vice-Chancellor), with a reason
       tags:
         - Faculties
+  /v1/fee-structures:
+    get:
+      operationId: listFeeStructures
+      parameters:
+        - explode: false
+          in: query
+          name: academicYearId
+          schema:
+            format: uuid
+            type: string
+        - explode: false
+          in: query
+          name: programmeId
+          schema:
+            format: uuid
+            type: string
+        - description: "Default: every level"
+          explode: false
+          in: query
+          name: level
+          schema:
+            description: "Default: every level"
+            format: int64
+            type: integer
+        - explode: false
+          in: query
+          name: category
+          schema:
+            type: string
+        - description: "Default: all"
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: "Default: all"
+            enum:
+              - draft
+              - published
+              - superseded
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListFeeStructuresOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: List fee structures (Bursar, VC, Dean for their faculty)
+      tags:
+        - Fee structures
+    post:
+      description: "Items and instalments are optional while drafting. `fee.structure_exists` (409): a draft or a published structure already exists for this year, programme, level and category; change a published one with `new-version`."
+      operationId: createFeeStructure
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFeeStructureInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeStructure"
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Start a draft fee structure (Bursar)
+      tags:
+        - Fee structures
+  /v1/fee-structures/copy:
+    post:
+      description: Due dates move by the years between them. Anything already started for the target year is kept and listed in `skipped`.
+      operationId: copyFeeStructures
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CopyFeeStructuresInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CopyFeeStructuresOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Draft a year's fees from another year's published ones (Bursar)
+      tags:
+        - Fee structures
+  /v1/fee-structures/coverage:
+    get:
+      description: Every active programme, level and category, with what is published or drafted. `missing` counts the cells with no published fees.
+      operationId: getFeeStructureCoverage
+      parameters:
+        - explode: false
+          in: query
+          name: academicYearId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeCoverageOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "A year's fee matrix: programme × level × category (Bursar, VC, Dean for their faculty)"
+      tags:
+        - Fee structures
+  /v1/fee-structures/{structureId}:
+    delete:
+      operationId: deleteFeeStructure
+      parameters:
+        - in: path
+          name: structureId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - explode: false
+          in: query
+          name: version
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Delete a draft fee structure (Bursar)
+      tags:
+        - Fee structures
+    get:
+      operationId: getFeeStructure
+      parameters:
+        - in: path
+          name: structureId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeStructure"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Get a fee structure (Bursar, VC, Dean for their faculty)
+      tags:
+        - Fee structures
+    put:
+      description: A save that changes nothing returns it with the same version. A published structure answers `fee.structure_published_immutable`.
+      operationId: updateFeeStructure
+      parameters:
+        - in: path
+          name: structureId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFeeStructureInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeStructure"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Replace a draft's items and instalments (Bursar)
+      tags:
+        - Fee structures
+  /v1/fee-structures/{structureId}/new-version:
+    post:
+      operationId: newFeeStructureVersion
+      parameters:
+        - in: path
+          name: structureId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeStructure"
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Open a new draft from a published structure (Bursar)
+      tags:
+        - Fee structures
+  /v1/fee-structures/{structureId}/preview:
+    get:
+      operationId: previewFeeStructure
+      parameters:
+        - in: path
+          name: structureId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeStructurePreviewOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The sample invoice and what publishing still needs (Bursar, VC, Dean for their faculty)
+      tags:
+        - Fee structures
+  /v1/fee-structures/{structureId}/publish:
+    post:
+      description: "`fee.structure_incomplete` (422) lists the failed checks in `params.failed`. Invoices already issued keep their amounts."
+      operationId: publishFeeStructure
+      parameters:
+        - in: path
+          name: structureId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishFeeStructureInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeStructure"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Publish a draft; it replaces the version in force (Bursar)
+      tags:
+        - Fee structures
   /v1/head-appointments:
     get:
       description: "The registrar, the Vice-Chancellor and whoever reads roles see them all. `toDecide=true` lists only the pending ones you can confirm or decline: a Dean's comes this way."
@@ -9885,6 +10922,8 @@ tags:
     name: Courses
   - description: A student's invoice, instalments and holds (M17).
     name: Fees
+  - description: What each student owes for a year, by programme, level and category (M17, A-09).
+    name: Fee structures
   - description: What is blocking a student from an action, and how to clear it (ADR-008).
     name: Eligibility
 x-tagGroups:
@@ -9906,6 +10945,7 @@ x-tagGroups:
   - name: Finance
     tags:
       - Fees
+      - Fee structures
   - name: Lifecycle
     tags:
       - Eligibility

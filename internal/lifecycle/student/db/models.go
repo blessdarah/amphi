@@ -168,6 +168,10 @@ type FeeStructure struct {
 	Version        int32
 	Status         string
 	PublishedAt    *time.Time
+	RowVersion     int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	PublishedBy    *uuid.UUID
 }
 
 type FeeStructureInstalment struct {
@@ -338,17 +342,18 @@ type OrgUnit struct {
 }
 
 type OutboxEvent struct {
-	ID           uuid.UUID
-	TenantID     uuid.UUID
-	Type         string
-	AggregateID  uuid.UUID
-	AggregateSeq int64
-	Payload      []byte
-	OccurredAt   time.Time
-	DeliveredAt  *time.Time
-	Attempts     int32
-	LastError    *string
-	DeadLettered bool
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	Type          string
+	AggregateID   uuid.UUID
+	AggregateSeq  int64
+	Payload       []byte
+	OccurredAt    time.Time
+	DeliveredAt   *time.Time
+	Attempts      int32
+	LastError     *string
+	DeadLettered  bool
+	NextAttemptAt time.Time
 }
 
 type Person struct {

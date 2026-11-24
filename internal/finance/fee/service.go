@@ -20,13 +20,15 @@ import (
 // End of service index.
 
 type Deps struct {
-	Tx       Tx
-	Invoices InvoiceRepo
-	Students StudentDirectory
-	Holds    HoldReader
-	Calendar CalendarReader
-	Access   access.Authorizer
-	Clock    clock.Clock
+	Tx         Tx
+	Invoices   InvoiceRepo
+	Structures StructureRepo
+	Programmes ProgrammeReader
+	Students   StudentDirectory
+	Holds      HoldReader
+	Calendar   CalendarReader
+	Access     access.Authorizer
+	Clock      clock.Clock
 }
 
 type Service struct{ d Deps }

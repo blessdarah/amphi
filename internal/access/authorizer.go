@@ -45,6 +45,30 @@ func (a *PGAuthorizer) Can(ctx context.Context, action Action, r Resource) (Deci
 	return Decide(ctx, grants, as, act, r, inOrgUnit)
 }
 
+// HasGrant reports whether the actor holds any role granted the action, whatever its scope. A
+// list uses it to refuse outsiders, then checks each row's scope with Can. Call inside database.Tx.
+func HasGrant(ctx context.Context, action Action) (bool, error) {
+	act, ok := actor.From(ctx)
+	if !ok {
+		return false, nil
+	}
+	if act.Kind == actor.KindSystem || act.Kind == actor.KindJob {
+		return true, nil
+	}
+	as, err := assignments(ctx, act.UserID)
+	if err != nil {
+		return false, err
+	}
+	for _, g := range Policy[action] {
+		for _, a := range as {
+			if a.Role == g.Role && a.Scope == g.Scope {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
 // OrgCheck reports whether descendant sits under ancestor in the org tree.
 type OrgCheck func(ctx context.Context, ancestor, descendant uuid.UUID) (bool, error)
 

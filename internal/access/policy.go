@@ -69,6 +69,7 @@ var Policy = map[Action][]Grant{
 	StudentDocumentUpload:       {{RoleStudent, ScopeSelf}},
 	StudentDocumentReview:       {{RoleFacultyOfficer, ScopeFaculty}},
 	FeeInvoiceRead:              {{RoleStudent, ScopeSelf}, {RoleBursar, ScopeInstitution}, {RoleCashier, ScopeInstitution}},
+	FeeStructureRead:            {{RoleBursar, ScopeInstitution}, {RoleViceChancellor, ScopeInstitution}, {RoleDean, ScopeFaculty}},
 	FeeStructureManage:          {{RoleBursar, ScopeInstitution}},
 	PaymentInitiate:             {{RoleStudent, ScopeSelf}},
 	PaymentSlipConfirm:          {{RoleCashier, ScopeOffice}},

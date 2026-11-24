@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/foundation/calendar"
+	"unisys/internal/foundation/programme"
 )
 
 // FeeHolds adapts hold.Directory → fee.HoldReader.
@@ -39,3 +41,47 @@ func (a feeCalendar) CurrentYear(ctx context.Context) (fee.AcademicYear, error) 
 }
 
 func (a feeCalendar) Today(ctx context.Context) time.Time { return a.d.Today(ctx) }
+
+func (a feeCalendar) Year(ctx context.Context, id uuid.UUID) (fee.StructureYear, error) {
+	y, err := a.d.Year(ctx, id)
+	if errors.Is(err, calendar.ErrYearNotFound) {
+		return fee.StructureYear{}, fee.ErrUnknownYear
+	}
+	if err != nil {
+		return fee.StructureYear{}, err
+	}
+	return fee.StructureYear{ID: y.ID, Code: y.Code, StartsOn: y.StartsOn, EndsOn: y.EndsOn}, nil
+}
+
+// FeeProgrammes adapts programme.Directory → fee.ProgrammeReader.
+func FeeProgrammes(d *programme.Directory) fee.ProgrammeReader { return feeProgrammes{d} }
+
+type feeProgrammes struct{ d *programme.Directory }
+
+func (a feeProgrammes) Programme(ctx context.Context, id uuid.UUID) (fee.StructureProgramme, error) {
+	p, err := a.d.Get(ctx, id)
+	if errors.Is(err, programme.ErrNotFound) {
+		return fee.StructureProgramme{}, fee.ErrUnknownProgramme
+	}
+	if err != nil {
+		return fee.StructureProgramme{}, err
+	}
+	return feeProgramme(p), nil
+}
+
+func (a feeProgrammes) ActiveProgrammes(ctx context.Context) ([]fee.StructureProgramme, error) {
+	ps, err := a.d.Active(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]fee.StructureProgramme, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, feeProgramme(p))
+	}
+	return out, nil
+}
+
+func feeProgramme(p programme.Programme) fee.StructureProgramme {
+	return fee.StructureProgramme{ID: p.ID, DepartmentID: p.DepartmentID, Code: p.Code, NameEN: p.NameEN, NameFR: p.NameFR, Levels: p.Levels,
+		Active: p.Status == programme.StatusActive}
+}

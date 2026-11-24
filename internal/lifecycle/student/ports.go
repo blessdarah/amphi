@@ -18,6 +18,7 @@ type Store interface {
 	IsEnrolledFor(ctx context.Context, id, yearID uuid.UUID) (bool, error)
 	CountCurrentInProgramme(ctx context.Context, programmeID uuid.UUID) (int, error)
 	AnyStudents(ctx context.Context) (bool, error)
+	Categories(ctx context.Context) ([]string, error)
 	CountCurrentByFaculty(ctx context.Context) (map[uuid.UUID]int, error)
 	CountInProgrammes(ctx context.Context, programmes []uuid.UUID) (int, error)
 }

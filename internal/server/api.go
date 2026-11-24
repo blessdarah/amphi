@@ -44,6 +44,7 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 	foundationhttp.Register(api, a.course)
 	foundationhttp.RegisterImports(api, a.orgunit, a.course, a.programme)
 	financehttp.Register(api, a.fee)
+	financehttp.RegisterFeeStructures(api, a.fee)
 	lifecyclehttp.Register(api, a.registration)
 	groupTags(api.OpenAPI(), []tagGroup{
 		{"Foundation", foundationhttp.Tags()},

@@ -9,6 +9,7 @@ import (
 
 	"unisys/db"
 	"unisys/internal/database"
+	"unisys/internal/finance/fee"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
@@ -75,6 +76,10 @@ func i18nKeys(a *App) []string {
 	keys = append(keys, string(apperr.CodeNoAccount), string(apperr.CodeAccountDisabled),
 		"fee.no_invoice", "student.not_found", "calendar.no_current_year",
 		"hold.registration", "hold.registration.unpaid_instalment", "hold.documents", "hold.results")
+	keys = append(keys, fee.StructureErrorCodes...)
+	for _, item := range fee.ItemCodes {
+		keys = append(keys, "fee.item."+item)
+	}
 	keys = append(keys, course.ErrorCodes...)
 	keys = append(keys, orgunit.ErrorCodes...)
 	keys = append(keys, programme.ErrorCodes...)

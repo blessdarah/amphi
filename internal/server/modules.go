@@ -85,7 +85,7 @@ func buildModules(a *App, inf *infra) {
 	a.hold = hold.NewService(hold.Deps{Tx: inf.db, Store: hold.NewStore(), Clock: inf.clock})
 
 	a.fee = fee.NewService(fee.Deps{
-		Tx: inf.db, Invoices: fee.NewStore(),
+		Tx: inf.db, Invoices: fee.NewStore(), Structures: fee.NewStore(), Programmes: adapter.FeeProgrammes(a.programmeDir),
 		Students: a.studentDir, Holds: adapter.FeeHolds(a.holdDir), Calendar: adapter.FeeCalendar(a.calendarDir),
 		Access: inf.access, Clock: inf.clock,
 	})

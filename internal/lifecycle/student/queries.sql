@@ -30,3 +30,7 @@ group by faculty_id;
 -- name: CountInProgrammes :one
 -- Student records of any status on these programmes (a department can't move under them).
 select count(*)::int from students where tenant_id = $1 and programme_id = any(sqlc.arg(programmes)::uuid[]);
+
+-- name: ListCategories :many
+-- The student categories in use (the fee structures matrix, A-09).
+select distinct category from students where tenant_id = $1 order by category;

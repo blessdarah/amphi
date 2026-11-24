@@ -31,6 +31,21 @@ func (PGStore) YearOn(ctx context.Context, day time.Time) (AcademicYear, error) 
 	return AcademicYear{ID: r.ID, Code: r.Code, StartsOn: r.StartsOn, EndsOn: r.EndsOn}, nil
 }
 
+func (PGStore) YearByID(ctx context.Context, id uuid.UUID) (AcademicYear, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return AcademicYear{}, err
+	}
+	r, err := db.New(database.Conn(ctx)).GetYear(ctx, db.GetYearParams{TenantID: tid, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AcademicYear{}, ErrYearNotFound
+	}
+	if err != nil {
+		return AcademicYear{}, err
+	}
+	return AcademicYear{ID: r.ID, Code: r.Code, StartsOn: r.StartsOn, EndsOn: r.EndsOn}, nil
+}
+
 func (PGStore) OpenWindows(ctx context.Context, day time.Time, t *WindowType, faculty *uuid.UUID) ([]Window, error) {
 	tid, err := database.TenantID(ctx)
 	if err != nil {

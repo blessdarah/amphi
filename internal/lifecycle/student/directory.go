@@ -20,6 +20,7 @@ import (
 //	CurrentByFaculty          port orgunit.StudentCounter
 //	InProgrammes              port orgunit.StudentCounter
 //	AnyStudents               port institution.Students
+//	Categories                port fee.StudentDirectory
 //
 // End of service index.
 
@@ -101,4 +102,9 @@ func (d *Directory) InProgrammes(ctx context.Context, programmes []uuid.UUID) (i
 // matricule format then locks (BR-FND-007). Call inside a Tx.
 func (d *Directory) AnyStudents(ctx context.Context) (bool, error) {
 	return d.store.AnyStudents(ctx)
+}
+
+// Categories lists the student categories in use (the fee structures matrix, A-09).
+func (d *Directory) Categories(ctx context.Context) ([]string, error) {
+	return d.store.Categories(ctx)
 }

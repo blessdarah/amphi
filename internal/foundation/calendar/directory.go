@@ -20,6 +20,7 @@ import (
 //	OpenWindows       —
 //	IsOpen            —
 //	HasPublishedYear  internal/server/adapter
+//	Year              internal/server/adapter
 //
 // End of service index.
 
@@ -62,4 +63,9 @@ func (s *Directory) IsOpen(ctx context.Context, t WindowType, faculty *uuid.UUID
 // HasPublishedYear is offered to the go-live checks. Call inside a Tx.
 func (s *Directory) HasPublishedYear(ctx context.Context) (bool, error) {
 	return s.store.HasPublishedYear(ctx)
+}
+
+// Year is one academic year's dates (fee structures). ErrYearNotFound. Call inside a Tx.
+func (s *Directory) Year(ctx context.Context, id uuid.UUID) (AcademicYear, error) {
+	return s.store.YearByID(ctx, id)
 }

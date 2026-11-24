@@ -97,3 +97,11 @@ func (PGStore) CountInProgrammes(ctx context.Context, programmes []uuid.UUID) (i
 	n, err := db.New(database.Conn(ctx)).CountInProgrammes(ctx, db.CountInProgrammesParams{TenantID: tid, Programmes: programmes})
 	return int(n), err
 }
+
+func (PGStore) Categories(ctx context.Context) ([]string, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return db.New(database.Conn(ctx)).ListCategories(ctx, tid)
+}
