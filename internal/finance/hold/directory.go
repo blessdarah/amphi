@@ -11,7 +11,10 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	ListActive  internal/server/adapter
+//	ListActive    internal/server/adapter
+//	Blocking      —
+//	Blocks        —
+//	ActiveCounts  —
 //
 // End of service index.
 
@@ -22,7 +25,47 @@ type Directory struct{ store Store }
 
 func NewDirectory(s Store) *Directory { return &Directory{store: s} }
 
-// ListActive is a student's holds in force (fee's HoldReader, the registration gate).
+// ListActive is a student's holds in force (fee's HoldReader, the gates).
 func (d *Directory) ListActive(ctx context.Context, studentID uuid.UUID) ([]Hold, error) {
 	return d.store.ListActive(ctx, studentID)
+}
+
+// Blocking are a student's holds in force that block b (registration, results, transcripts,
+// exams, hall): the gates of the modules that own those actions.
+func (d *Directory) Blocking(ctx context.Context, studentID uuid.UUID, b Block) ([]Hold, error) {
+	hs, err := d.store.ListActive(ctx, studentID)
+	if err != nil {
+		return nil, err
+	}
+	var out []Hold
+	for _, h := range hs {
+		if h.Stops(b) {
+			out = append(out, h)
+		}
+	}
+	return out, nil
+}
+
+// Blocks: a hold in force blocks b for the student.
+func (d *Directory) Blocks(ctx context.Context, studentID uuid.UUID, b Block) (bool, error) {
+	hs, err := d.Blocking(ctx, studentID, b)
+	return len(hs) > 0, err
+}
+
+// ActiveCounts is how many holds in force each of these students has (the All students list).
+func (d *Directory) ActiveCounts(ctx context.Context, students []uuid.UUID) (map[uuid.UUID]int, error) {
+	out := map[uuid.UUID]int{}
+	if len(students) == 0 {
+		return out, nil
+	}
+	hs, err := d.store.List(ctx, StoreFilter{StudentIDs: students}, listCap)
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range hs {
+		if h.Active() {
+			out[h.StudentID]++
+		}
+	}
+	return out, nil
 }

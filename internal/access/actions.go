@@ -71,4 +71,9 @@ const (
 	CalendarOverride          Action = "calendar.override"               // a faculty's own windows (BR-FND-005)
 	CampusManage              Action = "campus.manage"                   // create, edit, archive campuses (M01 A, A-01)
 	ModuleManage              Action = "module.manage"                   // switch the institution's licensed modules on or off (A-01)
+
+	// finance/hold (M17 second slice, LLD M17 § 10.2)
+	HoldRead  Action = "hold.read"  // the holds list and a student's holds; a student their own
+	HoldPlace Action = "hold.place" // place a hold by hand: each role only the kinds it places (hold.Placers)
+	HoldLift  Action = "hold.lift"  // lift one by hand, with a reason: only a role among the hold's lifters
 )

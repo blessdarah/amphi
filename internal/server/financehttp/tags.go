@@ -12,6 +12,7 @@ const (
 	tagReconciliation = "Reconciliation"
 	tagWaivers        = "Waivers"
 	tagScholarships   = "Scholarships"
+	tagHolds          = "Holds"
 )
 
 // Tags lists this module's resources, in the order the docs show them.
@@ -24,5 +25,6 @@ func Tags() []*huma.Tag {
 		{Name: tagReconciliation, Description: "Checking slips and bank statements (M18, A-10)."},
 		{Name: tagWaivers, Description: "One-off waivers on an invoice: requested by bursary staff, decided by the Bursar (M17)."},
 		{Name: tagScholarships, Description: "Scholarship schemes, nominations and awards (M17, P2-11)."},
+		{Name: tagHolds, Description: "Holds: what blocks a student, placed by the system for overdue fees or by staff, and lifted with a reason (M17)."},
 	}
 }

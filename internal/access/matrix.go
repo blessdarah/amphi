@@ -74,6 +74,9 @@ var Matrix = []Area{
 	{Key: "scholarships", Group: "money", Module: "M17", Cells: map[Verb]Cell{
 		VerbView: acts(FeeSchemeRead), VerbCreate: acts(FeeSchemeManage, FeeWaiverRequest, FeeAwardNominate),
 		VerbEdit: acts(FeeSchemeManage), VerbApprove: acts(FeeSchemeApprove, FeeWaiverApprove, FeeAwardApprove)}},
+	// finance/hold (M17 second slice)
+	{Key: "holds", Group: "money", Module: "M17", Cells: map[Verb]Cell{
+		VerbView: acts(HoldRead), VerbCreate: acts(HoldPlace), VerbEdit: acts(HoldLift)}},
 	{Key: "staff", Group: "staff", Module: "M04", Cells: map[Verb]Cell{
 		VerbView: acts(StaffRead), VerbCreate: acts(StaffManage), VerbEdit: acts(StaffManage)}},
 	{Key: "roles", Group: "setup", Module: "M04", Cells: map[Verb]Cell{

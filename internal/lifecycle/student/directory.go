@@ -141,13 +141,14 @@ type ProgrammeLevel struct {
 	Level       int
 }
 
-// Row is a student on a list: matricule, name, programme and level.
+// Row is a student on a list: matricule, name, programme and level. FacultyID is set by Rows only.
 type Row struct {
 	ID          uuid.UUID
 	Matricule   string
 	Name        string
 	ProgrammeID uuid.UUID
 	Level       int
+	FacultyID   uuid.UUID
 }
 
 // EnrolledCounts is how many active students are enrolled this year, per programme and level

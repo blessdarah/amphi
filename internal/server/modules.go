@@ -100,7 +100,12 @@ func buildModules(a *App, inf *infra) {
 	a.student = newStudent(a, inf)
 	a.admission = newAdmission(a, inf)
 
-	a.hold = hold.NewService(hold.Deps{Tx: inf.db, Store: hold.NewStore(), Clock: inf.clock})
+	// finance/hold (M17 second slice)
+	a.hold = hold.NewService(hold.Deps{
+		Tx: inf.db, Store: hold.NewStore(), Students: adapter.HoldStudents(a.studentDir), Staff: adapter.HoldStaff(a.staffDir),
+		Calendar: adapter.HoldCalendar(a.calendarDir), Roles: adapter.HoldRoles(), Overdue: adapter.HoldOverdue(func() *fee.Directory { return a.feeDir }),
+		Tenants: moduleTenants{db: inf.db, tenants: inf.tenants}, Access: inf.access, Clock: inf.clock,
+	})
 
 	feeStore := fee.NewStore()
 	a.fee = fee.NewService(fee.Deps{
