@@ -161,12 +161,16 @@ templ historyView(v web.View, p historyPage) {
 	@studentFrame(v, p.Frame) {
 		@backLink("/fees", v.T("web.student.fees.title"))
 		@moneyHead(v.T("web.student.fees.kicker"), v.T("web.student.receipts.history_title"), v.T("web.student.receipts.history_sub"))
-		<div class="x-sh__card x-mf__rows x-mf__narrow">
-			if len(p.Rows) == 0 {
-				@c.ListEmpty(c.IconMoney, v.T("web.student.receipts.none"), v.T("web.student.receipts.none_body"))
-			}
-			for _, row := range p.Rows {
-				@c.TaskRow(row)
+		<div class="x-mf__narrow">
+			@listCard(p.List) {
+				if len(p.Rows) == 0 && len(p.List.Tabs) == 0 {
+					@c.ListEmpty(c.IconMoney, v.T("web.student.receipts.none"), v.T("web.student.receipts.none_body"))
+				} else if len(p.Rows) == 0 {
+					@c.ListEmpty(c.IconMoney, v.T("web.student.list.none_here"), v.T("web.student.list.none_here_body"))
+				}
+				for _, row := range p.Rows {
+					@c.TaskRow(row)
+				}
 			}
 		</div>
 		<p class="x-mf__narrow x-mf__text">

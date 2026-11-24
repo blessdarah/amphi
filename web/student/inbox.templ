@@ -44,7 +44,7 @@ templ inboxView(v web.View, p inboxPage) {
 			if p.Count > 0 {
 				<form method="post" action="/inbox/read-all">
 					@web.CSRFField(v)
-					<input type="hidden" name="next" value={ inboxHref(p.Source, p.Unread, "") }/>
+					<input type="hidden" name="next" value={ p.Here }/>
 					@c.Button(c.ButtonProps{Label: v.T("web.student.inbox.read_all"), Variant: c.Secondary})
 				</form>
 			}
@@ -71,8 +71,8 @@ templ inboxView(v web.View, p inboxPage) {
 							@inboxItem(v, it)
 						}
 					}
-					if p.More != "" {
-						<p class="x-inbox__more"><a href={ templ.SafeURL(p.More) }>{ v.T("web.student.inbox.older") }</a></p>
+					if p.Pager != nil {
+						@listFoot(*p.Pager)
 					}
 				</section>
 			</div>

@@ -416,6 +416,11 @@ a.x-orgcard:hover { border-color: var(--sand-400); }
 .x-sh__heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font: 600 18px/24px var(--font-display); color: var(--color-text); }
 .x-sh__heading .c-listcard__count { margin-right: auto; }
 .x-sh__card { margin: 0; background: #FFFFFF; border: 1px solid var(--color-border); border-radius: 16px; overflow: clip; }
+/* student lists (09 Tables, phone-first): the filter tabs scroll sideways rather than wrap; a
+   pager under a list in its own card sits on the last row's line */
+.x-sh__list .c-filtertabs { max-width: 100%; overflow-x: auto; }
+.x-sh__list .c-filtertabs__tab { flex-shrink: 0; white-space: nowrap; }
+.x-sh__foot { margin-top: -1px; border-top: 1px solid var(--sand-100); }
 .x-sh__dashed { border: 1px dashed var(--sand-300); border-radius: 16px; background: #FFFFFF; }
 .x-sh__dashed .c-empty { padding: 24px 16px; }
 .x-sh__dashed .c-empty__art { width: 40px; height: 40px; border-radius: 10px; margin-bottom: 0; background: var(--sand-100); color: var(--color-text-muted); }

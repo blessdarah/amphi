@@ -1,8 +1,8 @@
 package student
 
 import (
+	"context"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,7 +34,8 @@ type inboxPage struct {
 	Read    []c.Tab // all · unread
 	New     []inboxRow
 	Earlier []inboxRow
-	More    string // the next page's address, or ""
+	Here    string        // this page of the inbox, where "Mark all read" comes back to
+	Pager   *c.PagerProps // nil: the inbox is empty
 }
 
 type inboxRow struct {
@@ -56,28 +57,24 @@ func (h *handlers) inbox(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	v := web.NewView(r, "web.student.inbox.title")
-	q := r.URL.Query()
-	p := inboxPage{Frame: fp, Source: q.Get("source"), Unread: q.Get("unread") == "1"}
+	l := listOf(r, "/inbox", "", "source", "unread")
+	p := inboxPage{Frame: fp, Source: l.Get("source"), Unread: l.Get("unread") == "1"}
 	if !slices.Contains(sources, p.Source) {
 		p.Source = ""
 	}
-	f := notification.InboxFilter{Source: p.Source, UnreadOnly: p.Unread}
-	if b := q.Get("before"); b != "" {
-		if t, err := time.Parse(time.RFC3339Nano, b); err == nil {
-			f.Before = &t
-		}
-	}
-	in, err := h.d.Notifications.MyInbox(ctx, f)
+	in, more, err := h.inboxUpTo(ctx, notification.InboxFilter{Source: p.Source, UnreadOnly: p.Unread}, l.Offset()+l.Size)
 	if err != nil {
 		h.recordsProblem(w, r, fp, err)
 		return
 	}
 	p.Count = in.Unread
 	p.Frame.Unread = in.Unread
-	p.Tabs, p.Read = inboxTabs(v, p.Source, p.Unread, in.Unread)
+	p.Tabs, p.Read = inboxTabs(v, l, p.Source, p.Unread, in.Unread)
+	p.Here = l.href()
+	items := inboxPageOf(v, &l, &p, in.Items, more)
 	now := dash.Now(ctx, h.d.Clock)
 	today := dash.Today(now)
-	for _, it := range in.Items {
+	for _, it := range items {
 		row := inboxRowOf(v, now, it)
 		if row.Unread || !dash.Today(it.At.In(now.Location())).Before(today) {
 			p.New = append(p.New, row)
@@ -85,46 +82,78 @@ func (h *handlers) inbox(w http.ResponseWriter, r *http.Request) {
 			p.Earlier = append(p.Earlier, row)
 		}
 	}
-	if in.Next != nil {
-		p.More = inboxHref(p.Source, p.Unread, in.Next.Format(time.RFC3339Nano))
-	}
 	web.Render(w, r, http.StatusOK, v, inboxView(v, p))
 }
 
-// inboxHref is the inbox's address with its filters.
-func inboxHref(source string, unread bool, before string) string {
-	q := url.Values{}
-	if source != "" {
-		q.Set("source", source)
+// inboxChunk is how many items one call to the notification service may return (its page cap).
+const inboxChunk = 100
+
+// inboxUpTo reads the newest n items of the inbox, following the service's cursor (Before) in
+// chunks, so the web inbox pages by ?page= and ?rows= while the service and its JSON API keep
+// their cursor. more says whether older items follow. Unread is the badge, from the first call.
+func (h *handlers) inboxUpTo(ctx context.Context, f notification.InboxFilter, n int) (notification.Inbox, bool, error) {
+	var out notification.Inbox
+	for first := true; ; first = false {
+		f.Limit = min(inboxChunk, n-len(out.Items))
+		in, err := h.d.Notifications.MyInbox(ctx, f)
+		if err != nil {
+			return out, false, err
+		}
+		if first {
+			out.Unread = in.Unread
+		}
+		out.Items = append(out.Items, in.Items...)
+		if in.Next == nil {
+			return out, false, nil
+		}
+		if len(out.Items) >= n {
+			return out, true, nil
+		}
+		f.Before = in.Next
 	}
-	if unread {
-		q.Set("unread", "1")
-	}
-	if before != "" {
-		q.Set("before", before)
-	}
-	if len(q) == 0 {
-		return "/inbox"
-	}
-	return "/inbox?" + q.Encode()
 }
 
-func inboxTabs(v web.View, source string, unread bool, count int) ([]c.Tab, []c.Tab) {
+// inboxPageOf cuts this page out of the newest items and sets the pager. Without a total (the
+// service doesn't count), the range reads "26–50" until the last page, which knows its total;
+// a page past the end shows the last one. Pure, for the render tests.
+func inboxPageOf(v web.View, l *list, p *inboxPage, items []notification.Item, more bool) []notification.Item {
+	total := len(items)
+	if more {
+		total++ // at least one more: the pager offers the next page
+	}
+	page := web.Slice(&l.Table, items)
+	if len(items) == 0 {
+		return page
+	}
+	pg := l.pager(v, total, len(page))
+	if more {
+		pg.Range = strings.NewReplacer("{from}", web.Number(v, l.Offset()+1), "{to}", web.Number(v, l.Offset()+len(page))).
+			Replace(v.T("web.student.inbox.range"))
+	}
+	p.Pager = &pg
+	return page
+}
+
+func inboxTabs(v web.View, l list, source string, unread bool, count int) ([]c.Tab, []c.Tab) {
+	un := ""
+	if unread {
+		un = "1"
+	}
 	var tabs []c.Tab
 	for _, s := range sources {
 		key := s
 		if key == "" {
 			key = "all"
 		}
-		tabs = append(tabs, c.Tab{Label: v.T("web.student.inbox.source." + key), Href: inboxHref(s, unread, ""), Active: s == source})
+		tabs = append(tabs, c.Tab{Label: v.T("web.student.inbox.source." + key), Href: l.href("source", s, "unread", un), Active: s == source})
 	}
 	n := ""
 	if count > 0 {
 		n = strconv.Itoa(count)
 	}
 	read := []c.Tab{
-		{Label: v.T("web.student.inbox.all"), Href: inboxHref(source, false, ""), Active: !unread},
-		{Label: v.T("web.student.inbox.unread"), Href: inboxHref(source, true, ""), Active: unread, Count: n},
+		{Label: v.T("web.student.inbox.all"), Href: l.href("source", source, "unread", ""), Active: !unread},
+		{Label: v.T("web.student.inbox.unread"), Href: l.href("source", source, "unread", "1"), Active: unread, Count: n},
 	}
 	return tabs, read
 }

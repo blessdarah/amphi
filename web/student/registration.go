@@ -18,6 +18,7 @@ import (
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/i18n"
 	"unisys/web"
+	c "unisys/web/components"
 	"unisys/web/dash"
 )
 
@@ -73,6 +74,8 @@ type regPage struct {
 	Drops []lineView  // its drops
 	After int         // credits after the change
 	Query string      // the change set as a query, to go back and edit it
+
+	ChangesPager *c.PagerProps // pages the history; nil when it fits on one page
 }
 
 type gateView struct {
@@ -126,6 +129,7 @@ type changeView struct {
 type requestsPage struct {
 	Frame    homePage
 	Items    []requestView
+	Pager    *c.PagerProps // nil: the requests fit on one page
 	Notice   string
 	Kind     string // the form with a problem
 	Reason   string
@@ -171,7 +175,19 @@ func (h *handlers) renderMain(w http.ResponseWriter, r *http.Request, status int
 		p.Notice = v.T(notice)
 	}
 	attach(v, &p, failed, err)
+	pageChanges(v, listOf(r, regPath, ""), &p)
 	web.Render(w, r, status, v, registrationView(v, p))
+}
+
+// pageChanges cuts the add/drop history (newest first) to the page; its pager shows only when
+// the history runs past one page. Pure, for the render tests.
+func pageChanges(v web.View, l list, p *regPage) {
+	all := p.Changes
+	p.Changes = web.Slice(&l.Table, all)
+	if l.pages(len(all)) {
+		pg := l.pager(v, len(all), len(p.Changes))
+		p.ChangesPager = &pg
+	}
 }
 
 // page builds the screen from the student's registration and what they may add.
@@ -778,6 +794,13 @@ func (h *handlers) renderRequests(w http.ResponseWriter, r *http.Request, status
 			rv.Detail = strings.ReplaceAll(v.T("web.student.registration.late_until"), "{date}", dash.ShortDate(v, *e.UntilOn))
 		}
 		p.Items = append(p.Items, rv)
+	}
+	l := listOf(r, regPath+"/requests", "")
+	all := p.Items
+	p.Items = web.Slice(&l.Table, all)
+	if l.pages(len(all)) {
+		pg := l.pager(v, len(all), len(p.Items))
+		p.Pager = &pg
 	}
 	web.Render(w, r, status, v, requestsView(v, p))
 }

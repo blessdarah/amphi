@@ -1,0 +1,23 @@
+package student
+
+import c "unisys/web/components"
+
+// listCard is a list page's card (Paper "09 Tables", phone-first): filter tabs, the rows
+// (children), the pager.
+templ listCard(p listCardProps) {
+	<div class="x-sh__list">
+		@c.TableCard(c.TableCardProps{Toolbar: p.toolbar(), Pager: p.footer()}) {
+			<div class="x-mf__rows">
+				{ children... }
+			</div>
+		}
+	</div>
+}
+
+// listFoot is the pager under a list that sits inside a card of its own.
+templ listFoot(p c.PagerProps) {
+	<div class="c-tablecard__foot x-sh__foot">
+		<span></span>
+		@c.Pager(p)
+	</div>
+}

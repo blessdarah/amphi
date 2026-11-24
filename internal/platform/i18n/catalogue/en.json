@@ -2252,5 +2252,11 @@
   "web.structure.match_department": "{n} department matches",
   "web.structure.match_departments": "{n} departments match",
   "web.structure.head.filled": "Filled",
-  "web.structure.head.pending": "Awaiting confirmation"
+  "web.structure.head.pending": "Awaiting confirmation",
+  "web.student.list.all": "All",
+  "web.student.list.none_here": "Nothing here",
+  "web.student.list.none_here_body": "Nothing matches this filter. Choose All to see everything.",
+  "web.student.receipts.filter": "Filter payments by state",
+  "web.student.slips.filter": "Filter bank slips by state",
+  "web.student.inbox.range": "{from}–{to}"
 }

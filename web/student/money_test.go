@@ -138,13 +138,29 @@ func TestSlipsRender(t *testing.T) {
 		{ID: uuid.New(), BankCode: "AFRILAND", Reference: "AFB0098", Amount: 60000, PaidOn: d(2026, 10, 7), Status: payment.SlipPending},
 		{ID: uuid.New(), BankCode: "UBA", Reference: "UBA77", Amount: 60000, ConfirmedAmount: &confirmed, PaidOn: d(2026, 9, 1), Status: payment.SlipApproved},
 		{ID: uuid.New(), BankCode: "SGC", Reference: "SG1", Amount: 10000, PaidOn: d(2026, 9, 2), Status: payment.SlipRejected, RejectReason: &reason}}
-	p := slipsPage{Sent: true}
-	for _, b := range rows {
-		p.Rows = append(p.Rows, slipRow(v, b))
-	}
+	p := slipsOf(v, listAt(t, "/fees/slips?sent=1", "/fees/slips", "", "state"), rows)
+	p.Sent = true
 	got := html(t, slipsView(v, p))
 	contains(t, got, "Slip received", "60,000 XAF · AFRILAND", "Pending", "59,000 XAF · UBA", "Confirmed", "Rejected", reason,
-		`href="/fees/slips/`+rows[2].ID.String()+`"`, "Fix and resubmit", "doesn’t lift a hold")
+		`href="/fees/slips/`+rows[2].ID.String()+`"`, "Fix and resubmit", "doesn’t lift a hold",
+		// filter tabs with counts, the pager; the one-off notice doesn't follow the links
+		`class="c-filtertabs"`, `href="/fees/slips" aria-current="page"`, `href="/fees/slips?state=rejected"`, `href="/fees/slips?state=pending"`,
+		`class="c-pager"`, "1–3 of 3", `class="x-sh__list"`)
+	if strings.Contains(got, "sent=1") {
+		t.Error("the notice follows the list's links")
+	}
+	// one state: only its rows, the tab current
+	got = html(t, slipsView(v, slipsOf(v, listAt(t, "/fees/slips?state=rejected", "/fees/slips", "", "state"), rows)))
+	contains(t, got, `href="/fees/slips?state=rejected" aria-current="page"`, "SGC", "1–1 of 1")
+	if strings.Contains(got, "AFRILAND") {
+		t.Error("a pending slip shows under Rejected")
+	}
+	// no slips: no tabs, no pager
+	got = html(t, slipsView(v, slipsOf(v, listAt(t, "/fees/slips", "/fees/slips", "", "state"), nil)))
+	contains(t, got, "No bank slips")
+	if strings.Contains(got, "c-filtertabs") || strings.Contains(got, "c-pager") {
+		t.Error("an empty list has tabs or a pager")
+	}
 
 	f := slipForm{ID: rows[2].ID.String(), Version: "3", Reason: reason, Bank: "SGC", Ref: "SG1", Amount: "10000", PaidOn: "2026-09-02",
 		Today: "2026-10-07", HasPhoto: true, Errors: map[string]string{"reference": "Enter the reference"}}
@@ -180,6 +196,25 @@ func TestReceiptAndHistory(t *testing.T) {
 	}
 	contains(t, html(t, historyView(v, h)), "Payment history", "RCT-2026-000123", "Failed")
 	contains(t, html(t, historyView(v, historyPage{})), "No payments yet")
+
+	// the list: tabs by state with counts, filtered, paged in memory
+	ps := []payment.View{pv}
+	for i := range 30 {
+		ps = append(ps, payment.View{Payment: payment.Payment{ID: uuid.New(), Amount: money.XAF(1000 + i), Channel: payment.ChannelMTN,
+			Status: payment.StatusFailed, CreatedAt: d(2026, 9, 1)}})
+	}
+	got = html(t, historyView(v, historyOf(v, listAt(t, "/fees/payments?state=failed&page=2", "/fees/payments", "", "state"), ps, time.UTC)))
+	contains(t, got, `href="/fees/payments?state=failed" aria-current="page"`, `href="/fees/payments?state=confirmed"`,
+		`<span class="c-count">31</span>`, `<span class="c-count c-count--selected">30</span>`, "26–30 of 30",
+		`href="/fees/payments?state=failed" aria-label="Previous page"`, `href="/fees/payments?rows=50&amp;state=failed"`)
+	if strings.Contains(got, "RCT-2026-000123") {
+		t.Error("a confirmed payment shows under Failed")
+	}
+	got = html(t, historyView(v, historyOf(v, listAt(t, "/fees/payments?state=pending", "/fees/payments", "", "state"), ps, time.UTC)))
+	contains(t, got, "Nothing here", `href="/fees/payments"`)
+	if strings.Contains(got, "c-pager") {
+		t.Error("an empty filter has a pager")
+	}
 	if !strings.Contains(rows[0], "60,000 XAF · MTN MoMo|RCT-2026-000123 · Wed 7 Oct, 00:00 · Instalment 1|Confirmed|/fees/receipts/") ||
 		!strings.Contains(rows[1], "|Failed|/fees/payments/") {
 		t.Fatalf("%q", rows)
