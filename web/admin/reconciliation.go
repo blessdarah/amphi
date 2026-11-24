@@ -1,7 +1,9 @@
 package admin
 
 import (
+	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -16,6 +18,7 @@ import (
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/money"
 	"unisys/web"
+	c "unisys/web/components"
 	"unisys/web/dash"
 )
 
@@ -50,6 +53,13 @@ type reconPage struct {
 	Holders map[uuid.UUID]payment.Holder
 	Flash   []string
 	Failed  string // what a batch couldn't approve
+
+	// the queue as a records table (Paper "09 Tables"): ?tab=, ?bank=, ?status= (done), ?q=, ?page=, ?rows=
+	T         web.Table
+	Tabs      []c.Tab
+	Search    c.SearchProps
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
 
 	Confirm *slipForm
 	Reject  *slipForm
@@ -110,26 +120,8 @@ func (h *handlers) renderReconciliation(w http.ResponseWriter, r *http.Request, 
 			p.Tab = "approve"
 		}
 	}
-	switch p.Tab {
-	case "lines":
-		st := payment.LineUnmatched
-		p.Lines, err = h.d.Payments.ListLines(ctx, &st)
-	case "done":
-		var ok, no []payment.BankSlip
-		approved, rejected := payment.SlipApproved, payment.SlipRejected
-		if ok, err = h.d.Payments.ListSlips(ctx, &approved); err == nil {
-			no, err = h.d.Payments.ListSlips(ctx, &rejected)
-		}
-		p.Slips = append(ok, no...)
-		slices.SortFunc(p.Slips, func(a, b payment.BankSlip) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
-	default:
-		st := payment.SlipPending
-		if p.Tab == "approve" {
-			st = payment.SlipConfirmed
-		}
-		p.Slips, err = h.d.Payments.ListSlips(ctx, &st)
-	}
-	if err != nil {
+	p.T = reconTable(r, p.Tab)
+	if err := h.loadReconQueue(ctx, v, &p); err != nil {
 		h.problem(w, r, err)
 		return
 	}
@@ -147,6 +139,121 @@ func (h *handlers) renderReconciliation(w http.ResponseWriter, r *http.Request, 
 	}
 	p.Confirm, p.Reject, p.Assign, p.Close, p.Import = o.confirm, o.reject, o.assign, o.close, o.imp
 	web.Render(w, r, status, v, reconciliationView(v, h.moneyShell(r, v, "reconciliation"), p))
+}
+
+// reconTransient are the query keys of one-off things (overlays, notices) that the table's
+// links leave behind.
+var reconTransient = []string{"done", "approved", "failed", "why", "imported", "matched", "unmatched", "duplicates",
+	"confirm", "reject", "assign", "close", "import"}
+
+// reconTable is the queue's place in its table, on the page's own path (a form posted back
+// renders it too).
+func reconTable(r *http.Request, tab string) web.Table {
+	t := web.TableOf(r.URL)
+	t.Path = "/admin/reconciliation"
+	for _, k := range reconTransient {
+		t.Query.Del(k)
+	}
+	t.Query.Set("tab", tab)
+	return t
+}
+
+// here is the queue as it stands (tab, filters, page) with no overlay open.
+func (p reconPage) here() string { return p.T.Href("page", strconv.Itoa(p.T.Page)) }
+
+// open is the queue as it stands with an overlay open on a row (?confirm=<slip> …).
+func (p reconPage) open(key, id string) string {
+	return p.T.Href(key, id, "page", strconv.Itoa(p.T.Page))
+}
+
+// reconSlipStatuses are the slips a tab lists; on Done, ?status= narrows to approved or rejected.
+func reconSlipStatuses(tab, status string) []payment.SlipStatus {
+	switch tab {
+	case "approve":
+		return []payment.SlipStatus{payment.SlipConfirmed}
+	case "done":
+		switch payment.SlipStatus(status) {
+		case payment.SlipApproved, payment.SlipRejected:
+			return []payment.SlipStatus{payment.SlipStatus(status)}
+		}
+		return []payment.SlipStatus{payment.SlipApproved, payment.SlipRejected}
+	}
+	return []payment.SlipStatus{payment.SlipPending}
+}
+
+// loadReconQueue reads the tab's page of slips or lines (paged in SQL) and builds the table:
+// tabs, search, the bank (and on Done, status) filter, the pager.
+func (h *handlers) loadReconQueue(ctx context.Context, v web.View, p *reconPage) error {
+	t := &p.T
+	search, bank := t.Get("q"), t.Get("bank")
+	var (
+		total    int
+		banks    map[string]int
+		statuses map[payment.SlipStatus]int
+	)
+	fetch := func() error {
+		if p.Tab == "lines" {
+			lp, err := h.d.Payments.PageLines(ctx, payment.LineQuery{Status: payment.LineUnmatched, Bank: bank, Search: search, Offset: t.Offset(), Limit: t.Size})
+			p.Lines, total, banks = lp.Lines, lp.Total, lp.Banks
+			return err
+		}
+		sp, err := h.d.Payments.PageSlips(ctx, payment.SlipQuery{Statuses: reconSlipStatuses(p.Tab, t.Get("status")), Bank: bank, Search: search,
+			Newest: p.Tab == "done", Offset: t.Offset(), Limit: t.Size})
+		p.Slips, total, banks, statuses = sp.Slips, sp.Total, sp.Banks, sp.Statuses
+		return err
+	}
+	if err := fetch(); err != nil {
+		return err
+	}
+	if len(p.Slips)+len(p.Lines) == 0 && total > 0 && t.Page > 1 { // past the end: the last page
+		t.Page = (total + t.Size - 1) / t.Size
+		if err := fetch(); err != nil {
+			return err
+		}
+	}
+	reconTableProps(v, p, total, banks, statuses)
+	return nil
+}
+
+// reconTableProps builds the queue's table from its page: tabs with the queues' counts, the
+// search, the bank filter (and on Done the status), how many match and the pager.
+func reconTableProps(v web.View, p *reconPage, total int, banks map[string]int, statuses map[payment.SlipStatus]int) {
+	t := &p.T
+	search := t.Get("q")
+	p.Pager = t.Pager(v, total, len(p.Slips)+len(p.Lines))
+
+	codes := slices.Sorted(maps.Keys(banks))
+	bankOpts := make([]web.FilterValue, 0, len(codes))
+	for _, code := range codes {
+		bankOpts = append(bankOpts, web.FilterValue{Value: code, Label: code, Count: banks[code]})
+	}
+	filters := []web.Filter{{Key: "bank", Label: v.T("web.admin.reconciliation.col.bank"), Options: bankOpts}}
+	if p.Tab == "done" {
+		filters = append(filters, web.Filter{Key: "status", Label: v.T("web.admin.reconciliation.col.status"), Options: []web.FilterValue{
+			{Value: string(payment.SlipApproved), Label: v.T("web.admin.reconciliation.status.approved"), Count: statuses[payment.SlipApproved]},
+			{Value: string(payment.SlipRejected), Label: v.T("web.admin.reconciliation.status.rejected"), Count: statuses[payment.SlipRejected]},
+		}})
+	}
+	match, placeholder := plural(total, "web.admin.reconciliation.match_slips_one", "web.admin.reconciliation.match_slips"), "web.admin.reconciliation.search_slips"
+	if p.Tab == "lines" {
+		match, placeholder = plural(total, "web.admin.reconciliation.match_lines_one", "web.admin.reconciliation.match_lines"), "web.admin.reconciliation.search_lines"
+	}
+	p.FilterBar = t.Filters(v, v.T(match), total, filters...)
+	p.Search = c.SearchProps{Action: t.Path, Value: search, Placeholder: v.T(placeholder), Hidden: t.Keep("q")}
+
+	tab := func(key, label string, n int, show bool) c.Tab {
+		tb := c.Tab{Label: v.T(label), Href: t.Href("tab", key, "status", ""), Active: p.Tab == key}
+		if show {
+			tb.Count = strconv.Itoa(n)
+		}
+		return tb
+	}
+	p.Tabs = []c.Tab{
+		tab("check", "web.admin.reconciliation.tab.check", p.Rec.SlipsToCheck, true),
+		tab("approve", "web.admin.reconciliation.tab.approve", p.Rec.SlipsToApprove, true),
+		tab("lines", "web.admin.reconciliation.tab.lines", p.Rec.UnmatchedLines, true),
+		tab("done", "web.admin.reconciliation.tab.done", 0, false),
+	}
 }
 
 // reconOverlayFromURL opens the overlay the URL asks for, if the caller may use it and the

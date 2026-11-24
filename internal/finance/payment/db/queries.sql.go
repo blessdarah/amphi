@@ -46,6 +46,62 @@ func (q *Queries) ClaimIdempotencyKey(ctx context.Context, arg ClaimIdempotencyK
 	return i, err
 }
 
+const countLines = `-- name: CountLines :one
+select count(*)::int from bank_statement_lines
+where tenant_id = $1 and status = $2
+  and ($3::text is null or bank_code = $3::text)
+  and ($4::text is null or reference ilike '%' || $4::text || '%')
+`
+
+type CountLinesParams struct {
+	TenantID uuid.UUID
+	Status   string
+	BankCode *string
+	Search   *string
+}
+
+func (q *Queries) CountLines(ctx context.Context, arg CountLinesParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countLines,
+		arg.TenantID,
+		arg.Status,
+		arg.BankCode,
+		arg.Search,
+	)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countSlips = `-- name: CountSlips :one
+select count(*)::int from bank_slips
+where tenant_id = $1
+  and status = any($2::text[])
+  and ($3::text is null or bank_code = $3::text)
+  and ($4::text is null or bank_reference ilike '%' || $4::text || '%'
+       or statement_line_ref ilike '%' || $4::text || '%' or student_id = $5::uuid)
+`
+
+type CountSlipsParams struct {
+	TenantID  uuid.UUID
+	Statuses  []string
+	BankCode  *string
+	Search    *string
+	StudentID *uuid.UUID
+}
+
+func (q *Queries) CountSlips(ctx context.Context, arg CountSlipsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countSlips,
+		arg.TenantID,
+		arg.Statuses,
+		arg.BankCode,
+		arg.Search,
+		arg.StudentID,
+	)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getLine = `-- name: GetLine :one
 select id, tenant_id, bank_code, reference, amount, paid_on, status, slip_id, note, imported_by, resolved_by, imported_at, resolved_at, version from bank_statement_lines where tenant_id = $1 and id = $2
 `
@@ -638,6 +694,43 @@ func (q *Queries) InsertSlip(ctx context.Context, arg InsertSlipParams) error {
 	return err
 }
 
+const lineBanks = `-- name: LineBanks :many
+select bank_code, count(*)::int as n from bank_statement_lines
+where tenant_id = $1 and status = $2
+group by bank_code
+order by bank_code
+`
+
+type LineBanksParams struct {
+	TenantID uuid.UUID
+	Status   string
+}
+
+type LineBanksRow struct {
+	BankCode string
+	N        int32
+}
+
+func (q *Queries) LineBanks(ctx context.Context, arg LineBanksParams) ([]LineBanksRow, error) {
+	rows, err := q.db.Query(ctx, lineBanks, arg.TenantID, arg.Status)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LineBanksRow
+	for rows.Next() {
+		var i LineBanksRow
+		if err := rows.Scan(&i.BankCode, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLines = `-- name: ListLines :many
 select id, tenant_id, bank_code, reference, amount, paid_on, status, slip_id, note, imported_by, resolved_by, imported_at, resolved_at, version from bank_statement_lines
 where tenant_id = $1 and ($2::text is null or status = $2)
@@ -866,6 +959,145 @@ func (q *Queries) NextReceiptValue(ctx context.Context, arg NextReceiptValuePara
 	return value, err
 }
 
+const pageLines = `-- name: PageLines :many
+select id, tenant_id, bank_code, reference, amount, paid_on, status, slip_id, note, imported_by, resolved_by, imported_at, resolved_at, version from bank_statement_lines
+where tenant_id = $1 and status = $2
+  and ($3::text is null or bank_code = $3::text)
+  and ($4::text is null or reference ilike '%' || $4::text || '%')
+order by paid_on, id
+limit $6 offset $5
+`
+
+type PageLinesParams struct {
+	TenantID  uuid.UUID
+	Status    string
+	BankCode  *string
+	Search    *string
+	RowOffset int32
+	RowLimit  int32
+}
+
+// One page of the statement queue: a status, a bank, a search on the reference.
+func (q *Queries) PageLines(ctx context.Context, arg PageLinesParams) ([]BankStatementLine, error) {
+	rows, err := q.db.Query(ctx, pageLines,
+		arg.TenantID,
+		arg.Status,
+		arg.BankCode,
+		arg.Search,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BankStatementLine
+	for rows.Next() {
+		var i BankStatementLine
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.BankCode,
+			&i.Reference,
+			&i.Amount,
+			&i.PaidOn,
+			&i.Status,
+			&i.SlipID,
+			&i.Note,
+			&i.ImportedBy,
+			&i.ResolvedBy,
+			&i.ImportedAt,
+			&i.ResolvedAt,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pageSlips = `-- name: PageSlips :many
+select id, tenant_id, student_id, invoice_id, bank_code, branch, bank_reference, amount, confirmed_amount, paid_on, file_key, status, submitted_by, confirmed_by, confirmed_at, statement_line_ref, approved_by, approved_at, reject_reason, payment_id, version, created_at, updated_at from bank_slips
+where tenant_id = $1
+  and status = any($2::text[])
+  and ($3::text is null or bank_code = $3::text)
+  and ($4::text is null or bank_reference ilike '%' || $4::text || '%'
+       or statement_line_ref ilike '%' || $4::text || '%' or student_id = $5::uuid)
+order by case when $6::bool then updated_at end desc, created_at, id
+limit $8 offset $7
+`
+
+type PageSlipsParams struct {
+	TenantID  uuid.UUID
+	Statuses  []string
+	BankCode  *string
+	Search    *string
+	StudentID *uuid.UUID
+	Newest    bool
+	RowOffset int32
+	RowLimit  int32
+}
+
+// One page of a staff queue (A-10): the statuses, a bank, a search on the slip's or the
+// statement's reference or the student (a matricule found by the caller). Oldest first, or the
+// latest change first.
+func (q *Queries) PageSlips(ctx context.Context, arg PageSlipsParams) ([]BankSlip, error) {
+	rows, err := q.db.Query(ctx, pageSlips,
+		arg.TenantID,
+		arg.Statuses,
+		arg.BankCode,
+		arg.Search,
+		arg.StudentID,
+		arg.Newest,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BankSlip
+	for rows.Next() {
+		var i BankSlip
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.InvoiceID,
+			&i.BankCode,
+			&i.Branch,
+			&i.BankReference,
+			&i.Amount,
+			&i.ConfirmedAmount,
+			&i.PaidOn,
+			&i.FileKey,
+			&i.Status,
+			&i.SubmittedBy,
+			&i.ConfirmedBy,
+			&i.ConfirmedAt,
+			&i.StatementLineRef,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.RejectReason,
+			&i.PaymentID,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pendingForInstalment = `-- name: PendingForInstalment :one
 select id, tenant_id, student_id, invoice_id, instalment_seq, amount, channel, payer_msisdn, status, provider, provider_ref, failure_code, initiated_by, confirmed_at, check_count, next_check_at, version, created_at, updated_at from payments
 where tenant_id = $1 and invoice_id = $2 and coalesce(instalment_seq, 0) = $3
@@ -953,6 +1185,45 @@ func (q *Queries) ReconciliationCounts(ctx context.Context, arg ReconciliationCo
 		&i.ConfirmedTodayAmount,
 	)
 	return i, err
+}
+
+const slipFacets = `-- name: SlipFacets :many
+select bank_code, status, count(*)::int as n from bank_slips
+where tenant_id = $1 and status = any($2::text[])
+group by bank_code, status
+order by bank_code, status
+`
+
+type SlipFacetsParams struct {
+	TenantID uuid.UUID
+	Statuses []string
+}
+
+type SlipFacetsRow struct {
+	BankCode string
+	Status   string
+	N        int32
+}
+
+// How many slips of the statuses each bank and status has (the queue's filter menu).
+func (q *Queries) SlipFacets(ctx context.Context, arg SlipFacetsParams) ([]SlipFacetsRow, error) {
+	rows, err := q.db.Query(ctx, slipFacets, arg.TenantID, arg.Statuses)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SlipFacetsRow
+	for rows.Next() {
+		var i SlipFacetsRow
+		if err := rows.Scan(&i.BankCode, &i.Status, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateLine = `-- name: UpdateLine :execrows

@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -163,11 +164,22 @@ func TestReconciliationRenders(t *testing.T) {
 	p := reconPage{R: payRights{Approve: true, Me: me}, Now: now, Tab: "approve", Slips: []payment.BankSlip{mine, theirs},
 		Holders: map[uuid.UUID]payment.Holder{stu: {Name: "Brenda Ngwa", Matricule: "26SC0001"}},
 		Rec:     payment.Reconciliation{SlipsToApprove: 2, ConfirmedToday: 3, ConfirmedTodayAmount: 450000, OldestSlip: now.AddDate(0, 0, -3)}}
+	// page 2 of 27 slips from one bank: the notice and the page don't follow the links
+	p.T = reconTable(httptest.NewRequest("GET", "/admin/reconciliation?tab=approve&bank=AFRILAND&page=2&done=approved&approved=1", nil), "approve")
+	reconTableProps(v, &p, 27, map[string]int{"AFRILAND": 20, "UBA": 7}, nil)
 	body := render(t, reconciliationView(v, c.ShellProps{}, p))
 	contains(t, body, "Brenda Ngwa", "26SC0001", "149,000 XAF", "typed 150,000 XAF", "You confirmed this", "Approve selected",
-		`value="`+theirs.ID.String()+`:2"`, "450,000", "Oldest waiting: 3 days", `action="/admin/reconciliation/approve"`)
+		`value="`+theirs.ID.String()+`:2"`, "450,000", "Oldest waiting: 3 days", `action="/admin/reconciliation/approve"`,
+		// the records table: chip, match count, pager, tabs and search that keep the filter
+		`class="c-filterbar"`, `aria-label="Remove filter: Bank is AFRILAND"`, `href="/admin/reconciliation?tab=approve"`, "27 slips match",
+		"26–27 of 27", `href="/admin/reconciliation?bank=AFRILAND&amp;tab=approve" aria-label="Previous page"`,
+		`href="/admin/reconciliation?bank=AFRILAND&amp;tab=lines"`, `name="bank" value="AFRILAND"`, `name="tab" value="approve"`,
+		`placeholder="Search reference or matricule"`)
 	if strings.Contains(body, `value="`+mine.ID.String()+`:2"`) || strings.Contains(body, "Import bank statement") {
 		t.Error("the Bursar can't approve their own confirmation, nor import")
+	}
+	if strings.Contains(body, "approved=1") || strings.Contains(body, "done=") {
+		t.Error("one-off notices stay off the table's links")
 	}
 
 	pending := theirs
@@ -175,8 +187,57 @@ func TestReconciliationRenders(t *testing.T) {
 	fk := "slips/x.jpg"
 	pending.FileKey = &fk
 	p = reconPage{R: payRights{Confirm: true}, Now: now, Tab: "check", Slips: []payment.BankSlip{pending}, Holders: map[uuid.UUID]payment.Holder{}}
+	p.T = reconTable(httptest.NewRequest("GET", "/admin/reconciliation?tab=check&confirm="+pending.ID.String(), nil), "check")
+	reconTableProps(v, &p, 1, map[string]int{"AFRILAND": 1}, nil)
 	p.Confirm = &slipForm{Slip: pending, StatementRef: pending.Reference, Errs: map[string]string{"amount": "Enter an amount"}}
 	body = render(t, reconciliationView(v, c.ShellProps{}, p))
-	contains(t, body, "Import bank statement", "/admin/reconciliation/slips/"+pending.ID.String()+"/file", "?tab=check&amp;confirm=",
-		"Check slip against the statement", `value="REF-2"`, "Enter an amount")
+	contains(t, body, "Import bank statement", "/admin/reconciliation/slips/"+pending.ID.String()+"/file", "?confirm="+pending.ID.String()+"&amp;tab=check",
+		"Check slip against the statement", `value="REF-2"`, "Enter an amount",
+		"+ Filter", `href="/admin/reconciliation?bank=AFRILAND&amp;tab=check"`, "1 slip matches", "1–1 of 1")
+
+	// Done: approved and rejected, filtered by status
+	p = reconPage{R: payRights{Approve: true}, Now: now, Tab: "done", Holders: map[uuid.UUID]payment.Holder{}}
+	p.T = reconTable(httptest.NewRequest("GET", "/admin/reconciliation?tab=done&q=REF", nil), "done")
+	reconTableProps(v, &p, 0, map[string]int{}, map[payment.SlipStatus]int{payment.SlipApproved: 4, payment.SlipRejected: 1})
+	body = render(t, reconciliationView(v, c.ShellProps{}, p))
+	contains(t, body, `href="/admin/reconciliation?q=REF&amp;status=rejected&amp;tab=done"`, "Nothing matches", `value="REF"`)
+}
+
+func TestFeeVersionsTable(t *testing.T) {
+	v := testView(t, "en")
+	year := feeYear{ID: uuid.New(), Code: "2027/28"}
+	csc, law := uuid.New(), uuid.New()
+	var all []fee.StructureView
+	for i := range 30 {
+		s := fee.StructureView{Structure: fee.Structure{ID: uuid.New(), ProgrammeID: csc, Level: 100 + 100*(i%3), Category: "regular", Number: 1},
+			Phase: fee.PhaseActive, ProgrammeCode: "BSC-CSC", Total: 350000}
+		if i%5 == 0 {
+			s.ProgrammeID, s.ProgrammeCode, s.Phase, s.Category = law, "LLB", fee.PhaseDraft, "evening"
+		}
+		all = append(all, s)
+	}
+	at := func(raw string) feesPage {
+		p := feesPage{Year: year, View: "versions"}
+		p.T = feesTable(httptest.NewRequest("GET", raw, nil), year, "versions")
+		pageVersions(v, &p, all)
+		return p
+	}
+	y := year.ID.String()
+	p := at("/admin/fees/structures?view=versions&page=2&copied=3")
+	if len(p.Versions) != 5 || p.Pager.Range != "26–30 of 30" || p.FilterBar.Match != "30 structures match" ||
+		p.Pager.Prev != "/admin/fees/structures?view=versions&year="+y {
+		t.Fatalf("%d %+v %+v", len(p.Versions), p.Pager, p.FilterBar)
+	}
+	p = at("/admin/fees/structures?view=versions&programme=" + law.String() + "&page=2")
+	if len(p.Versions) != 6 || p.T.Page != 1 || len(p.FilterBar.Chips) != 1 || p.FilterBar.Chips[0].Value != "LLB" ||
+		p.FilterBar.Chips[0].Remove != "/admin/fees/structures?view=versions&year="+y {
+		t.Fatalf("%d %+v", len(p.Versions), p.FilterBar)
+	}
+	p = at("/admin/fees/structures?view=versions&q=evening")
+	if len(p.Versions) != 6 || p.Search.Hidden["view"] != "versions" || p.Search.Hidden["year"] != y {
+		t.Fatalf("%d %+v", len(p.Versions), p.Search)
+	}
+	body := render(t, feesPageView(v, c.ShellProps{}, p))
+	contains(t, body, `class="c-filterbar"`, `class="c-pager"`, "6 structures match", `value="evening"`, "Draft",
+		`href="/admin/fees/structures?category=evening&amp;q=evening&amp;view=versions&amp;year=`+y+`"`)
 }

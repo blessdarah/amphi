@@ -38,6 +38,13 @@ type Store interface {
 	ListLines(ctx context.Context, status *LineStatus, limit int) ([]StatementLine, error)
 	UpdateLine(ctx context.Context, l StatementLine, previous int) error
 
+	// One page of a staff queue and how many rows its filter matches; facets count the
+	// queue's rows by bank (and status, for slips) whatever the filter.
+	PageSlips(ctx context.Context, f SlipQuery, student *uuid.UUID) ([]BankSlip, int, error)
+	SlipFacets(ctx context.Context, statuses []SlipStatus) ([]SlipFacet, error)
+	PageLines(ctx context.Context, f LineQuery) ([]StatementLine, int, error)
+	LineBanks(ctx context.Context, status LineStatus) (map[string]int, error)
+
 	NextReceiptValue(ctx context.Context, year int) (int64, error)
 	InsertReceipt(ctx context.Context, r Receipt) (bool, error) // false: this payment already has one
 	ReceiptForPayment(ctx context.Context, paymentID uuid.UUID) (*Receipt, error)
@@ -155,6 +162,47 @@ type Schools interface {
 // Calendar gives the school's date.
 type Calendar interface {
 	Today(ctx context.Context) time.Time
+}
+
+// SlipQuery is one page of a staff queue of slips (A-10).
+type SlipQuery struct {
+	Statuses []SlipStatus // at least one
+	Bank     string       // "" any
+	Search   string       // part of the slip's or the statement's reference, or a matricule
+	Newest   bool         // latest change first, else oldest first
+	Offset   int
+	Limit    int // capped at listLimit
+}
+
+// SlipPage is a page of slips, how many match, and the queue's rows by bank and by status.
+type SlipPage struct {
+	Slips    []BankSlip
+	Total    int
+	Banks    map[string]int
+	Statuses map[SlipStatus]int
+}
+
+// SlipFacet is how many slips of a queue have a bank and a status.
+type SlipFacet struct {
+	Bank   string
+	Status SlipStatus
+	N      int
+}
+
+// LineQuery is one page of the statement queue.
+type LineQuery struct {
+	Status LineStatus
+	Bank   string // "" any
+	Search string // part of the reference
+	Offset int
+	Limit  int // capped at listLimit
+}
+
+// LinePage is a page of statement lines, how many match, and the queue's lines by bank.
+type LinePage struct {
+	Lines []StatementLine
+	Total int
+	Banks map[string]int
 }
 
 // Reconciliation is the Bursar's daily picture (A-10, US-M18-05). Zero times mean none.
