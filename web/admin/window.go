@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -154,6 +155,9 @@ type exceptionsPage struct {
 	Filtered  bool // a kind, level or search is applied
 	Decide    *decideForm
 	Notice    string
+	Bulk      *c.BulkProps       // approve or refuse the ticked requests the caller decides; nil: no tick boxes
+	Report    *c.BulkReportProps // what the last bulk decision did
+	Until     string             // the bulk approval's last day for late registrations (a week from today)
 }
 
 type exceptionRow struct {
@@ -213,6 +217,8 @@ func (h *handlers) renderExceptions(w http.ResponseWriter, r *http.Request, stat
 			p.Decide = failed
 		}
 	}
+	p.Until = time.Now().AddDate(0, 0, 7).Format(time.DateOnly)
+	p.Report = web.BulkReportOf(r)
 	p.buildTable(v, t, byStatus)
 	web.Render(w, r, status, v, exceptionsView(v, h.studentsShell(r, v, "registration"), p))
 }
@@ -268,6 +274,112 @@ func (p *exceptionsPage) buildTable(v web.View, t web.Table, byStatus map[string
 	p.Rows = web.Slice(&t, rows)
 	p.Pager = t.Pager(v, len(rows), len(p.Rows))
 	p.T = t
+	p.bulkBar(v)
+}
+
+// bulkBar is the bar over the ticked pending requests the caller decides (the Registrar late
+// registrations, the HOD credit maximums): approve, with one last day for every late one ticked,
+// or refuse with one note the students read.
+func (p *exceptionsPage) bulkBar(v web.View) {
+	p.Bulk = nil
+	decide, late := false, false
+	for _, row := range p.Rows {
+		if row.Decide {
+			decide = true
+			late = late || row.E.Kind == registration.ExceptionLate
+		}
+	}
+	if p.Status != "pending" || !decide {
+		return
+	}
+	approve := c.BulkAction{Label: v.T("web.admin.window.decide.approve"), Value: "approve",
+		Confirm: v.T("web.admin.window.bulk.approve_body"), Submit: v.T("web.admin.window.bulk.approve_submit")}
+	if late {
+		approve.Field = bulkUntil(v, p.Until)
+	}
+	p.Bulk = &c.BulkProps{Form: "exceptions-bulk", Action: "/admin/registration/exceptions/bulk", Hidden: termBulk(v, p.T, "done"),
+		Selected: v.T("web.table.selected"), ClearLabel: v.T("web.table.clear_selection"), Actions: []c.BulkAction{approve,
+			{Label: v.T("web.admin.window.decide.refuse"), Value: "refuse", Danger: true, Confirm: v.T("web.admin.window.bulk.refuse_body"),
+				Reason: v.T("web.admin.window.decide.note"), Submit: v.T("web.admin.window.bulk.refuse_submit")}}}
+}
+
+// errUntilRequired is a bulk approval of a late registration posted without a valid last day.
+var errUntilRequired = errors.New("last day required")
+
+// bulkExceptions approves or refuses the requests ticked in the queue, each with its own service
+// call (the same rights, rules, audit and version check as one at a time). A late registration
+// approved in bulk gets the one last day typed in the bar; a refusal needs the note. The answer
+// is the queue again, with what was decided and each request that wasn't, by student.
+func (h *handlers) bulkExceptions(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := web.NewView(r, "web.admin.window.exceptions")
+	b := web.BulkOf(r, "/admin/registration/exceptions")
+	back, err := url.Parse(b.Back)
+	if err != nil {
+		http.Redirect(w, r, "/admin/registration/exceptions", http.StatusSeeOther)
+		return
+	}
+	sem, err := uuid.Parse(back.Query().Get("semester"))
+	if (b.Do != "approve" && b.Do != "refuse") || err != nil {
+		http.Redirect(w, r, b.Back, http.StatusSeeOther)
+		return
+	}
+	list, err := h.d.Registration.ListExceptions(ctx, registration.ExceptionFilter{SemesterID: sem})
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	byID := map[uuid.UUID]registration.ExceptionView{}
+	for _, e := range list {
+		byID[e.ID] = e
+	}
+	var until *time.Time
+	if d, err := time.Parse(time.DateOnly, strings.TrimSpace(r.PostFormValue("until"))); err == nil {
+		until = &d
+	}
+	var run web.BulkRun
+	for _, it := range b.Items {
+		e, ok := byID[it.ID]
+		if !ok {
+			continue // not a request of this semester: ignored
+		}
+		in := registration.DecideInput{Approve: b.Do == "approve", Note: b.Reason}
+		switch {
+		case !in.Approve && b.Reason == "":
+			err = errReasonRequired
+		case in.Approve && e.Kind == registration.ExceptionLate && until == nil:
+			err = errUntilRequired
+		default:
+			if in.Approve && e.Kind == registration.ExceptionLate {
+				in.UntilOn = until
+			}
+			_, err = h.d.Registration.DecideException(ctx, e.ID, it.Version, in)
+		}
+		run.Add(e.Student.Matricule+" · "+e.Student.Name, exceptionWhy(v, err))
+	}
+	failed := v.T(plural(len(run.Failed), "web.structure.bulk.failed_one", "web.structure.bulk.failed"))
+	report := run.Report(v, v.T(plural(run.OK, "web.structure.bulk.approved_one", "web.structure.bulk.approved")), failed)
+	if b.Do == "refuse" {
+		report = run.Report(v, v.T(plural(run.OK, "web.structure.bulk.refused_one", "web.structure.bulk.refused")), failed)
+	}
+	h.renderExceptions(w, web.Replay(w, r, b, report), http.StatusOK, nil)
+}
+
+// exceptionWhy is bulkWhy for a decision: a missing note or last day, or a date the service
+// refuses, in the decision dialog's words.
+func exceptionWhy(v web.View, err error) string {
+	switch {
+	case errors.Is(err, errReasonRequired):
+		return v.T("web.admin.window.decide.note_required")
+	case errors.Is(err, errUntilRequired):
+		return v.T("web.admin.window.bulk.until_required")
+	case errors.Is(err, registration.ErrExceptionStale):
+		return v.T("web.table.changed")
+	}
+	if fe := fieldErrors(v.Locale, err); fe["untilOn"] != "" {
+		return v.T("web.admin.window.bulk.until_past")
+	}
+	return bulkWhy(v, err)
 }
 
 // decideExceptionPost is the decider's answer: approve (a late registration needs its last day)

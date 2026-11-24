@@ -127,14 +127,22 @@ templ offeringsBanner(v web.View, p offeringsPage) {
 }
 
 templ offeringsTable(v web.View, p offeringsPage) {
+	if p.Report != nil {
+		@c.BulkReport(*p.Report)
+	}
 	@c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.offerings.filter"), p.Tabs, p.Search), Footer: readyLine(v, p.All),
-		Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+		Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 		if len(p.Rows) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.offerings.none"), Body: v.T("web.structure.none_body")})
 		} else {
 			<table class="c-table">
 				<thead>
 					<tr>
+						if p.Bulk != nil {
+							<th class="c-bulkcol">
+								@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+							</th>
+						}
 						<th>{ v.T("web.admin.offerings.col.code") }</th>
 						<th>{ v.T("web.admin.offerings.col.course") }</th>
 						<th>{ v.T("web.admin.offerings.col.group") }</th>
@@ -148,6 +156,13 @@ templ offeringsTable(v web.View, p offeringsPage) {
 				<tbody>
 					for _, x := range p.Rows {
 						<tr>
+							if p.Bulk != nil {
+								<td class="c-bulkcol">
+									if bulkable(x) {
+										@c.BulkCheck(p.Bulk.Form, c.BulkValue(x.ID.String(), x.Version), strconvReplace(v.T("web.table.select_row"), "{name}", x.CourseCode+" "+x.Group), false)
+									}
+								</td>
+							}
 							<td>
 								@c.Tag(x.CourseCode, "")
 							</td>

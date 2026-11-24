@@ -239,6 +239,103 @@ func TestAnnouncementsRender(t *testing.T) {
 	}
 }
 
+// TestSemesterBulkBars: the offerings, exceptions and announcements tables have tick boxes and a
+// bulk bar only for whoever may take the row actions, on the rows they apply to, valued id:version.
+func TestSemesterBulkBars(t *testing.T) {
+	sem := testSemester()
+	dept := deptChoice{ID: uuid.New(), Code: "CSC", Name: "Computer Science", Faculty: "SC"}
+	draft := registration.OfferingView{Offering: registration.Offering{ID: uuid.New(), CourseCode: "CSC201", TitleEN: "Programming II", TitleFR: "Programmation II",
+		Group: "G1", Status: registration.OfferingDraft, Version: 2}}
+	approved := registration.OfferingView{Offering: registration.Offering{ID: uuid.New(), CourseCode: "CSC305", TitleEN: "Operating Systems", TitleFR: "Systèmes",
+		Group: "G2", Status: registration.OfferingApproved, Version: 3}}
+	submitted := registration.OfferingView{Offering: registration.Offering{ID: uuid.New(), CourseCode: "CSC310", TitleEN: "Networks", TitleFR: "Réseaux",
+		Group: "G1", Status: registration.OfferingSubmitted, Version: 1}}
+	base := "/admin/offerings?dept=" + dept.ID.String() + "&semester=" + sem.ID()
+	for _, loc := range []string{"en", "fr"} {
+		v := testView(t, loc)
+		p := offeringsPage{Sem: sem, Depts: []deptChoice{dept}, Dept: dept, Manage: true, All: []registration.OfferingView{draft, approved, submitted},
+			Counts: map[string]int{"all": 3, "draft": 1, "approved": 1, "submitted": 1}}
+		p.buildTable(v, tableAt(t, base+"&done=deleted&n=1"))
+		p.Report = &c.BulkReportProps{Done: "1", Failed: "1", Reasons: []c.BulkFailure{{Name: "CSC305 G2", Why: v.T("web.table.changed")}}}
+		html := renderPage(t, v, offeringsView(v, c.ShellProps{}, p))
+		want(t, html, `<form class="c-bulk" id="offerings-bulk" method="post" action="/admin/offerings/bulk"`,
+			`value="`+c.BulkValue(draft.ID.String(), 2)+`" form="offerings-bulk"`, `value="`+c.BulkValue(approved.ID.String(), 3)+`" form="offerings-bulk"`,
+			`name="back" value="/admin/offerings?dept=`+dept.ID.String()+`&amp;semester=`+sem.ID()+`"`, `value="withdraw"`, `value="delete"`, "CSC305 G2")
+		if strings.Contains(html, c.BulkValue(submitted.ID.String(), 1)) {
+			t.Error("a submitted offering has no row action to bulk")
+		}
+		if loc == "en" {
+			want(t, html, "Withdraw selected", "Delete selected")
+		}
+		// the Dean (and a reader) gets no bar
+		p.Manage, p.Approve = false, true
+		p.buildTable(v, tableAt(t, base))
+		if html := renderPage(t, v, offeringsView(v, c.ShellProps{}, p)); strings.Contains(html, "c-bulk__check") || strings.Contains(html, `id="offerings-bulk"`) {
+			t.Error("the Dean sees the offerings bulk bar")
+		}
+	}
+
+	late := registration.ExceptionView{Exception: registration.Exception{ID: uuid.New(), Kind: registration.ExceptionLate, Status: registration.ExceptionPending, Version: 4},
+		Student: registration.StudentRow{Name: "Brenda Asong", Matricule: "25SC0002"}}
+	credit := registration.ExceptionView{Exception: registration.Exception{ID: uuid.New(), Kind: registration.ExceptionOverCredit, Status: registration.ExceptionPending, Version: 1},
+		Student: registration.StudentRow{Name: "Paul Ewane", Matricule: "25SC0009"}}
+	ex := "/admin/registration/exceptions?semester=" + sem.ID()
+	for _, loc := range []string{"en", "fr"} {
+		v := testView(t, loc)
+		p := exceptionsPage{Sem: sem, Status: "pending", Until: "2026-12-01"}
+		p.buildTable(v, tableAt(t, ex), map[string][]exceptionRow{"pending": {{E: late, Decide: true}, {E: credit}}})
+		html := renderPage(t, v, exceptionsView(v, c.ShellProps{}, p))
+		want(t, html, `id="exceptions-bulk" method="post" action="/admin/registration/exceptions/bulk"`,
+			`value="`+c.BulkValue(late.ID.String(), 4)+`" form="exceptions-bulk"`, `name="until"`, `value="2026-12-01"`, `name="reason"`,
+			`value="approve"`, `value="refuse"`, `name="back" value="/admin/registration/exceptions?semester=`+sem.ID()+`"`)
+		if strings.Contains(html, c.BulkValue(credit.ID.String(), 1)) {
+			t.Error("a request the caller doesn't decide is ticked")
+		}
+		if loc == "en" {
+			want(t, html, "Approve selected", "Refuse selected", "Last day to register (late registrations)")
+		}
+		// only over-credit requests: no date field
+		p.buildTable(v, tableAt(t, ex), map[string][]exceptionRow{"pending": {{E: credit, Decide: true}}})
+		if html := renderPage(t, v, exceptionsView(v, c.ShellProps{}, p)); strings.Contains(html, `name="until"`) || !strings.Contains(html, `id="exceptions-bulk"`) {
+			t.Error("the last day is only asked for late registrations")
+		}
+		// nothing the caller decides, or a decided tab: no bar
+		p.buildTable(v, tableAt(t, ex), map[string][]exceptionRow{"pending": {{E: late}, {E: credit}}})
+		if html := renderPage(t, v, exceptionsView(v, c.ShellProps{}, p)); strings.Contains(html, "c-bulk__check") || strings.Contains(html, `id="exceptions-bulk"`) {
+			t.Error("bulk bar without the right")
+		}
+		p.Status = "approved"
+		p.buildTable(v, tableAt(t, ex+"&status=approved"), map[string][]exceptionRow{"approved": {{E: late, Decide: true}}})
+		if html := renderPage(t, v, exceptionsView(v, c.ShellProps{}, p)); strings.Contains(html, `id="exceptions-bulk"`) {
+			t.Error("bulk bar on a decided tab")
+		}
+	}
+
+	pub := notification.Sent{Announcement: notification.Announcement{ID: uuid.New(), TitleEN: "Lab closed", TitleFR: "Labo fermé", Status: notification.AnnouncementPublished,
+		Audience: notification.Audience{Type: notification.AudienceInstitution}, Version: 5, PublishedAt: time.Now()}}
+	gone := notification.Sent{Announcement: notification.Announcement{ID: uuid.New(), TitleEN: "Exam timetable", TitleFR: "Calendrier", Status: notification.AnnouncementRetracted,
+		Audience: notification.Audience{Type: notification.AudienceInstitution}, Version: 2, PublishedAt: time.Now()}}
+	for _, loc := range []string{"en", "fr"} {
+		v := testView(t, loc)
+		p := announcementsPage{Total: 2, CanRetract: map[uuid.UUID]bool{pub.ID: true}}
+		p.buildTable(v, tableAt(t, "/admin/announcements?done=sent"), []notification.Sent{pub, gone})
+		html := renderPage(t, v, announcementsView(v, c.ShellProps{}, p))
+		want(t, html, `id="announcements-bulk" method="post" action="/admin/announcements/bulk"`,
+			`value="`+c.BulkValue(pub.ID.String(), 5)+`" form="announcements-bulk"`, `value="retract"`, `name="back" value="/admin/announcements"`)
+		if strings.Contains(html, c.BulkValue(gone.ID.String(), 2)) {
+			t.Error("a retracted announcement is ticked")
+		}
+		if loc == "en" {
+			want(t, html, "Retract selected")
+		}
+		p.CanRetract = map[uuid.UUID]bool{}
+		p.buildTable(v, tableAt(t, "/admin/announcements"), []notification.Sent{pub, gone})
+		if html := renderPage(t, v, announcementsView(v, c.ShellProps{}, p)); strings.Contains(html, `id="announcements-bulk"`) {
+			t.Error("bulk bar without the right")
+		}
+	}
+}
+
 func TestStudentPagesRender(t *testing.T) {
 	sid := uuid.New()
 	born := time.Date(2006, 3, 14, 0, 0, 0, 0, time.UTC)

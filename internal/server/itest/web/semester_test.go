@@ -487,3 +487,175 @@ func TestWebAnnouncements(t *testing.T) {
 		t.Fatalf("retract twice: %d", st)
 	}
 }
+
+// Bulk actions on the offerings (Paper "09 Tables"): the HOD deletes drafts and withdraws approved
+// offerings for many rows at once; a stale row is reported by course and group, not changed; the
+// Dean, who doesn't manage offerings, gets no bar and can't apply one.
+func TestWebOfferingsBulk(t *testing.T) {
+	s := newTermSchool(t)
+	hod, dean := webSession(t, s.a, s.slug, "hod"), webSession(t, s.a, s.slug, "dean")
+	if st, _, to := hod.post("/admin/offerings/start", s.form()); st != 303 || !strings.Contains(to, "n=3") {
+		t.Fatalf("start: %d %s", st, to)
+	}
+	box := func(o [2]string, version string) string { return o[0] + ":" + version }
+	ids := s.offeringIDs()
+
+	st, body, _ := hod.get(s.page("done", "started", "n", "3"))
+	mustStatus(t, "hod page", st, 200, body)
+	contains(t, "hod page", body, `<form class="c-bulk" id="offerings-bulk" method="post" action="/admin/offerings/bulk"`,
+		`value="`+box(ids["CSC211 G1"], ids["CSC211 G1"][1])+`" form="offerings-bulk"`, "Delete selected",
+		`name="back" value="/admin/offerings?dept=`+s.csc.String()+`&amp;semester=`+s.semester+`"`)
+	if _, body, _ := dean.get(s.page()); strings.Contains(body, `id="offerings-bulk"`) || strings.Contains(body, "c-bulk__check") {
+		t.Fatal("the Dean sees the offerings bulk bar")
+	}
+	// the Dean can't delete in bulk either
+	st, body, _ = dean.post("/admin/offerings/bulk", url.Values{"do": {"delete"}, "back": {s.page()}, "id": {box(ids["CSC211 G1"], ids["CSC211 G1"][1])}})
+	mustStatus(t, "dean bulk", st, 200, body)
+	contains(t, "dean bulk", body, "1 couldn&#39;t be done", "CSC211 G1")
+	if _, ok := s.offeringIDs()["CSC211 G1"]; !ok {
+		t.Fatal("the Dean deleted an offering")
+	}
+
+	// delete CSC211 and CSC221; CSC221's version is stale
+	st, body, _ = hod.post("/admin/offerings/bulk", url.Values{"do": {"delete"}, "back": {s.page()},
+		"id": {box(ids["CSC211 G1"], ids["CSC211 G1"][1]), box(ids["CSC221 G1"], "9"), "nonsense"}})
+	mustStatus(t, "bulk delete", st, 200, body)
+	contains(t, "bulk delete", body, "1 deleted", "1 couldn&#39;t be done", "CSC221 G1", "It changed since you loaded the page")
+	ids = s.offeringIDs()
+	if _, ok := ids["CSC211 G1"]; ok {
+		t.Fatal("CSC211 not deleted")
+	}
+	if _, ok := ids["CSC221 G1"]; !ok {
+		t.Fatal("CSC221 deleted with a stale version")
+	}
+
+	// lecturers, a second group, submit, approve: then withdraw in bulk
+	for _, key := range []string{"CSC201 G1", "CSC221 G1"} {
+		o := ids[key]
+		f := s.form("id", o[0], "version", o[1], "group", "G1", "lecturer", s.lecturerID, "do", "save", "slotDay", "1", "slotStart", "08:00", "slotEnd", "10:00")
+		if st, body, _ := hod.post("/admin/offerings/save", f); st != 303 {
+			t.Fatalf("save %s: %d\n%s", key, st, clip(body))
+		}
+	}
+	add := s.form("course", s.courses["CSC201"].String(), "group", "G2", "lecturer", s.lecturerID, "do", "save")
+	if st, body, _ := hod.post("/admin/offerings/save", add); st != 303 {
+		t.Fatalf("add group: %d\n%s", st, clip(body))
+	}
+	if st, _, to := hod.post("/admin/offerings/submit", s.form()); st != 303 || !strings.Contains(to, "n=3") {
+		t.Fatalf("submit: %d %s", st, to)
+	}
+	if st, _, to := dean.post("/admin/offerings/decision", s.form("decision", "approve")); st != 303 || !strings.Contains(to, "done=approved") {
+		t.Fatalf("approve: %d %s", st, to)
+	}
+	ids = s.offeringIDs()
+	approved := s.page("show", "approved")
+	_, body, _ = hod.get(approved)
+	contains(t, "approved tab", body, "Withdraw selected", `value="`+box(ids["CSC201 G2"], ids["CSC201 G2"][1])+`" form="offerings-bulk"`)
+	st, body, _ = hod.post("/admin/offerings/bulk", url.Values{"do": {"withdraw"}, "back": {approved},
+		"id": {box(ids["CSC201 G2"], ids["CSC201 G2"][1]), box(ids["CSC221 G1"], "1")}})
+	mustStatus(t, "bulk withdraw", st, 200, body)
+	contains(t, "bulk withdraw", body, "1 withdrawn", "1 couldn&#39;t be done", "CSC221 G1", "It changed since you loaded the page",
+		"2 offerings match") // still the approved tab: CSC201 G1 and CSC221 G1
+	_, body, _ = hod.get(s.page("show", "withdrawn"))
+	contains(t, "withdrawn tab", body, "CSC201", "1 offering matches")
+}
+
+// Bulk decisions in the exceptions queue: the Registrar approves late registrations with one last
+// day, or refuses them with one note; a missing day or note and a stale request are reported by
+// student; the HOD, who doesn't decide late registrations, gets no bar and can't decide them.
+func TestWebExceptionsBulk(t *testing.T) {
+	s := newTermSchool(t)
+	hod, registrar := webSession(t, s.a, s.slug, "hod"), webSession(t, s.a, s.slug, "registrar")
+	s.closeWindow()
+	exc := map[string]string{}
+	for _, who := range []string{"stu1", "stu2", "stu4"} {
+		st, b := servertest.As(t, s.a, s.slug, who).Do("POST", "/v1/me/registration/exceptions", map[string]any{"kind": "late", "reason": "Late " + who})
+		if st != 201 {
+			t.Fatalf("ask late %s: %d %v", who, st, b)
+		}
+		exc[who] = b["id"].(string)
+	}
+	ex := "/admin/registration/exceptions?semester=" + s.semester
+	if _, body, _ := hod.get(ex); strings.Contains(body, `id="exceptions-bulk"`) || strings.Contains(body, "c-bulk__check") {
+		t.Fatal("the HOD sees the exceptions bulk bar")
+	}
+	st, body, _ := registrar.get(ex + "&done=decided")
+	mustStatus(t, "queue", st, 200, body)
+	contains(t, "queue", body, `id="exceptions-bulk" method="post" action="/admin/registration/exceptions/bulk"`,
+		`value="`+exc["stu1"]+`:1" form="exceptions-bulk"`, `name="until"`, "Approve selected", "Refuse selected",
+		`name="back" value="/admin/registration/exceptions?semester=`+s.semester+`"`)
+
+	// the HOD can't approve them in bulk
+	st, body, _ = hod.post("/admin/registration/exceptions/bulk", url.Values{"do": {"approve"}, "back": {ex}, "until": {civil(3).Format(time.DateOnly)},
+		"id": {exc["stu1"] + ":1"}})
+	mustStatus(t, "hod bulk", st, 200, body)
+	contains(t, "hod bulk", body, "1 couldn&#39;t be done", "25SC0001")
+	// no last day, no note: nothing decided
+	_, body, _ = registrar.post("/admin/registration/exceptions/bulk", url.Values{"do": {"approve"}, "back": {ex}, "until": {""}, "id": {exc["stu1"] + ":1"}})
+	contains(t, "no last day", body, "Give the last day to register.", "25SC0001")
+	_, body, _ = registrar.post("/admin/registration/exceptions/bulk", url.Values{"do": {"refuse"}, "back": {ex}, "id": {exc["stu1"] + ":1"}})
+	contains(t, "no note", body, "Say why you refuse.")
+
+	// approve stu1 and stu2; stu2's version is stale
+	st, body, _ = registrar.post("/admin/registration/exceptions/bulk", url.Values{"do": {"approve"}, "back": {ex}, "until": {civil(3).Format(time.DateOnly)},
+		"id": {exc["stu1"] + ":1", exc["stu2"] + ":7"}})
+	mustStatus(t, "bulk approve", st, 200, body)
+	contains(t, "bulk approve", body, "1 approved", "1 couldn&#39;t be done", "25SC0002", "It changed since you loaded the page")
+	// refuse stu2 and stu4 with one note
+	st, body, _ = registrar.post("/admin/registration/exceptions/bulk", url.Values{"do": {"refuse"}, "back": {ex}, "reason": {"The deadline was clear"},
+		"id": {exc["stu2"] + ":1", exc["stu4"] + ":1"}})
+	mustStatus(t, "bulk refuse", st, 200, body)
+	contains(t, "bulk refuse", body, "2 refused")
+	_, body, _ = registrar.get(ex + "&status=approved")
+	contains(t, "approved", body, "Late stu1", "1 request matches")
+	_, body, _ = registrar.get(ex + "&status=refused")
+	contains(t, "refused", body, "Late stu2", "Late stu4", "2 requests match")
+}
+
+// Bulk retract of sent announcements: a stale one is reported by title and stays; one already
+// retracted says so; someone else's are ignored; a user who sent nothing gets no bar.
+func TestWebAnnouncementsBulk(t *testing.T) {
+	s := newTermSchool(t)
+	hod, registrar, lect := webSession(t, s.a, s.slug, "hod"), webSession(t, s.a, s.slug, "registrar"), webSession(t, s.a, s.slug, "lect")
+	for _, title := range []string{"Lab closed", "Exam room", "New timetable"} {
+		if st, body, _ := hod.post("/admin/announcements", url.Values{"audience": {"department:" + s.csc.String()}, "titleEn": {title}, "bodyEn": {title + "."}}); st != 303 {
+			t.Fatalf("send %s: %d\n%s", title, st, clip(body))
+		}
+	}
+	if st, _, _ := registrar.post("/admin/announcements", url.Values{"audience": {"institution"}, "titleEn": {"Registrar note"}, "bodyEn": {"Hi."}}); st != 303 {
+		t.Fatalf("registrar send: %d", st)
+	}
+	st, body, _ := hod.get("/admin/announcements?done=sent")
+	mustStatus(t, "sent", st, 200, body)
+	contains(t, "sent", body, `id="announcements-bulk" method="post" action="/admin/announcements/bulk"`, "Retract selected",
+		`name="back" value="/admin/announcements"`)
+	ids := map[string]string{}
+	for _, m := range regexp.MustCompile(`value="([0-9a-f-]{36}):1" form="announcements-bulk" aria-label="Select ([^"]+)"`).FindAllStringSubmatch(body, -1) {
+		ids[m[2]] = m[1]
+	}
+	if len(ids) != 3 {
+		t.Fatalf("tick boxes: %v", ids)
+	}
+	_, rbody, _ := registrar.get("/admin/announcements")
+	theirs := regexp.MustCompile(`value="([0-9a-f-]{36}):1" form="announcements-bulk"`).FindStringSubmatch(rbody)
+	if theirs == nil {
+		t.Fatal("the registrar's tick box")
+	}
+	// a user who sent nothing: no bar; and they can't retract the HOD's
+	if _, body, _ := lect.get("/admin/announcements"); strings.Contains(body, `id="announcements-bulk"`) {
+		t.Fatal("bulk bar with nothing to retract")
+	}
+	lect.post("/admin/announcements/bulk", url.Values{"do": {"retract"}, "id": {ids["Lab closed"] + ":1"}})
+
+	// retract two (one stale), plus the registrar's (ignored)
+	st, body, _ = hod.post("/admin/announcements/bulk", url.Values{"do": {"retract"}, "back": {"/admin/announcements?status=published"},
+		"id": {ids["Lab closed"] + ":1", ids["Exam room"] + ":4", theirs[1] + ":1"}})
+	mustStatus(t, "bulk retract", st, 200, body)
+	contains(t, "bulk retract", body, "1 retracted", "1 couldn&#39;t be done", "Exam room", "It changed since you loaded the page",
+		"2 announcements match") // the Published tab: Exam room and New timetable
+	_, body, _ = hod.post("/admin/announcements/bulk", url.Values{"do": {"retract"}, "id": {ids["Lab closed"] + ":2"}})
+	contains(t, "retract twice", body, "It was already retracted.", "Lab closed")
+	if _, body, _ := registrar.get("/admin/announcements?status=published"); !strings.Contains(body, "Registrar note") {
+		t.Fatal("the HOD retracted the registrar's announcement")
+	}
+}
