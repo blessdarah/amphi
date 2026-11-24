@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -24,18 +25,21 @@ import (
 // by audience and priority, and the pager. One sender's list is bounded (SentByMe), so it is
 // loaded whole and paged here.
 type announcementsPage struct {
-	Sent      []notification.Sent // this page
-	Total     int                 // sent, before any filter
-	Labels    map[string]string   // audience key → its name
-	Notice    string
-	Retract   *notification.Sent
-	Alert     string
-	T         web.Table
-	Tabs      []c.Tab
-	Search    c.SearchProps
-	FilterBar c.FilterBarProps
-	Pager     c.PagerProps
-	Filtered  bool
+	Sent       []notification.Sent // this page
+	Total      int                 // sent, before any filter
+	Labels     map[string]string   // audience key → its name
+	Notice     string
+	Retract    *notification.Sent
+	Alert      string
+	T          web.Table
+	Tabs       []c.Tab
+	Search     c.SearchProps
+	FilterBar  c.FilterBarProps
+	Pager      c.PagerProps
+	Filtered   bool
+	CanRetract map[uuid.UUID]bool // published ones the caller may still send to, so may retract
+	Bulk       *c.BulkProps       // retract the ticked ones; nil: no tick boxes
+	Report     *c.BulkReportProps // what the last bulk retract did
 }
 
 type composeForm struct {
@@ -71,10 +75,14 @@ func (h *handlers) renderAnnouncements(w http.ResponseWriter, r *http.Request, s
 		h.problem(w, r, err)
 		return
 	}
-	p := announcementsPage{Total: len(sent), Labels: h.audienceLabels(ctx, v), Notice: noticeText(v, "announcements", q.Get("done"), "1"), Alert: alert}
+	p := announcementsPage{Total: len(sent), Labels: h.audienceLabels(ctx, v), Notice: noticeText(v, "announcements", q.Get("done"), "1"), Alert: alert,
+		CanRetract: map[uuid.UUID]bool{}, Report: web.BulkReportOf(r)}
 	for i := range sent {
 		if sent[i].ID.String() == q.Get("retract") && sent[i].Status == notification.AnnouncementPublished {
 			p.Retract = &sent[i]
+		}
+		if sent[i].Status == notification.AnnouncementPublished && h.d.Notifications.CanSendTo(ctx, sent[i].Audience) {
+			p.CanRetract[sent[i].ID] = true
 		}
 	}
 	p.buildTable(v, termTable(r, "retract"), sent)
@@ -134,6 +142,51 @@ func (p *announcementsPage) buildTable(v web.View, t web.Table, sent []notificat
 	p.Sent = web.Slice(&t, rows)
 	p.Pager = t.Pager(v, len(rows), len(p.Sent))
 	p.T = t
+	p.Bulk = nil
+	if slices.ContainsFunc(p.Sent, func(s notification.Sent) bool { return p.CanRetract[s.ID] }) {
+		p.Bulk = &c.BulkProps{Form: "announcements-bulk", Action: "/admin/announcements/bulk", Hidden: termBulk(v, t, "done"),
+			Selected: v.T("web.table.selected"), ClearLabel: v.T("web.table.clear_selection"), Actions: []c.BulkAction{
+				{Label: v.T("web.admin.announcements.retract"), Value: "retract", Danger: true,
+					Confirm: v.T("web.admin.announcements.bulk.retract_body"), Submit: v.T("web.admin.announcements.bulk.retract_submit")}}}
+	}
+}
+
+// bulkAnnouncements retracts the announcements ticked in my sent list, each with its own service
+// call (the same rights, audit and version check as one at a time). The answer is the list
+// again, with how many were retracted and each one that wasn't, by title.
+func (h *handlers) bulkAnnouncements(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := web.NewView(r, "web.admin.announcements.title")
+	b := web.BulkOf(r, "/admin/announcements")
+	if b.Do != "retract" {
+		http.Redirect(w, r, b.Back, http.StatusSeeOther)
+		return
+	}
+	sent, err := h.d.Notifications.SentByMe(ctx)
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	byID := map[uuid.UUID]notification.Sent{}
+	for _, s := range sent {
+		byID[s.ID] = s
+	}
+	var run web.BulkRun
+	for _, it := range b.Items {
+		s, ok := byID[it.ID]
+		if !ok {
+			continue // not one of mine: ignored
+		}
+		if s.Status != notification.AnnouncementPublished {
+			run.Add(sentTitle(v, s), v.T("web.admin.announcements.bulk.already_retracted"))
+			continue
+		}
+		_, err := h.d.Notifications.Retract(ctx, s.ID, it.Version)
+		run.Add(sentTitle(v, s), bulkWhy(v, err))
+	}
+	report := run.Report(v, v.T(plural(run.OK, "web.admin.announcements.bulk.retracted_one", "web.admin.announcements.bulk.retracted")),
+		v.T(plural(len(run.Failed), "web.structure.bulk.failed_one", "web.structure.bulk.failed")))
+	h.renderAnnouncements(w, web.Replay(w, r, b, report), http.StatusOK, "")
 }
 
 func priorityOf(s notification.Sent) string {

@@ -201,8 +201,11 @@ templ exceptionsView(v web.View, shell c.ShellProps, p exceptionsPage) {
 			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
 		}
 		@windowTabs(v, p.Sem, "exceptions", p.Pending)
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
 		@c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search),
-			Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+			Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 			if len(p.Rows) == 0 && p.Filtered {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.window.no_request_matches"), Body: v.T("web.structure.none_body")})
 			} else if len(p.Rows) == 0 {
@@ -211,6 +214,11 @@ templ exceptionsView(v web.View, shell c.ShellProps, p exceptionsPage) {
 				<table class="c-table">
 					<thead>
 						<tr>
+							if p.Bulk != nil {
+								<th class="c-bulkcol">
+									@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+								</th>
+							}
 							<th>{ v.T("web.admin.window.col.student") }</th>
 							<th>{ v.T("web.admin.window.col.request") }</th>
 							<th>{ v.T("web.admin.window.col.reason") }</th>
@@ -222,6 +230,13 @@ templ exceptionsView(v web.View, shell c.ShellProps, p exceptionsPage) {
 					<tbody>
 						for _, row := range p.Rows {
 							<tr>
+								if p.Bulk != nil {
+									<td class="c-bulkcol">
+										if row.Decide {
+											@c.BulkCheck(p.Bulk.Form, c.BulkValue(row.E.ID.String(), row.E.Version), strconvReplace(v.T("web.table.select_row"), "{name}", row.E.Student.Name), false)
+										}
+									</td>
+								}
 								<td>
 									<div class="c-cell__text">
 										<span class="c-cell__title">{ row.E.Student.Name }</span>
@@ -252,6 +267,14 @@ templ exceptionsView(v web.View, shell c.ShellProps, p exceptionsPage) {
 			@decideDialog(v, p, p.Decide)
 		}
 	}
+}
+
+// bulkUntil is the bulk approval's one last day for the late registrations ticked.
+templ bulkUntil(v web.View, until string) {
+	<label class="c-bulk__reason">
+		<span>{ v.T("web.admin.window.bulk.until") }</span>
+		@c.TextInput(c.InputProps{ID: "bulk-until", Name: "until", Type: "date", Value: until})
+	</label>
 }
 
 // termToolbar is a records table's toolbar: its filter tabs and the search box.

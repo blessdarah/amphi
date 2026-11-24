@@ -320,6 +320,8 @@ type BulkAction struct {
 	Confirm string // the panel's text, e.g. "Refuse the selected faculties?"; "" posts at once
 	Reason  string // the reason field's label; "" no field. The reason posts as "reason".
 	Submit  string // the panel's button; default Label
+	// Field is another field of the panel, one value for every row (a date); nil: none.
+	Field templ.Component
 }
 
 templ BulkBar(p BulkProps) {
@@ -329,7 +331,7 @@ templ BulkBar(p BulkProps) {
 		}
 		<span class="c-bulk__count" data-label={ p.Selected }></span>
 		for _, a := range p.Actions {
-			if a.Confirm == "" && a.Reason == "" {
+			if a.Confirm == "" && a.Reason == "" && a.Field == nil {
 				<button class={ classes("c-bulk__action", when("c-bulk__action--danger", a.Danger)) } type="submit" name="do" value={ a.Value }>{ a.Label }</button>
 			} else {
 				<details class="c-dropdown c-dropdown--up c-dropdown--start">
@@ -337,6 +339,9 @@ templ BulkBar(p BulkProps) {
 					<div class="c-menu c-bulk__ask">
 						if a.Confirm != "" {
 							<p class="c-bulk__asktext">{ a.Confirm }</p>
+						}
+						if a.Field != nil {
+							@a.Field
 						}
 						if a.Reason != "" {
 							<label class="c-bulk__reason">

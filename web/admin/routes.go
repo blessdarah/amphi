@@ -136,6 +136,7 @@ func (h *handlers) studentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /admin/offerings/save", web.RequireUser(h.saveOffering))
 	mux.HandleFunc("POST /admin/offerings/{id}/withdraw", web.RequireUser(h.withdrawOffering))
 	mux.HandleFunc("POST /admin/offerings/{id}/delete", web.RequireUser(h.deleteOffering))
+	mux.HandleFunc("POST /admin/offerings/bulk", web.RequireUser(h.bulkOfferings))
 	mux.HandleFunc("GET /admin/offerings/{id}/class-list", web.RequireUser(h.classList))
 
 	// Students → Semester → Registration (A-17, Paper P4-17)
@@ -143,12 +144,14 @@ func (h *handlers) studentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/registration/not-registered", web.RequireUser(h.notRegistered))
 	mux.HandleFunc("GET /admin/registration/exceptions", web.RequireUser(h.exceptions))
 	mux.HandleFunc("POST /admin/registration/exceptions/{id}/decide", web.RequireUser(h.decideExceptionPost))
+	mux.HandleFunc("POST /admin/registration/exceptions/bulk", web.RequireUser(h.bulkExceptions))
 
 	// Communications → Announcements (US-M28-06, 08)
 	mux.HandleFunc("GET /admin/announcements", web.RequireUser(h.announcements))
 	mux.HandleFunc("POST /admin/announcements", web.RequireUser(h.sendAnnouncement))
 	mux.HandleFunc("GET /admin/announcements/new", web.RequireUser(h.composeAnnouncement))
 	mux.HandleFunc("POST /admin/announcements/{id}/retract", web.RequireUser(h.retractAnnouncement))
+	mux.HandleFunc("POST /admin/announcements/bulk", web.RequireUser(h.bulkAnnouncements))
 
 	// Students → Intake → Matriculation (A-13, Paper P3-13)
 	mux.HandleFunc("GET /admin/matriculation", web.RequireUser(h.matriculation))

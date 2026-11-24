@@ -22,8 +22,11 @@ templ announcementsView(v web.View, shell c.ShellProps, p announcementsPage) {
 		if p.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
 		}
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
 		@c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.announcements.filter"), p.Tabs, p.Search),
-			Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Footer: v.T("web.admin.announcements.footer")}) {
+			Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Footer: v.T("web.admin.announcements.footer"), Bulk: c.BulkBarOf(p.Bulk)}) {
 			if len(p.Sent) == 0 && p.Total > 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.announcements.none"), Body: v.T("web.structure.none_body")})
 			} else if len(p.Sent) == 0 {
@@ -32,6 +35,11 @@ templ announcementsView(v web.View, shell c.ShellProps, p announcementsPage) {
 				<table class="c-table">
 					<thead>
 						<tr>
+							if p.Bulk != nil {
+								<th class="c-bulkcol">
+									@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+								</th>
+							}
 							<th>{ v.T("web.admin.announcements.col.title") }</th>
 							<th>{ v.T("web.admin.announcements.col.audience") }</th>
 							<th>{ v.T("web.admin.announcements.col.sent") }</th>
@@ -44,6 +52,13 @@ templ announcementsView(v web.View, shell c.ShellProps, p announcementsPage) {
 					<tbody>
 						for _, s := range p.Sent {
 							<tr>
+								if p.Bulk != nil {
+									<td class="c-bulkcol">
+										if p.CanRetract[s.ID] {
+											@c.BulkCheck(p.Bulk.Form, c.BulkValue(s.ID.String(), s.Version), strconvReplace(v.T("web.table.select_row"), "{name}", sentTitle(v, s)), false)
+										}
+									</td>
+								}
 								<td>
 									<div class="c-cell__text">
 										<span class="c-cell__title">{ sentTitle(v, s) }</span>

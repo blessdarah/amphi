@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -43,10 +44,12 @@ type offeringsPage struct {
 	Search    c.SearchProps
 	FilterBar c.FilterBarProps
 	Pager     c.PagerProps
-	Filtered  bool   // a search or filter is applied
-	Returned  string // the Dean's comment on returned offerings
-	Notice    string // what just happened
-	Alert     string // what didn't work
+	Filtered  bool               // a search or filter is applied
+	Returned  string             // the Dean's comment on returned offerings
+	Notice    string             // what just happened
+	Alert     string             // what didn't work
+	Bulk      *c.BulkProps       // withdraw or delete the ticked offerings (the HOD); nil: no tick boxes
+	Report    *c.BulkReportProps // what the last bulk action did
 
 	Form     *offeringForm
 	Return   *reasonForm
@@ -106,6 +109,7 @@ func (h *handlers) renderOfferings(w http.ResponseWriter, r *http.Request, statu
 	}
 	p.Notice = noticeText(v, "offerings", q.Get("done"), q.Get("n"))
 	p.Alert = o.Alert
+	p.Report = web.BulkReportOf(r)
 	if p.Sem.Sel != nil && p.Dept.ID != uuid.Nil {
 		p.All, err = h.d.Registration.ListOfferings(ctx, registration.OfferingFilter{SemesterID: p.Sem.Sel.ID, Departments: []uuid.UUID{p.Dept.ID}})
 		if err != nil {
@@ -228,6 +232,43 @@ func (p *offeringsPage) buildTable(v web.View, t web.Table) {
 	p.Rows = web.Slice(&t, rows)
 	p.Pager = t.Pager(v, len(rows), len(p.Rows))
 	p.T = t
+	p.bulkBar(v)
+}
+
+// bulkBar is the HOD's bar over the ticked offerings: withdraw the approved ones, delete the drafts
+// (the row actions, so only for whoever manages the department and only when the page has such rows).
+func (p *offeringsPage) bulkBar(v web.View) {
+	p.Bulk = nil
+	if !p.Manage || p.Sem.Sel == nil {
+		return
+	}
+	var acts []c.BulkAction
+	if slices.ContainsFunc(p.Rows, func(x registration.OfferingView) bool { return x.Status == registration.OfferingApproved }) {
+		acts = append(acts, c.BulkAction{Label: v.T("web.admin.offerings.withdraw"), Value: "withdraw", Danger: true,
+			Confirm: v.T("web.admin.offerings.bulk.withdraw_body"), Submit: v.T("web.admin.offerings.bulk.withdraw_submit")})
+	}
+	if slices.ContainsFunc(p.Rows, func(x registration.OfferingView) bool { return x.Deletable() }) {
+		acts = append(acts, c.BulkAction{Label: v.T("web.admin.offerings.delete"), Value: "delete", Danger: true,
+			Confirm: v.T("web.admin.offerings.bulk.delete_body"), Submit: v.T("web.admin.offerings.bulk.delete_submit")})
+	}
+	if len(acts) > 0 {
+		p.Bulk = &c.BulkProps{Form: "offerings-bulk", Action: "/admin/offerings/bulk", Hidden: termBulk(v, p.T, "done", "n"),
+			Selected: v.T("web.table.selected"), ClearLabel: v.T("web.table.clear_selection"), Actions: acts}
+	}
+}
+
+// bulkable: the offering has a row action the bar offers (withdraw an approved one, delete a draft).
+func bulkable(x registration.OfferingView) bool {
+	return x.Status == registration.OfferingApproved || x.Deletable()
+}
+
+// termBulk is a bulk bar's hidden fields (Table.Bulk) without the keys of a notice already shown.
+func termBulk(v web.View, t web.Table, drop ...string) map[string]string {
+	t.Query = maps.Clone(t.Query)
+	for _, k := range drop {
+		t.Query.Del(k)
+	}
+	return t.Bulk(v)
 }
 
 func hasLecturer(x registration.OfferingView, id string) bool {
@@ -634,6 +675,60 @@ func (h *handlers) offeringAction(w http.ResponseWriter, r *http.Request, done s
 		return
 	}
 	redirect(w, r, offeringsBack(sem.String(), dept.String(), "done", done, "n", "1"))
+}
+
+// bulkOfferings withdraws or deletes the offerings ticked on the page, each with its own service
+// call (the same rights, rules, audit and version check as one at a time). The answer is the
+// page again, with what was done and each offering it wasn't, by course and group.
+func (h *handlers) bulkOfferings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := web.NewView(r, "web.admin.offerings.title")
+	b := web.BulkOf(r, "/admin/offerings")
+	back, err := url.Parse(b.Back)
+	if err != nil {
+		http.Redirect(w, r, "/admin/offerings", http.StatusSeeOther)
+		return
+	}
+	sem, err1 := uuid.Parse(back.Query().Get("semester"))
+	dept, err2 := uuid.Parse(back.Query().Get("dept"))
+	if (b.Do != "withdraw" && b.Do != "delete") || err1 != nil || err2 != nil {
+		http.Redirect(w, r, b.Back, http.StatusSeeOther)
+		return
+	}
+	all, err := h.d.Registration.ListOfferings(ctx, registration.OfferingFilter{SemesterID: sem, Departments: []uuid.UUID{dept}})
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	byID := map[uuid.UUID]registration.OfferingView{}
+	for _, x := range all {
+		byID[x.ID] = x
+	}
+	var run web.BulkRun
+	for _, it := range b.Items {
+		x, ok := byID[it.ID]
+		if !ok {
+			continue // not an offering of this page: ignored
+		}
+		name := x.CourseCode + " " + x.Group
+		switch {
+		case b.Do == "withdraw" && x.Status != registration.OfferingApproved:
+			run.Add(name, v.T("web.admin.offerings.bulk.not_approved"))
+		case b.Do == "withdraw":
+			_, err := h.d.Registration.WithdrawOffering(ctx, x.ID, it.Version)
+			run.Add(name, bulkWhy(v, err))
+		case !x.Deletable():
+			run.Add(name, v.T("web.admin.offerings.bulk.not_draft"))
+		default:
+			run.Add(name, bulkWhy(v, h.d.Registration.DeleteOffering(ctx, x.ID, it.Version)))
+		}
+	}
+	failed := v.T(plural(len(run.Failed), "web.structure.bulk.failed_one", "web.structure.bulk.failed"))
+	report := run.Report(v, v.T(plural(run.OK, "web.admin.offerings.bulk.withdrawn_one", "web.admin.offerings.bulk.withdrawn")), failed)
+	if b.Do == "delete" {
+		report = run.Report(v, v.T(plural(run.OK, "web.admin.offerings.bulk.deleted_one", "web.admin.offerings.bulk.deleted")), failed)
+	}
+	h.renderOfferings(w, web.Replay(w, r, b, report), http.StatusOK, &offeringsPage{})
 }
 
 // ---------- the class list ----------
