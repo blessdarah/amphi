@@ -40,7 +40,7 @@ templ structurePageView(v web.View, shell c.ShellProps, p structurePage) {
 				case "chart":
 					@orgChart(v, p)
 				default:
-					if len(p.NotReady) > 0 && p.Show != "notready" {
+					if len(p.NotReady) > 0 && p.Table.Get("setup") != "notready" {
 						@notReadyBanner(v, p.NotReady)
 					}
 					@facultiesTable(v, p)
@@ -85,7 +85,7 @@ templ emptyStructure(v web.View, p structurePage) {
 
 templ notReadyBanner(v web.View, list []orgunit.Node) {
 	@c.Alert(c.AlertProps{Tone: c.Warning, Role: "status", Title: count(v.T(plural(len(list), "web.structure.banner.one", "web.structure.banner.many")), len(list)),
-		Body: notReadyBody(v, list), Action: v.T("web.structure.banner.show"), Href: "/admin/structure?show=notready"})
+		Body: notReadyBody(v, list), Action: v.T("web.structure.banner.show"), Href: "/admin/structure?setup=notready"})
 }
 
 // notReadyBody names the first two faculties ("…has no Dean yet; …has 2 head posts to fill"),
@@ -106,20 +106,15 @@ func notReadyBody(v web.View, list []orgunit.Node) string {
 
 templ facultiesToolbar(v web.View, p structurePage) {
 	@c.FilterTabs(v.T("web.structure.filter"), []c.Tab{
-		{Label: v.T("web.structure.filter.active"), Href: "/admin/structure", Count: strconv.Itoa(p.Counts["active"]), Active: p.Show == "active"},
-		{Label: v.T("web.structure.filter.proposed"), Href: "/admin/structure?show=proposed", Count: strconv.Itoa(p.Counts["proposed"]), Active: p.Show == "proposed"},
-		{Label: v.T("web.structure.filter.archived"), Href: "/admin/structure?show=archived", Count: strconv.Itoa(p.Counts["archived"]), Active: p.Show == "archived"},
+		{Label: v.T("web.structure.filter.active"), Href: p.Table.Href("show", ""), Count: strconv.Itoa(p.ShowCounts["active"]), Active: p.Show == "active"},
+		{Label: v.T("web.structure.filter.proposed"), Href: p.Table.Href("show", "proposed"), Count: strconv.Itoa(p.ShowCounts["proposed"]), Active: p.Show == "proposed"},
+		{Label: v.T("web.structure.filter.archived"), Href: p.Table.Href("show", "archived"), Count: strconv.Itoa(p.ShowCounts["archived"]), Active: p.Show == "archived"},
 	})
-	@c.Search(c.SearchProps{Action: "/admin/structure", Value: p.Q, Placeholder: v.T("web.structure.search_faculties"), Hidden: hiddenIf("show", p.Show)})
+	@c.Search(c.SearchProps{Action: "/admin/structure", Value: p.Q, Placeholder: v.T("web.structure.search_faculties"), Hidden: p.Table.Keep("q")})
 }
 
 templ facultiesTable(v web.View, p structurePage) {
-	@c.TableCard(c.TableCardProps{Toolbar: facultiesToolbar(v, p), Count: count(v.T(plural(len(p.Faculties), "web.structure.n_faculty", "web.structure.n_faculties")), len(p.Faculties))}) {
-		if p.Show == "notready" {
-			<div class="x-chips">
-				<a class="x-chip x-chip--on" href="/admin/structure">{ v.T("web.structure.filter.notready") } ×</a>
-			</div>
-		}
+	@c.TableCard(c.TableCardProps{Toolbar: facultiesToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
 		if len(p.Faculties) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.structure.none"), Body: v.T("web.structure.none_body")})
 		} else {
@@ -208,8 +203,9 @@ func shortCode(code string) string {
 
 templ departmentsTable(v web.View, p structurePage) {
 	@c.TableCard(c.TableCardProps{
-		Toolbar: c.Search(c.SearchProps{Action: "/admin/structure", Value: p.Q, Placeholder: v.T("web.structure.search_departments"), Hidden: map[string]string{"tab": "departments"}}),
-		Count: count(v.T(plural(len(p.Rows), "web.structure.n_department", "web.structure.n_departments")), len(p.Rows)),
+		Toolbar: c.Search(c.SearchProps{Action: "/admin/structure", Value: p.Q, Placeholder: v.T("web.structure.search_departments"), Hidden: p.Table.Keep("q")}),
+		Filters: c.FilterBar(p.FilterBar),
+		Pager:   c.Pager(p.Pager),
 	}) {
 		if len(p.Rows) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.structure.no_departments"), Body: v.T("web.structure.none_body")})
@@ -446,10 +442,10 @@ templ glanceCard(v web.View, p facultyPage) {
 
 templ deptToolbar(v web.View, p facultyPage) {
 	@c.FilterTabs(v.T("web.structure.filter"), []c.Tab{
-		{Label: v.T("web.structure.filter.active"), Href: facultyHref(p, ""), Count: strconv.Itoa(p.Counts["active"]), Active: p.Show == "active"},
-		{Label: v.T("web.structure.filter.archived"), Href: facultyHref(p, "show=archived"), Count: strconv.Itoa(p.Counts["archived"]), Active: p.Show == "archived"},
+		{Label: v.T("web.structure.filter.active"), Href: p.Table.Href("show", ""), Count: strconv.Itoa(p.ShowCounts["active"]), Active: p.Show == "active"},
+		{Label: v.T("web.structure.filter.archived"), Href: p.Table.Href("show", "archived"), Count: strconv.Itoa(p.ShowCounts["archived"]), Active: p.Show == "archived"},
 	})
-	@c.Search(c.SearchProps{Action: facultyHref(p, ""), Value: p.Q, Placeholder: v.T("web.structure.search_departments"), Hidden: hiddenIf("show", showParam(p.Show))})
+	@c.Search(c.SearchProps{Action: facultyHref(p, ""), Value: p.Q, Placeholder: v.T("web.structure.search_departments"), Hidden: p.Table.Keep("q")})
 }
 
 func showParam(show string) string {
@@ -459,8 +455,7 @@ func showParam(show string) string {
 	return show
 }
 
-func vacantFooter(v web.View, depts []orgunit.Node) string {
-	n := vacantPosts(depts)
+func vacantFooter(v web.View, n int) string {
 	if n == 0 {
 		return ""
 	}
@@ -478,9 +473,8 @@ func vacantPosts(depts []orgunit.Node) int {
 }
 
 templ deptTable(v web.View, p facultyPage) {
-	@c.TableCard(c.TableCardProps{Toolbar: deptToolbar(v, p),
-		Footer: vacantFooter(v, p.Depts),
-		Count:  count(v.T(plural(len(p.Depts), "web.structure.n_department", "web.structure.n_departments")), len(p.Depts))}) {
+	@c.TableCard(c.TableCardProps{Toolbar: deptToolbar(v, p), Filters: c.FilterBar(p.FilterBar),
+		Footer: vacantFooter(v, p.Vacant), Pager: c.Pager(p.Pager)}) {
 		if len(p.Depts) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconDepartment, Title: v.T("web.structure.no_departments"), Body: deptEmptyBody(v, p)})
 		} else {
@@ -532,7 +526,7 @@ templ deptTable(v web.View, p facultyPage) {
 }
 
 func deptEmptyBody(v web.View, p facultyPage) string {
-	if p.Q != "" {
+	if p.Q != "" || len(p.FilterBar.Chips) > 0 {
 		return v.T("web.structure.none_body")
 	}
 	if p.F.Status == orgunit.StatusProposed {
