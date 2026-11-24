@@ -399,20 +399,26 @@ templ facultyPageView(v web.View, shell c.ShellProps, p facultyPage) {
 			@proposedAlert(v, p)
 		}
 		@glanceCard(v, p)
-		@c.UnderlineTabs(p.F.Name(v.Locale), []c.Tab{
-			{Label: v.T("web.structure.tab.overview")},
-			{Label: v.T("web.structure.tab.departments"), Href: facultyHref(p, ""), Count: strconv.Itoa(p.Counts["active"]), Active: true},
-			{Label: v.T("web.structure.tab.staff")},
-			{Label: v.T("web.structure.tab.programmes")},
-			{Label: v.T("web.structure.tab.budget")},
-			{Label: v.T("web.structure.tab.history")},
-		})
-		if p.R.Manage && p.F.Status == orgunit.StatusActive {
-			<div class="x-actionsrow">
-				@c.LinkButton(c.LinkButtonProps{Label: "+ " + v.T("web.structure.add_department"), Href: facultyHref(p, "add=1")})
-			</div>
+		@c.UnderlineTabs(p.F.Name(v.Locale), facultyTabs(v, p))
+		switch p.Tab {
+			case tabOverview:
+				@overviewPanel(v, p)
+			case tabStaff:
+				@staffPanel(v, p)
+			case tabProgrammes:
+				@programmesPanel(v, p)
+			case tabBudget:
+				@budgetPanel(v, p)
+			case tabHistory:
+				@historyPanel(v, p)
+			default:
+				if p.R.Manage && p.F.Status == orgunit.StatusActive {
+					<div class="x-actionsrow">
+						@c.LinkButton(c.LinkButtonProps{Label: "+ " + v.T("web.structure.add_department"), Href: facultyHref(p, "add=1")})
+					</div>
+				}
+				@deptTable(v, p)
 		}
-		@deptTable(v, p)
 		@facultyOverlays(v, p)
 	}
 }

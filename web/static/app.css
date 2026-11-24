@@ -815,3 +815,24 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
   .x-clip { max-width: 160px; }
 }
 .x-danger { color: var(--color-danger); }
+/* a faculty's Overview tab: details and leadership, beside what needs attention and recent activity */
+.x-overview { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.x-overview__main, .x-overview__side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.x-overview__none { margin: 0; font: 14px/20px var(--font-sans); }
+@media (max-width: 960px) { .x-overview { grid-template-columns: minmax(0, 1fr); } }
+.x-leaders { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.x-leaders__row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--color-border); }
+.x-leaders__row:first-child { border-top: 0; padding-top: 0; }
+.x-leaders__name { font: 500 14px/20px var(--font-sans); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-leaders__role { font: 13px/18px var(--font-sans); color: var(--color-text-muted); }
+.x-cardlink { align-self: flex-start; font: 500 13px/18px var(--font-sans); color: var(--color-primary); text-decoration: none; }
+.x-cardlink:hover { text-decoration: underline; }
+.x-todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.x-todo li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font: 14px/20px var(--font-sans); color: var(--color-text); }
+.x-todo li::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--color-warning); align-self: flex-start; }
+.x-todo li > span { flex: 1; min-width: 0; }
+.x-todo a { flex: none; font-weight: 500; color: var(--color-primary); text-decoration: none; }
+.x-activity { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.x-activity li { display: flex; flex-direction: column; gap: 2px; font: 13px/18px var(--font-sans); }
+.x-activity__text { font-size: 14px; line-height: 20px; color: var(--color-text); }
+.x-nowrap { white-space: nowrap; }

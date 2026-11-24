@@ -1,0 +1,348 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/foundation/programme"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- a faculty's tabs (faculty_tabs.go) ----------
+
+func facultyTabs(v web.View, p facultyPage) []c.Tab {
+	tab := func(label, key, count string) c.Tab {
+		href := facultyHref(p, "")
+		if key != tabDepartments {
+			href = facultyHref(p, "tab="+key)
+		}
+		return c.Tab{Label: v.T(label), Href: href, Count: count, Active: p.Tab == key}
+	}
+	return []c.Tab{
+		tab("web.structure.tab.overview", tabOverview, ""),
+		tab("web.structure.tab.departments", tabDepartments, strconv.Itoa(p.Counts["active"])),
+		tab("web.structure.tab.staff", tabStaff, ""),
+		tab("web.structure.tab.programmes", tabProgrammes, strconv.Itoa(p.F.Programmes)),
+		tab("web.structure.tab.budget", tabBudget, ""),
+		tab("web.structure.tab.history", tabHistory, ""),
+	}
+}
+
+// outsideScope is the design system's permission state (Paper "12 State illustrations").
+templ outsideScope(v web.View, body string) {
+	@c.EmptyState(c.EmptyStateProps{Icon: c.IconLock, Title: v.T("web.structure.scope.title"), Body: body})
+}
+
+// ---------- Overview ----------
+
+templ overviewPanel(v web.View, p facultyPage) {
+	<div class="x-overview">
+		<div class="x-overview__main">
+			@c.Card(c.CardProps{Title: v.T("web.structure.overview.about")}) {
+				<dl class="x-facts">
+					<div><dt>{ v.T("web.structure.overview.type") }</dt><dd>{ v.T("web.structure.type." + string(p.F.Type)) }</dd></div>
+					<div><dt>{ v.T("web.structure.col.code") }</dt><dd class="c-mono">{ p.F.Code }</dd></div>
+					<div>
+						<dt>{ v.T("web.structure.overview.status") }</dt>
+						<dd>
+							@c.Status(setupState(v, p.F))
+						</dd>
+					</div>
+					<div><dt>{ v.T("web.structure.overview.campus") }</dt><dd>{ orDash(p.Campus) }</dd></div>
+					<div><dt>{ v.T("web.structure.overview.established") }</dt><dd>{ establishedText(v, p.F.Unit) }</dd></div>
+					<div><dt>{ v.T("web.structure.overview.since") }</dt><dd>{ shortDate(v, p.F.CreatedAt) }</dd></div>
+				</dl>
+			}
+			@c.Card(c.CardProps{Title: v.T("web.structure.overview.leadership")}) {
+				<ul class="x-leaders">
+					<li class="x-leaders__row">
+						if p.F.Head != nil {
+							@c.Avatar(c.AvatarProps{Initials: initialsOf(p.F.Head.Name), Size: "sm"})
+							<span class="x-leaders__name">{ p.F.Head.Name }</span>
+						} else {
+							@c.Avatar(c.AvatarProps{Initials: "–", Size: "sm"})
+							<span class="x-leaders__name x-muted">
+								if p.F.Pending != nil {
+									{ strconvReplace(v.T("web.structure.overview.awaiting"), "{name}", p.F.Pending.Name) }
+								} else {
+									{ v.T("web.structure.vacant") }
+								}
+							</span>
+						}
+						<span class="x-leaders__role">{ v.T("web.access.short.dean") }</span>
+					</li>
+					if p.Overview != nil {
+						for _, x := range p.Overview.Leaders {
+							if x.Role != "dean" {
+								<li class="x-leaders__row">
+									@c.Avatar(c.AvatarProps{Initials: initialsOf(x.Name()), Size: "sm"})
+									<span class="x-leaders__name">{ x.Name() }</span>
+									<span class="x-leaders__role">{ v.T("web.access.short." + x.Role) }</span>
+								</li>
+							}
+						}
+					}
+				</ul>
+				if p.Overview != nil && p.Overview.CanRoles {
+					<a class="x-cardlink" href={ templ.SafeURL(facultyHref(p, "tab=staff")) }>{ v.T("web.structure.overview.all_staff") }</a>
+				}
+			}
+		</div>
+		<div class="x-overview__side">
+			@c.Card(c.CardProps{Title: v.T("web.structure.overview.attention")}) {
+				if p.Overview == nil || len(p.Overview.Attention) == 0 {
+					<p class="x-muted x-overview__none">{ v.T("web.structure.overview.all_clear") }</p>
+				} else {
+					<ul class="x-todo">
+						for _, a := range p.Overview.Attention {
+							<li>
+								<span>{ a.Text }</span>
+								if a.Href != "" {
+									<a href={ templ.SafeURL(a.Href) }>{ a.Link }</a>
+								}
+							</li>
+						}
+					</ul>
+				}
+			}
+			if p.Overview != nil && p.Overview.CanHistory {
+				@c.Card(c.CardProps{Title: v.T("web.structure.overview.recent")}) {
+					if len(p.Overview.Recent) == 0 {
+						<p class="x-muted x-overview__none">{ v.T("web.structure.history.empty") }</p>
+					} else {
+						<ol class="x-activity">
+							for _, r := range p.Overview.Recent {
+								<li>
+									<span class="x-activity__text">{ r.Text }</span>
+									<span class="x-muted">{ shortDate(v, r.E.At) } · { r.By }</span>
+								</li>
+							}
+						</ol>
+						<a class="x-cardlink" href={ templ.SafeURL(facultyHref(p, "tab=history")) }>{ v.T("web.structure.overview.all_history") }</a>
+					}
+				}
+			}
+		</div>
+	</div>
+}
+
+// ---------- Staff ----------
+
+templ staffPanel(v web.View, p facultyPage) {
+	if p.Staff == nil || !p.Staff.CanRead {
+		@outsideScope(v, v.T("web.structure.staff.scope"))
+	} else {
+		@c.TableCard(c.TableCardProps{Toolbar: staffToolbar(v, p), Footer: v.T("web.structure.staff.footer"),
+			Count: count(v.T(plural(len(p.Staff.Rows), "web.structure.staff.n_one", "web.structure.staff.n_many")), len(p.Staff.Rows))}) {
+			if len(p.Staff.Rows) == 0 {
+				if p.Staff.Total == 0 {
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconStaff, Title: v.T("web.structure.staff.empty"), Body: v.T("web.structure.staff.empty_body")})
+				} else {
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.structure.staff.none"), Body: v.T("web.structure.none_body")})
+				}
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.structure.staff.col.name") }</th>
+							<th>{ v.T("web.structure.staff.col.role") }</th>
+							<th>{ v.T("web.structure.staff.col.unit") }</th>
+							<th>{ v.T("web.structure.staff.col.from") }</th>
+							<th>{ v.T("web.structure.staff.col.to") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, r := range p.Staff.Rows {
+							<tr>
+								<td>
+									<div class="c-cell">
+										@c.Avatar(c.AvatarProps{Initials: initialsOf(r.H.Name()), Size: "sm"})
+										<span class="c-cell__title">{ r.H.Name() }</span>
+									</div>
+								</td>
+								<td>
+									{ v.T("web.access.short." + r.H.Role) }
+									if r.H.Acting {
+										<span class="x-muted"> · { v.T("web.structure.staff.acting") }</span>
+									}
+								</td>
+								<td>{ r.Unit.Name(v.Locale) }</td>
+								<td class="x-muted">{ shortDate(v, r.H.ValidFrom) }</td>
+								<td class="x-muted">
+									if r.H.ValidTo != nil {
+										{ shortDate(v, *r.H.ValidTo) }
+									} else {
+										{ v.T("web.structure.staff.open_ended") }
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+templ staffToolbar(v web.View, p facultyPage) {
+	@c.FilterTabs(v.T("web.structure.staff.filter"), staffUnitTabs(v, p))
+	@c.Search(c.SearchProps{Action: facultyHref(p, ""), Value: p.Staff.Q, Placeholder: v.T("web.structure.staff.search"),
+		Hidden: map[string]string{"tab": tabStaff, "unit": p.Staff.Unit}})
+}
+
+func staffUnitTabs(v web.View, p facultyPage) []c.Tab {
+	href := func(unit string) string {
+		q := "tab=staff"
+		if unit != "" {
+			q += "&unit=" + unit
+		}
+		if p.Staff.Q != "" {
+			q += "&q=" + urlQuery(p.Staff.Q)
+		}
+		return facultyHref(p, q)
+	}
+	out := []c.Tab{{Label: v.T("web.structure.staff.all"), Href: href(""), Count: strconv.Itoa(p.Staff.Total), Active: p.Staff.Unit == ""}}
+	for _, u := range p.Staff.Units {
+		id := u.ID.String()
+		out = append(out, c.Tab{Label: u.Code, Href: href(id), Count: strconv.Itoa(p.Staff.Counts[id]), Active: p.Staff.Unit == id})
+	}
+	return out
+}
+
+// ---------- Programmes ----------
+
+templ programmesPanel(v web.View, p facultyPage) {
+	@c.TableCard(c.TableCardProps{Toolbar: progToolbar(v, p),
+		Count: count(v.T(plural(len(p.Progs.Rows), "web.structure.progs.n_one", "web.structure.progs.n_many")), len(p.Progs.Rows))}) {
+		if len(p.Progs.Rows) == 0 {
+			if p.Progs.Q != "" {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.structure.progs.none"), Body: v.T("web.structure.none_body")})
+			} else {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconBook, Title: v.T("web.structure.progs.empty." + p.Progs.Show), Body: v.T("web.structure.progs.empty_body")})
+			}
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.structure.progs.col.programme") }</th>
+						<th>{ v.T("web.structure.col.code") }</th>
+						<th>{ v.T("web.structure.col.department") }</th>
+						<th>{ v.T("web.structure.progs.col.cycle") }</th>
+						<th class="c-num">{ v.T("web.structure.progs.col.levels") }</th>
+						<th class="c-num">{ v.T("web.structure.progs.col.credits") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, r := range p.Progs.Rows {
+						<tr>
+							<td>
+								<div class="c-cell__text">
+									<span class="c-cell__title">{ progName(v, r.P) }</span>
+									<span class="c-cell__sub">{ progQual(v, r.P) }</span>
+								</div>
+							</td>
+							<td class="c-mono">{ r.P.Code }</td>
+							<td>{ r.Dept.Name(v.Locale) }</td>
+							<td>{ v.T("web.structure.progs.cycle." + string(r.P.Cycle)) }</td>
+							<td class="c-num">{ strconv.Itoa(r.P.Levels) }</td>
+							<td class="c-num">{ strconv.Itoa(r.P.TotalCredits) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+templ progToolbar(v web.View, p facultyPage) {
+	@c.FilterTabs(v.T("web.structure.progs.filter"), progStatusTabs(v, p))
+	@c.Search(c.SearchProps{Action: facultyHref(p, ""), Value: p.Progs.Q, Placeholder: v.T("web.structure.progs.search"),
+		Hidden: map[string]string{"tab": tabProgrammes, "show": showParam(p.Progs.Show)}})
+}
+
+func progStatusTabs(v web.View, p facultyPage) []c.Tab {
+	var out []c.Tab
+	for _, s := range []string{"active", "draft", "closed", "retired"} {
+		q := "tab=programmes"
+		if s != "active" {
+			q += "&show=" + s
+		}
+		if p.Progs.Q != "" {
+			q += "&q=" + urlQuery(p.Progs.Q)
+		}
+		out = append(out, c.Tab{Label: v.T("web.structure.progs.status." + s), Href: facultyHref(p, q),
+			Count: strconv.Itoa(p.Progs.Counts[s]), Active: p.Progs.Show == s})
+	}
+	return out
+}
+
+func progName(v web.View, pr programme.Programme) string {
+	if v.Locale == "fr" && pr.NameFR != "" {
+		return pr.NameFR
+	}
+	return pr.NameEN
+}
+
+func progQual(v web.View, pr programme.Programme) string {
+	if v.Locale == "fr" && pr.QualFR != "" {
+		return pr.QualFR
+	}
+	return pr.QualEN
+}
+
+// ---------- Budget ----------
+
+templ budgetPanel(v web.View, p facultyPage) {
+	<section class="c-tablecard">
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconMoney, Title: v.T("web.structure.budget.title"), Body: v.T("web.structure.budget.body")})
+	</section>
+}
+
+// ---------- History ----------
+
+templ historyPanel(v web.View, p facultyPage) {
+	if p.History == nil || !p.History.CanRead {
+		@outsideScope(v, v.T("web.structure.history.scope"))
+	} else if p.History.Failed {
+		@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.structure.history.failed"), Role: "alert"})
+	} else {
+		@c.TableCard(c.TableCardProps{Footer: v.T("web.structure.history.footer"), Pager: historyPager(v, p)}) {
+			if len(p.History.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconClock, Title: v.T("web.structure.history.empty"), Body: v.T("web.structure.history.empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.structure.history.col.when") }</th>
+							<th>{ v.T("web.structure.history.col.what") }</th>
+							<th>{ v.T("web.structure.history.col.by") }</th>
+							<th>{ v.T("web.structure.history.col.reason") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, r := range p.History.Rows {
+							<tr>
+								<td class="x-muted x-nowrap">{ shortDate(v, r.E.At) }</td>
+								<td>{ r.Text }</td>
+								<td>{ r.By }</td>
+								<td class="x-muted">{ orDash(r.E.Reason) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+func historyPager(v web.View, p facultyPage) templ.Component {
+	if p.History == nil || (p.History.Older == "" && !p.History.Newer) {
+		return nil
+	}
+	prev := ""
+	if p.History.Newer {
+		prev = facultyHref(p, "tab=history")
+	}
+	return c.Pager(c.PagerProps{Prev: prev, Next: p.History.Older,
+		PrevLabel: v.T("web.structure.history.newest"), NextLabel: v.T("web.structure.history.older")})
+}

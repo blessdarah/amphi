@@ -5,6 +5,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"unisys/internal/access"
+	"unisys/internal/audit"
 )
 
 // Service index: who calls each method from outside the package.
@@ -12,52 +15,66 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Structure  API GET /v1/structure · web GET /admin/announcements · web GET /admin/announcements/new ·
-//	             web GET /admin/fees/structures · web GET /admin/fees/structures/{id} ·
-//	             web GET /admin/matriculation · web GET /admin/matriculation/import ·
-//	             web GET /admin/matriculation/migrate · web GET /admin/offerings ·
-//	             web GET /admin/offerings/{id}/class-list · web GET /admin/reconciliation ·
-//	             web GET /admin/registration · web GET /admin/registration/exceptions ·
-//	             web GET /admin/registration/not-registered · web GET /admin/roles ·
-//	             web GET /admin/roles/duties · web GET /admin/roles/history · web GET /admin/roles/preview ·
-//	             web GET /admin/roles/{key} · web GET /admin/scopes · web GET /admin/structure ·
-//	             web GET /admin/structure/import · web GET /admin/structure/{id} · web GET /admin/students ·
-//	             web GET /admin/students/corrections · web GET /admin/students/documents ·
-//	             web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
-//	             web POST /admin/announcements · web POST /admin/announcements/bulk ·
-//	             web POST /admin/announcements/{id}/retract · web POST /admin/fees/structures ·
-//	             web POST /admin/fees/structures/bulk · web POST /admin/fees/structures/copy ·
-//	             web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
-//	             web POST /admin/fees/structures/{id}/new-version ·
-//	             web POST /admin/fees/structures/{id}/publish · web POST /admin/matriculation/batch ·
-//	             web POST /admin/matriculation/import · web POST /admin/matriculation/migrate ·
-//	             web POST /admin/matriculation/preview · web POST /admin/offerings/bulk ·
-//	             web POST /admin/offerings/decision · web POST /admin/offerings/save ·
-//	             web POST /admin/offerings/start · web POST /admin/offerings/submit ·
-//	             web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
-//	             web POST /admin/reconciliation/bulk · web POST /admin/reconciliation/import ·
-//	             web POST /admin/reconciliation/lines/{id}/assign ·
-//	             web POST /admin/reconciliation/lines/{id}/close ·
-//	             web POST /admin/reconciliation/slips/{id}/confirm ·
-//	             web POST /admin/reconciliation/slips/{id}/reject ·
-//	             web POST /admin/registration/exceptions/bulk ·
-//	             web POST /admin/registration/exceptions/{id}/decide ·
-//	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
-//	             web POST /admin/roles/{key}/bulk · web POST /admin/scopes/assign ·
-//	             web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
-//	             web POST /admin/structure/departments/{id}/archive ·
-//	             web POST /admin/structure/departments/{id}/edit ·
-//	             web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
-//	             web POST /admin/structure/heads · web POST /admin/structure/import ·
-//	             web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
-//	             web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
-//	             web POST /admin/structure/{id}/refuse · web POST /admin/students/corrections/bulk ·
-//	             web POST /admin/students/corrections/{id}/decide · web POST /admin/students/documents/bulk ·
-//	             web POST /admin/students/documents/{id}/review ·
-//	             web POST /admin/students/status-requests/bulk ·
-//	             web POST /admin/students/status-requests/{id}/decide ·
-//	             web POST /admin/students/status-requests/{id}/record ·
-//	             web POST /admin/students/{id}/status-requests
+//	Structure       API GET /v1/structure · web GET /admin/announcements · web GET /admin/announcements/new ·
+//	                  web GET /admin/fees/structures · web GET /admin/fees/structures/{id} ·
+//	                  web GET /admin/matriculation · web GET /admin/matriculation/import ·
+//	                  web GET /admin/matriculation/migrate · web GET /admin/offerings ·
+//	                  web GET /admin/offerings/{id}/class-list · web GET /admin/reconciliation ·
+//	                  web GET /admin/registration · web GET /admin/registration/exceptions ·
+//	                  web GET /admin/registration/not-registered · web GET /admin/roles ·
+//	                  web GET /admin/roles/duties · web GET /admin/roles/history · web GET /admin/roles/preview ·
+//	                  web GET /admin/roles/{key} · web GET /admin/scopes · web GET /admin/structure ·
+//	                  web GET /admin/structure/import · web GET /admin/structure/{id} · web GET /admin/students ·
+//	                  web GET /admin/students/corrections · web GET /admin/students/documents ·
+//	                  web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
+//	                  web POST /admin/announcements · web POST /admin/announcements/bulk ·
+//	                  web POST /admin/announcements/{id}/retract · web POST /admin/fees/structures ·
+//	                  web POST /admin/fees/structures/bulk · web POST /admin/fees/structures/copy ·
+//	                  web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
+//	                  web POST /admin/fees/structures/{id}/new-version ·
+//	                  web POST /admin/fees/structures/{id}/publish · web POST /admin/matriculation/batch ·
+//	                  web POST /admin/matriculation/import · web POST /admin/matriculation/migrate ·
+//	                  web POST /admin/matriculation/preview · web POST /admin/offerings/bulk ·
+//	                  web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	                  web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	                  web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
+//	                  web POST /admin/reconciliation/bulk · web POST /admin/reconciliation/import ·
+//	                  web POST /admin/reconciliation/lines/{id}/assign ·
+//	                  web POST /admin/reconciliation/lines/{id}/close ·
+//	                  web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                  web POST /admin/reconciliation/slips/{id}/reject ·
+//	                  web POST /admin/registration/exceptions/bulk ·
+//	                  web POST /admin/registration/exceptions/{id}/decide ·
+//	                  web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
+//	                  web POST /admin/roles/{key}/bulk · web POST /admin/scopes/assign ·
+//	                  web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
+//	                  web POST /admin/structure/departments/{id}/archive ·
+//	                  web POST /admin/structure/departments/{id}/edit ·
+//	                  web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	                  web POST /admin/structure/heads · web POST /admin/structure/import ·
+//	                  web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
+//	                  web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
+//	                  web POST /admin/structure/{id}/refuse · web POST /admin/students/corrections/bulk ·
+//	                  web POST /admin/students/corrections/{id}/decide · web POST /admin/students/documents/bulk ·
+//	                  web POST /admin/students/documents/{id}/review ·
+//	                  web POST /admin/students/status-requests/bulk ·
+//	                  web POST /admin/students/status-requests/{id}/decide ·
+//	                  web POST /admin/students/status-requests/{id}/record ·
+//	                  web POST /admin/students/{id}/status-requests
+//	History         web GET /admin/structure/{id} · web POST /admin/structure/appointments/{id}/{verb} ·
+//	                  web POST /admin/structure/departments/{id}/archive ·
+//	                  web POST /admin/structure/departments/{id}/edit ·
+//	                  web POST /admin/structure/departments/{id}/move · web POST /admin/structure/heads ·
+//	                  web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
+//	                  web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
+//	                  web POST /admin/structure/{id}/refuse
+//	CanReadHistory  web GET /admin/structure/{id} · web POST /admin/structure/appointments/{id}/{verb} ·
+//	                  web POST /admin/structure/departments/{id}/archive ·
+//	                  web POST /admin/structure/departments/{id}/edit ·
+//	                  web POST /admin/structure/departments/{id}/move · web POST /admin/structure/heads ·
+//	                  web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
+//	                  web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
+//	                  web POST /admin/structure/{id}/refuse
 //
 // End of service index.
 
@@ -212,4 +229,58 @@ func build(units []Unit, heads, pending map[uuid.UUID]Head, programmes, courses,
 		}
 	}
 	return out
+}
+
+// ---------- history (the faculty page's History tab) ----------
+
+// HistoryLimit is the most entries History returns at once.
+const HistoryLimit = 100
+
+// History is what happened to a faculty and its departments, newest first: created, proposed,
+// approved, edited, moved, archived, and the heads and other roles appointed in them. Open to
+// whoever manages or approves units or reads role assignments; the log keeps reasons people
+// gave, so it isn't for everyone signed in.
+func (s *Service) History(ctx context.Context, faculty uuid.UUID, before *audit.Cursor, limit int) ([]audit.Entry, error) {
+	if limit <= 0 || limit > HistoryLimit {
+		limit = HistoryLimit
+	}
+	var out []audit.Entry
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if err := s.requireManage(ctx, access.Resource{Type: "org_unit"}); err != nil &&
+			access.Require(ctx, s.d.Access, access.OrgUnitApprove, access.Resource{Type: "org_unit"}) != nil &&
+			access.Require(ctx, s.d.Access, access.RoleRead, access.Resource{Type: "role_assignment"}) != nil {
+			return err
+		}
+		units, err := s.d.Store.Structure(ctx, true)
+		if err != nil {
+			return err
+		}
+		ids := []uuid.UUID{}
+		for _, u := range units {
+			if u.ID == faculty || (u.ParentID != nil && *u.ParentID == faculty) {
+				ids = append(ids, u.ID)
+			}
+		}
+		if len(ids) == 0 {
+			return ErrNotFound
+		}
+		out, err = audit.History(ctx, []audit.Match{
+			{Type: "org_unit", IDs: ids},
+			{Type: "head_appointment", Field: "UnitID", IDs: ids},
+			{Type: "role_assignment", Field: "ScopeID", IDs: ids},
+		}, before, limit)
+		return err
+	})
+	return out, err
+}
+
+// CanReadHistory says whether the caller may see History (for the pages).
+func (s *Service) CanReadHistory(ctx context.Context) bool {
+	return s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if s.requireManage(ctx, access.Resource{Type: "org_unit"}) == nil ||
+			access.Require(ctx, s.d.Access, access.OrgUnitApprove, access.Resource{Type: "org_unit"}) == nil {
+			return nil
+		}
+		return access.Require(ctx, s.d.Access, access.RoleRead, access.Resource{Type: "role_assignment"})
+	}) == nil
 }

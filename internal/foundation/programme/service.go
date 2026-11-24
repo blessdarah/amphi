@@ -25,11 +25,17 @@ import (
 //	            web GET /admin/students/{id} · web GET /profile · web GET /{$} ·
 //	            web POST /admin/students/{id}/status-requests · web POST /profile/contact
 //	List      API GET /v1/programmes · web GET /admin/announcements · web GET /admin/announcements/new ·
-//	            web GET /admin/matriculation · web GET /admin/students ·
+//	            web GET /admin/matriculation · web GET /admin/structure/{id} · web GET /admin/students ·
 //	            web GET /admin/students/documents · web GET /admin/students/{id} ·
 //	            web POST /admin/announcements · web POST /admin/announcements/bulk ·
 //	            web POST /admin/announcements/{id}/retract · web POST /admin/matriculation/batch ·
-//	            web POST /admin/matriculation/preview · web POST /admin/students/documents/bulk ·
+//	            web POST /admin/matriculation/preview · web POST /admin/structure/appointments/{id}/{verb} ·
+//	            web POST /admin/structure/departments/{id}/archive ·
+//	            web POST /admin/structure/departments/{id}/edit ·
+//	            web POST /admin/structure/departments/{id}/move · web POST /admin/structure/heads ·
+//	            web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
+//	            web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
+//	            web POST /admin/structure/{id}/refuse · web POST /admin/students/documents/bulk ·
 //	            web POST /admin/students/documents/{id}/review ·
 //	            web POST /admin/students/{id}/status-requests
 //	Update    API PATCH /v1/programmes/{programmeId}

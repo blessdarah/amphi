@@ -108,6 +108,13 @@ type facultyPage struct {
 	Note       string // what didn't work after creating a unit (?note=)
 	Campuses   []c.Option
 
+	// The tab showing (faculty_tabs.go): "" is Departments; only the active one is loaded.
+	Tab      string
+	Overview *overviewTab
+	Staff    *staffTab
+	Progs    *progTab
+	History  *historyTab
+
 	Add         *unitForm
 	Edit        *unitForm
 	EditDept    *unitForm
@@ -649,6 +656,7 @@ func (h *handlers) renderFaculty(w http.ResponseWriter, r *http.Request, status 
 	if o == nil {
 		o = &overlay{}
 	}
+	h.loadTab(ctx, v, q, &p)
 	h.openOverlays(ctx, v, q, &p, o)
 	web.Render(w, r, status, v, facultyPageView(v, h.academicsShell(r, v, "structure"), p))
 }
