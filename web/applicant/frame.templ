@@ -1,0 +1,119 @@
+package applicant
+
+import (
+	"net/url"
+	"strconv"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// The applicant frame (Paper "Applicant P0–P3", the top bar): the school, the public sections,
+// EN | FR, then Sign in and Start application, or the notices, My application and Sign out.
+// On a phone the sections fold away; the page is one column.
+templ frame(v web.View, f frameData) {
+	<div class="x-ap">
+		<header class="x-ap__bar">
+			<a class="x-ap__brand" href="/apply">
+				<span class="x-ap__logo" aria-hidden="true">{ v.School }</span>
+				<span class="x-ap__school">
+					<strong>{ v.School }</strong>
+					<span>{ v.T("web.apply.frame.admissions") }</span>
+				</span>
+			</a>
+			<nav class="x-ap__nav" aria-label={ v.T("web.apply.frame.sections") }>
+				<a href="/apply#programmes">{ v.T("web.apply.frame.programmes") }</a>
+				<a href="/apply#how">{ v.T("web.apply.frame.how") }</a>
+				<a href="/apply#fees">{ v.T("web.apply.frame.fees") }</a>
+				<a href="/apply#dates">{ v.T("web.apply.frame.dates") }</a>
+			</nav>
+			<span class="x-ap__spacer"></span>
+			@langSwitch(v, f)
+			if f.SignedIn {
+				<a
+					class={ "x-ap__bell", templ.KV("x-ap__bell--on", f.Section == "notices") }
+					href="/apply/notices"
+					if f.Unread > 0 {
+						aria-label={ tr(v.T("web.apply.notices.unread"), "{n}", strconv.Itoa(f.Unread)) }
+					} else {
+						aria-label={ v.T("web.apply.notices.title") }
+					}
+				>
+					@c.Icon(c.IconBell, 18)
+					if f.Unread > 0 {
+						<span class="x-ap__badge" aria-hidden="true">{ strconv.Itoa(min(f.Unread, 99)) }</span>
+					}
+				</a>
+				<form method="post" action="/auth/logout" hx-boost="false" class="x-ap__out">
+					@web.CSRFField(v)
+					@c.Button(c.ButtonProps{Label: v.T("web.auth.sign_out"), Variant: c.Ghost, Size: c.Small})
+				</form>
+				<span class="x-ap__cta">
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.frame.mine"), Href: "/apply", Size: c.Small})
+				</span>
+			} else {
+				<a class="x-ap__signin" href={ templ.SafeURL(signInHref("/apply")) } hx-boost="false">{ v.T("web.auth.sign_in") }</a>
+				<span class="x-ap__cta">
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.frame.start"), Href: "/apply/signup", Size: c.Small})
+				</span>
+			}
+		</header>
+		<main class="x-ap__page" id="main">
+			{ children... }
+		</main>
+	</div>
+}
+
+// langSwitch is EN | FR: a cookie for someone not signed in, the account's language once signed in.
+templ langSwitch(v web.View, f frameData) {
+	if f.SignedIn {
+		<form class="x-ap__lang" method="post" action="/apply/language">
+			@web.CSRFField(v)
+			<input type="hidden" name="next" value={ v.Path }/>
+			<button type="submit" name="lang" value="en" class={ "x-ap__langbtn", templ.KV("x-ap__langbtn--on", v.Locale == "en") } aria-pressed={ strconv.FormatBool(v.Locale == "en") } lang="en">EN</button>
+			<button type="submit" name="lang" value="fr" class={ "x-ap__langbtn", templ.KV("x-ap__langbtn--on", v.Locale == "fr") } aria-pressed={ strconv.FormatBool(v.Locale == "fr") } lang="fr">FR</button>
+		</form>
+	} else {
+		<nav class="x-ap__lang" aria-label={ v.T("web.apply.frame.language") }>
+			<a href={ templ.SafeURL("/apply/language?lang=en&next=" + url.QueryEscape(v.Path)) } class={ "x-ap__langbtn", templ.KV("x-ap__langbtn--on", v.Locale == "en") } lang="en" hreflang="en">EN</a>
+			<a href={ templ.SafeURL("/apply/language?lang=fr&next=" + url.QueryEscape(v.Path)) } class={ "x-ap__langbtn", templ.KV("x-ap__langbtn--on", v.Locale == "fr") } lang="fr" hreflang="fr">FR</a>
+		</nav>
+	}
+}
+
+templ problemView(v web.View, f frameData, msg string) {
+	@frame(v, f) {
+		<div class="x-ap__narrow">
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.apply.problem.title"), Body: msg, Role: "alert"})
+			<p>
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.problem.back"), Href: "/apply", Variant: c.Secondary})
+			</p>
+		</div>
+	}
+}
+
+// pageHead is the date-less heading of a portal page: kicker, title, a status, a line under it.
+templ pageHead(kicker, title string, st *statusLabel, sub string) {
+	<header class="x-ap__head">
+		if kicker != "" {
+			<p class="x-ap__kicker">{ kicker }</p>
+		}
+		<div class="x-ap__titlerow">
+			<h1 class="x-ap__title">{ title }</h1>
+			if st != nil {
+				@c.Status(st.Text, st.Tone)
+			}
+		</div>
+		if sub != "" {
+			<p class="x-ap__sub">{ sub }</p>
+		}
+	</header>
+}
+
+// appLine is "APP-2026-04187 · BSc Computer Science · 2026/27 Main intake".
+templ appLine(a appHead) {
+	<p class="x-ap__appline">
+		<span class="x-ap__code">{ a.Number }</span>
+		{ join(a.Programme, a.Intake) }
+	</p>
+}

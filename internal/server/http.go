@@ -15,6 +15,7 @@ import (
 	"unisys/internal/tenancy"
 	"unisys/web"
 	"unisys/web/admin"
+	"unisys/web/applicant"
 	"unisys/web/student"
 )
 
@@ -58,9 +59,13 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 
 	// web app (templ + htmx, ADR-003 §9) on the same services, on each school's host. Signed in
 	// through the school's realm (identity.Web), a page runs as the user, like /v1.
-	mux.Handle("/", httpx.Chain(web.Routes(web.Deps{Version: cfg.Version},
-		inf.webAuth.Register, student.Pages(studentDeps(a)), admin.Pages(adminDeps(a))),
-		tenancy.Middleware(inf.tenants), Locale(), inf.webAuth.Session))
+	webApp := web.Routes(web.Deps{Version: cfg.Version},
+		inf.webAuth.Register, student.Pages(studentDeps(a)), admin.Pages(adminDeps(a)), applicant.Pages(applicantDeps(a, cfg)))
+	mux.Handle("/", httpx.Chain(webApp, tenancy.Middleware(inf.tenants), Locale(), inf.webAuth.Session))
+
+	// M05 applicant portal: signing up is the one web form posted without a session, so it skips
+	// the session middleware (which refuses that) and checks its own double-submit token.
+	mux.Handle("POST "+applicant.SignUpPath, httpx.Chain(webApp, tenancy.Middleware(inf.tenants), RateLimit(), Locale()))
 
 	return httpx.Chain(mux,
 		httpx.Recover(), httpx.RequestID(), httpx.RealIP(cfg.HTTP.TrustedProxies),
@@ -120,4 +125,10 @@ func adminDeps(a *App) admin.Deps {
 		Fees: a.fee, Payments: a.payment,
 		Students: a.student, Registration: a.registration, Notifications: a.notification, Programmes: a.programme, Courses: a.course,
 		Rules: a.rules, Admissions: a.admission}
+}
+
+// applicantDeps are the services the applicant portal (M05, /apply) calls.
+func applicantDeps(a *App, cfg config.Config) applicant.Deps {
+	return applicant.Deps{Admissions: a.admission, Me: a.me, Files: a.files, Notifications: a.notification, Clock: a.inf.clock,
+		Secure: cfg.Env == "staging" || cfg.Env == "production"}
 }

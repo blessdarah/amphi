@@ -1,0 +1,354 @@
+package applicant
+
+import (
+	"strconv"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// stepView is AP-03 · one step of the form: the application and its five steps on the left
+// (on top on a phone), the step in the middle, help on the right.
+templ stepView(v web.View, p formPage) {
+	@frame(v, p.Frame) {
+		<div class="x-ap__form3">
+			<aside class="x-ap__steps">
+				<p class="x-ap__code">{ p.App.Number }</p>
+				<p class="x-ap__appname">
+					if p.App.Programme != "" {
+						{ p.App.Programme }
+					} else {
+						{ p.App.Intake }
+					}
+				</p>
+				@c.Stepper(v.T("web.apply.step.label"), p.Steps)
+				<p class="x-ap__closes">
+					@c.Icon(c.IconClock, 14)
+					{ tr(v.T("web.apply.form.closes"), "{date}", p.App.Closes, "{left}", p.App.DaysLeft) }
+				</p>
+			</aside>
+			<section class="x-ap__step">
+				@pageHead(tr(v.T("web.apply.step.of"), "{n}", stepNumber(p.Step)), v.T("web.apply.step."+p.Step), nil, v.T("web.apply.step."+p.Step+"_sub"))
+				if p.Problem != "" {
+					@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.apply.form.problem"), Body: p.Problem, Role: "alert"})
+				}
+				switch p.Step {
+					case "personal":
+						@personalStep(v, p)
+					case "choices":
+						@choicesStep(v, p)
+					case "exam":
+						@examStep(v, p)
+					case "documents":
+						@documentsStep(v, p)
+					case "review":
+						@reviewStep(v, p)
+				}
+			</section>
+			<aside class="x-ap__aside">
+				@c.Card(c.CardProps{Title: v.T("web.apply.help." + p.Step + "_title"), Muted: true}) {
+					<p class="x-ap__muted">{ tr(v.T("web.apply.help."+p.Step), "{max}", strconv.Itoa(max(p.MaxChoices, 1)), "{fee}", p.App.FormFee) }</p>
+				}
+			</aside>
+		</div>
+	}
+}
+
+func stepNumber(step string) string {
+	switch step {
+	case "personal":
+		return "1"
+	case "choices":
+		return "2"
+	case "exam":
+		return "3"
+	case "documents":
+		return "4"
+	}
+	return "5"
+}
+
+templ stepFoot(v web.View, back string, label string) {
+	<div class="x-ap__foot">
+		if back != "" {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.form.back"), Href: back, Variant: c.Secondary})
+		}
+		<span class="x-ap__spacer"></span>
+		@c.Button(c.ButtonProps{Label: label})
+	</div>
+}
+
+templ hiddenVersion(v web.View, n int) {
+	@web.CSRFField(v)
+	<input type="hidden" name="version" value={ strconv.Itoa(n) }/>
+}
+
+templ personalStep(v web.View, p formPage) {
+	<form method="post" action={ templ.SafeURL("/apply/applications/" + p.App.ID + "/personal") } class="x-ap__card x-ap__form" novalidate>
+		@hiddenVersion(v, p.App.Version)
+		<div class="x-ap__pair">
+			@c.Field(c.FieldProps{ID: "givenNames", Label: v.T("web.apply.personal.given"), Hint: v.T("web.apply.personal.as_on_birth"), Error: p.Errors["givenNames"] + p.Errors["name"]}) {
+				@c.TextInput(c.InputProps{ID: "givenNames", Name: "givenNames", Value: p.GivenNames, MaxLength: 100, Invalid: p.Errors["givenNames"] != "" || p.Errors["name"] != "", Attrs: templ.Attributes{"autocomplete": "given-name"}})
+			}
+			@c.Field(c.FieldProps{ID: "familyName", Label: v.T("web.apply.personal.family"), Error: p.Errors["familyName"]}) {
+				@c.TextInput(c.InputProps{ID: "familyName", Name: "familyName", Value: p.FamilyName, MaxLength: 100, Invalid: p.Errors["familyName"] != "", Attrs: templ.Attributes{"autocomplete": "family-name"}})
+			}
+		</div>
+		<div class="x-ap__pair">
+			@c.Field(c.FieldProps{ID: "dateOfBirth", Label: v.T("web.apply.personal.birth"), Error: p.Errors["dateOfBirth"]}) {
+				@c.TextInput(c.InputProps{ID: "dateOfBirth", Name: "dateOfBirth", Type: "date", Value: p.Birth, Invalid: p.Errors["dateOfBirth"] != "", Attrs: templ.Attributes{"autocomplete": "bday"}})
+			}
+			@c.Field(c.FieldProps{ID: "placeOfBirth", Label: v.T("web.apply.personal.place"), Optional: v.T("web.apply.optional"), Error: p.Errors["placeOfBirth"]}) {
+				@c.TextInput(c.InputProps{ID: "placeOfBirth", Name: "placeOfBirth", Value: p.PlaceOfBirth, MaxLength: 100, Invalid: p.Errors["placeOfBirth"] != ""})
+			}
+		</div>
+		<div class="x-ap__pair">
+			@c.Field(c.FieldProps{ID: "sex", Label: v.T("web.apply.personal.sex"), Optional: v.T("web.apply.optional"), Error: p.Errors["sex"]}) {
+				@c.Select(c.SelectProps{ID: "sex", Name: "sex", Selected: p.Sex, Invalid: p.Errors["sex"] != "",
+					Options: []c.Option{{Value: "", Label: "—"}, {Value: "female", Label: v.T("web.apply.sex.female")}, {Value: "male", Label: v.T("web.apply.sex.male")}}})
+			}
+			@c.Field(c.FieldProps{ID: "nationality", Label: v.T("web.apply.personal.nationality"), Optional: v.T("web.apply.optional")}) {
+				@c.TextInput(c.InputProps{ID: "nationality", Name: "nationality", Value: p.Nationality, MaxLength: 60, Attrs: templ.Attributes{"autocomplete": "country-name"}})
+			}
+		</div>
+		<div class="x-ap__pair">
+			@c.Field(c.FieldProps{ID: "email", Label: v.T("web.apply.personal.email"), Hint: v.T("web.apply.personal.email_hint")}) {
+				@c.TextInput(c.InputProps{ID: "email", Name: "email", Type: "email", Value: p.Email, Disabled: true})
+			}
+			@c.Field(c.FieldProps{ID: "phone", Label: v.T("web.apply.personal.phone"), Optional: v.T("web.apply.optional"), Error: p.Errors["phone"]}) {
+				@c.TextInput(c.InputProps{ID: "phone", Name: "phone", Type: "tel", Value: p.Phone, MaxLength: 20, Invalid: p.Errors["phone"] != "", Attrs: templ.Attributes{"autocomplete": "tel"}})
+			}
+		</div>
+		@stepFoot(v, "", v.T("web.apply.form.save"))
+	</form>
+}
+
+// choicesStep: the choices in order, each with up, down and remove (submit buttons, so no
+// JavaScript), then a programme to add while there is room.
+templ choicesStep(v web.View, p formPage) {
+	<form method="post" action={ templ.SafeURL("/apply/applications/" + p.App.ID + "/choices") } class="x-ap__card x-ap__form">
+		@hiddenVersion(v, p.App.Version)
+		<div class="x-ap__cardhead">
+			<h2 class="x-ap__h3">{ v.T("web.apply.choices.yours") }</h2>
+			<span class="x-ap__muted">{ tr(v.T("web.apply.choices.count"), "{n}", strconv.Itoa(len(p.Choices)), "{max}", strconv.Itoa(p.MaxChoices)) }</span>
+		</div>
+		if len(p.Choices) == 0 {
+			<p class="x-ap__muted">{ v.T("web.apply.choices.none") }</p>
+		}
+		<ol class="x-ap__choices">
+			for n, ch := range p.Choices {
+				<li class="x-ap__choice">
+					<span class={ "x-ap__num", templ.KV("x-ap__num--on", ch.First) }>{ strconv.Itoa(ch.Rank) }</span>
+					<div class="x-ap__choicetext">
+						<strong>{ ch.Name }</strong> <span class="x-ap__code">{ ch.Code }</span>
+						<span class="x-ap__muted">{ ch.Route }</span>
+					</div>
+					<span class="x-ap__moves">
+						<button type="submit" name="do" value={ "up:" + strconv.Itoa(n) } class="x-ap__move" disabled?={ ch.First } aria-label={ tr(v.T("web.apply.choices.up"), "{name}", ch.Name) }>↑</button>
+						<button type="submit" name="do" value={ "down:" + strconv.Itoa(n) } class="x-ap__move" disabled?={ ch.Last } aria-label={ tr(v.T("web.apply.choices.down"), "{name}", ch.Name) }>↓</button>
+						<button type="submit" name="do" value={ "remove:" + strconv.Itoa(n) } class="x-ap__move x-ap__move--remove" aria-label={ tr(v.T("web.apply.choices.remove"), "{name}", ch.Name) }>
+							@c.Icon(c.IconClose, 14)
+						</button>
+					</span>
+				</li>
+			}
+		</ol>
+		if len(p.Choices) < p.MaxChoices && len(p.Options) > 0 {
+			<div class="x-ap__add">
+				@c.Field(c.FieldProps{ID: "programme", Label: tr(v.T("web.apply.choices.add"), "{n}", strconv.Itoa(len(p.Choices)+1)), Optional: optionalChoice(v, len(p.Choices))}) {
+					@c.Select(c.SelectProps{ID: "programme", Name: "programme", Options: p.Options})
+				}
+				@c.Button(c.ButtonProps{Label: v.T("web.apply.choices.add_button"), Variant: c.Secondary, Name: "do", Value: "add"})
+			</div>
+		}
+		<div class="x-ap__foot">
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.form.back"), Href: "/apply/applications/" + p.App.ID + "/personal", Variant: c.Secondary})
+			<span class="x-ap__spacer"></span>
+			@c.Button(c.ButtonProps{Label: v.T("web.apply.form.continue"), Name: "do", Value: "next"})
+		</div>
+	</form>
+}
+
+func optionalChoice(v web.View, have int) string {
+	if have == 0 {
+		return ""
+	}
+	return v.T("web.apply.optional")
+}
+
+// examStep: GCE A level subjects and grades, or the Baccalauréat's série, session and average.
+// The fields for the other exam hide with CSS (:has), so it works without JavaScript.
+templ examStep(v web.View, p formPage) {
+	<form method="post" action={ templ.SafeURL("/apply/applications/" + p.App.ID + "/exam") } class={ "x-ap__card", "x-ap__form", "x-ap__exam", "x-ap__exam--" + p.Kind } novalidate>
+		@hiddenVersion(v, p.App.Version)
+		@c.Field(c.FieldProps{ID: "kind", Label: v.T("web.apply.exam.which"), Error: p.Errors["kind"]}) {
+			@c.Segmented(c.SegmentedProps{ID: "kind", Name: "kind", Label: v.T("web.apply.exam.which"), Selected: p.Kind,
+				Options: []c.Option{{Value: "gce", Label: v.T("web.apply.exam.kind.gce")}, {Value: "bac", Label: v.T("web.apply.exam.kind.bac")}, {Value: "other", Label: v.T("web.apply.exam.kind.other")}}})
+		}
+		<div class="x-ap__pair">
+			@c.Field(c.FieldProps{ID: "session", Label: v.T("web.apply.exam.session"), Hint: v.T("web.apply.exam.session_hint")}) {
+				@c.TextInput(c.InputProps{ID: "session", Name: "session", Value: p.Session, MaxLength: 20})
+			}
+			@c.Field(c.FieldProps{ID: "centre", Label: v.T("web.apply.exam.centre"), Optional: v.T("web.apply.optional")}) {
+				@c.TextInput(c.InputProps{ID: "centre", Name: "centre", Value: p.Centre, MaxLength: 60})
+			}
+		</div>
+		<div class="x-ap__pair x-ap__exam-bac">
+			@c.Field(c.FieldProps{ID: "series", Label: v.T("web.apply.exam.series"), Hint: v.T("web.apply.exam.series_hint")}) {
+				@c.TextInput(c.InputProps{ID: "series", Name: "series", Value: p.Series, MaxLength: 20})
+			}
+			@c.Field(c.FieldProps{ID: "average", Label: v.T("web.apply.exam.average"), Hint: v.T("web.apply.exam.average_hint"), Error: p.Errors["average"]}) {
+				@c.TextInput(c.InputProps{ID: "average", Name: "average", Value: p.Average, MaxLength: 6, Invalid: p.Errors["average"] != "", Attrs: templ.Attributes{"inputmode": "decimal"}})
+			}
+		</div>
+		<fieldset class="x-ap__subjects x-ap__exam-gce">
+			<legend class="c-field__label">{ v.T("web.apply.exam.subjects") }</legend>
+			<p class="c-field__hint">{ v.T("web.apply.exam.subjects_hint") }</p>
+			for n, s := range p.Subjects {
+				<div class="x-ap__subject">
+					@c.TextInput(c.InputProps{ID: "subject" + strconv.Itoa(n), Name: "subject" + strconv.Itoa(n), Value: s.Name, MaxLength: 80,
+						Placeholder: v.T("web.apply.exam.subject_placeholder"), Attrs: templ.Attributes{"aria-label": tr(v.T("web.apply.exam.subject_n"), "{n}", strconv.Itoa(n+1))}})
+					@c.TextInput(c.InputProps{ID: "grade" + strconv.Itoa(n), Name: "grade" + strconv.Itoa(n), Value: s.Grade, MaxLength: 10,
+						Placeholder: v.T("web.apply.exam.grade"), Attrs: templ.Attributes{"aria-label": tr(v.T("web.apply.exam.grade_n"), "{n}", strconv.Itoa(n+1))}})
+				</div>
+			}
+			if e := p.Errors["subjects"]; e != "" {
+				@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+			}
+		</fieldset>
+		@stepFoot(v, "/apply/applications/"+p.App.ID+"/choices", v.T("web.apply.form.save"))
+	</form>
+}
+
+// documentsStep: one row per document the intake asks for, each with its own upload form.
+templ documentsStep(v web.View, p formPage) {
+	<div class="x-ap__card x-ap__docs">
+		for _, d := range p.Docs {
+			@docRowView(v, p.App, d, true)
+		}
+	</div>
+	<div class="x-ap__foot">
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.form.back"), Href: "/apply/applications/" + p.App.ID + "/exam", Variant: c.Secondary})
+		<span class="x-ap__spacer"></span>
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.form.continue"), Href: "/apply/applications/" + p.App.ID + "/review"})
+	</div>
+}
+
+// docRowView is one document: its state, and the form to upload it (again).
+templ docRowView(v web.View, a appHead, d docItem, draft bool) {
+	<div class={ "x-ap__doc", templ.KV("x-ap__doc--rejected", d.Status == "rejected"), templ.KV("x-ap__doc--error", d.Error != "") } id={ "doc-" + d.Key }>
+		<div class="x-ap__doctop">
+			<span class="x-ap__docicon" aria-hidden="true">
+				@c.Icon(c.IconUpload, 16)
+			</span>
+			<div class="x-ap__doctext">
+				<strong>{ d.Label }</strong>
+				if !d.Required {
+					<span class="x-ap__muted">{ " · " + v.T("web.apply.docs.optional") }</span>
+				}
+				if d.Status != "" {
+					<span class="x-ap__muted">
+						{ tr(v.T("web.apply.doc.sent_at"), "{at}", d.Uploaded) }
+						if d.Href != "" {
+							{ " · " }
+							<a href={ templ.SafeURL(d.Href) } hx-boost="false" target="_blank" rel="noopener">{ v.T("web.apply.doc.view") }</a>
+						}
+					</span>
+				}
+			</div>
+			@docStatus(v, d.Status)
+		</div>
+		if d.Status == "rejected" && d.Reason != "" {
+			<p class="x-ap__reason">{ d.Reason }</p>
+			if d.Deadline != "" {
+				<p class="x-ap__deadline">{ tr(v.T("web.apply.doc.deadline"), "{at}", d.Deadline) }</p>
+			}
+		}
+		if d.Error != "" {
+			@c.Inline(c.InlineProps{Tone: c.Danger, Text: d.Error, ID: "doc-" + d.Key + "-error"})
+		}
+		if draft || d.Status == "rejected" {
+			<form method="post" enctype="multipart/form-data" action={ templ.SafeURL("/apply/applications/" + a.ID + "/documents/" + d.Key) } class="x-ap__upload">
+				@hiddenVersion(v, a.Version)
+				<input
+					type="file"
+					name="file"
+					id={ "file-" + d.Key }
+					accept="application/pdf,image/jpeg,image/png"
+					aria-label={ tr(v.T("web.apply.doc.choose"), "{doc}", d.Label) }
+					if d.Error != "" {
+						aria-describedby={ "doc-" + d.Key + "-error" }
+					}
+				/>
+				@c.Button(c.ButtonProps{Label: uploadLabel(v, d.Status), Variant: c.Secondary, Size: c.Small})
+			</form>
+			if draft && d.Status != "" {
+				<form method="post" action={ templ.SafeURL("/apply/applications/" + a.ID + "/documents/" + d.Key + "/remove") } class="x-ap__remove">
+					@hiddenVersion(v, a.Version)
+					@c.Button(c.ButtonProps{Label: v.T("web.apply.doc.remove"), Variant: c.Ghost, Size: c.Small})
+				</form>
+			}
+		}
+	</div>
+}
+
+func uploadLabel(v web.View, status string) string {
+	if status == "" {
+		return v.T("web.apply.doc.upload")
+	}
+	return v.T("web.apply.doc.replace")
+}
+
+templ docStatus(v web.View, status string) {
+	switch status {
+		case "uploaded":
+			@c.Status(v.T("web.apply.doc.uploaded"), c.Info)
+		case "verified":
+			@c.Status(v.T("web.apply.doc.verified"), c.Success)
+		case "rejected":
+			@c.Status(v.T("web.apply.doc.rejected"), c.Warning)
+		default:
+			@c.Status(v.T("web.apply.doc.missing"), c.Neutral)
+	}
+}
+
+templ reviewList(v web.View, sections []reviewSection) {
+	for n, s := range sections {
+		<section class="x-ap__card x-ap__review">
+			<div class="x-ap__cardhead">
+				<h2 class="x-ap__h3">{ strconv.Itoa(n+1) } · { s.Title }</h2>
+				if s.Href != "" {
+					<a class="x-ap__link" href={ templ.SafeURL(s.Href) }>{ v.T("web.apply.review.edit") }</a>
+				}
+			</div>
+			@c.Summary(s.Rows)
+		</section>
+	}
+}
+
+templ reviewStep(v web.View, p formPage) {
+	@reviewList(v, p.Review)
+	if len(p.Missing) > 0 {
+		@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.apply.review.missing")}) {
+			<ul class="x-ap__bullets">
+				for _, m := range p.Missing {
+					<li>{ m }</li>
+				}
+			</ul>
+		}
+	}
+	<form method="post" action={ templ.SafeURL("/apply/applications/" + p.App.ID + "/submit") } class="x-ap__form">
+		@hiddenVersion(v, p.App.Version)
+		<label class={ "x-ap__confirm", templ.KV("x-ap__confirm--error", p.Errors["confirm"] != "") }>
+			<input type="checkbox" name="confirm" value="yes"/>
+			<span>{ v.T("web.apply.review.confirm") }</span>
+		</label>
+		if e := p.Errors["confirm"]; e != "" {
+			@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+		}
+		if !p.App.FreeForm {
+			@c.Note(tr(v.T("web.apply.review.fee_note"), "{fee}", p.App.FormFee))
+		}
+		@stepFoot(v, "/apply/applications/"+p.App.ID+"/documents", v.T("web.apply.review.submit"))
+	</form>
+}

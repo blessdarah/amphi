@@ -1,0 +1,417 @@
+package applicant
+
+import (
+	"strconv"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// statusView is AP-05 · My application: what was just done, what is waiting on the applicant,
+// where the application is, the fee, the choices, the documents, the notices and the dates.
+templ statusView(v web.View, p statusPage) {
+	@frame(v, p.Frame) {
+		@pageHead("", v.T("web.apply.mine.title"), &p.Status, "")
+		<div class="x-ap__headrow">
+			@appLine(p.App)
+			<div class="x-ap__headactions">
+				if p.CanWithdraw {
+					<a class="x-ap__danger" href={ templ.SafeURL("/apply/applications/" + p.App.ID + "?confirm=withdraw") }>{ v.T("web.apply.withdraw.action") }</a>
+				}
+				if p.Stage != "draft" {
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.answers.title"), Href: "/apply/applications/" + p.App.ID + "/answers", Variant: c.Secondary, Size: c.Small})
+				}
+			</div>
+		</div>
+		switch p.Sent {
+			case "submitted":
+				@c.Alert(c.AlertProps{Tone: c.Success, Title: v.T("web.apply.sent_ok.submitted"), Body: v.T("web.apply.sent_ok.submitted_body")})
+			case "document":
+				@c.Alert(c.AlertProps{Tone: c.Success, Title: v.T("web.apply.sent_ok.document")})
+			case "withdrawn":
+				@c.Alert(c.AlertProps{Tone: c.Neutral, Title: v.T("web.apply.sent_ok.withdrawn")})
+		}
+		<div class="x-ap__columns2">
+			<div class="x-ap__main">
+				@stageBlock(v, p)
+				for _, d := range p.Action {
+					<section class="x-ap__card x-ap__action" aria-labelledby={ "act-" + d.Key }>
+						<p class="x-ap__kicker x-ap__kicker--warn">
+							{ v.T("web.apply.action.kicker") }
+							if d.Deadline != "" {
+								{ " · " + tr(v.T("web.apply.action.by"), "{at}", d.Deadline) }
+							}
+						</p>
+						<h2 class="x-ap__h3" id={ "act-" + d.Key }>{ tr(v.T("web.apply.action.title"), "{doc}", d.Label) }</h2>
+						@docRowView(v, p.App, d, false)
+					</section>
+				}
+				if len(p.Timeline) > 0 {
+					<section class="x-ap__card" aria-labelledby="where">
+						<h2 class="x-ap__h3" id="where">{ v.T("web.apply.timeline.title") }</h2>
+						<ol class="x-ap__timeline">
+							for _, s := range p.Timeline {
+								<li class={ "x-ap__tl", "x-ap__tl--" + s.State }>
+									<span class="x-ap__tldot" aria-hidden="true"></span>
+									<strong>{ s.Title }</strong>
+									<span class="x-ap__muted">{ s.Sub }</span>
+								</li>
+							}
+						</ol>
+						if p.Note != "" {
+							@c.Note(p.Note)
+						}
+					</section>
+				}
+				<div class="x-ap__pair x-ap__pair--top">
+					<section class="x-ap__card" aria-labelledby="choices">
+						<div class="x-ap__cardhead">
+							<h2 class="x-ap__h3" id="choices">{ v.T("web.apply.choices.yours") }</h2>
+							if p.Stage != "draft" {
+								<span class="x-ap__muted">{ v.T("web.apply.choices.locked") }</span>
+							}
+						</div>
+						if len(p.Choices) == 0 {
+							<p class="x-ap__muted">{ v.T("web.apply.choices.none") }</p>
+						}
+						<ol class="x-ap__choices">
+							for _, ch := range p.Choices {
+								<li class="x-ap__choice">
+									<span class={ "x-ap__num", templ.KV("x-ap__num--on", ch.First) }>{ strconv.Itoa(ch.Rank) }</span>
+									<div class="x-ap__choicetext"><strong>{ ch.Name }</strong> <span class="x-ap__code">{ ch.Code }</span></div>
+								</li>
+							}
+						</ol>
+					</section>
+					<section class="x-ap__card" aria-labelledby="documents">
+						<h2 class="x-ap__h3" id="documents">{ v.T("web.apply.step.documents") }</h2>
+						<ul class="x-ap__doclist">
+							for _, d := range p.Docs {
+								<li>
+									<span>{ d.Label }</span>
+									@docStatus(v, d.Status)
+								</li>
+							}
+						</ul>
+					</section>
+				</div>
+			</div>
+			<aside class="x-ap__aside">
+				if p.Fee.Show {
+					@feeCard(v, p.Fee, v.T("web.apply.fee.form_title"))
+				}
+				if len(p.Notices) > 0 {
+					<section class="x-ap__card" aria-labelledby="notices">
+						<div class="x-ap__cardhead">
+							<h2 class="x-ap__h3" id="notices">{ v.T("web.apply.notices.title") }</h2>
+							<a class="x-ap__link" href="/apply/notices">{ v.T("web.apply.notices.all") }</a>
+						</div>
+						@noticeList(v, p.Notices)
+					</section>
+				}
+				@c.Card(c.CardProps{Title: v.T("web.apply.dates.title")}) {
+					@datesList(p.Dates)
+				}
+				@c.Card(c.CardProps{Title: v.T("web.apply.contact.title")}) {
+					<p class="x-ap__muted">
+						if p.Phone != "" {
+							{ tr(v.T("web.apply.contact.we_use"), "{phone}", p.Phone) }
+						} else {
+							{ v.T("web.apply.contact.no_phone") }
+						}
+					</p>
+					<a class="x-ap__link" href={ templ.SafeURL("/apply/contact?back=/apply/applications/" + p.App.ID) }>{ v.T("web.apply.contact.edit") }</a>
+				}
+			</aside>
+		</div>
+		if p.ConfirmWithdraw && p.CanWithdraw {
+			@c.Dialog(c.DialogProps{ID: "withdraw", Title: v.T("web.apply.withdraw.title"), Body: v.T("web.apply.withdraw.body"),
+				CloseURL: "/apply/applications/" + p.App.ID, Danger: true}) {
+				<form method="post" action={ templ.SafeURL("/apply/applications/" + p.App.ID + "/withdraw") } class="c-dialog__actions">
+					@hiddenVersion(v, p.App.Version)
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.withdraw.keep"), Href: "/apply/applications/" + p.App.ID, Variant: c.Secondary})
+					@c.Button(c.ButtonProps{Label: v.T("web.apply.withdraw.confirm"), Variant: c.Destructive})
+				</form>
+			}
+		}
+	}
+}
+
+// stageBlock is the one thing to know now, by stage.
+templ stageBlock(v web.View, p statusPage) {
+	switch p.Stage {
+		case "draft":
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.apply.stage.draft"), Body: tr(v.T("web.apply.stage.draft_body"), "{date}", p.App.Closes, "{left}", p.App.DaysLeft)}) {
+				if len(p.Missing) > 0 {
+					<ul class="x-ap__bullets">
+						for _, m := range p.Missing {
+							<li>{ m }</li>
+						}
+					</ul>
+				}
+				<p>
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.landing.resume"), Href: resumeHref(p)})
+				</p>
+			}
+		case "draft_closed":
+			@c.Alert(c.AlertProps{Tone: c.Neutral, Title: v.T("web.apply.stage.draft_closed"), Body: tr(v.T("web.apply.stage.draft_closed_body"), "{date}", p.App.Closes)})
+		case "withdrawn":
+			@c.Alert(c.AlertProps{Tone: c.Neutral, Title: v.T("web.apply.stage.withdrawn"), Body: v.T("web.apply.stage.withdrawn_body")})
+		case "needs_info":
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.apply.stage.needs_info"), Body: v.T("web.apply.stage.needs_info_body"), Role: "alert"})
+		case "awaiting":
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.apply.stage.awaiting"), Body: tr(v.T("web.apply.stage.awaiting_body"), "{date}", p.Dates[1].Date)})
+		case "admitted", "accepted", "confirmed", "declined", "lapsed", "waitlisted", "not_admitted":
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.apply.stage.decided"), Body: v.T("web.apply.stage.decided_body"),
+				Action: v.T("web.apply.stage.read_letter"), Href: "/apply/applications/" + p.App.ID + "/decision"})
+	}
+}
+
+func resumeHref(p statusPage) string {
+	if p.Resume != "" {
+		return p.Resume
+	}
+	return "/apply/applications/" + p.App.ID + "/review"
+}
+
+// feeCard is "Pay at a partner bank" (AP-04): the amount, the application number as the
+// reference, and that admissions records the payment. Online payment comes with M18.
+templ feeCard(v web.View, f feeView, title string) {
+	<section class="x-ap__card x-ap__fee" aria-label={ title }>
+		<p class="x-ap__kicker">{ title }</p>
+		<p class="x-ap__amount">{ f.Amount }</p>
+		if f.Paid {
+			@c.Status(v.T("web.apply.fee.recorded"), c.Success)
+			<dl class="x-ap__dates">
+				if f.PaidRef != "" {
+					<div><dt>{ v.T("web.apply.fee.receipt") }</dt><dd class="c-mono">{ f.PaidRef }</dd></div>
+				}
+				if f.PaidOn != "" {
+					<div><dt>{ v.T("web.apply.fee.paid_on") }</dt><dd>{ f.PaidOn }</dd></div>
+				}
+			</dl>
+		} else {
+			@c.Status(v.T("web.apply.fee.waiting"), c.Warning)
+			<p class="x-ap__muted">{ v.T("web.apply.fee.bank") }</p>
+			<div class="x-ap__paycode">
+				<span class="x-ap__muted">{ v.T("web.apply.fee.reference") }</span>
+				<strong class="c-mono">{ f.Reference }</strong>
+			</div>
+			<p class="x-ap__muted">{ v.T("web.apply.fee.recorded_by") }</p>
+		}
+	</section>
+}
+
+templ noticeList(v web.View, rows []noticeRow) {
+	<ul class="x-ap__notices">
+		for _, n := range rows {
+			<li class={ "x-ap__notice", templ.KV("x-ap__notice--unread", n.Unread) }>
+				<form method="post" action={ templ.SafeURL("/apply/notices/" + n.ID + "/open") }>
+					@web.CSRFField(v)
+					<input type="hidden" name="to" value={ n.To }/>
+					<button type="submit" class="x-ap__noticebtn">
+						<strong>{ n.Title }</strong>
+						<span>{ n.Body }</span>
+						<span class="x-ap__muted">{ n.At }</span>
+					</button>
+				</form>
+			</li>
+		}
+	</ul>
+}
+
+templ noticesView(v web.View, p noticesPage) {
+	@frame(v, p.Frame) {
+		<div class="x-ap__narrow">
+			@pageHead("", v.T("web.apply.notices.title"), nil, v.T("web.apply.notices.sub"))
+			if len(p.Notices) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconBell, Title: v.T("web.apply.notices.empty"), Body: v.T("web.apply.notices.empty_body")})
+			} else {
+				<section class="x-ap__card">
+					@noticeList(v, p.Notices)
+				</section>
+			}
+		</div>
+	}
+}
+
+// answersView is AP-05 · View my answers: the review, read only.
+templ answersView(v web.View, p formPage, st statusLabel) {
+	@frame(v, p.Frame) {
+		<div class="x-ap__narrow">
+			<a class="x-ap__back" href={ templ.SafeURL("/apply/applications/" + p.App.ID) }>{ "‹ " + v.T("web.apply.mine.title") }</a>
+			@pageHead("", v.T("web.apply.answers.title"), &st, "")
+			@appLine(p.App)
+			@reviewList(v, p.Review)
+		</div>
+	}
+}
+
+// contactView is AP-05 · Edit contact: only the phone (the email is the sign-in).
+templ contactView(v web.View, p contactPage) {
+	@frame(v, p.Frame) {
+		<div class="x-ap__narrow">
+			<a class="x-ap__back" href={ templ.SafeURL(p.Back) }>{ "‹ " + v.T("web.apply.form.back") }</a>
+			@pageHead("", v.T("web.apply.contact.title"), nil, v.T("web.apply.contact.sub"))
+			if p.Saved {
+				@c.Alert(c.AlertProps{Tone: c.Success, Title: v.T("web.apply.contact.saved")})
+			}
+			<form method="post" action="/apply/contact" class="x-ap__card x-ap__form" novalidate>
+				@hiddenVersion(v, p.Version)
+				<input type="hidden" name="back" value={ p.Back }/>
+				@c.Field(c.FieldProps{ID: "email", Label: v.T("web.apply.personal.email"), Hint: v.T("web.apply.personal.email_hint")}) {
+					@c.TextInput(c.InputProps{ID: "email", Name: "email", Type: "email", Value: p.Email, Disabled: true})
+				}
+				@c.Field(c.FieldProps{ID: "phone", Label: v.T("web.apply.personal.phone"), Hint: v.T("web.apply.contact.phone_hint"), Error: p.Error}) {
+					@c.TextInput(c.InputProps{ID: "phone", Name: "phone", Type: "tel", Value: p.Phone, MaxLength: 20, Invalid: p.Error != "", Attrs: templ.Attributes{"autocomplete": "tel"}})
+				}
+				@stepFoot(v, "", v.T("web.apply.contact.save"))
+			</form>
+		</div>
+	}
+}
+
+// decisionView is AP-06/07 (Paper P2) and P3: the letter, the offer and its answer, the
+// acceptance fee, then the matriculation list and what comes next.
+templ decisionView(v web.View, p decisionPage) {
+	@frame(v, p.Frame) {
+		<a class="x-ap__back" href={ templ.SafeURL("/apply/applications/" + p.App.ID) }>{ "‹ " + v.T("web.apply.mine.title") }</a>
+		@pageHead("", v.T("web.apply.decision.title"), &p.Status, "")
+		@appLine(p.App)
+		switch p.Done {
+			case "accepted":
+				@c.Alert(c.AlertProps{Tone: c.Success, Title: v.T("web.apply.offer.accepted_now")})
+			case "declined":
+				@c.Alert(c.AlertProps{Tone: c.Neutral, Title: v.T("web.apply.offer.declined_now")})
+		}
+		<div class="x-ap__columns2">
+			<div class="x-ap__main">
+				@letter(v, p)
+				if p.Stage == "confirmed" {
+					@nextSteps(v)
+				}
+			</div>
+			<aside class="x-ap__aside">
+				if o := p.Offer; o != nil {
+					@offerCard(v, p, *o)
+				}
+			</aside>
+		</div>
+		if o := p.Offer; o != nil && o.Status == "made" && (p.Confirm == "accept" || p.Confirm == "decline") {
+			@c.Dialog(c.DialogProps{ID: "answer", Title: v.T("web.apply.offer.confirm_" + p.Confirm), Body: tr(v.T("web.apply.offer.confirm_"+p.Confirm+"_body"), "{programme}", p.Programme),
+				CloseURL: "/apply/applications/" + p.App.ID + "/decision", Danger: p.Confirm == "decline"}) {
+				<form method="post" action={ templ.SafeURL("/apply/offers/" + o.ID + "/" + p.Confirm) } class="c-dialog__actions">
+					@hiddenVersion(v, o.Version)
+					<input type="hidden" name="application" value={ p.App.ID }/>
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.offer.not_now"), Href: "/apply/applications/" + p.App.ID + "/decision", Variant: c.Secondary})
+					if p.Confirm == "accept" {
+						@c.Button(c.ButtonProps{Label: v.T("web.apply.offer.accept")})
+					} else {
+						@c.Button(c.ButtonProps{Label: v.T("web.apply.offer.decline"), Variant: c.Destructive})
+					}
+				</form>
+			}
+		}
+	}
+}
+
+templ letter(v web.View, p decisionPage) {
+	switch p.Stage {
+		case "admitted", "accepted", "confirmed":
+			<section class="x-ap__letter x-ap__letter--yes">
+				<p class="x-ap__kicker">{ tr(v.T("web.apply.letter.congrats"), "{name}", p.Name) }</p>
+				<h2 class="x-ap__lettertitle">
+					if p.Offer != nil && p.Offer.Waitlist {
+						{ v.T("web.apply.letter.waitlist_place") }
+					} else if p.Rank > 0 {
+						{ v.T("web.apply.letter.place_" + strconv.Itoa(min(p.Rank, 3))) }
+					} else {
+						{ v.T("web.apply.letter.place") }
+					}
+				</h2>
+				<p>{ tr(v.T("web.apply.letter.offer_body"), "{school}", v.School, "{programme}", p.Programme, "{intake}", p.App.Intake) }</p>
+				<p class="x-ap__progline"><strong>{ p.Programme }</strong> <span class="x-ap__code">{ p.Code }</span> <span class="x-ap__muted">{ p.Faculty }</span></p>
+			</section>
+		case "declined":
+			<section class="x-ap__letter">
+				<h2 class="x-ap__lettertitle">{ v.T("web.apply.letter.declined") }</h2>
+				<p>{ tr(v.T("web.apply.letter.declined_body"), "{programme}", p.Programme) }</p>
+			</section>
+		case "lapsed":
+			<section class="x-ap__letter">
+				<h2 class="x-ap__lettertitle">{ v.T("web.apply.letter.lapsed") }</h2>
+				<p>{ tr(v.T("web.apply.letter.lapsed_body"), "{programme}", p.Programme) }</p>
+			</section>
+		case "waitlisted":
+			<section class="x-ap__letter x-ap__letter--wait">
+				<h2 class="x-ap__lettertitle">{ v.T("web.apply.letter.waitlisted") }</h2>
+				<p>{ tr(v.T("web.apply.letter.waitlisted_body"), "{programme}", p.Programme) }</p>
+			</section>
+		default:
+			<section class="x-ap__letter">
+				<p class="x-ap__kicker">{ tr(v.T("web.apply.letter.thanks"), "{name}", p.Name) }</p>
+				<h2 class="x-ap__lettertitle">{ v.T("web.apply.letter.no_place") }</h2>
+				<p>{ v.T("web.apply.letter.no_place_body") }</p>
+				if p.Reason != "" {
+					<div class="x-ap__reasonbox">
+						<p class="x-ap__kicker">{ v.T("web.apply.letter.reason") }</p>
+						<p>{ p.Reason }</p>
+					</div>
+				}
+				@c.Note(v.T("web.apply.letter.no_appeal"))
+			</section>
+	}
+}
+
+templ offerCard(v web.View, p decisionPage, o offerView) {
+	<section class="x-ap__card x-ap__offer" aria-label={ v.T("web.apply.offer.title") }>
+		switch o.Status {
+			case "made":
+				if o.Waitlist && o.Hours != "" {
+					<p class="x-ap__kicker">{ v.T("web.apply.offer.time_left") }</p>
+					<div class="x-ap__clock">
+						<div><strong>{ o.Hours }</strong><span>{ v.T("web.apply.offer.hours") }</span></div>
+						<div><strong>{ o.Minutes }</strong><span>{ v.T("web.apply.offer.minutes") }</span></div>
+					</div>
+					<div class="x-ap__track" aria-hidden="true"><span class={ "x-ap__fill", "x-ap__spent--" + strconv.Itoa(o.Spent/10) }></span></div>
+				} else {
+					<p class="x-ap__kicker">{ v.T("web.apply.offer.accept_by") }</p>
+				}
+				<p class="x-ap__strong">{ tr(v.T("web.apply.offer.deadline"), "{at}", o.Deadline) }</p>
+				if o.Waitlist {
+					<p class="x-ap__muted">{ v.T("web.apply.offer.waitlist_note") }</p>
+				}
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.offer.accept"), Href: "/apply/applications/" + p.App.ID + "/decision?confirm=accept", Size: c.Large})
+				if !p.FreeAccept {
+					<p class="x-ap__muted">{ tr(v.T("web.apply.offer.fee_after"), "{fee}", p.AcceptFee) }</p>
+				}
+				<div class="x-ap__declinebox">
+					<p class="x-ap__muted">{ v.T("web.apply.offer.not_taking") }</p>
+					<a class="x-ap__danger" href={ templ.SafeURL("/apply/applications/" + p.App.ID + "/decision?confirm=decline") }>{ v.T("web.apply.offer.decline") }</a>
+				</div>
+			case "accepted":
+				@feeCard(v, feeView{Show: true, Amount: p.AcceptFee, Reference: p.Reference}, v.T("web.apply.fee.acceptance_title"))
+				<p class="x-ap__muted">{ tr(v.T("web.apply.offer.pay_by"), "{at}", o.Deadline) }</p>
+			case "paid":
+				@c.Status(v.T("web.apply.fee.recorded"), c.Success)
+				<p class="x-ap__strong">{ v.T("web.apply.offer.on_list") }</p>
+				<p class="x-ap__muted">{ v.T("web.apply.offer.on_list_body") }</p>
+			case "declined", "lapsed":
+				<p class="x-ap__muted">{ v.T("web.apply.offer.closed") }</p>
+		}
+	</section>
+}
+
+// nextSteps is P3 · Become a student, as far as it is built: the registry matriculates the
+// person on the ready list; the same account then becomes a student's and the student portal
+// takes over. Booking a desk slot isn't built.
+templ nextSteps(v web.View) {
+	<section class="x-ap__card" aria-labelledby="next">
+		<h2 class="x-ap__h3" id="next">{ v.T("web.apply.next.title") }</h2>
+		<ol class="x-ap__how">
+			<li><span class="x-ap__num">1</span><div><strong>{ v.T("web.apply.next.list") }</strong><span>{ v.T("web.apply.next.list_body") }</span></div></li>
+			<li><span class="x-ap__num">2</span><div><strong>{ v.T("web.apply.next.matriculation") }</strong><span>{ v.T("web.apply.next.matriculation_body") }</span></div></li>
+			<li><span class="x-ap__num">3</span><div><strong>{ v.T("web.apply.next.student") }</strong><span>{ v.T("web.apply.next.student_body") }</span></div></li>
+		</ol>
+	</section>
+}
