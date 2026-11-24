@@ -253,6 +253,7 @@ func (s *Service) checks(ctx context.Context) ([]Check, error) {
 		{CheckActiveFaculty, s.d.Structure.HasActiveFaculty},
 		{CheckActiveDepartment, s.d.Structure.HasActiveDepartment},
 		{CheckAcademicYearPublished, s.d.Structure.HasPublishedYear},
+		{CheckAcademicRules, s.d.Structure.HasAcademicRules},
 	}
 	out := make([]Check, 0, len(list))
 	for _, c := range list {

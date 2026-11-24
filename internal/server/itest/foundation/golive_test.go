@@ -24,7 +24,7 @@ func TestInstitutionGoLive(t *testing.T) {
 	if st != 200 || b["slug"] != slug || b["status"] != "onboarding" || b["ready"] != false || b["nameFr"] != "École jetable" {
 		t.Fatalf("get: %d %v", st, b)
 	}
-	if got := checks(b); !reflect.DeepEqual(got, map[string]bool{"active_faculty": false, "active_department": false, "academic_year_published": false}) {
+	if got := checks(b); !reflect.DeepEqual(got, map[string]bool{"active_faculty": false, "active_department": false, "academic_year_published": false, "academic_rules": false}) {
 		t.Fatalf("checks: %v", got)
 	}
 
@@ -36,7 +36,7 @@ func TestInstitutionGoLive(t *testing.T) {
 	// Not ready: no structure yet.
 	st, b = registrar.Do("POST", "/v1/institution/go-live", nil)
 	if st != 409 || b["code"] != "institution.not_ready" ||
-		!reflect.DeepEqual(b["params"].(map[string]any)["failed"], []any{"active_faculty", "active_department", "academic_year_published"}) {
+		!reflect.DeepEqual(b["params"].(map[string]any)["failed"], []any{"active_faculty", "active_department", "academic_year_published", "academic_rules"}) {
 		t.Fatalf("not ready: %d %v", st, b)
 	}
 
@@ -46,7 +46,7 @@ func TestInstitutionGoLive(t *testing.T) {
 		t.Fatalf("faculty: %d %v", st, f)
 	}
 	st, b = registrar.Do("POST", "/v1/institution/go-live", nil)
-	if st != 409 || !reflect.DeepEqual(b["params"].(map[string]any)["failed"], []any{"active_department", "academic_year_published"}) {
+	if st != 409 || !reflect.DeepEqual(b["params"].(map[string]any)["failed"], []any{"active_department", "academic_year_published", "academic_rules"}) {
 		t.Fatalf("faculty but no department: %d %v", st, b)
 	}
 	if st, b := registrar.Do("POST", "/v1/departments", map[string]any{"facultyId": f["id"], "code": code + "D",
@@ -69,6 +69,20 @@ func TestInstitutionGoLive(t *testing.T) {
 	}
 	if st, b := daa.Do("POST", "/v1/academic-years/"+y["id"].(string)+"/publish", map[string]any{"version": y["version"]}); st != 200 {
 		t.Fatalf("publish: %d %v", st, b)
+	}
+	if st, b := bursar.Do("GET", "/v1/institution", nil); st != 200 || b["ready"] != false || !reflect.DeepEqual(checks(b),
+		map[string]bool{"active_faculty": true, "active_department": true, "academic_year_published": true, "academic_rules": false}) {
+		t.Fatalf("calendar but no academic rules: %d %v", st, b)
+	}
+	// The registrar sets the academic rules from the LMD defaults: approved at once while onboarding (A-08).
+	st, r := registrar.Do("POST", "/v1/academic-rules", map[string]any{"fromYear": 2099, "start": "defaults"})
+	if st != 201 {
+		t.Fatalf("rules: %d %v", st, r)
+	}
+	_, ck := registrar.Do("GET", "/v1/academic-rules/"+r["id"].(string)+"/checks", nil) // the first rules may apply this year
+	if st, b := registrar.Do("POST", "/v1/academic-rules/"+r["id"].(string)+"/submit", map[string]any{"version": 1,
+		"fromYear": ck["earliestYear"]}); st != 200 || b["status"] != "approved" {
+		t.Fatalf("rules submit: %d %v", st, b)
 	}
 	if st, b := bursar.Do("GET", "/v1/institution", nil); st != 200 || b["ready"] != true {
 		t.Fatalf("ready now: %d %v", st, b)

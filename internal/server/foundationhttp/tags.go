@@ -11,6 +11,7 @@ const (
 	tagCourses     = "Courses"
 	tagProgrammes  = "Programmes"
 	tagCurricula   = "Curricula"
+	tagRules       = "Academic rules"
 	tagRoles       = "Roles"
 	tagPeople      = "People"
 	tagStaff       = "Staff"
@@ -33,6 +34,7 @@ func Tags() []*huma.Tag {
 		{Name: tagDepartments, Description: "Departments under a faculty or school: create, rename, archive and spreadsheet import (M01 B)."},
 		{Name: tagProgrammes, Description: "Programmes: what can be studied, owned by a department and approved by the Dean (M02)."},
 		{Name: tagCurricula, Description: "Curriculum versions: the courses of a programme level by level, approved by the Vice-Dean, the Dean and senate (M02, A-07)."},
+		{Name: tagRules, Description: "Academic rules: grade scale, CA / exam weights, pass and compensation, GPA and standing, resits; versioned by academic year, with faculty overrides, approved by the Vice-Chancellor (A-08)."},
 		{Name: tagCalendar, Description: "Academic years, semesters, windows and closures; what is open today (M01 C, A-05)."},
 		{Name: tagRoles, Description: "Role assignments: who holds which position, over which unit, from when to when (M04, A-02)."},
 		{Name: tagStaff, Description: "Staff accounts: invite, edit, suspend, reactivate and deactivate (M04, A-04). Sign-in itself is at the identity provider."},

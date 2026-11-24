@@ -30,6 +30,7 @@ import (
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/programme"
 	"unisys/internal/foundation/roles"
+	"unisys/internal/foundation/rules"
 	"unisys/internal/foundation/setup"
 	"unisys/internal/foundation/staff"
 	"unisys/internal/gate"
@@ -61,6 +62,7 @@ type App struct {
 	courseDir    *course.Directory
 	programmeDir *programme.Directory
 	curriculaDir *curriculum.Directory
+	rulesDir     *rules.Directory
 	feeDir       *fee.Directory
 	rolesDir     *roles.Directory
 	staffDir     *staff.Directory
@@ -77,6 +79,7 @@ type App struct {
 	orgunit      *orgunit.Service
 	programme    *programme.Service
 	curriculum   *curriculum.Service
+	rules        *rules.Service
 	roles        *roles.Service
 	staff        *staff.Service
 	institution  *institution.Service

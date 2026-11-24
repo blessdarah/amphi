@@ -42,6 +42,8 @@ const (
 	CurriculumReview            Action = "curriculum.review"               // forward or return at the Vice-Dean stage (M02)
 	CurriculumApproveFaculty    Action = "curriculum.approve_faculty"      // approve or return at the faculty board (M02)
 	CurriculumApproveSenate     Action = "curriculum.approve_senate"       // approve or return for senate (M02)
+	AcademicRulesManage         Action = "academic_rules.manage"           // draft, submit, withdraw, discard a change to the academic rules (A-08)
+	AcademicRulesApprove        Action = "academic_rules.approve"          // approve or reject one (A-08)
 	RoleAssign                  Action = "role.assign"                     // grant, change, revoke any role (M04): system administrator only
 	RoleRead                    Action = "role.read"                       // see everyone's role assignments and the people list
 	HeadPropose                 Action = "role.head.propose"               // propose a Dean or head of department once the school is live (A-03)

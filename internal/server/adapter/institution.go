@@ -8,18 +8,24 @@ import (
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/orgunit"
+	"unisys/internal/foundation/rules"
 	"unisys/internal/tenancy"
 )
 
-// InstitutionStructure adapts calendar.Directory and orgunit.Directory → institution.Structure
-// (the go-live checks, which run inside the go-live transaction).
-func InstitutionStructure(cal *calendar.Directory, units *orgunit.Directory) institution.Structure {
-	return institutionStructure{cal, units}
+// InstitutionStructure adapts calendar.Directory, orgunit.Directory and rules.Directory →
+// institution.Structure (the go-live checks, which run inside the go-live transaction).
+func InstitutionStructure(cal *calendar.Directory, units *orgunit.Directory, rs *rules.Directory) institution.Structure {
+	return institutionStructure{cal, units, rs}
 }
 
 type institutionStructure struct {
 	cal   *calendar.Directory
 	units *orgunit.Directory
+	rules *rules.Directory
+}
+
+func (s institutionStructure) HasAcademicRules(ctx context.Context) (bool, error) {
+	return s.rules.HasUniversityRules(ctx)
 }
 
 func (s institutionStructure) HasPublishedYear(ctx context.Context) (bool, error) {

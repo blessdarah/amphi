@@ -53,7 +53,7 @@ func TestInstitutionProfileEdit(t *testing.T) {
 		b["contact"].(map[string]any)["email"] != "registrar@tu.cm" || b["updatedAt"] == nil {
 		t.Fatalf("registrar edit: %d %v", st, b)
 	}
-	if b["status"] != "onboarding" || len(b["checks"].([]any)) != 3 {
+	if b["status"] != "onboarding" || len(b["checks"].([]any)) != 4 {
 		t.Fatalf("checklist kept while onboarding: %v", b)
 	}
 

@@ -58,6 +58,8 @@ var Policy = map[Action][]Grant{
 	CurriculumReview:            {{RoleViceDeanProgs, ScopeFaculty}},
 	CurriculumApproveFaculty:    {{RoleDean, ScopeFaculty}},
 	CurriculumApproveSenate:     {{RoleDVCTeaching, ScopeInstitution}},
+	AcademicRulesManage:         {{RoleRegistrar, ScopeInstitution}},
+	AcademicRulesApprove:        {{RoleViceChancellor, ScopeInstitution}},
 	RoleAssign:                  {{RoleSystemAdmin, ScopeInstitution}},
 	RoleRead:                    {{RoleSystemAdmin, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}, {RoleViceChancellor, ScopeInstitution}},
 	HeadPropose:                 {{RoleRegistrar, ScopeInstitution}},

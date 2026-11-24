@@ -11,6 +11,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AcademicRuleVersion struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	FacultyID  *uuid.UUID
+	Number     *int32
+	Minor      *int32
+	FromYear   int32
+	Status     string
+	Rules      []byte
+	Origin     string
+	CopiedFrom *uuid.UUID
+	Reason     string
+	ProposedBy *uuid.UUID
+	ProposedAt *time.Time
+	DecidedBy  *uuid.UUID
+	DecidedAt  *time.Time
+	Comment    string
+	Version    int32
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
 type AcademicYear struct {
 	ID          uuid.UUID
 	TenantID    uuid.UUID

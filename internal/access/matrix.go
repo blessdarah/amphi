@@ -51,6 +51,9 @@ var Matrix = []Area{
 	{Key: "programmes", Group: "academics", Module: "M02", Cells: map[Verb]Cell{
 		VerbView: everyone, VerbCreate: acts(ProgrammeManage, CurriculumManage), VerbEdit: acts(ProgrammeManage, CurriculumManage),
 		VerbApprove: acts(ProgrammeApprove, CurriculumReview, CurriculumApproveFaculty, CurriculumApproveSenate)}},
+	{Key: "academic_rules", Group: "academics", Module: "M01", Cells: map[Verb]Cell{
+		VerbView: everyone, VerbCreate: acts(AcademicRulesManage), VerbEdit: acts(AcademicRulesManage),
+		VerbApprove: acts(AcademicRulesApprove)}},
 	{Key: "records", Group: "students", Module: "M06", Cells: map[Verb]Cell{
 		VerbView: acts(StudentProfileRead), VerbCreate: acts(StudentDocumentUpload, StudentMatriculate, StudentStatusRequest),
 		VerbEdit:    acts(StudentProfileUpdateContact, StudentStatusRecord),
@@ -126,6 +129,7 @@ var Duties = []Duty{
 	{Key: "own_roles", Rule: "BR-ACCESS-009", Area: "roles", Enforced: true},
 	{Key: "own_account", Rule: "BR-ACCESS-015", Area: "staff", Enforced: true},
 	{Key: "own_curriculum", Rule: "BR-ACCESS-018", Area: "programmes", Enforced: true},
+	{Key: "own_rules", Rule: "BR-ACCESS-019", Area: "academic_rules", Enforced: true},
 	{Key: "marks_approve", Rule: "BR-ACCESS-001", Area: "courses"},
 	{Key: "marks_publish", Rule: "BR-ACCESS-002", Area: "courses"},
 	{Key: "payment_approve", Rule: "BR-ACCESS-003", Area: "fees"},

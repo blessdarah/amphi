@@ -16,6 +16,7 @@ import (
 	"unisys/internal/foundation/orgunit"
 	"unisys/internal/foundation/programme"
 	"unisys/internal/foundation/roles"
+	"unisys/internal/foundation/rules"
 	"unisys/internal/foundation/setup"
 	"unisys/internal/foundation/staff"
 	"unisys/internal/lifecycle/registration"
@@ -34,6 +35,7 @@ func buildModules(a *App, inf *infra) {
 	a.courseDir = course.NewDirectory(course.NewStore())
 	a.programmeDir = programme.NewDirectory(programme.NewStore())
 	a.curriculaDir = curriculum.NewDirectory(curriculum.NewStore())
+	a.rulesDir = rules.NewDirectory(rules.NewStore())
 	a.rolesDir = roles.NewDirectory(roles.NewStore(), inf.clock)
 	a.staffDir = staff.NewDirectory(staff.NewStore())
 	a.holdDir = hold.NewDirectory(hold.NewStore())
@@ -75,9 +77,14 @@ func buildModules(a *App, inf *infra) {
 		Calendar: adapter.CurriculumCalendar(a.calendarDir), Access: inf.access, Clock: inf.clock,
 	})
 
+	a.rules = rules.NewService(rules.Deps{
+		Tx: inf.db, Store: rules.NewStore(), Faculties: adapter.RulesFaculties(a.orgunitDir), Calendar: adapter.RulesCalendar(a.calendarDir),
+		Access: inf.access, Clock: inf.clock,
+	})
+
 	a.setup = setup.NewService(setup.Deps{Tx: inf.db, Store: setup.NewStore(), Access: inf.access, Clock: inf.clock})
 	a.institution = institution.NewService(institution.Deps{
-		Tx: inf.db, Store: institution.NewStore(), Structure: adapter.InstitutionStructure(a.calendarDir, a.orgunitDir),
+		Tx: inf.db, Store: institution.NewStore(), Structure: adapter.InstitutionStructure(a.calendarDir, a.orgunitDir, a.rulesDir),
 		Students: a.studentDir, Cache: adapter.TenantCache(inf.tenants), Access: inf.access, Clock: inf.clock,
 	})
 

@@ -36,6 +36,7 @@ type Structure interface {
 	HasActiveFaculty(ctx context.Context) (bool, error) // a faculty or school
 	HasActiveDepartment(ctx context.Context) (bool, error)
 	HasPublishedYear(ctx context.Context) (bool, error) // an academic year is published (M01 C)
+	HasAcademicRules(ctx context.Context) (bool, error) // university-wide academic rules are approved (A-08)
 }
 
 // TenantCache forgets what this instance cached about a tenant, so its new status applies
