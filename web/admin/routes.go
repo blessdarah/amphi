@@ -143,6 +143,22 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/reconciliation/import", web.RequireUser(h.importStatement))
 		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/assign", web.RequireUser(h.assignLine))
 		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/close", web.RequireUser(h.closeLine))
+
+		// Money → Invoices, a student's fees, waivers, and a fee structure's penalty and hold
+		// settings (M17 second slice, Paper P2-09, P2-11)
+		mux.HandleFunc("POST /admin/fees/structures/{id}/rules", web.RequireUser(h.saveStructureRules))
+		mux.HandleFunc("GET /admin/fees/invoices", web.RequireUser(h.invoices))
+		mux.HandleFunc("GET /admin/fees/invoices/missing", web.RequireUser(h.missingInvoices))
+		mux.HandleFunc("POST /admin/fees/invoices/missing/issue", web.RequireUser(h.issueMissing))
+		mux.HandleFunc("POST /admin/fees/invoices/missing/issue-all", web.RequireUser(h.issueAllMissing))
+		mux.HandleFunc("POST /admin/fees/invoices/missing/bulk", web.RequireUser(h.bulkMissing))
+		mux.HandleFunc("GET /admin/fees/students/{id}", web.RequireUser(h.studentFees))
+		mux.HandleFunc("POST /admin/fees/students/{id}/waivers", web.RequireUser(h.requestWaiver))
+		mux.HandleFunc("POST /admin/fees/students/{id}/issue", web.RequireUser(h.issueStudentInvoice))
+		mux.HandleFunc("GET /admin/fees/waivers", web.RequireUser(h.waivers))
+		mux.HandleFunc("POST /admin/fees/waivers/bulk", web.RequireUser(h.bulkWaivers))
+		mux.HandleFunc("POST /admin/fees/waivers/{id}/approve", web.RequireUser(h.approveWaiver))
+		mux.HandleFunc("POST /admin/fees/waivers/{id}/reject", web.RequireUser(h.rejectWaiver))
 		h.studentRoutes(mux)
 		h.admissionIntakeRoutes(mux)
 	}

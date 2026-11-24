@@ -84,6 +84,9 @@ templ recordView(v web.View, shell c.ShellProps, p recordPage) {
 				<span class="x-muted">{ p.Programme }</span>
 			}
 			<span class="x-muted">· { levelText(v, p.P.Student.Level) }</span>
+			if p.Fees {
+				<a class="x-rowlink" href={ templ.SafeURL("/admin/fees/students/" + p.P.Student.ID.String()) }>{ v.T("web.fees.student.record_link") }</a>
+			}
 		</div>
 		if p.Notice != "" {
 			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})

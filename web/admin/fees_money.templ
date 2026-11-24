@@ -1,0 +1,745 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/finance/fee"
+	"unisys/web"
+	c "unisys/web/components"
+	"unisys/web/dash"
+)
+
+// ---------- Invoices (M17 § 10.1: the year's invoices, the totals) ----------
+
+func moneyCrumbs(v web.View, title, href string, more ...c.Crumb) []c.Crumb {
+	out := []c.Crumb{{Label: v.T("web.shell.money"), Href: "/admin/fees/invoices"}}
+	if href != "" {
+		out = append(out, c.Crumb{Label: title, Href: href})
+	} else {
+		out = append(out, c.Crumb{Label: title})
+	}
+	return append(out, more...)
+}
+
+func invoicesGlance(v web.View, p invoicesPage) c.GlanceProps {
+	k := p.L.Counts
+	missing := c.Figure{Label: v.T("web.fees.invoices.fig.missing"), Value: dash.Number(v, int64(k.Missing)), Note: v.T("web.fees.invoices.fig.missing_note")}
+	if k.Missing > 0 {
+		missing.NoteTone = c.Warning
+	}
+	return c.GlanceProps{Title: v.T("web.fees.invoices.totals"), Meta: p.Year.Code, Hide: v.T("web.home.glance.hide"), Show: v.T("web.home.glance.show"),
+		Figures: []c.Figure{
+			{Label: v.T("web.fees.invoices.fig.billed"), Value: dash.Number(v, int64(k.Billed)), Unit: "XAF",
+				Note: count(v.T(plural(k.All, "web.fees.invoices.n_invoice", "web.fees.invoices.n_invoices")), k.All)},
+			{Label: v.T("web.fees.invoices.fig.collected"), Value: dash.Number(v, int64(k.Collected)), Unit: "XAF", Note: collectedShare(v, p)},
+			{Label: v.T("web.fees.invoices.fig.balance"), Value: dash.Number(v, int64(k.Balance)), Unit: "XAF",
+				Note: count(v.T(plural(k.Overdue, "web.fees.invoices.n_overdue_one", "web.fees.invoices.n_overdue")), k.Overdue), NoteTone: overdueTone(k.Overdue)},
+			missing,
+		}}
+}
+
+func collectedShare(v web.View, p invoicesPage) string {
+	if p.L.Counts.Billed <= 0 {
+		return ""
+	}
+	return strconvReplace(v.T("web.fees.invoices.fig.collected_note"), "{pct}", strconv.FormatInt(int64(p.L.Counts.Collected)*100/int64(p.L.Counts.Billed), 10))
+}
+
+func overdueTone(n int) c.Tone {
+	if n > 0 {
+		return c.Danger
+	}
+	return ""
+}
+
+templ invoicesView(v web.View, shell c.ShellProps, p invoicesPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: v.T("web.fees.invoices.title"), Sub: v.T("web.fees.invoices.sub"),
+			Crumbs: moneyCrumbs(v, v.T("web.fees.invoices.title"), "")}) {
+			@c.LinkButton(c.LinkButtonProps{Label: count(v.T("web.fees.invoices.missing_link"), p.L.Counts.Missing),
+				Href: "/admin/fees/invoices/missing?year=" + p.Year.ID.String(), Variant: c.Secondary})
+		}
+		@c.UnderlineTabs(v.T("web.fees.invoices.years"), p.Years)
+		@c.Glance(invoicesGlance(v, p))
+		@c.TableCard(c.TableCardProps{Toolbar: invoicesToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+			if len(p.L.Items) == 0 {
+				if p.L.Counts.All == 0 {
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.fees.invoices.empty"), Body: v.T("web.fees.invoices.empty_body")})
+				} else {
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.fees.invoices.empty_filtered"), Body: v.T("web.fees.invoices.empty_filtered_body")})
+				}
+			} else {
+				<table class="c-table x-invoices">
+					<thead>
+						<tr>
+							<th>{ v.T("web.fees.invoices.col.student") }</th>
+							<th>{ v.T("web.fees.invoices.col.programme") }</th>
+							<th>{ v.T("web.fees.invoices.col.status") }</th>
+							<th class="c-num">{ v.T("web.fees.invoices.col.billed") }</th>
+							<th class="c-num">{ v.T("web.fees.invoices.col.paid") }</th>
+							<th class="c-num">{ v.T("web.fees.invoices.col.balance") }</th>
+							<th>{ v.T("web.fees.invoices.col.next") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, it := range p.L.Items {
+							<tr>
+								<td>
+									<div class="c-cell__text">
+										<a class="c-cell__title" href={ templ.SafeURL("/admin/fees/students/" + it.Student.ID.String() + "?year=" + p.Year.ID.String()) }>{ or(it.Student.Name, it.Student.Matricule) }</a>
+										<span class="c-cell__sub c-mono">{ it.Student.Matricule }</span>
+									</div>
+								</td>
+								<td>{ programmeLevel(v, p.Codes, it.ProgrammeID, it.Level) }</td>
+								<td>
+									@c.Status(invoiceStatus(v, it.Status))
+									if it.Credit > 0 {
+										<span class="c-cell__sub">{ strconvReplace(v.T("web.fees.invoices.credit_of"), "{amount}", xaf(v, it.Credit)) }</span>
+									}
+								</td>
+								<td class="c-num">{ xaf(v, it.Summary.Total-it.Summary.Waived) }</td>
+								<td class="c-num">{ xaf(v, it.Summary.Paid) }</td>
+								<td class="c-num">{ xaf(v, it.Summary.Balance) }</td>
+								<td>
+									if it.Overdue > 0 {
+										@c.Status(strconvReplace(v.T("web.fees.invoices.overdue_of"), "{amount}", xaf(v, it.Overdue)), c.Danger)
+										if len(it.Blocking) > 0 {
+											<span class="c-cell__sub">{ v.T("web.fees.invoices.on_hold") }</span>
+										}
+									} else if it.NextDue != nil {
+										{ dash.ShortDate(v, *it.NextDue) }
+									} else {
+										<span class="c-muted">—</span>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+templ invoicesToolbar(v web.View, p invoicesPage) {
+	@c.FilterTabs(v.T("web.fees.invoices.statuses"), p.Tabs)
+	@c.Search(p.Search)
+}
+
+// ---------- Students without an invoice ----------
+
+func missingReason(v web.View, p missingPage, m fee.MissingInvoice) string {
+	return strconvReplace(v.T("web.fees.invoices.missing.reason"), "{programme}", programmeLevel(v, p.Codes, m.Gap.ProgrammeID, m.Gap.Level), "{category}", m.Gap.Category)
+}
+
+templ missingView(v web.View, shell c.ShellProps, p missingPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: v.T("web.fees.invoices.missing.title"), Sub: v.T("web.fees.invoices.missing.sub"),
+			Crumbs: moneyCrumbs(v, v.T("web.fees.invoices.title"), "/admin/fees/invoices?year="+p.Year.ID.String(), c.Crumb{Label: v.T("web.fees.invoices.missing.title")})}) {
+			if p.R.Issue && p.Ready > 0 {
+				<form method="post" action="/admin/fees/invoices/missing/issue-all" class="x-inline">
+					@web.CSRFField(v)
+					<input type="hidden" name="year" value={ p.Year.ID.String() }/>
+					@c.Button(c.ButtonProps{Label: count(v.T(plural(p.Ready, "web.fees.invoices.missing.issue_all_one", "web.fees.invoices.missing.issue_all")), p.Ready)})
+				</form>
+			}
+		}
+		@c.UnderlineTabs(v.T("web.fees.invoices.years"), p.Years)
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash, Role: "status"})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: missingToolbar(v, p), Footer: v.T("web.fees.invoices.missing.foot"), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.fees.invoices.missing.empty"), Body: v.T("web.fees.invoices.missing.empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							if p.Bulk != nil {
+								<th class="c-bulkcol">
+									@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+								</th>
+							}
+							<th>{ v.T("web.fees.invoices.col.student") }</th>
+							<th>{ v.T("web.fees.invoices.missing.col.why") }</th>
+							<th>{ v.T("web.fees.invoices.missing.col.since") }</th>
+							<th>{ v.T("web.fees.invoices.col.status") }</th>
+							if p.R.Issue {
+								<th><span class="x-sr">{ v.T("web.fees.invoices.col.actions") }</span></th>
+							}
+						</tr>
+					</thead>
+					<tbody>
+						for _, m := range p.Rows {
+							<tr>
+								if p.Bulk != nil {
+									<td class="c-bulkcol">
+										if m.StructureReady {
+											@c.BulkCheck(p.Bulk.Form, c.BulkValue(m.Gap.StudentID.String(), 0), strconvReplace(v.T("web.table.select_row"), "{name}", m.Student.Matricule), false)
+										}
+									</td>
+								}
+								<td>
+									<div class="c-cell__text">
+										<a class="c-cell__title" href={ templ.SafeURL("/admin/fees/students/" + m.Gap.StudentID.String() + "?year=" + p.Year.ID.String()) }>{ or(m.Student.Name, m.Student.Matricule) }</a>
+										<span class="c-cell__sub c-mono">{ m.Student.Matricule }</span>
+									</div>
+								</td>
+								<td>{ missingReason(v, p, m) }</td>
+								<td>{ dash.ShortDate(v, m.Gap.RecordedAt) }</td>
+								<td>
+									if m.StructureReady {
+										@c.Status(v.T("web.fees.invoices.missing.ready"), c.Success)
+									} else {
+										@c.Status(v.T("web.fees.invoices.missing.waiting"), c.Warning)
+									}
+								</td>
+								if p.R.Issue {
+									<td class="x-actions">
+										if m.StructureReady {
+											<form method="post" action="/admin/fees/invoices/missing/issue" class="x-inline">
+												@web.CSRFField(v)
+												<input type="hidden" name="student" value={ m.Gap.StudentID.String() }/>
+												<input type="hidden" name="year" value={ p.Year.ID.String() }/>
+												@c.Button(c.ButtonProps{Label: v.T("web.fees.invoices.missing.issue"), Size: c.Small, Variant: c.Secondary})
+											</form>
+										} else {
+											<a class="x-rowlink" href={ templ.SafeURL("/admin/fees/structures?year=" + p.Year.ID.String()) }>{ v.T("web.fees.invoices.missing.to_structures") }</a>
+										}
+									</td>
+								}
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+templ missingToolbar(v web.View, p missingPage) {
+	@c.FilterTabs(v.T("web.fees.invoices.statuses"), p.Tabs)
+	@c.Search(p.Search)
+}
+
+// ---------- A student's fees (P2-11 · invoice lines) ----------
+
+func lineKindTag(v web.View, k fee.LineKind) (string, string) {
+	switch k {
+	case fee.LineDiscount:
+		return v.T("web.fees.student.kind.discount"), "sage"
+	case fee.LinePenalty:
+		return v.T("web.fees.student.kind.penalty"), "rose"
+	case fee.LineReversal:
+		return v.T("web.fees.student.kind.reversal"), "sun"
+	}
+	return "", ""
+}
+
+func instStatus(v web.View, s fee.InstalmentStatus) (string, c.Tone) {
+	tone := map[fee.InstalmentStatus]c.Tone{fee.InstalmentPaidStatus: c.Success, fee.InstalmentDue: c.Info, fee.InstalmentOverdue: c.Danger}[s]
+	return v.T("web.fees.student.inst." + string(s)), tone
+}
+
+func holdText(v web.View, h fee.HoldView) string {
+	if s := v.T("hold.kind." + h.Kind); s != "hold.kind."+h.Kind {
+		return s
+	}
+	return v.T("hold." + h.Kind)
+}
+
+func holdReason(v web.View, h fee.HoldView) string {
+	if s := v.T(h.Gate.Reason); s != h.Gate.Reason {
+		return s
+	}
+	return ""
+}
+
+func studentSub(v web.View, p studentFeesPage) string {
+	return join(" · ", p.F.Student.Matricule, p.Programme, levelLabel(v, p.F.Student.Level), p.F.Student.Category)
+}
+
+func blocking(d *fee.InvoiceDetail, seq int) bool {
+	for _, s := range d.Blocking {
+		if s == seq {
+			return true
+		}
+	}
+	return false
+}
+
+func creditKind(v web.View, k string) string { return v.T("web.fees.student.credit." + k) }
+
+templ studentFeesView(v web.View, shell c.ShellProps, p studentFeesPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: or(p.F.Student.Name, p.F.Student.Matricule), Sub: studentSub(v, p),
+			Lead: c.Avatar(c.AvatarProps{Initials: initialsOf(or(p.F.Student.Name, p.F.Student.Matricule)), Tone: "peach", Size: "lg"}),
+			Crumbs: moneyCrumbs(v, v.T("web.fees.invoices.title"), "/admin/fees/invoices?year="+p.F.AcademicYear.ID.String(), c.Crumb{Label: p.F.Student.Matricule})}) {
+			if p.F.Invoice != nil && p.R.Request {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fees.student.request_waiver"), Href: p.Here + "&waiver=1", Variant: c.Secondary})
+			}
+			if p.F.Invoice == nil && p.R.Issue {
+				<form method="post" action={ templ.SafeURL("/admin/fees/students/" + p.F.Student.ID.String() + "/issue") } class="x-inline">
+					@web.CSRFField(v)
+					<input type="hidden" name="year" value={ p.F.AcademicYear.ID.String() }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.fees.student.issue_now")})
+				</form>
+			}
+		}
+		<div class="x-moneymeta">
+			@c.Tag(p.F.AcademicYear.Code, "")
+			if p.F.Invoice != nil {
+				<span class="c-mono x-muted">{ "INV-" + p.F.Invoice.ID.String()[:8] }</span>
+				@c.Status(invoiceStatus(v, p.F.Invoice.Status))
+				<span class="x-muted">{ strconvReplace(v.T("web.fees.student.issued_on"), "{date}", dash.ShortDate(v, p.F.Invoice.IssuedAt)) }</span>
+			}
+		</div>
+		@c.UnderlineTabs(v.T("web.fees.invoices.years"), p.Years)
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash, Role: "status"})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.F.Invoice == nil {
+			if p.F.Missing != nil {
+				@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.fees.student.missing"), Body: v.T("web.fees.student.missing_body")})
+			} else {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.fees.student.no_invoice"), Body: v.T("web.fees.student.no_invoice_body")})
+			}
+		}
+		<div class="x-feegrid">
+			<div class="x-feemain">
+				if d := p.F.Invoice; d != nil {
+					@studentLines(v, p, d)
+					@studentAllocations(v, d)
+				}
+				@studentWaivers(v, p)
+				@studentAwards(v, p)
+				@studentCredit(v, p)
+			</div>
+			<aside class="x-feeside">
+				if d := p.F.Invoice; d != nil {
+					@c.Card(c.CardProps{Title: v.T("web.fees.student.balance")}) {
+						<p class="x-bigamount">{ xaf(v, d.Summary.Balance) }</p>
+						<dl class="x-invoice">
+							if d.Overdue > 0 {
+								<div><dt>{ v.T("web.fees.student.overdue") }</dt><dd class="x-danger">{ xaf(v, d.Overdue) }</dd></div>
+							}
+							<div><dt>{ v.T("web.fees.student.credit") }</dt><dd>{ xaf(v, p.F.Credit) }</dd></div>
+						</dl>
+					}
+					@c.Card(c.CardProps{Title: v.T("web.fees.student.instalments")}) {
+						if len(d.Instalments) == 0 {
+							@c.Note(v.T("web.fees.student.no_instalments"))
+						}
+						<ol class="x-instlist">
+							for _, in := range d.Instalments {
+								<li>
+									<div class="c-cell__text">
+										<span class="c-cell__title">{ strconvReplace(v.T("web.fees.student.inst_title"), "{n}", strconv.Itoa(in.Seq), "{date}", dash.ShortDate(v, in.DueOn)) }</span>
+										<span class="c-cell__sub">
+											{ strconvReplace(v.T("web.fees.student.inst_sub"), "{amount}", xaf(v, in.Amount), "{left}", xaf(v, in.Remaining)) }
+										</span>
+									</div>
+									<div class="x-instlist__tags">
+										@c.Status(instStatus(v, in.Status))
+										if blocking(d, in.Seq) {
+											@c.Tag(v.T("web.fees.student.on_hold"), "rose")
+										} else if in.Blocking {
+											@c.Tag(v.T("web.admin.fees.hold_tag"), "sun")
+										}
+									</div>
+								</li>
+							}
+						</ol>
+					}
+				}
+				@c.Card(c.CardProps{Title: v.T("web.fees.student.holds")}) {
+					if len(p.F.Holds) == 0 {
+						@c.Note(v.T("web.fees.student.no_holds"))
+					} else {
+						<ul class="x-instlist">
+							for _, hv := range p.F.Holds {
+								<li>
+									<div class="c-cell__text">
+										<span class="c-cell__title">{ holdText(v, hv) }</span>
+										<span class="c-cell__sub">{ join(" · ", holdReason(v, hv), strconvReplace(v.T("web.fees.student.since"), "{date}", dash.ShortDate(v, hv.Since))) }</span>
+									</div>
+								</li>
+							}
+						</ul>
+					}
+					<a class="x-cardlink" href={ templ.SafeURL("/admin/students/holds?student=" + p.F.Student.ID.String()) }>{ v.T("web.fees.student.holds_link") }</a>
+				}
+			</aside>
+		</div>
+		if p.Waiver != nil {
+			@waiverDrawer(v, p)
+		}
+	}
+}
+
+templ studentLines(v web.View, p studentFeesPage, d *fee.InvoiceDetail) {
+	@c.TableCard(c.TableCardProps{Toolbar: cardHead(strconvReplace(v.T("web.fees.student.lines"), "{year}", p.F.AcademicYear.Code), studentSub(v, p))}) {
+		<table class="c-table x-lines">
+			<thead>
+				<tr>
+					<th>{ v.T("web.admin.fees.col.item") }</th>
+					<th class="c-num">{ v.T("web.admin.fees.col.amount") }</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, l := range d.Lines {
+					<tr class={ templ.KV("x-lines__discount", l.Kind == fee.LineDiscount) }>
+						<td>
+							{ l.Label }
+							if label, tone := lineKindTag(v, l.Kind); label != "" {
+								@c.Tag(label, tone)
+							}
+						</td>
+						<td class={ "c-num", templ.KV("x-good", l.Amount < 0) }>{ xaf(v, l.Amount) }</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+		<dl class="x-invoice x-invoice--foot">
+			<div><dt>{ v.T("web.fees.student.charges") }</dt><dd>{ xaf(v, d.Summary.Charges) }</dd></div>
+			if d.Summary.Discounts != 0 {
+				<div><dt>{ v.T("web.fees.student.discounts") }</dt><dd class="x-good">{ xaf(v, d.Summary.Discounts) }</dd></div>
+			}
+			if d.Summary.Penalties != 0 {
+				<div><dt>{ v.T("web.fees.student.penalties") }</dt><dd>{ xaf(v, d.Summary.Penalties) }</dd></div>
+			}
+			if d.Summary.Waived != 0 {
+				<div><dt>{ v.T("web.fees.student.waived") }</dt><dd class="x-good">{ xaf(v, -d.Summary.Waived) }</dd></div>
+			}
+			<div class="x-invoice__total"><dt>{ v.T("web.fees.student.total_due") }</dt><dd>{ xaf(v, d.Summary.Total-d.Summary.Waived) }</dd></div>
+			<div><dt>{ v.T("web.fees.student.paid") }</dt><dd>{ xaf(v, -d.Summary.Paid) }</dd></div>
+			<div class="x-invoice__total x-invoice__balance"><dt>{ v.T("web.fees.student.balance") }</dt><dd>{ xaf(v, d.Summary.Balance) }</dd></div>
+		</dl>
+	}
+}
+
+templ studentAllocations(v web.View, d *fee.InvoiceDetail) {
+	@c.TableCard(c.TableCardProps{Toolbar: cardHead(v.T("web.fees.student.payments"), v.T("web.fees.student.payments_sub"))}) {
+		if len(d.Allocations) == 0 {
+			@c.Note(v.T("web.fees.student.no_payments"))
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.fees.student.col.when") }</th>
+						<th>{ v.T("web.fees.student.col.source") }</th>
+						<th>{ v.T("web.fees.student.col.instalment") }</th>
+						<th class="c-num">{ v.T("web.admin.fees.col.amount") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, a := range d.Allocations {
+						<tr>
+							<td>{ dash.ShortDate(v, a.At) }</td>
+							<td>
+								{ v.T("web.fees.student.source." + a.Source) }
+								<span class="c-cell__sub c-mono">{ a.PaymentID.String()[:8] }</span>
+							</td>
+							<td>{ strconv.Itoa(a.Seq) }</td>
+							<td class="c-num">{ xaf(v, a.Amount) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+templ studentWaivers(v web.View, p studentFeesPage) {
+	if len(p.F.Waivers) > 0 {
+		@c.TableCard(c.TableCardProps{Toolbar: cardHead(v.T("web.fees.student.waivers"), v.T("web.fees.student.waivers_sub"))}) {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.fees.waivers.col.lines") }</th>
+						<th>{ v.T("web.fees.waivers.col.sponsor") }</th>
+						<th class="c-num">{ v.T("web.admin.fees.col.amount") }</th>
+						<th>{ v.T("web.fees.invoices.col.status") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, wv := range p.F.Waivers {
+						<tr>
+							<td>{ waiverLinesText(v, wv.Lines) }</td>
+							<td>
+								<div class="c-cell__text">
+									<span>{ wv.Sponsor }</span>
+									<span class="c-cell__sub">{ wv.Reason }</span>
+								</div>
+							</td>
+							<td class="c-num">{ xaf(v, wv.Amount) }</td>
+							<td>
+								@c.Status(waiverStatus(v, wv.Status))
+								if wv.Status == fee.WaiverRequested && p.R.Approve {
+									if wv.CanDecide {
+										<a class="x-rowlink" href="/admin/fees/waivers">{ v.T("web.fees.waivers.decide") }</a>
+									} else {
+										<span class="c-cell__sub">{ v.T("waiver.same_user") }</span>
+									}
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+templ studentAwards(v web.View, p studentFeesPage) {
+	if len(p.F.Awards) > 0 {
+		@c.TableCard(c.TableCardProps{Toolbar: cardHead(v.T("web.fees.student.awards"), v.T("web.fees.student.awards_sub"))}) {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.fees.student.col.scheme") }</th>
+						<th class="c-num">{ v.T("web.admin.fees.col.amount") }</th>
+						<th>{ v.T("web.fees.invoices.col.status") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, a := range p.F.Awards {
+						<tr>
+							<td>
+								{ a.SchemeName }
+								<span class="c-cell__sub c-mono">{ a.SchemeCode }</span>
+							</td>
+							<td class="c-num">{ xaf(v, a.Amount) }</td>
+							<td>{ v.T("web.fees.student.award." + string(a.Status)) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+templ studentCredit(v web.View, p studentFeesPage) {
+	if len(p.F.CreditLedger) > 0 || p.F.Credit > 0 {
+		@c.TableCard(c.TableCardProps{Toolbar: cardHead(v.T("web.fees.student.credit_ledger"), strconvReplace(v.T("web.fees.student.credit_now"), "{amount}", xaf(v, p.F.Credit)))}) {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.fees.student.col.when") }</th>
+						<th>{ v.T("web.fees.student.col.what") }</th>
+						<th class="c-num">{ v.T("web.admin.fees.col.amount") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, e := range p.F.CreditLedger {
+						<tr>
+							<td>{ dash.ShortDate(v, e.CreatedAt) }</td>
+							<td>{ creditKind(v, e.Kind) }</td>
+							<td class={ "c-num", templ.KV("x-good", e.Amount > 0) }>{ xaf(v, e.Amount) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+templ waiverDrawer(v web.View, p studentFeesPage) {
+	@c.Drawer(c.DrawerProps{ID: "request-waiver", Title: v.T("web.fees.student.request_waiver"), Sub: or(p.F.Student.Name, p.F.Student.Matricule) + " · " + p.F.AcademicYear.Code,
+		CloseURL: p.Here, CloseLbl: v.T("web.close"), Footer: moneyDrawerFooter(v, "waiver-form", p.Here, v.T("web.fees.student.request_submit"))}) {
+		if p.Waiver.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Waiver.Alert, Role: "alert"})
+		}
+		<form id="waiver-form" method="post" action={ templ.SafeURL("/admin/fees/students/" + p.F.Student.ID.String() + "/waivers") } class="x-assignform">
+			@web.CSRFField(v)
+			<input type="hidden" name="invoice" value={ p.F.Invoice.ID.String() }/>
+			<input type="hidden" name="year" value={ p.F.AcademicYear.ID.String() }/>
+			<fieldset class="x-fieldset">
+				<legend class="c-field__label">{ v.T("web.fees.student.lines_covered") }</legend>
+				for _, l := range waiverLines(v, p.F.Invoice) {
+					<label class="c-check x-checkrow">
+						<input type="checkbox" name="line" value={ l.Code } checked?={ p.Waiver.Lines[l.Code] }/>
+						<span>{ l.Label }</span>
+						<span class="x-muted">{ xaf(v, l.Amount) }</span>
+					</label>
+				}
+				if e := p.Waiver.Errs["lines"]; e != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+				}
+			</fieldset>
+			@c.Field(c.FieldProps{ID: "mode", Label: v.T("web.fees.student.waiver_as")}) {
+				@c.Segmented(c.SegmentedProps{ID: "mode", Name: "mode", Selected: p.Waiver.Mode,
+					Options: []c.Option{{Value: "amount", Label: v.T("web.fees.student.as_amount")}, {Value: "percent", Label: v.T("web.fees.student.as_percent")}}})
+			}
+			@c.Field(c.FieldProps{ID: "value", Label: v.T("web.fees.student.value"), Hint: v.T("web.fees.student.value_hint"), Error: p.Waiver.Errs["value"]}) {
+				@c.TextInput(c.InputProps{ID: "value", Name: "value", Value: p.Waiver.Value, Mono: true, Invalid: p.Waiver.Errs["value"] != "",
+					Attrs: templ.Attributes{"inputmode": "decimal"}})
+			}
+			@c.Field(c.FieldProps{ID: "sponsor", Label: v.T("web.fees.student.sponsor"), Hint: v.T("web.fees.student.sponsor_hint"), Error: p.Waiver.Errs["sponsor"]}) {
+				@c.TextInput(c.InputProps{ID: "sponsor", Name: "sponsor", Value: p.Waiver.Sponsor, MaxLength: 120, Invalid: p.Waiver.Errs["sponsor"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.fees.student.reason"), Error: p.Waiver.Errs["reason"]}) {
+				@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Waiver.Reason, MaxLength: 500, Rows: 3, Invalid: p.Waiver.Errs["reason"] != ""})
+			}
+			@c.Note(v.T("web.fees.student.waiver_note"))
+		</form>
+	}
+}
+
+// ---------- Waivers ----------
+
+func (p waiversPage) requester(v web.View, it fee.WaiverItem) string {
+	if it.RequestedBy == p.Me {
+		return v.T("web.fees.waivers.you")
+	}
+	if n := p.Names[it.RequestedBy]; n != "" {
+		return n
+	}
+	return v.T("web.fees.waivers.bursary")
+}
+
+func (p waiversPage) here() string { return p.T.Here() }
+
+func (p waiversPage) rejectHref(it fee.WaiverItem) string {
+	return p.T.Href("reject", it.ID.String(), "page", strconv.Itoa(p.T.Page))
+}
+
+func waiverAmount(v web.View, it fee.WaiverItem) string {
+	s := xaf(v, it.Amount)
+	if it.PercentBP > 0 {
+		s += " · " + percentText(it.PercentBP) + " %"
+	}
+	return s
+}
+
+templ waiversView(v web.View, shell c.ShellProps, p waiversPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: v.T("web.fees.waivers.title"), Sub: v.T("web.fees.waivers.sub"),
+			Crumbs: moneyCrumbs(v, v.T("web.fees.waivers.title"), "")})
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash, Role: "status"})
+		}
+		if p.Failed != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Failed, Role: "alert"})
+		}
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: waiversToolbar(v, p), Footer: v.T("web.fees.waivers.foot"), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.fees.waivers.empty." + p.Tab), Body: v.T("web.fees.waivers.empty_body")})
+			} else {
+				<table class="c-table x-waivers">
+					<thead>
+						<tr>
+							if p.Bulk != nil {
+								<th class="c-bulkcol">
+									@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+								</th>
+							}
+							<th>{ v.T("web.fees.invoices.col.student") }</th>
+							<th>{ v.T("web.fees.waivers.col.lines") }</th>
+							<th>{ v.T("web.fees.waivers.col.sponsor") }</th>
+							<th class="c-num">{ v.T("web.admin.fees.col.amount") }</th>
+							if p.Tab == string(fee.WaiverRequested) {
+								<th class="c-num">{ v.T("web.fees.waivers.col.limit") }</th>
+							}
+							<th>{ v.T("web.fees.waivers.col.requested") }</th>
+							<th>{ v.T("web.fees.invoices.col.status") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, it := range p.Rows {
+							<tr>
+								if p.Bulk != nil {
+									<td class="c-bulkcol">
+										if it.CanDecide {
+											@c.BulkCheck(p.Bulk.Form, c.BulkValue(it.ID.String(), it.Version), strconvReplace(v.T("web.table.select_row"), "{name}", it.Student.Matricule), false)
+										}
+									</td>
+								}
+								<td>
+									<div class="c-cell__text">
+										<a class="c-cell__title" href={ templ.SafeURL("/admin/fees/students/" + it.StudentID.String()) }>{ or(it.Student.Name, it.Student.Matricule) }</a>
+										<span class="c-cell__sub c-mono">{ it.Student.Matricule + " · INV-" + it.InvoiceID.String()[:8] }</span>
+									</div>
+								</td>
+								<td>{ waiverLinesText(v, it.Lines) }</td>
+								<td>
+									<div class="c-cell__text">
+										<span>{ it.Sponsor }</span>
+										<span class="c-cell__sub">{ it.Reason }</span>
+									</div>
+								</td>
+								<td class="c-num">{ waiverAmount(v, it) }</td>
+								if p.Tab == string(fee.WaiverRequested) {
+									<td class={ "c-num", templ.KV("x-danger", it.Limit < it.Amount) }>{ xaf(v, it.Limit) }</td>
+								}
+								<td>
+									<div class="c-cell__text">
+										<span>{ p.requester(v, it) }</span>
+										<span class="c-cell__sub">{ dash.ShortDate(v, it.RequestedAt) }</span>
+									</div>
+								</td>
+								<td class="x-actions">
+									if it.CanDecide {
+										<form method="post" action={ templ.SafeURL("/admin/fees/waivers/" + it.ID.String() + "/approve") } class="x-inline">
+											@web.CSRFField(v)
+											<input type="hidden" name="version" value={ strconv.Itoa(it.Version) }/>
+											<input type="hidden" name="back" value={ p.here() }/>
+											@c.Button(c.ButtonProps{Label: v.T("web.fees.waivers.approve"), Size: c.Small, Variant: c.Secondary})
+										</form>
+										<a class="x-rowlink x-rowlink--danger" href={ templ.SafeURL(p.rejectHref(it)) }>{ v.T("web.fees.waivers.reject") }</a>
+									} else if it.Status == fee.WaiverRequested {
+										if p.R.Approve && it.RequestedBy == p.Me {
+											<span class="x-muted" title={ v.T("waiver.same_user") }>{ v.T("web.fees.waivers.yours") }</span>
+										} else {
+											<span class="x-muted">{ v.T("web.fees.waivers.waiting") }</span>
+										}
+									} else {
+										@c.Status(waiverStatus(v, it.Status))
+										if it.RejectReason != "" {
+											<span class="c-cell__sub">{ it.RejectReason }</span>
+										}
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Reject != nil {
+			@c.Dialog(c.DialogProps{ID: "reject-waiver", Danger: true, CloseURL: p.here(),
+				Title: strconvReplace(v.T("web.fees.waivers.reject_title"), "{name}", or(p.Reject.Student.Name, p.Reject.Student.Matricule), "{amount}", xaf(v, p.Reject.Amount)),
+				Body: v.T("web.fees.waivers.reject_body")}) {
+				<form method="post" action={ templ.SafeURL("/admin/fees/waivers/" + p.Reject.ID.String() + "/reject") } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.Reject.Version) }/>
+					<input type="hidden" name="back" value={ p.here() }/>
+					@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.fees.waivers.reason"), Error: p.RejErr}) {
+						@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.RejText, MaxLength: 500, Rows: 3, Invalid: p.RejErr != ""})
+					}
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: p.here(), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.fees.waivers.reject"), Variant: c.Destructive})
+					</div>
+				</form>
+			}
+		}
+	}
+}
+
+templ waiversToolbar(v web.View, p waiversPage) {
+	@c.FilterTabs(v.T("web.fees.waivers.statuses"), p.Tabs)
+	@c.Search(p.Search)
+}

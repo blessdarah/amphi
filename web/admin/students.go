@@ -246,6 +246,7 @@ type recordPage struct {
 	Programmes []c.Option // for a transfer
 	Request    *statusForm
 	Notice     string
+	Fees       bool // a link to the student's fees (Money), for who reads invoices
 }
 
 type statusForm struct {
@@ -272,6 +273,7 @@ func (h *handlers) renderRecord(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	p := recordPage{P: prof, R: h.d.Students.RightsOn(ctx, id), Notice: noticeText(v, "students", r.URL.Query().Get("done"), "1")}
+	p.Fees = h.d.Fees != nil && h.d.Fees.CanReadInvoices(ctx)
 	if pr, err := h.d.Programmes.Get(ctx, prof.Student.ProgrammeID); err == nil {
 		p.Programme = pr.Code + " · " + pr.NameEN
 		if v.Locale == "fr" {

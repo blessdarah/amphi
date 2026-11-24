@@ -135,11 +135,36 @@ func TestStructurePageRenders(t *testing.T) {
 	p := feeStructurePage{Manage: true, S: s, P: prev, Editable: true, Form: formOf(s.Structure)}
 	p.Form.Inst = append(p.Form.Inst, instalmentRow{})
 	body := render(t, feeStructureView(v, c.ShellProps{}, p))
-	contains(t, body, "BSC-CSC · Level 200 · regular", "v2", `name="item.tuition" type="text" value="300000"`, `name="inst0.percent" type="text" value="60"`,
-		`name="inst1.due"`, `name="version" value="3"`, "Save draft", "Instalments add up to exactly 100 %", "Not ready to publish yet",
-		"350,000 XAF", "210,000 XAF", "x-checks__item--ok")
+	contains(t, body, "BSC-CSC · Level 200 · regular", "v2", `name="item.tuition" type="text" value="300000"`, `type="hidden" name="inst0.percent" value="60"`,
+		`name="version" value="3"`, "Save draft", "Instalments add up to exactly 100 %", "Not ready to publish yet",
+		"350,000 XAF", "210,000 XAF", "x-checks__item--ok", "Instalments and penalties", "Fee holds")
 	if !strings.Contains(body, "disabled") {
 		t.Error("publish is off until every check passes")
+	}
+
+	// Instalments and penalties: the plan (items carried along) and the penalty card.
+	s.Rules = fee.StructureRules{Penalty: &fee.Penalty{Amount: 10000, Type: fee.PenaltyFlat, AfterDays: 15, Mode: fee.PenaltyPerInstalment, Cap: 15000},
+		Holds: fee.HoldSettings{GraceDays: 15, IgnoreBelow: 5000, Blocks: []string{"registration", "results"}, LiftRoles: []string{"bursar", "registrar"}, Reasons: []string{"Payment promise signed"}}}
+	prev.Instalments = append(prev.Instalments, fee.SampleInstalment{Seq: 2, Amount: 140000, DueOn: d("2028-02-15")})
+	p.S, p.P, p.Tab, p.Rules = s, prev, "penalties", rulesFormOf(s.Rules)
+	body = render(t, feeStructureView(v, c.ShellProps{}, p))
+	dump(t, "penalties", body)
+	contains(t, body, `name="inst0.percent" type="text" value="60"`, `name="inst1.due"`, `type="hidden" name="item.tuition" value="300000"`,
+		"Late payment penalty", `name="penalty.amount" type="text" value="10000"`, `action="/admin/fees/structures/`+s.ID.String()+`/rules"`,
+		"pays at most 15,000 XAF in penalties")
+
+	// Fee holds: the settings, the Bursar always lifts, the student's view.
+	p.Tab = "holds"
+	body = render(t, feeStructureView(v, c.ShellProps{}, p))
+	dump(t, "holds", body)
+	contains(t, body, `id="rules-form"`, `name="holds.grace" type="text" value="15"`, `name="holds.block" value="results" checked`,
+		`name="holds.lift" value="registrar" checked`, "Payment promise signed", "2 of 5 blocked", "You owe 140,000 XAF")
+	s.Status, s.Phase = fee.StructurePublished, fee.PhaseActive
+	p = feeStructurePage{Manage: true, S: s, P: prev, Form: formOf(s.Structure), Tab: "holds", Rules: rulesFormOf(s.Rules)}
+	body = render(t, feeStructureView(v, c.ShellProps{}, p))
+	contains(t, body, "Invoices keep the penalty and hold settings")
+	if strings.Contains(body, `id="rules-form"`) {
+		t.Error("a published structure's settings are read-only")
 	}
 
 	s.Status, s.Phase = fee.StructurePublished, fee.PhaseActive
