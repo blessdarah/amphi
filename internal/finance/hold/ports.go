@@ -46,6 +46,7 @@ type StudentRow struct {
 type Students interface {
 	CurrentFor(ctx context.Context, personID uuid.UUID) (uuid.UUID, error) // student.not_found
 	Rows(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]StudentRow, error)
+	Search(ctx context.Context, q string, limit int) ([]StudentRow, error) // matricule prefix or part of a name
 }
 
 // Staff names the people who placed or lifted holds.

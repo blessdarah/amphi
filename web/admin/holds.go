@@ -441,31 +441,33 @@ func (h *handlers) placeHold(w http.ResponseWriter, r *http.Request) {
 	holdDone(w, r, back, "placed")
 }
 
-// pickStudent is a student the caller may read, by id; nil when unknown or not theirs.
+// pickStudent is the student a hold is placed on, by id; nil when unknown or the caller places no
+// holds. It reads through the hold service, so the Bursar (fee holds, no student records) can too.
 func (h *handlers) pickStudent(ctx context.Context, id string) *pickedStudent {
 	sid, err := uuid.Parse(id)
-	if err != nil || h.d.Students == nil {
+	if err != nil || h.d.Holds == nil {
 		return nil
 	}
-	p, err := h.d.Students.GetProfile(ctx, sid)
+	row, err := h.d.Holds.PlaceTarget(ctx, sid)
 	if err != nil {
 		return nil
 	}
-	return &pickedStudent{ID: sid.String(), Name: studentName(&p), Matricule: p.Student.Matricule}
+	return &pickedStudent{ID: sid.String(), Name: row.Name, Matricule: row.Matricule}
 }
 
-// findStudents is the drawer's search: a matricule prefix or part of a name, in the caller's scope.
+// findStudents is the drawer's search: a matricule prefix or part of a name, for anyone who places
+// holds (hold.Service.FindStudents).
 func (h *handlers) findStudents(ctx context.Context, q string) []pickedStudent {
-	if q == "" || h.d.Students == nil {
+	if q == "" || h.d.Holds == nil {
 		return nil
 	}
-	rows, _, err := h.d.Students.ListStudents(ctx, student.StudentFilter{Query: q}, 8)
+	rows, err := h.d.Holds.FindStudents(ctx, q, 8)
 	if err != nil {
 		return nil
 	}
 	out := make([]pickedStudent, 0, len(rows))
 	for _, s := range rows {
-		out = append(out, pickedStudent{ID: s.ID.String(), Name: strings.TrimSpace(s.GivenNames + " " + s.FamilyName), Matricule: s.Matricule})
+		out = append(out, pickedStudent{ID: s.ID.String(), Name: s.Name, Matricule: s.Matricule})
 	}
 	return out
 }

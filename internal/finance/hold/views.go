@@ -173,6 +173,8 @@ import (
 //	CanPlace      web GET /admin/students/holds · web GET /admin/students/{id} ·
 //	                web POST /admin/students/holds/bulk · web POST /admin/students/holds/place ·
 //	                web POST /admin/students/holds/{id}/lift · web POST /admin/students/{id}/status-requests
+//	FindStudents  web POST /admin/students/holds/place
+//	PlaceTarget   web POST /admin/students/holds/place
 //
 // End of service index.
 
@@ -637,4 +639,40 @@ func studentIDs(hs []Hold) []uuid.UUID {
 		}
 	}
 	return out
+}
+
+// FindStudents is the Place hold drawer's student search, for anyone who may place a hold of
+// some kind: the Bursar places fee holds without reading student records.
+func (s *Service) FindStudents(ctx context.Context, q string, limit int) ([]StudentRow, error) {
+	if !s.CanPlace(ctx) {
+		return nil, apperr.Forbidden()
+	}
+	var out []StudentRow
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		var err error
+		out, err = s.d.Students.Search(ctx, q, limit)
+		return err
+	})
+	return out, err
+}
+
+// PlaceTarget is one student by id for the Place hold drawer, under the same rule as FindStudents.
+func (s *Service) PlaceTarget(ctx context.Context, id uuid.UUID) (StudentRow, error) {
+	if !s.CanPlace(ctx) {
+		return StudentRow{}, apperr.Forbidden()
+	}
+	var row StudentRow
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		rows, err := s.d.Students.Rows(ctx, []uuid.UUID{id})
+		if err != nil {
+			return err
+		}
+		r, ok := rows[id]
+		if !ok {
+			return apperr.NotFound("student.not_found")
+		}
+		row = r
+		return nil
+	})
+	return row, err
 }

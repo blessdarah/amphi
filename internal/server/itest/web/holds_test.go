@@ -202,4 +202,12 @@ func TestWebHolds(t *testing.T) {
 	if regexp.MustCompile(`Your [a-z ]+ (is|are) on hold`).MatchString(body) {
 		t.Fatalf("a banner is left: %s", body)
 	}
+
+	// The Bursar places fee holds but can't read student records: the drawer's search goes through
+	// the hold service, so they still find the student from the list and place one.
+	st, body, _ = bursar.post("/admin/students/holds/place", url.Values{"back": {"/admin/students/holds"}, "do": {"search"}, "q": {"26HW0002"}})
+	must(t, "bursar finds a student", st == 200 && strings.Contains(body, "26HW0002") && strings.Contains(body, stu2.String()), body)
+	st, _, to = bursar.post("/admin/students/holds/place", url.Values{"back": {"/admin/students/holds"}, "student": {stu2.String()},
+		"kind": {"fee"}, "reason": {"unpaid_balance"}, "blocks": {"registration"}})
+	must(t, "bursar places a fee hold from the list", st == 303 && strings.HasPrefix(to, "/admin/students/holds"), to)
 }

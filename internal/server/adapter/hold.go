@@ -24,6 +24,19 @@ func (a holdStudents) CurrentFor(ctx context.Context, personID uuid.UUID) (uuid.
 	return a.d.CurrentFor(ctx, personID)
 }
 
+func (a holdStudents) Search(ctx context.Context, q string, limit int) ([]hold.StudentRow, error) {
+	rows, err := a.d.Search(ctx, q, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]hold.StudentRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, hold.StudentRow{ID: r.ID, ProgrammeID: r.ProgrammeID, Matricule: r.Matricule,
+			Name: strings.TrimSpace(r.GivenNames + " " + r.FamilyName), Level: r.Level})
+	}
+	return out, nil
+}
+
 func (a holdStudents) Rows(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]hold.StudentRow, error) {
 	rows, err := a.d.Rows(ctx, ids)
 	if err != nil {

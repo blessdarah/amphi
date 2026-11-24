@@ -30,6 +30,7 @@ import (
 //	Rows                      internal/server/adapter
 //	Profiles                  internal/server/adapter
 //	Matching                  internal/server/adapter
+//	Search                    internal/server/adapter
 //
 // End of service index.
 
@@ -249,4 +250,14 @@ func (d *Directory) Matching(ctx context.Context, q MatchQuery) ([]ProfileRow, e
 		return nil, err
 	}
 	return d.store.Matching(ctx, year, q)
+}
+
+// Search finds current records by a matricule prefix or part of a name, in every programme (for
+// modules that check their own rights, such as placing holds). At most limit rows.
+func (d *Directory) Search(ctx context.Context, q string, limit int) ([]Listed, error) {
+	programmes, err := d.store.ProgrammesWithStudents(ctx)
+	if err != nil || len(programmes) == 0 {
+		return nil, err
+	}
+	return d.store.List(ctx, programmes, StudentFilter{Query: q}, limit)
 }

@@ -33,7 +33,7 @@ import (
 //	                   web GET /requests · web GET /requests/correction · web POST /profile/contact ·
 //	                   web POST /requests/correction · web POST /requests/correction/{id}/reply ·
 //	                   web POST /requests/status/{id}/cancel
-//	ListStudents     API GET /v1/students · web GET /admin/students · web POST /admin/students/holds/place
+//	ListStudents     API GET /v1/students · web GET /admin/students
 //	CountStudents    web GET /admin/students
 //	UpdateMyContact  API PATCH /v1/me/student/contact · web POST /profile/contact
 //	SendInvite       API POST /v1/students/{id}/invite
