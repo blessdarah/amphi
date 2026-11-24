@@ -919,3 +919,51 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
   .x-rules__nav { position: static; }
 }
 .x-rulecard .c-card__title { font-size: 15px; line-height: 20px; }
+
+/* ---------- Students → Admissions: intakes and review (M05, Paper P3-12, P3b-25) ---------- */
+.x-adm-glance { margin: 0; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-bg); font: 13px/18px var(--font-sans); }
+.x-adm-links { display: flex; flex-wrap: wrap; gap: 8px 20px; font: 500 14px/20px var(--font-sans); }
+.x-adm-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.x-adm-stack { display: flex; flex-direction: column; gap: 16px; }
+.x-adm-lines { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.x-adm-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--color-border); font: 14px/20px var(--font-sans); }
+.x-adm-lines li:first-child { border-top: 0; }
+.x-adm-setup { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 24px; align-items: start; }
+.x-adm-setup__steps { padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.x-adm-setup__main, .x-adm-setup__form { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.x-adm-setup__head { display: flex; flex-direction: column; gap: 4px; }
+.x-adm-setup__head p { margin: 0; }
+.x-adm-setup__title { margin: 0; font: 600 18px/24px var(--font-display); color: var(--color-text); }
+.x-adm-setup__foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; font: 13px/18px var(--font-sans); }
+.x-adm-total { display: flex; flex-direction: column; align-items: flex-end; font: 12px/16px var(--font-sans); }
+.x-adm-total strong { font: 600 18px/24px var(--font-display); }
+.x-adm-req { display: flex; flex-direction: column; gap: 6px; min-width: 220px; }
+.x-adm-places { width: 110px; }
+.x-adm-rowerr td:first-child { box-shadow: inset 3px 0 0 var(--color-danger); }
+.x-adm-rowerr--msg td { padding-top: 0; }
+.x-adm-row--warn td:first-child { box-shadow: inset 3px 0 0 var(--color-warning); }
+.x-adm-row--danger td:first-child { box-shadow: inset 3px 0 0 var(--color-danger); }
+.x-adm-docsok { color: var(--color-success-text); }
+.x-adm-meter { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); font: 13px/18px var(--font-sans); }
+.x-adm-meter__head { display: flex; justify-content: space-between; gap: 8px; }
+.x-adm-meter p { margin: 0; font-size: 12px; }
+.x-adm-meter__bar { width: 100%; height: 6px; appearance: none; border: 0; border-radius: var(--radius-full); background: var(--sand-100); overflow: hidden; }
+.x-adm-meter__bar::-webkit-progress-bar { background: var(--sand-100); }
+.x-adm-meter__bar::-webkit-progress-value { background: var(--color-primary); }
+.x-adm-meter__bar::-moz-progress-bar { background: var(--color-primary); }
+.x-adm-choices { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.x-adm-choices li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--color-border); }
+.x-adm-choices li:first-child { border-top: 0; }
+.x-adm-choices .c-cell__text { flex: 1; }
+.x-adm-choices__rank { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-sm); background: var(--color-primary-tint); color: var(--cobalt-700); font: 600 13px/1 var(--font-sans); }
+.x-adm-caps { margin: 0 0 8px; font: 600 12px/16px var(--font-sans); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--color-text-muted); }
+.x-adm-score { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.x-adm-score strong { font: 600 28px/32px var(--font-display); letter-spacing: var(--tracking-tight); }
+.x-adm-preview { display: flex; flex-direction: column; gap: 8px; max-width: 720px; }
+.x-adm-preview h2 { margin: 0; font: 600 20px/28px var(--font-display); }
+.x-adm-preview h3 { margin: 12px 0 0; font: 600 15px/22px var(--font-sans); }
+.x-adm-preview p { margin: 0; }
+.x-adm-preview__list { margin: 0; padding-left: 18px; font: 14px/22px var(--font-sans); }
+@media (max-width: 960px) {
+  .x-adm-setup { grid-template-columns: 1fr; }
+}

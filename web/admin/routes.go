@@ -23,6 +23,7 @@ import (
 	"unisys/internal/foundation/roles"
 	"unisys/internal/foundation/rules"
 	"unisys/internal/foundation/setup"
+	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 	"unisys/internal/platform/clock"
@@ -50,6 +51,8 @@ type Deps struct {
 	Programmes    *programme.Service
 	Courses       *course.Service
 	Rules         *rules.Service // Academics → Academic rules (A-08)
+
+	Admissions *admission.Service // Students → Admissions (M05)
 }
 
 type handlers struct{ d Deps }
@@ -142,6 +145,7 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/assign", web.RequireUser(h.assignLine))
 		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/close", web.RequireUser(h.closeLine))
 		h.studentRoutes(mux)
+		h.admissionIntakeRoutes(mux)
 	}
 }
 

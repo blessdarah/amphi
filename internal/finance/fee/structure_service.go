@@ -47,7 +47,9 @@ import (
 //	                       web POST /admin/fees/structures/{id}/delete ·
 //	                       web POST /admin/fees/structures/{id}/new-version ·
 //	                       web POST /admin/fees/structures/{id}/publish
-//	CanReadStructures    web GET /admin/announcements · web GET /admin/announcements/new ·
+//	CanReadStructures    web GET /admin/admissions · web GET /admin/admissions/applications/{id} ·
+//	                       web GET /admin/admissions/new · web GET /admin/admissions/{intake} ·
+//	                       web GET /admin/announcements · web GET /admin/announcements/new ·
 //	                       web GET /admin/fees/structures · web GET /admin/fees/structures/{id} ·
 //	                       web GET /admin/matriculation · web GET /admin/matriculation/import ·
 //	                       web GET /admin/matriculation/migrate · web GET /admin/offerings ·
@@ -61,10 +63,13 @@ import (
 //	                       web GET /admin/structure/{id} · web GET /admin/students ·
 //	                       web GET /admin/students/corrections · web GET /admin/students/documents ·
 //	                       web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
-//	                       web POST /admin/announcements · web POST /admin/announcements/bulk ·
-//	                       web POST /admin/announcements/{id}/retract · web POST /admin/fees/structures ·
-//	                       web POST /admin/fees/structures/bulk · web POST /admin/fees/structures/copy ·
-//	                       web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
+//	                       web POST /admin/admissions/applications/{id}/documents/{key}/{verb} ·
+//	                       web POST /admin/admissions/applications/{id}/{verb} · web POST /admin/admissions/new ·
+//	                       web POST /admin/admissions/{intake}/{page}/{item} · web POST /admin/announcements ·
+//	                       web POST /admin/announcements/bulk · web POST /admin/announcements/{id}/retract ·
+//	                       web POST /admin/fees/structures · web POST /admin/fees/structures/bulk ·
+//	                       web POST /admin/fees/structures/copy · web POST /admin/fees/structures/{id} ·
+//	                       web POST /admin/fees/structures/{id}/delete ·
 //	                       web POST /admin/fees/structures/{id}/new-version ·
 //	                       web POST /admin/fees/structures/{id}/publish · web POST /admin/matriculation/batch ·
 //	                       web POST /admin/matriculation/import · web POST /admin/matriculation/migrate ·

@@ -24,9 +24,11 @@ import (
 //	Get       API GET /v1/programmes/{programmeId} · web GET /admin/registration/not-registered ·
 //	            web GET /admin/students/{id} · web GET /profile · web GET /{$} ·
 //	            web POST /admin/students/{id}/status-requests · web POST /profile/contact
-//	List      API GET /v1/programmes · web GET /admin/announcements · web GET /admin/announcements/new ·
-//	            web GET /admin/matriculation · web GET /admin/structure/{id} · web GET /admin/students ·
+//	List      API GET /v1/programmes · web GET /admin/admissions/new · web GET /admin/announcements ·
+//	            web GET /admin/announcements/new · web GET /admin/matriculation ·
+//	            web GET /admin/structure/{id} · web GET /admin/students ·
 //	            web GET /admin/students/documents · web GET /admin/students/{id} ·
+//	            web POST /admin/admissions/new · web POST /admin/admissions/{intake}/{page}/{item} ·
 //	            web POST /admin/announcements · web POST /admin/announcements/bulk ·
 //	            web POST /admin/announcements/{id}/retract · web POST /admin/matriculation/batch ·
 //	            web POST /admin/matriculation/preview · web POST /admin/structure/appointments/{id}/{verb} ·
