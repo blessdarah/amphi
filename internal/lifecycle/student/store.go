@@ -300,6 +300,15 @@ func (PGStore) InsertAccount(ctx context.Context, a Account, by uuid.UUID, now, 
 	return q.GrantStudentRole(ctx, db.GrantStudentRoleParams{ID: ids.New(), TenantID: tid, UserID: a.UserID, ValidFrom: now, GrantedBy: by})
 }
 
+// GrantStudent gives an existing user (an applicant admitted through M05) the Student role.
+func (PGStore) GrantStudent(ctx context.Context, user, by uuid.UUID, now time.Time) error {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return err
+	}
+	return db.New(database.Conn(ctx)).GrantStudentRole(ctx, db.GrantStudentRoleParams{ID: ids.New(), TenantID: tid, UserID: user, ValidFrom: now, GrantedBy: by})
+}
+
 func (PGStore) UserOfPerson(ctx context.Context, person uuid.UUID) (uuid.UUID, string, error) {
 	tid, err := database.TenantID(ctx)
 	if err != nil {

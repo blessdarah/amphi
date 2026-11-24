@@ -26,6 +26,7 @@ type Store interface {
 	FindExisting(ctx context.Context, email, family, given string, dob time.Time) (uuid.UUID, bool, error)
 	InsertAccount(ctx context.Context, a Account, by uuid.UUID, now, inviteExpires time.Time) error
 	UserOfPerson(ctx context.Context, person uuid.UUID) (user uuid.UUID, subject string, err error)
+	GrantStudent(ctx context.Context, user, by uuid.UUID, now time.Time) error // the Student role for an existing user
 	InsertHistory(ctx context.Context, h History) error
 	History(ctx context.Context, student uuid.UUID) ([]History, error)
 

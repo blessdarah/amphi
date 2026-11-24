@@ -549,6 +549,13 @@ func (s *Service) matriculateOne(ctx context.Context, id uuid.UUID) BatchItem {
 		if err != nil {
 			return err
 		}
+		if !found && c.PersonID != nil { // an applicant who was a student here before
+			if eid, err = s.d.Store.IDByPerson(ctx, *c.PersonID); err == nil {
+				found = true
+			} else if !errors.Is(err, ErrNotFound) {
+				return err
+			}
+		}
 		if found {
 			done = true
 			return s.readmit(ctx, &c, eid, Placement{ProgrammeID: p.ID, CurriculumVersionID: version, FacultyID: p.FacultyID, Level: c.Level}, by, &it)
@@ -590,6 +597,11 @@ func (s *Service) matriculateOne(ctx context.Context, id uuid.UUID) BatchItem {
 		return it
 	}
 	it.Matricule = c.Matricule
+
+	// An applicant admitted through M05 keeps their person, user and sign-in (ADR-006, S-01).
+	if c.PersonID != nil {
+		return s.matriculateApplicant(ctx, id, c, p, by, it)
+	}
 
 	// 2. The login, outside any transaction.
 	locale := "en"
@@ -662,6 +674,84 @@ func (s *Service) matriculateOne(ctx context.Context, id uuid.UUID) BatchItem {
 	} else {
 		it.InviteSent = true
 	}
+	return it
+}
+
+// matriculateApplicant issues the record for a candidate admissions sent: the person and user
+// exist (the applicant's), so the user gets the Student role and the record; no new login, no
+// invite (they already sign in).
+func (s *Service) matriculateApplicant(ctx context.Context, id uuid.UUID, c Candidate, p ProgrammeInfo, by uuid.UUID, it BatchItem) BatchItem {
+	var st Student
+	err := s.d.Tx.Tx(ctx, func(ctx context.Context) error {
+		locked, err := s.d.Store.GetCandidate(ctx, id, true)
+		if err != nil {
+			return err
+		}
+		if locked.Status != CandidateReady || locked.Matricule != c.Matricule {
+			return ErrCandidateClosed
+		}
+		c = locked
+		year, err := s.d.Calendar.CurrentYearID(ctx)
+		if err != nil {
+			return noYear(err)
+		}
+		now := s.d.Clock.Now()
+		user, _, err := s.d.Store.UserOfPerson(ctx, *c.PersonID)
+		if err != nil {
+			return err
+		}
+		person, err := s.d.Store.Person(ctx, *c.PersonID)
+		if err != nil {
+			return err
+		}
+		// What the applicant declared fills what the sign-up didn't ask for.
+		dob := c.DateOfBirth
+		if person.DateOfBirth == nil {
+			person.DateOfBirth = &dob
+		}
+		for _, f := range []struct {
+			dst *string
+			src string
+		}{{&person.PlaceOfBirth, c.PlaceOfBirth}, {&person.Sex, c.Sex}, {&person.Nationality, c.Nationality}} {
+			if *f.dst == "" {
+				*f.dst = f.src
+			}
+		}
+		if err := s.d.Store.UpdatePerson(ctx, person); err != nil {
+			return err
+		}
+		if err := s.d.Store.GrantStudent(ctx, user, by, now); err != nil {
+			return err
+		}
+		entry := c.EntryYear
+		st = Student{ID: ids.New(), PersonID: person.ID, ApplicationID: c.ID, Matricule: c.Matricule, ProgrammeID: c.ProgrammeID,
+			CurriculumVersionID: *c.CurriculumVersionID, FacultyID: p.FacultyID, Level: c.Level, Category: c.Category, Status: StatusActive,
+			Origin: OriginMatriculated, EntryYear: &entry, Contact: Contact{Phone: c.Phone, Email: c.Email}, Version: 1}
+		if err := s.d.Store.Insert(ctx, st, now); err != nil {
+			return err
+		}
+		if err := s.d.Store.EnrolForYear(ctx, st.ID, year, st.Level, now); err != nil {
+			return err
+		}
+		before := candidateView(c)
+		c.Status, c.StudentID, c.LastError, c.Version, c.UpdatedAt = CandidateMatriculated, &st.ID, "", c.Version+1, now
+		if err := s.d.Store.UpdateCandidate(ctx, c); err != nil {
+			return err
+		}
+		if err := audit.Record(ctx, AuditCandidateEdit, "admission_candidate", c.ID, before, candidateView(c), ""); err != nil {
+			return err
+		}
+		if err := audit.Record(ctx, AuditEnrol, "student", st.ID, nil, st, "applicant account reused"); err != nil {
+			return err
+		}
+		return outbox.Publish(ctx, Enrolled{StudentID: st.ID, PersonID: st.PersonID, Matricule: st.Matricule, ProgrammeID: st.ProgrammeID,
+			Level: st.Level, Category: st.Category, AcademicYearID: &year, Origin: st.Origin}, 1)
+	})
+	if err != nil {
+		it.Err = err
+		return it
+	}
+	it.Outcome, it.StudentID = "matriculated", &st.ID
 	return it
 }
 
