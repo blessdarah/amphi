@@ -69,7 +69,7 @@ func (a *Aggregator) RequestToPay(ctx context.Context, r PayRequest) (string, er
 	if err != nil {
 		return "", err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	var out struct {
 		ProviderRef string `json:"providerRef"`
 		Code        string `json:"code"`
@@ -101,7 +101,7 @@ func (a *Aggregator) Status(ctx context.Context, id uuid.UUID) (ProviderStatus, 
 	if err != nil {
 		return ProviderStatus{}, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode == http.StatusNotFound { // it never reached them
 		return ProviderStatus{State: ProviderPending}, nil
 	}

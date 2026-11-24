@@ -53,7 +53,7 @@ func futureYears(t *testing.T, tenant uuid.UUID) (uuid.UUID, uuid.UUID, int) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		defer conn.Close(ctx)
+		defer func() { _ = conn.Close(ctx) }()
 		years := []uuid.UUID{a, b}
 		err := inTenant(func(tx pgx.Tx) error {
 			for _, q := range []string{
@@ -99,7 +99,7 @@ func deanElsewhere(t *testing.T, tenant uuid.UUID) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		defer conn.Close(ctx)
+		defer func() { _ = conn.Close(ctx) }()
 		if err := inTenant(`delete from role_assignments where tenant_id = $1 and id = $2`, tenant, grant); err != nil {
 			t.Errorf("cleanup: %v", err)
 		}

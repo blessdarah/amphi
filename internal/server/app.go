@@ -94,9 +94,8 @@ func (a *App) onClose(f func() error) { a.closers = append(a.closers, f) }
 // Close releases resources in reverse order of creation.
 func (a *App) Close() error {
 	var errs []error
-	for i, _ := range slices.Backward(a.closers) {
-		// for i := len(a.closers) - 1; i >= 0; i-- {
-		errs = append(errs, a.closers[i]())
+	for _, f := range slices.Backward(a.closers) {
+		errs = append(errs, f())
 	}
 	return errors.Join(errs...)
 }

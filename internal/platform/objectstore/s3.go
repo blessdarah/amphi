@@ -57,7 +57,7 @@ func (s *S3) Size(ctx context.Context, key string) (int64, bool, error) {
 	if err != nil {
 		return 0, false, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	switch res.StatusCode {
 	case http.StatusOK:
 		return res.ContentLength, true, nil
