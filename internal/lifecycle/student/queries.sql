@@ -66,6 +66,37 @@ where s.tenant_id = $1 and e.academic_year_id = $2 and s.status = 'active' and s
 order by s.matricule
 limit 5000;
 
+-- name: EnrolledPage :many
+-- A page of EnrolledIn without the excluded students and, when only_ids is set, just those (the
+-- not-registered list: exclude who registered). q: matricule prefix or part of a name.
+select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
+from students s
+join student_year_enrolments e on e.tenant_id = s.tenant_id and e.student_id = s.id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = sqlc.arg(tenant_id) and e.academic_year_id = sqlc.arg(academic_year_id) and s.status = 'active'
+  and s.programme_id = sqlc.arg(programme_id)
+  and (sqlc.narg(level)::int is null or s.level = sqlc.narg(level))
+  and not (s.id = any(sqlc.arg(exclude)::uuid[]))
+  and (sqlc.narg(only_ids)::uuid[] is null or s.id = any(sqlc.narg(only_ids)::uuid[]))
+  and (sqlc.narg(q)::text is null or s.matricule ilike sqlc.narg(q) || '%'
+       or p.family_name ilike '%' || sqlc.narg(q) || '%' or p.given_names ilike '%' || sqlc.narg(q) || '%')
+order by s.matricule
+limit sqlc.arg(row_limit) offset sqlc.arg(row_offset);
+
+-- name: EnrolledTally :many
+-- How many students EnrolledPage has on every page, by level and whether they are in started
+-- (the not-registered list's tabs and level filter).
+select s.level, (s.id = any(sqlc.arg(started)::uuid[]))::boolean as started, count(*)::int as n
+from students s
+join student_year_enrolments e on e.tenant_id = s.tenant_id and e.student_id = s.id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = sqlc.arg(tenant_id) and e.academic_year_id = sqlc.arg(academic_year_id) and s.status = 'active'
+  and s.programme_id = sqlc.arg(programme_id)
+  and not (s.id = any(sqlc.arg(exclude)::uuid[]))
+  and (sqlc.narg(q)::text is null or s.matricule ilike sqlc.narg(q) || '%'
+       or p.family_name ilike '%' || sqlc.narg(q) || '%' or p.given_names ilike '%' || sqlc.narg(q) || '%')
+group by s.level, 2;
+
 -- name: StudentRows :many
 select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
 from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id

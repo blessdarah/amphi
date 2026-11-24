@@ -862,6 +862,49 @@ func (PGStore) EnrolledIn(ctx context.Context, yearID, programmeID uuid.UUID, le
 	return out, nil
 }
 
+func (PGStore) EnrolledPage(ctx context.Context, yearID uuid.UUID, q EnrolledQuery) ([]Row, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).EnrolledPage(ctx, db.EnrolledPageParams{TenantID: tid, AcademicYearID: yearID,
+		ProgrammeID: q.ProgrammeID, Level: int32p(q.Level), Exclude: nonNil(q.Exclude), OnlyIds: q.Only, Q: opt(likeEscape(q.Q)),
+		RowOffset: int32(q.Offset), RowLimit: int32(q.Limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Row, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Row{ID: r.ID, Matricule: r.Matricule, Name: r.GivenNames + " " + r.FamilyName, ProgrammeID: r.ProgrammeID, Level: int(r.Level)})
+	}
+	return out, nil
+}
+
+func (PGStore) EnrolledTally(ctx context.Context, yearID uuid.UUID, q EnrolledQuery, started []uuid.UUID) ([]EnrolledCount, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).EnrolledTally(ctx, db.EnrolledTallyParams{TenantID: tid, AcademicYearID: yearID,
+		ProgrammeID: q.ProgrammeID, Exclude: nonNil(q.Exclude), Started: nonNil(started), Q: opt(likeEscape(q.Q))})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]EnrolledCount, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, EnrolledCount{Level: int(r.Level), Started: r.Started, N: int(r.N)})
+	}
+	return out, nil
+}
+
+// nonNil: an empty array, not null (any(null) is null, so "not in null" would drop every row).
+func nonNil(ids []uuid.UUID) []uuid.UUID {
+	if ids == nil {
+		return []uuid.UUID{}
+	}
+	return ids
+}
+
 func (PGStore) Rows(ctx context.Context, ids []uuid.UUID) ([]Row, error) {
 	tid, err := database.TenantID(ctx)
 	if err != nil {

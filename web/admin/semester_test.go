@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,15 @@ func want(t *testing.T, html string, wants ...string) {
 	}
 }
 
+func tableAt(t *testing.T, raw string) web.Table {
+	t.Helper()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return web.TableOf(u)
+}
+
 func testSemester() semesterPick {
 	s := calendar.Semester{ID: uuid.New(), Number: 1, NameEN: "First semester", NameFR: "Premier semestre"}
 	return semesterPick{Year: "2026/27", List: []calendar.Semester{s}, Sel: &s}
@@ -54,26 +64,46 @@ func TestOfferingsRender(t *testing.T) {
 		Group: "G1", Credits: 6, Capacity: &capacity, SeatsTaken: 12, Lecturers: []uuid.UUID{lect}, Slots: []registration.Slot{{Day: 1, Start: 480, End: 600}},
 		Status: registration.OfferingApproved, Version: 3}, LecturerNames: map[uuid.UUID]string{lect: "Ernestine Fonkou"}}
 	dept := deptChoice{ID: uuid.New(), Code: "CSC", Name: "Computer Science", Faculty: "SC"}
-	p := offeringsPage{Sem: testSemester(), Depts: []deptChoice{dept}, Dept: dept, Manage: true, Show: "all",
-		All: []registration.OfferingView{draft, approved}, Rows: []registration.OfferingView{draft, approved},
+	p := offeringsPage{Sem: testSemester(), Depts: []deptChoice{dept}, Dept: dept, Manage: true,
+		All:    []registration.OfferingView{draft, approved},
 		Counts: map[string]int{"all": 2, "draft": 1, "approved": 1}}
 	p.Form = offeringFormOf(approved, "en")
+	base := "/admin/offerings?dept=" + dept.ID.String() + "&semester=" + p.Sem.ID()
 	for _, loc := range []string{"en", "fr"} {
 		v := testView(t, loc)
+		p.buildTable(v, tableAt(t, base))
 		html := renderPage(t, v, offeringsView(v, c.ShellProps{}, p))
 		if loc == "en" {
 			want(t, html, "Course offerings", "Start from curriculum", "Submit to the Dean", "Needs lecturer", "Ernestine Fonkou",
 				"Mon 08:00–10:00", "12 / 40", "Class list", "0 of 1 ready · 1 need a lecturer",
-				"only the lecturers and the capacity can change", `name="slotStart" value="08:00"`)
+				"only the lecturers and the capacity can change", `name="slotStart" value="08:00"`,
+				"+ Filter", "2 offerings match", "1–2 of 2", `class="c-pager"`, `name="semester" value="`+p.Sem.ID()+`"`)
 		} else {
-			want(t, html, "Offre de cours", "Soumettre au Doyen", "Sans enseignant", "Lun 08:00–10:00")
+			want(t, html, "Offre de cours", "Soumettre au Doyen", "Sans enseignant", "Lun 08:00–10:00", "2 offres correspondent")
 		}
+	}
+	// A lecturer filter: a chip that removes it, tabs that keep it, the drafts left out.
+	v := testView(t, "en")
+	p.Form = nil
+	p.buildTable(v, tableAt(t, base+"&lecturer="+lect.String()+"&q=csc"))
+	if len(p.Rows) != 1 || p.Rows[0].CourseCode != "CSC305" {
+		t.Fatalf("rows %+v", p.Rows)
+	}
+	html := renderPage(t, v, offeringsView(v, c.ShellProps{}, p))
+	want(t, html, "Lecturer is", "Ernestine Fonkou", "1 offering matches", `aria-label="Remove filter: Lecturer is Ernestine Fonkou"`,
+		`href="/admin/offerings?dept=`+dept.ID.String()+`&amp;lecturer=`+lect.String()+`&amp;q=csc&amp;semester=`+p.Sem.ID()+`&amp;show=approved"`,
+		`href="/admin/offerings?dept=`+dept.ID.String()+`&amp;q=csc&amp;semester=`+p.Sem.ID()+`"`, // the chip
+		`name="lecturer" value="`+lect.String()+`"`, // the search keeps it
+		"Monday")
+	// A page past the end shows the last one.
+	p.buildTable(v, tableAt(t, base+"&page=4"))
+	if p.T.Page != 1 || len(p.Rows) != 2 || p.Pager.Prev != "" {
+		t.Fatalf("%+v %+v", p.T, p.Pager)
 	}
 	// The Dean sees approve and return, not the HOD's buttons.
 	p.Manage, p.Approve, p.Form = false, true, nil
 	p.Counts = map[string]int{"all": 2, "submitted": 2}
-	v := testView(t, "en")
-	html := renderPage(t, v, offeringsView(v, c.ShellProps{}, p))
+	html = renderPage(t, v, offeringsView(v, c.ShellProps{}, p))
 	want(t, html, "Approve 2", "Return", "2 offerings are waiting for your approval")
 	if strings.Contains(html, "Start from curriculum") || strings.Contains(html, "Assign lecturer") {
 		t.Error("the Dean doesn't draft")
@@ -118,15 +148,45 @@ func TestWindowRender(t *testing.T) {
 	approved := e
 	approved.Status, approved.UntilOn = registration.ExceptionApproved, &until
 	v := testView(t, "en")
-	p := exceptionsPage{Sem: sem, Status: "pending", Rows: []exceptionRow{{E: e, Decide: true}, {E: approved}},
-		Decide: &decideForm{E: e, Until: "2026-12-01", Errs: map[string]string{"note": "Say why you refuse."}}}
+	e.Student.Level = 200
+	credit := e
+	credit.ID, credit.Kind, credit.Reason, credit.Student = uuid.New(), registration.ExceptionOverCredit, "Final year", registration.StudentRow{Name: "Paul Ewane", Level: 300}
+	ex := "/admin/registration/exceptions?semester=" + sem.ID()
+	p := exceptionsPage{Sem: sem, Status: "pending", Decide: &decideForm{E: e, Until: "2026-12-01", Errs: map[string]string{"note": "Say why you refuse."}}}
+	p.buildTable(v, tableAt(t, ex+"&kind=late"), map[string][]exceptionRow{
+		"pending": {{E: e, Decide: true}, {E: credit}}, "approved": {{E: approved}}})
 	html := renderPage(t, v, exceptionsView(v, c.ShellProps{}, p))
-	want(t, html, "Brenda Asong", "I was in hospital", "Late registration", "until 1 Dec", "Last day to register", "Say why you refuse.", `value="approve"`)
-	nr := notRegisteredPage{Sem: sem, Code: "BSC-CSC", Level: 200, Rows: []registration.NotRegisteredRow{
+	want(t, html, "Brenda Asong", "I was in hospital", "Late registration", "Last day to register", "Say why you refuse.", `value="approve"`,
+		"Request is", "1 request matches", "1–1 of 1", ">Level 200<",
+		`href="/admin/registration/exceptions?semester=`+sem.ID()+`"`,                                   // the chip
+		`href="/admin/registration/exceptions?kind=late&amp;semester=`+sem.ID()+`&amp;status=approved"`, // the tab keeps the kind
+		`name="kind" value="late"`) // the search keeps it
+	if strings.Contains(html, "Paul Ewane") || p.Pending != 2 {
+		t.Error("over-credit filtered out")
+	}
+	p = exceptionsPage{Sem: sem, Status: "approved"}
+	p.buildTable(v, tableAt(t, ex+"&status=approved"), map[string][]exceptionRow{"approved": {{E: approved}}})
+	html = renderPage(t, v, exceptionsView(v, c.ShellProps{}, p))
+	want(t, html, "until 1 Dec", "Approved")
+
+	nr := notRegisteredPage{Sem: sem, Code: "BSC-CSC", Level: 200}
+	list := registration.NotRegisteredList{Rows: []registration.NotRegisteredRow{
 		{StudentRow: registration.StudentRow{Matricule: "25SC0003", Name: "Joel Tabi", Level: 200}, Blocked: nil},
-	}}
+	}, Total: 30, States: map[string]int{"": 31, registration.StateStarted: 1, registration.StateNotStarted: 30}, Levels: map[int]int{200: 30}}
+	nrURL := "/admin/registration/not-registered?level=200&programme=p1&semester=" + sem.ID() + "&state=not_started"
+	nr.buildTable(v, tableAt(t, nrURL+"&page=2"), registration.StateNotStarted, list)
 	html = renderPage(t, v, notRegisteredView(v, c.ShellProps{}, nr))
-	want(t, html, "25SC0003", "Nothing: they can submit", "BSC-CSC · Level 200")
+	want(t, html, "25SC0003", "Nothing: they can submit", "BSC-CSC · Level 200",
+		"Level is", "30 students match", "26–26 of 30", `aria-current="page"`,
+		`href="/admin/registration/not-registered?programme=p1&amp;semester=`+sem.ID()+`&amp;state=not_started"`, // the level chip
+		`href="/admin/registration/not-registered?level=200&amp;programme=p1&amp;semester=`+sem.ID()+`&amp;state=started"`,
+		`href="/admin/registration/not-registered?level=200&amp;programme=p1&amp;semester=`+sem.ID()+`&amp;state=not_started"`, // previous page
+		`name="state" value="not_started"`, ">31<")
+	for loc, w := range map[string]string{"fr": "30 étudiants correspondent"} {
+		v := testView(t, loc)
+		nr.buildTable(v, tableAt(t, nrURL), registration.StateNotStarted, list)
+		want(t, renderPage(t, v, notRegisteredView(v, c.ShellProps{}, nr)), w, "Niveau")
+	}
 }
 
 func TestAnnouncementsRender(t *testing.T) {
@@ -135,13 +195,34 @@ func TestAnnouncementsRender(t *testing.T) {
 	sent := notification.Sent{Announcement: notification.Announcement{ID: uuid.New(), TitleEN: "Lab closed", TitleFR: "Labo fermé", Status: notification.AnnouncementPublished,
 		Audience: notification.Audience{Type: notification.AudienceDepartment, ID: &dept, Level: &level}, Version: 1, PublishedAt: time.Now()}, Reach: 40, Reads: 12}
 	labels := map[string]string{"department:" + dept.String(): "Department · Computer Science"}
+	retracted := notification.Sent{Announcement: notification.Announcement{ID: uuid.New(), TitleEN: "Exam timetable", Status: notification.AnnouncementRetracted,
+		Audience: notification.Audience{Type: notification.AudienceInstitution}, Critical: true, Version: 2, PublishedAt: time.Now()}}
+	// A search and an audience filter: the chip, and the other tab keeps both.
+	v := testView(t, "en")
+	p := announcementsPage{Total: 2, Labels: labels}
+	p.buildTable(v, tableAt(t, "/admin/announcements?audience=institution&q=exam"), []notification.Sent{sent, retracted})
+	html := renderPage(t, v, announcementsView(v, c.ShellProps{}, p))
+	want(t, html, "Exam timetable", "Audience is", "Every student", `href="/admin/announcements?q=exam"`,
+		`href="/admin/announcements?audience=institution&amp;q=exam&amp;status=retracted"`, `name="audience" value="institution"`)
+	if strings.Contains(html, "Lab closed") {
+		t.Error("filtered out")
+	}
+	p.buildTable(v, tableAt(t, "/admin/announcements?q=nothing"), []notification.Sent{sent, retracted})
+	want(t, renderPage(t, v, announcementsView(v, c.ShellProps{}, p)), "No announcement matches")
 	for _, loc := range []string{"en", "fr"} {
 		v := testView(t, loc)
-		html := renderPage(t, v, announcementsView(v, c.ShellProps{}, announcementsPage{Sent: []notification.Sent{sent}, Labels: labels, Retract: &sent}))
+		p := announcementsPage{Total: 1, Labels: labels, Retract: &sent}
+		p.buildTable(v, tableAt(t, "/admin/announcements?status=published"), []notification.Sent{sent, retracted})
+		html := renderPage(t, v, announcementsView(v, c.ShellProps{}, p))
 		if loc == "en" {
-			want(t, html, "Lab closed", "Department · Computer Science · Level 200", ">40<", ">12<", "Retract “Lab closed”?", "the 40 students")
+			want(t, html, "Lab closed", "Department · Computer Science · Level 200", ">40<", ">12<", "Retract “Lab closed”?", "the 40 students",
+				"1 announcement matches", "1–1 of 1", `href="/admin/announcements?retract=`+sent.ID.String()+`&amp;status=published"`,
+				`href="/admin/announcements?status=published"`, `href="/admin/announcements?priority=critical&amp;status=published"`)
 		} else {
-			want(t, html, "Labo fermé", "Retirer « Labo fermé » ?")
+			want(t, html, "Labo fermé", "Retirer « Labo fermé » ?", "1 annonce correspond")
+		}
+		if strings.Contains(html, "Exam timetable") {
+			t.Error("the retracted one is on its own tab")
 		}
 		html = renderPage(t, v, composeView(v, c.ShellProps{}, composePage{Options: []c.Option{{Value: "department:" + dept.String(), Label: "Department · CS"}},
 			Levels: levelOptions(v), Form: &composeForm{Errs: map[string]string{"body": "x"}}}))

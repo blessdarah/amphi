@@ -20,12 +20,22 @@ import (
 // faculty, a HOD their department or its programmes), my sent announcements with reach and
 // reads, and retract one sent in error. The audiences offered are exactly those Announce accepts.
 
+// announcementsPage is my sent announcements (Paper "09 Tables"): tabs by status, search, filters
+// by audience and priority, and the pager. One sender's list is bounded (SentByMe), so it is
+// loaded whole and paged here.
 type announcementsPage struct {
-	Sent    []notification.Sent
-	Labels  map[string]string // audience key → its name
-	Notice  string
-	Retract *notification.Sent
-	Alert   string
+	Sent      []notification.Sent // this page
+	Total     int                 // sent, before any filter
+	Labels    map[string]string   // audience key → its name
+	Notice    string
+	Retract   *notification.Sent
+	Alert     string
+	T         web.Table
+	Tabs      []c.Tab
+	Search    c.SearchProps
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
+	Filtered  bool
 }
 
 type composeForm struct {
@@ -61,13 +71,76 @@ func (h *handlers) renderAnnouncements(w http.ResponseWriter, r *http.Request, s
 		h.problem(w, r, err)
 		return
 	}
-	p := announcementsPage{Sent: sent, Labels: h.audienceLabels(ctx, v), Notice: noticeText(v, "announcements", q.Get("done"), "1"), Alert: alert}
+	p := announcementsPage{Total: len(sent), Labels: h.audienceLabels(ctx, v), Notice: noticeText(v, "announcements", q.Get("done"), "1"), Alert: alert}
 	for i := range sent {
 		if sent[i].ID.String() == q.Get("retract") && sent[i].Status == notification.AnnouncementPublished {
 			p.Retract = &sent[i]
 		}
 	}
+	p.buildTable(v, termTable(r, "retract"), sent)
 	web.Render(w, r, status, v, announcementsView(v, h.commsShell(r, v, "sent"), p))
+}
+
+// buildTable filters the sent announcements (status tab, search, audience, priority), counts what
+// each tab and filter would show, and cuts the page.
+func (p *announcementsPage) buildTable(v web.View, t web.Table, sent []notification.Sent) {
+	status, search, audience, priority := t.Get("status"), t.Get("q"), t.Get("audience"), t.Get("priority")
+	if status != string(notification.AnnouncementPublished) && status != string(notification.AnnouncementRetracted) {
+		status = ""
+	}
+	tabs, audiences, priorities := map[string]int{}, map[string]int{}, map[string]int{}
+	var rows []notification.Sent
+	for _, s := range sent {
+		if search != "" && !matches(search, s.TitleEN, s.TitleFR, audienceText(v, p.Labels, s.Audience)) {
+			continue
+		}
+		inTab := status == "" || string(s.Status) == status
+		toAudience := audience == "" || string(s.Audience.Type) == audience
+		prio := priorityOf(s)
+		ofPriority := priority == "" || prio == priority
+		if toAudience && ofPriority {
+			tabs[""]++
+			tabs[string(s.Status)]++
+		}
+		if inTab && ofPriority {
+			audiences[string(s.Audience.Type)]++
+		}
+		if inTab && toAudience {
+			priorities[prio]++
+		}
+		if inTab && toAudience && ofPriority {
+			rows = append(rows, s)
+		}
+	}
+	p.Filtered = search != "" || audience != "" || priority != ""
+	p.Tabs = []c.Tab{
+		termTab(t, "status", "", v.T("web.admin.announcements.tab.all"), tabs[""]),
+		termTab(t, "status", string(notification.AnnouncementPublished), v.T("web.admin.announcements.status.published"), tabs[string(notification.AnnouncementPublished)]),
+		termTab(t, "status", string(notification.AnnouncementRetracted), v.T("web.admin.announcements.status.retracted"), tabs[string(notification.AnnouncementRetracted)]),
+	}
+	p.Search = termSearch(t, v.T("web.admin.announcements.search"))
+	to := web.Filter{Key: "audience", Label: v.T("web.admin.announcements.col.audience")}
+	for _, a := range []notification.AudienceType{notification.AudienceInstitution, notification.AudienceFaculty,
+		notification.AudienceDepartment, notification.AudienceProgramme} {
+		if audiences[string(a)] > 0 || audience == string(a) {
+			to.Options = append(to.Options, web.FilterValue{Value: string(a), Label: v.T("web.admin.announcements.audience." + string(a)), Count: audiences[string(a)]})
+		}
+	}
+	prio := web.Filter{Key: "priority", Label: v.T("web.admin.announcements.priority"), Options: []web.FilterValue{
+		{Value: "critical", Label: v.T("web.admin.announcements.critical_label"), Count: priorities["critical"]},
+		{Value: "normal", Label: v.T("web.admin.announcements.priority_normal"), Count: priorities["normal"]},
+	}}
+	p.FilterBar = t.Filters(v, v.T(plural(len(rows), "web.admin.announcements.match_one", "web.admin.announcements.match_many")), len(rows), to, prio)
+	p.Sent = web.Slice(&t, rows)
+	p.Pager = t.Pager(v, len(rows), len(p.Sent))
+	p.T = t
+}
+
+func priorityOf(s notification.Sent) string {
+	if s.Critical {
+		return "critical"
+	}
+	return "normal"
 }
 
 func (h *handlers) retractAnnouncement(w http.ResponseWriter, r *http.Request) {

@@ -139,6 +139,11 @@ group by programme_id, level, status;
 select student_id, status from registrations
 where tenant_id = $1 and semester_id = $2 and student_id = any(sqlc.arg(students)::uuid[]);
 
+-- name: ProgrammeStatuses :many
+-- Who has a registration for the semester in a programme (the not-registered list, paged).
+select student_id, status from registrations
+where tenant_id = $1 and semester_id = $2 and programme_id = $3;
+
 -- name: ClassList :many
 -- Registered students on an offering (drafts don't count).
 select r.student_id from registration_lines l

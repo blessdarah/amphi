@@ -22,9 +22,11 @@ templ announcementsView(v web.View, shell c.ShellProps, p announcementsPage) {
 		if p.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
 		}
-		@c.TableCard(c.TableCardProps{Count: count(v.T(plural(len(p.Sent), "web.admin.announcements.n_sent", "web.admin.announcements.n_sents")), len(p.Sent)),
-			Footer: v.T("web.admin.announcements.footer")}) {
-			if len(p.Sent) == 0 {
+		@c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.announcements.filter"), p.Tabs, p.Search),
+			Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Footer: v.T("web.admin.announcements.footer")}) {
+			if len(p.Sent) == 0 && p.Total > 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.announcements.none"), Body: v.T("web.structure.none_body")})
+			} else if len(p.Sent) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconBell, Title: v.T("web.admin.announcements.empty"), Body: v.T("web.admin.announcements.empty_body")})
 			} else {
 				<table class="c-table">
@@ -63,7 +65,7 @@ templ announcementsView(v web.View, shell c.ShellProps, p announcementsPage) {
 								</td>
 								<td class="x-actions">
 									if s.Status == notification.AnnouncementPublished {
-										<a class="x-rowlinks__danger" href={ templ.SafeURL("/admin/announcements?retract=" + s.ID.String()) }
+										<a class="x-rowlinks__danger" href={ templ.SafeURL(termStay(p.T, "retract", s.ID.String())) }
 											aria-label={ v.T("web.admin.announcements.retract") + " · " + sentTitle(v, s) }>{ v.T("web.admin.announcements.retract") }</a>
 									}
 								</td>
@@ -74,14 +76,14 @@ templ announcementsView(v web.View, shell c.ShellProps, p announcementsPage) {
 			}
 		}
 		if p.Retract != nil {
-			@c.Dialog(c.DialogProps{ID: "retract", Danger: true, CloseURL: "/admin/announcements",
+			@c.Dialog(c.DialogProps{ID: "retract", Danger: true, CloseURL: termStay(p.T),
 				Title: strconvReplace(v.T("web.admin.announcements.retract_title"), "{title}", sentTitle(v, *p.Retract)),
 				Body: count(v.T("web.admin.announcements.retract_body"), p.Retract.Reach)}) {
 				<form method="post" action={ templ.SafeURL("/admin/announcements/" + p.Retract.ID.String() + "/retract") } class="x-dialogform">
 					@web.CSRFField(v)
 					<input type="hidden" name="version" value={ strconv.Itoa(p.Retract.Version) }/>
 					<div class="c-dialog__actions">
-						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: "/admin/announcements", Variant: c.Secondary})
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: termStay(p.T), Variant: c.Secondary})
 						@c.Button(c.ButtonProps{Label: v.T("web.admin.announcements.retract"), Variant: c.Destructive})
 					</div>
 				</form>

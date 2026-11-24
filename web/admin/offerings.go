@@ -27,19 +27,26 @@ import (
 const maxSlotRows = 14
 
 type offeringsPage struct {
-	Sem      semesterPick
-	Depts    []deptChoice
-	Dept     deptChoice
-	Manage   bool
-	Approve  bool
-	Show     string // all, draft, submitted, approved, withdrawn
-	Q        string
-	All      []registration.OfferingView
-	Rows     []registration.OfferingView
-	Counts   map[string]int
-	Returned string // the Dean's comment on returned offerings
-	Notice   string // what just happened
-	Alert    string // what didn't work
+	Sem     semesterPick
+	Depts   []deptChoice
+	Dept    deptChoice
+	Manage  bool
+	Approve bool
+	Show    string // all, draft, submitted, approved, withdrawn
+	All     []registration.OfferingView
+	Rows    []registration.OfferingView // this page
+	Counts  map[string]int              // by status, of every offering (the banner and buttons)
+
+	// the table (Paper "09 Tables"): status tabs, search, lecturer and day filters, the pager
+	T         web.Table
+	Tabs      []c.Tab
+	Search    c.SearchProps
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
+	Filtered  bool   // a search or filter is applied
+	Returned  string // the Dean's comment on returned offerings
+	Notice    string // what just happened
+	Alert     string // what didn't work
 
 	Form     *offeringForm
 	Return   *reasonForm
@@ -97,10 +104,7 @@ func (h *handlers) renderOfferings(w http.ResponseWriter, r *http.Request, statu
 		h.problem(w, r, err)
 		return
 	}
-	p.Show, p.Q, p.Notice = q.Get("show"), strings.TrimSpace(q.Get("q")), noticeText(v, "offerings", q.Get("done"), q.Get("n"))
-	if p.Show == "" {
-		p.Show = "all"
-	}
+	p.Notice = noticeText(v, "offerings", q.Get("done"), q.Get("n"))
 	p.Alert = o.Alert
 	if p.Sem.Sel != nil && p.Dept.ID != uuid.Nil {
 		p.All, err = h.d.Registration.ListOfferings(ctx, registration.OfferingFilter{SemesterID: p.Sem.Sel.ID, Departments: []uuid.UUID{p.Dept.ID}})
@@ -117,13 +121,124 @@ func (h *handlers) renderOfferings(w http.ResponseWriter, r *http.Request, statu
 		if x.Status == registration.OfferingReturned && x.ReturnComment != "" {
 			p.Returned = x.ReturnComment
 		}
-		if (p.Show == "all" || showOf(x.Status) == p.Show) && matches(p.Q, x.CourseCode, x.TitleEN, x.TitleFR, x.Group, lecturerNames(x)) {
-			p.Rows = append(p.Rows, x)
-		}
 	}
 	p.Counts["all"] = len(p.All)
+	t := termTable(r, "add", "edit", "return", "withdraw", "delete", "n")
+	if p.Sem.Sel != nil {
+		t.Query.Set("semester", p.Sem.ID())
+	}
+	if p.Dept.ID != uuid.Nil {
+		t.Query.Set("dept", p.Dept.ID.String())
+	}
+	p.buildTable(v, t)
 	h.offeringOverlays(ctx, v, q, &p, o)
 	web.Render(w, r, status, v, offeringsView(v, h.academicsShell(r, v, "offerings"), p))
+}
+
+// buildTable filters the department's offerings (status tab, search, lecturer, day), counts
+// what each tab and filter would show, and cuts the page: a department's offerings for a
+// semester are few, so they are loaded whole.
+func (p *offeringsPage) buildTable(v web.View, t web.Table) {
+	p.Show = t.Get("show")
+	switch p.Show {
+	case "draft", "submitted", "approved", "withdrawn":
+	default:
+		p.Show = "all"
+	}
+	search, lecturer, day := t.Get("q"), t.Get("lecturer"), t.Get("day")
+	tabs := map[string]int{}
+	lecturers, days := map[string]int{}, map[string]int{}
+	names := map[string]string{}
+	var rows []registration.OfferingView
+	for _, x := range p.All {
+		if !matches(search, x.CourseCode, x.TitleEN, x.TitleFR, x.Group, lecturerNames(x)) {
+			continue
+		}
+		inTab := p.Show == "all" || showOf(x.Status) == p.Show
+		byLecturer := lecturer == "" || hasLecturer(x, lecturer)
+		onDay := day == "" || hasDay(x, day)
+		if byLecturer && onDay {
+			tabs["all"]++
+			tabs[showOf(x.Status)]++
+		}
+		if inTab && onDay {
+			if len(x.Lecturers) == 0 {
+				lecturers["none"]++
+			}
+			for _, l := range x.Lecturers {
+				lecturers[l.String()]++
+				names[l.String()] = x.LecturerNames[l]
+			}
+		}
+		if inTab && byLecturer {
+			seen := map[int]bool{}
+			for _, s := range x.Slots {
+				if !seen[s.Day] {
+					seen[s.Day] = true
+					days[strconv.Itoa(s.Day)]++
+				}
+			}
+		}
+		if inTab && byLecturer && onDay {
+			rows = append(rows, x)
+		}
+	}
+	p.Filtered = search != "" || lecturer != "" || day != ""
+	p.Tabs = nil
+	for _, s := range []string{"all", "draft", "submitted", "approved", "withdrawn"} {
+		value := s
+		if s == "all" {
+			value = ""
+		}
+		tb := termTab(t, "show", value, v.T("web.admin.offerings.tab."+s), tabs[s])
+		tb.Active = p.Show == s
+		p.Tabs = append(p.Tabs, tb)
+	}
+	p.Search = termSearch(t, v.T("web.admin.offerings.search"))
+	byName := web.Filter{Key: "lecturer", Label: v.T("web.admin.offerings.col.lecturer")}
+	ids := make([]string, 0, len(names))
+	for id := range names {
+		ids = append(ids, id)
+	}
+	slices.SortFunc(ids, func(a, b string) int { return strings.Compare(names[a], names[b]) })
+	if lecturer != "" && lecturer != "none" && names[lecturer] == "" {
+		for _, x := range p.All { // the chip of a lecturer the other filters leave out
+			for _, l := range x.Lecturers {
+				if l.String() == lecturer {
+					names[lecturer] = x.LecturerNames[l]
+				}
+			}
+		}
+		if names[lecturer] != "" {
+			ids = append(ids, lecturer)
+		}
+	}
+	byName.Options = append(byName.Options, web.FilterValue{Value: "none", Label: v.T("web.admin.offerings.no_lecturer"), Count: lecturers["none"]})
+	for _, id := range ids {
+		byName.Options = append(byName.Options, web.FilterValue{Value: id, Label: names[id], Count: lecturers[id]})
+	}
+	byDay := web.Filter{Key: "day", Label: v.T("web.admin.offerings.col.day")}
+	for d := 1; d <= 7; d++ {
+		k := strconv.Itoa(d)
+		if days[k] > 0 || day == k {
+			byDay.Options = append(byDay.Options, web.FilterValue{Value: k, Label: v.T("web.admin.offerings.day." + k), Count: days[k]})
+		}
+	}
+	p.FilterBar = t.Filters(v, v.T(plural(len(rows), "web.admin.offerings.match_one", "web.admin.offerings.match_many")), len(rows), byName, byDay)
+	p.Rows = web.Slice(&t, rows)
+	p.Pager = t.Pager(v, len(rows), len(p.Rows))
+	p.T = t
+}
+
+func hasLecturer(x registration.OfferingView, id string) bool {
+	if id == "none" {
+		return len(x.Lecturers) == 0
+	}
+	return slices.ContainsFunc(x.Lecturers, func(l uuid.UUID) bool { return l.String() == id })
+}
+
+func hasDay(x registration.OfferingView, day string) bool {
+	return slices.ContainsFunc(x.Slots, func(s registration.Slot) bool { return strconv.Itoa(s.Day) == day })
 }
 
 // offeringsBase is the semester, the departments the caller follows and the one chosen, with
@@ -523,10 +638,17 @@ func (h *handlers) offeringAction(w http.ResponseWriter, r *http.Request, done s
 
 // ---------- the class list ----------
 
+// classListPage is an offering's registered students (Paper "09 Tables"): search, a level
+// filter and the pager. A class list is bounded by the offering's seats, so it is paged here.
 type classListPage struct {
-	O        registration.OfferingView
-	Students []registration.ClassListEntry
-	Back     string
+	O         registration.OfferingView
+	Students  []registration.ClassListEntry // this page
+	Total     int                           // registered, before any filter
+	Back      string
+	Search    c.SearchProps
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
+	Filtered  bool
 }
 
 func (h *handlers) classList(w http.ResponseWriter, r *http.Request) {
@@ -547,7 +669,25 @@ func (h *handlers) classList(w http.ResponseWriter, r *http.Request) {
 		h.problem(w, r, err)
 		return
 	}
-	p := classListPage{O: o, Students: list, Back: offeringsBack(o.SemesterID.String(), o.DepartmentID.String())}
+	t := termTable(r)
+	search, level := t.Get("q"), termLevel(t)
+	levels := map[int]int{}
+	var rows []registration.ClassListEntry
+	for _, s := range list {
+		if !matches(search, s.Matricule, s.Name) {
+			continue
+		}
+		levels[s.Level]++
+		if level == nil || s.Level == *level {
+			rows = append(rows, s)
+		}
+	}
+	p := classListPage{O: o, Total: len(list), Back: offeringsBack(o.SemesterID.String(), o.DepartmentID.String()),
+		Search: termSearch(t, v.T("web.admin.window.search_students")), Filtered: search != "" || level != nil}
+	p.FilterBar = t.Filters(v, v.T(plural(len(rows), "web.admin.window.match_student", "web.admin.window.match_students")), len(rows),
+		termLevelFilter(v, t, levels))
+	p.Students = web.Slice(&t, rows)
+	p.Pager = t.Pager(v, len(rows), len(p.Students))
 	web.Render(w, r, http.StatusOK, v, classListView(v, h.academicsShell(r, v, "offerings"), p))
 }
 

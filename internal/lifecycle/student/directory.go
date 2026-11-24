@@ -25,6 +25,8 @@ import (
 //	HolderByMatricule         internal/server/adapter
 //	EnrolledCounts            internal/server/adapter
 //	EnrolledIn                internal/server/adapter
+//	EnrolledPage              internal/server/adapter
+//	EnrolledTally             internal/server/adapter
 //	Rows                      internal/server/adapter
 //
 // End of service index.
@@ -163,6 +165,44 @@ func (d *Directory) EnrolledIn(ctx context.Context, programmeID uuid.UUID, level
 		return nil, err
 	}
 	return d.store.EnrolledIn(ctx, year, programmeID, level)
+}
+
+// EnrolledQuery pages a programme's students enrolled this year: optionally one level, a search
+// (matricule prefix or part of a name), without the Exclude students and, when Only isn't nil,
+// just those. Level, Only, Offset and Limit don't apply to EnrolledTally.
+type EnrolledQuery struct {
+	ProgrammeID   uuid.UUID
+	Level         *int
+	Q             string
+	Exclude       []uuid.UUID
+	Only          []uuid.UUID
+	Offset, Limit int
+}
+
+// EnrolledCount is how many students EnrolledTally found at a level, in started or not.
+type EnrolledCount struct {
+	Level   int
+	Started bool
+	N       int
+}
+
+// EnrolledPage is one page of EnrolledIn, by matricule, filtered in the query.
+func (d *Directory) EnrolledPage(ctx context.Context, q EnrolledQuery) ([]Row, error) {
+	year, err := d.calendar.CurrentYearID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return d.store.EnrolledPage(ctx, year, q)
+}
+
+// EnrolledTally counts what EnrolledPage has on every page, by level and whether each student is
+// in started.
+func (d *Directory) EnrolledTally(ctx context.Context, q EnrolledQuery, started []uuid.UUID) ([]EnrolledCount, error) {
+	year, err := d.calendar.CurrentYearID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return d.store.EnrolledTally(ctx, year, q, started)
 }
 
 // Rows are the students with these ids (class lists, exception queues).

@@ -71,6 +71,8 @@ type Store interface {
 	HolderByMatricule(ctx context.Context, matricule string) (uuid.UUID, Holder, error) // ErrNotFound
 	EnrolledCounts(ctx context.Context, yearID uuid.UUID) (map[ProgrammeLevel]int, error)
 	EnrolledIn(ctx context.Context, yearID, programmeID uuid.UUID, level *int) ([]Row, error)
+	EnrolledPage(ctx context.Context, yearID uuid.UUID, q EnrolledQuery) ([]Row, error)
+	EnrolledTally(ctx context.Context, yearID uuid.UUID, q EnrolledQuery, started []uuid.UUID) ([]EnrolledCount, error)
 	Rows(ctx context.Context, ids []uuid.UUID) ([]Row, error)
 	CountCurrentByFaculty(ctx context.Context) (map[uuid.UUID]int, error)
 	CountInProgrammes(ctx context.Context, programmes []uuid.UUID) (int, error)
