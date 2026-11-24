@@ -2318,5 +2318,21 @@
   "web.structure.bulk.refused": "{n} refusées",
   "web.structure.bulk.refused_one": "1 refusée",
   "web.structure.bulk.failed": "{n} n'ont pas pu être traitées",
-  "web.structure.bulk.failed_one": "1 n'a pas pu être traitée"
+  "web.structure.bulk.failed_one": "1 n'a pas pu être traitée",
+  "web.structure.bulk.decline_body": "Refuser les nominations sélectionnées ? Le registraire voit votre motif, et les postes redeviennent vacants.",
+  "web.structure.bulk.decline_submit": "Refuser la sélection",
+  "web.structure.bulk.withdraw_body": "Retirer les propositions sélectionnées ? Personne n'est nommé, et les postes redeviennent vacants.",
+  "web.structure.bulk.withdraw_submit": "Retirer la sélection",
+  "web.structure.bulk.confirmed": "{n} confirmées",
+  "web.structure.bulk.confirmed_one": "1 confirmée",
+  "web.structure.bulk.declined": "{n} refusées",
+  "web.structure.bulk.declined_one": "1 refusée",
+  "web.structure.bulk.withdrawn": "{n} retirées",
+  "web.structure.bulk.withdrawn_one": "1 retirée",
+  "web.access.bulk.revoke_body": "Mettre fin aux rôles sélectionnés aujourd'hui ? Les personnes perdent aussitôt ce que ces rôles permettent. L'historique les garde et chaque changement est journalisé.",
+  "web.access.bulk.revoke_submit": "Mettre fin à la sélection",
+  "web.access.bulk.ended": "{n} terminés",
+  "web.access.bulk.ended_one": "1 terminé",
+  "web.access.bulk.failed": "{n} n'ont pas pu être terminés",
+  "web.access.bulk.failed_one": "1 n'a pas pu être terminé"
 }

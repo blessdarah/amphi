@@ -141,7 +141,11 @@ templ facultiesTable(v web.View, p structurePage) {
 						<tr>
 							if p.Bulk != nil {
 								<td class="c-bulkcol">
-									@c.BulkCheck(p.Bulk.Form, c.BulkValue(f.ID.String(), f.Version), strconvReplace(v.T("web.table.select_row"), "{name}", f.Name(v.Locale)), false)
+									if p.Heads == nil {
+										@c.BulkCheck(p.Bulk.Form, c.BulkValue(f.ID.String(), f.Version), strconvReplace(v.T("web.table.select_row"), "{name}", f.Name(v.Locale)), false)
+									} else if headBox(p.Heads, f) != "" {
+										@c.BulkCheck(p.Bulk.Form, headBox(p.Heads, f), headBoxLabel(v, f), false)
+									}
 								</td>
 							}
 							<td>
@@ -215,10 +219,14 @@ func shortCode(code string) string {
 }
 
 templ departmentsTable(v web.View, p structurePage) {
+	if p.Report != nil {
+		@c.BulkReport(*p.Report)
+	}
 	@c.TableCard(c.TableCardProps{
 		Toolbar: c.Search(c.SearchProps{Action: "/admin/structure", Value: p.Q, Placeholder: v.T("web.structure.search_departments"), Hidden: p.Table.Keep("q")}),
 		Filters: c.FilterBar(p.FilterBar),
 		Pager:   c.Pager(p.Pager),
+		Bulk:    c.BulkBarOf(p.Bulk),
 	}) {
 		if len(p.Rows) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.structure.no_departments"), Body: v.T("web.structure.none_body")})
@@ -226,6 +234,11 @@ templ departmentsTable(v web.View, p structurePage) {
 			<table class="c-table">
 				<thead>
 					<tr>
+						if p.Bulk != nil {
+							<th class="c-bulkcol">
+								@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+							</th>
+						}
 						<th>{ v.T("web.structure.col.department") }</th>
 						<th>{ v.T("web.structure.col.faculty") }</th>
 						<th>{ v.T("web.structure.col.code") }</th>
@@ -237,6 +250,13 @@ templ departmentsTable(v web.View, p structurePage) {
 				<tbody>
 					for _, row := range p.Rows {
 						<tr>
+							if p.Bulk != nil {
+								<td class="c-bulkcol">
+									if headBox(p.Heads, row.D) != "" {
+										@c.BulkCheck(p.Bulk.Form, headBox(p.Heads, row.D), headBoxLabel(v, row.D), false)
+									}
+								</td>
+							}
 							<td class="c-cell__title">{ row.D.Name(v.Locale) }</td>
 							<td><a href={ templ.SafeURL("/admin/structure/" + row.Faculty.ID.String()) }>{ row.Faculty.Code }</a></td>
 							<td class="c-mono">{ row.D.Code }</td>
@@ -486,14 +506,22 @@ func vacantPosts(depts []orgunit.Node) int {
 }
 
 templ deptTable(v web.View, p facultyPage) {
+	if p.Report != nil {
+		@c.BulkReport(*p.Report)
+	}
 	@c.TableCard(c.TableCardProps{Toolbar: deptToolbar(v, p), Filters: c.FilterBar(p.FilterBar),
-		Footer: vacantFooter(v, p.Vacant), Pager: c.Pager(p.Pager)}) {
+		Footer: vacantFooter(v, p.Vacant), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 		if len(p.Depts) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconDepartment, Title: v.T("web.structure.no_departments"), Body: deptEmptyBody(v, p)})
 		} else {
 			<table class="c-table">
 				<thead>
 					<tr>
+						if p.Bulk != nil {
+							<th class="c-bulkcol">
+								@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+							</th>
+						}
 						<th>{ v.T("web.structure.col.department") }</th>
 						<th>{ v.T("web.structure.col.code") }</th>
 						<th>{ v.T("web.structure.col.hod") }</th>
@@ -505,6 +533,13 @@ templ deptTable(v web.View, p facultyPage) {
 				<tbody>
 					for _, d := range p.Depts {
 						<tr>
+							if p.Bulk != nil {
+								<td class="c-bulkcol">
+									if headBox(p.Heads, d) != "" {
+										@c.BulkCheck(p.Bulk.Form, headBox(p.Heads, d), headBoxLabel(v, d), false)
+									}
+								</td>
+							}
 							<td>
 								<div class="c-cell">
 									if d.Colour != "" {

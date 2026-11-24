@@ -2318,5 +2318,21 @@
   "web.structure.bulk.refused": "{n} refused",
   "web.structure.bulk.refused_one": "1 refused",
   "web.structure.bulk.failed": "{n} couldn't be done",
-  "web.structure.bulk.failed_one": "1 couldn't be done"
+  "web.structure.bulk.failed_one": "1 couldn't be done",
+  "web.structure.bulk.decline_body": "Decline the selected appointments? The registrar sees your reason, and the posts become vacant again.",
+  "web.structure.bulk.decline_submit": "Decline selected",
+  "web.structure.bulk.withdraw_body": "Withdraw the selected proposals? Nobody is appointed, and the posts become vacant again.",
+  "web.structure.bulk.withdraw_submit": "Withdraw selected",
+  "web.structure.bulk.confirmed": "{n} confirmed",
+  "web.structure.bulk.confirmed_one": "1 confirmed",
+  "web.structure.bulk.declined": "{n} declined",
+  "web.structure.bulk.declined_one": "1 declined",
+  "web.structure.bulk.withdrawn": "{n} withdrawn",
+  "web.structure.bulk.withdrawn_one": "1 withdrawn",
+  "web.access.bulk.revoke_body": "End the selected roles today? They lose what these roles let them do straight away. The history keeps them, and each change is logged.",
+  "web.access.bulk.revoke_submit": "End selected",
+  "web.access.bulk.ended": "{n} ended",
+  "web.access.bulk.ended_one": "1 ended",
+  "web.access.bulk.failed": "{n} couldn't be ended",
+  "web.access.bulk.failed_one": "1 couldn't be ended"
 }

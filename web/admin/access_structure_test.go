@@ -197,3 +197,91 @@ func TestScopesVacantOnly(t *testing.T) {
 	noKeys(t, html)
 	want(t, html, "Postes de direction :", `href="/admin/scopes"`, `href="/admin/scopes?posts=vacant&amp;view=all"`, "1–2 sur 2")
 }
+
+// Heads waiting in bulk: rows whose head the caller may decide or withdraw get a tick box with
+// the appointment's id and version; others none; a caller with nothing to act on gets no bar.
+func TestStructureHeadsBulk(t *testing.T) {
+	v := testView(t, "en")
+	fs := testFaculties(6)
+	mine, theirs := uuid.New(), uuid.New()
+	fs[1].Pending = &orgunit.Head{Name: "Kofi Proposed", AppointmentID: &mine}
+	fs[3].Pending = &orgunit.Head{Name: "Esi Other", AppointmentID: &theirs}
+	s := orgunit.Structure{Faculties: fs}
+	acts := headActs{Decide: map[uuid.UUID]roles.Appointment{mine: {ID: mine, Version: 3}}, Withdraw: map[uuid.UUID]roles.Appointment{}}
+
+	p := structurePage{S: s, Tab: "faculties", Counts: map[string]int{}}
+	p.facultiesTable(v, testTable(t, "/admin/structure?dean=pending", "/admin/structure", "show", "setup", "dean", "type"))
+	if len(p.Faculties) != 2 {
+		t.Fatalf("pending: %d", len(p.Faculties))
+	}
+	p.Bulk = headBulk(v, p.Table, "faculties-bulk", "/admin/structure/bulk", acts, p.Faculties)
+	if p.Bulk == nil || len(p.Bulk.Actions) != 2 {
+		t.Fatalf("bar: %+v", p.Bulk)
+	}
+	p.Heads = &acts
+	html := renderPage(t, v, structurePageView(v, c.ShellProps{}, p))
+	noKeys(t, html)
+	want(t, html, `id="faculties-bulk"`, `value="`+mine.String()+`:3" form="faculties-bulk"`, `aria-label="Select Kofi Proposed · Faculty 01"`,
+		`name="back" value="/admin/structure?dean=pending"`, `value="confirm"`, "Decline selected")
+	if strings.Contains(html, theirs.String()+":") || strings.Contains(html, fs[1].ID.String()+":") {
+		t.Fatal("a tick box for a row the caller can't act on, or the unit's id")
+	}
+
+	// who may propose withdraws; someone with neither gets no bar
+	w := headActs{Decide: map[uuid.UUID]roles.Appointment{}, Withdraw: map[uuid.UUID]roles.Appointment{theirs: {ID: theirs, Version: 1}}}
+	if b := headBulk(v, p.Table, "f", "/x", w, p.Faculties); b == nil || len(b.Actions) != 1 || b.Actions[0].Value != "withdraw" || b.Actions[0].Confirm == "" {
+		t.Fatalf("withdraw bar: %+v", b)
+	}
+	if b := headBulk(v, p.Table, "f", "/x", headActs{}, p.Faculties); b != nil {
+		t.Fatal("a bar for nobody")
+	}
+
+	// a faculty's departments
+	d := uuid.New()
+	f := fs[0]
+	f.Departments[0].Pending = &orgunit.Head{Name: "Abena Hod", AppointmentID: &d}
+	da := headActs{Decide: map[uuid.UUID]roles.Appointment{d: {ID: d, Version: 2}}}
+	fp := facultyPage{F: f, Show: "active", Counts: map[string]int{}}
+	fp.deptTable(v, testTable(t, "/admin/structure/x?head=pending", facultyHref(fp, ""), "show", "head", "glance"))
+	fp.Bulk, fp.Heads = headBulk(v, fp.Table, "depts-bulk", "/admin/structure/"+f.ID.String()+"/bulk", da, fp.Depts), &da
+	html = renderPage(t, v, facultyPageView(v, c.ShellProps{}, fp))
+	noKeys(t, html)
+	want(t, html, `action="/admin/structure/`+f.ID.String()+`/bulk"`, `value="`+d.String()+`:2" form="depts-bulk"`)
+}
+
+// Ending roles in bulk: who may assign gets tick boxes on current rows that aren't theirs.
+func TestRolesEndBulk(t *testing.T) {
+	v := testView(t, "en")
+	me, unit := uuid.New(), uuid.New()
+	var hs []roles.Holder
+	for i := range 3 {
+		x := roles.Holder{GivenNames: "Person", FamilyName: fmt.Sprintf("%02d", i), UnitCode: "SC", UnitNameEN: "Science"}
+		x.ID, x.Role, x.ScopeID, x.Version, x.UserID = uuid.New(), "dean", &unit, 1, uuid.New()
+		x.ValidFrom = nowFor().AddDate(0, 0, -2)
+		hs = append(hs, x)
+	}
+	hs[1].UserID = me
+	ended := nowFor().AddDate(0, 0, -1)
+	hs[2].RevokedAt, hs[2].ValidTo = &ended, &ended
+	role, _ := roles.Lookup("dean")
+	p := rolePage{Role: role, Name: "Dean", Tab: "people", CanAssign: true, Me: me, Holders: hs}
+	p.Table = testTable(t, "/admin/roles/dean?tab=people", "/admin/roles/dean", "tab", "state", "unit")
+	p.Bulk = endBulk(v, p.Table, "holders-bulk", "/admin/roles/dean/bulk", true, me, hs)
+	html := renderPage(t, v, roleDetailPage(v, c.ShellProps{}, p))
+	noKeys(t, html)
+	want(t, html, `action="/admin/roles/dean/bulk"`, `value="`+hs[0].ID.String()+`:1" form="holders-bulk"`, "End selected",
+		`aria-label="Select Person 00 · Dean · Science"`, `name="reason"`)
+	for _, x := range hs[1:] {
+		if strings.Contains(html, x.ID.String()+":1") {
+			t.Fatalf("tick box for %s", x.Name())
+		}
+	}
+	if endBulk(v, p.Table, "f", "/x", false, me, hs) != nil || endBulk(v, p.Table, "f", "/x", true, me, hs[1:]) != nil {
+		t.Fatal("a bar without the right, or with nothing to end")
+	}
+	hv := historyView{Rows: hs, CanAssign: true, Me: me, Table: testTable(t, "/admin/roles/history", "/admin/roles/history", "state", "unit", "role")}
+	hv.Bulk = endBulk(v, hv.Table, "history-bulk", "/admin/roles/history/bulk", true, me, hs)
+	html = renderPage(t, v, historyPage(v, c.ShellProps{}, hv))
+	noKeys(t, html)
+	want(t, html, `value="`+hs[0].ID.String()+`:1" form="history-bulk"`)
+}

@@ -137,6 +137,9 @@ templ roleDetailPage(v web.View, shell c.ShellProps, p rolePage) {
 			{Label: v.T("web.access.tab.people"), Href: "/admin/roles/" + p.Role.Key + "?tab=people", Count: strconv.Itoa(p.Summary.Holders), Active: p.Tab == "people"},
 			{Label: v.T("web.access.tab.role_history"), Href: "/admin/roles/" + p.Role.Key + "?tab=history", Active: p.Tab == "history"},
 		})
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
 		switch p.Tab {
 			case "people":
 				@holdersTable(v, p, true)
@@ -238,6 +241,7 @@ templ holdersTable(v web.View, p rolePage, current bool) {
 		Toolbar: c.Search(c.SearchProps{Action: "/admin/roles/" + p.Role.Key, Value: p.Table.Get("q"), Placeholder: v.T("web.access.search_people"), Hidden: p.Table.Keep("q")}),
 		Filters: c.FilterBar(p.FilterBar),
 		Pager:   c.Pager(p.Pager),
+		Bulk:    c.BulkBarOf(p.Bulk),
 	}) {
 		if len(p.Holders) == 0 && filtered(p.Table, p.FilterBar) {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.access.no_match"), Body: v.T("web.access.no_match_body")})
@@ -251,6 +255,11 @@ templ holdersTable(v web.View, p rolePage, current bool) {
 			<table class="c-table">
 				<thead>
 					<tr>
+						if p.Bulk != nil {
+							<th class="c-bulkcol">
+								@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+							</th>
+						}
 						<th>{ v.T("web.access.col.person") }</th>
 						<th>{ v.T("web.access.col.where") }</th>
 						<th>{ v.T("web.access.col.from") }</th>
@@ -268,6 +277,13 @@ templ holdersTable(v web.View, p rolePage, current bool) {
 				<tbody>
 					for _, x := range p.Holders {
 						<tr>
+							if p.Bulk != nil {
+								<td class="c-bulkcol">
+									if endBox(p.Bulk, x, p.Me) != "" {
+										@c.BulkCheck(p.Bulk.Form, endBox(p.Bulk, x, p.Me), endBoxLabel(v, x), false)
+									}
+								</td>
+							}
 							<td>
 								<div class="c-cell">
 									@c.Avatar(c.AvatarProps{Initials: initialsOf(x.Name()), Size: "sm"})
@@ -409,11 +425,15 @@ templ historyPage(v web.View, shell c.ShellProps, p historyView) {
 	@c.Shell(shell) {
 		@rolesHeader(v, v.T("web.access.history.sub"), p.CanAssign)
 		@rolesTabs(v, "history")
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
 		@c.TableCard(c.TableCardProps{
 			Toolbar: c.Search(c.SearchProps{Action: "/admin/roles/history", Value: p.Table.Get("q"), Placeholder: v.T("web.access.search_history"), Hidden: p.Table.Keep("q")}),
 			Filters: c.FilterBar(p.FilterBar),
 			Footer:  v.T("web.access.history.foot"),
 			Pager:   c.Pager(p.Pager),
+			Bulk:    c.BulkBarOf(p.Bulk),
 		}) {
 			if len(p.Rows) == 0 && filtered(p.Table, p.FilterBar) {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.access.no_match"), Body: v.T("web.access.no_match_body")})
@@ -423,6 +443,11 @@ templ historyPage(v web.View, shell c.ShellProps, p historyView) {
 				<table class="c-table">
 					<thead>
 						<tr>
+							if p.Bulk != nil {
+								<th class="c-bulkcol">
+									@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+								</th>
+							}
 							<th>{ v.T("web.access.col.when") }</th>
 							<th>{ v.T("web.access.col.role") }</th>
 							<th>{ v.T("web.access.col.person") }</th>
@@ -434,6 +459,13 @@ templ historyPage(v web.View, shell c.ShellProps, p historyView) {
 					<tbody>
 						for _, x := range p.Rows {
 							<tr>
+								if p.Bulk != nil {
+									<td class="c-bulkcol">
+										if endBox(p.Bulk, x, p.Me) != "" {
+											@c.BulkCheck(p.Bulk.Form, endBox(p.Bulk, x, p.Me), endBoxLabel(v, x), false)
+										}
+									</td>
+								}
 								<td class="c-muted">{ shortDate(v, x.CreatedAt) }</td>
 								<td><a class="c-cell__title" href={ templ.SafeURL("/admin/roles/" + x.Role) }>{ v.T("role.name." + x.Role) }</a></td>
 								<td>{ x.Name() }</td>
