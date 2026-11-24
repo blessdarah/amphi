@@ -69,6 +69,33 @@ func HasGrant(ctx context.Context, action Action) (bool, error) {
 	return false, nil
 }
 
+// HasStaffGrant is HasGrant without the self and relationship grants: the actor holds a role that
+// reads across records, so an empty list means "nothing in your scope", not "not for you".
+func HasStaffGrant(ctx context.Context, action Action) (bool, error) {
+	act, ok := actor.From(ctx)
+	if !ok {
+		return false, nil
+	}
+	if act.Kind == actor.KindSystem || act.Kind == actor.KindJob {
+		return true, nil
+	}
+	as, err := assignments(ctx, act.UserID)
+	if err != nil {
+		return false, err
+	}
+	for _, g := range Policy[action] {
+		if g.Scope == ScopeSelf || g.Scope == ScopeRelationship {
+			continue
+		}
+		for _, a := range as {
+			if a.Role == g.Role && a.Scope == g.Scope {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
 // OrgCheck reports whether descendant sits under ancestor in the org tree.
 type OrgCheck func(ctx context.Context, ancestor, descendant uuid.UUID) (bool, error)
 

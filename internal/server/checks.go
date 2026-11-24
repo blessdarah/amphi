@@ -15,6 +15,7 @@ import (
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/curriculum"
+	"unisys/internal/foundation/files"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/module"
 	"unisys/internal/foundation/orgunit"
@@ -22,6 +23,7 @@ import (
 	"unisys/internal/foundation/roles"
 	"unisys/internal/foundation/setup"
 	"unisys/internal/foundation/staff"
+	"unisys/internal/lifecycle/student"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/i18n"
 	"unisys/internal/platform/spreadsheet"
@@ -95,5 +97,7 @@ func i18nKeys(a *App) []string {
 	keys = append(keys, spreadsheet.ErrorCodes...)
 	keys = append(keys, institution.ErrorCodes...)
 	keys = append(keys, setup.ErrorCodes...)
+	keys = append(keys, student.ErrorCodes...)
+	keys = append(keys, files.ErrorCodes...)
 	return append(keys, a.gates.ReasonKeys()...)
 }

@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -21,6 +22,35 @@ func (q *Queries) AnyStudents(ctx context.Context, tenantID uuid.UUID) (bool, er
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const candidateReferencesTaken = `-- name: CandidateReferencesTaken :many
+select reference from admission_candidates where tenant_id = $1 and reference = any($2::text[])
+`
+
+type CandidateReferencesTakenParams struct {
+	TenantID uuid.UUID
+	Refs     []string
+}
+
+func (q *Queries) CandidateReferencesTaken(ctx context.Context, arg CandidateReferencesTakenParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, candidateReferencesTaken, arg.TenantID, arg.Refs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var reference string
+		if err := rows.Scan(&reference); err != nil {
+			return nil, err
+		}
+		items = append(items, reference)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countCurrentByFaculty = `-- name: CountCurrentByFaculty :many
@@ -90,6 +120,177 @@ func (q *Queries) CountInProgrammes(ctx context.Context, arg CountInProgrammesPa
 	return column_1, err
 }
 
+const enrolForYear = `-- name: EnrolForYear :exec
+insert into student_year_enrolments (tenant_id, student_id, academic_year_id, level, enrolled_at)
+values ($1, $2, $3, $4, $5) on conflict do nothing
+`
+
+type EnrolForYearParams struct {
+	TenantID       uuid.UUID
+	StudentID      uuid.UUID
+	AcademicYearID uuid.UUID
+	Level          int32
+	EnrolledAt     time.Time
+}
+
+func (q *Queries) EnrolForYear(ctx context.Context, arg EnrolForYearParams) error {
+	_, err := q.db.Exec(ctx, enrolForYear,
+		arg.TenantID,
+		arg.StudentID,
+		arg.AcademicYearID,
+		arg.Level,
+		arg.EnrolledAt,
+	)
+	return err
+}
+
+const findExistingStudent = `-- name: FindExistingStudent :one
+select s.id from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1
+  and (lower(s.email) = lower($2::text)
+       or (lower(p.family_name) = lower($3::text)
+           and lower(p.given_names) = lower($4::text)
+           and p.date_of_birth = $5::date))
+order by s.created_at limit 1
+`
+
+type FindExistingStudentParams struct {
+	TenantID    uuid.UUID
+	Email       string
+	FamilyName  string
+	GivenNames  string
+	DateOfBirth time.Time
+}
+
+// The same person already has a record (BR-LIFE-001): by email, or by name and date of birth.
+func (q *Queries) FindExistingStudent(ctx context.Context, arg FindExistingStudentParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, findExistingStudent,
+		arg.TenantID,
+		arg.Email,
+		arg.FamilyName,
+		arg.GivenNames,
+		arg.DateOfBirth,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const getCandidate = `-- name: GetCandidate :one
+select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at from admission_candidates where tenant_id = $1 and id = $2
+`
+
+type GetCandidateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetCandidate(ctx context.Context, arg GetCandidateParams) (AdmissionCandidate, error) {
+	row := q.db.QueryRow(ctx, getCandidate, arg.TenantID, arg.ID)
+	var i AdmissionCandidate
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Reference,
+		&i.FamilyName,
+		&i.GivenNames,
+		&i.DateOfBirth,
+		&i.PlaceOfBirth,
+		&i.Sex,
+		&i.Nationality,
+		&i.Email,
+		&i.Phone,
+		&i.ProgrammeID,
+		&i.CurriculumVersionID,
+		&i.Level,
+		&i.Category,
+		&i.EntryYear,
+		&i.Status,
+		&i.Matricule,
+		&i.StudentID,
+		&i.LastError,
+		&i.CreatedBy,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getCandidateForUpdate = `-- name: GetCandidateForUpdate :one
+select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at from admission_candidates where tenant_id = $1 and id = $2 for update
+`
+
+type GetCandidateForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetCandidateForUpdate(ctx context.Context, arg GetCandidateForUpdateParams) (AdmissionCandidate, error) {
+	row := q.db.QueryRow(ctx, getCandidateForUpdate, arg.TenantID, arg.ID)
+	var i AdmissionCandidate
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Reference,
+		&i.FamilyName,
+		&i.GivenNames,
+		&i.DateOfBirth,
+		&i.PlaceOfBirth,
+		&i.Sex,
+		&i.Nationality,
+		&i.Email,
+		&i.Phone,
+		&i.ProgrammeID,
+		&i.CurriculumVersionID,
+		&i.Level,
+		&i.Category,
+		&i.EntryYear,
+		&i.Status,
+		&i.Matricule,
+		&i.StudentID,
+		&i.LastError,
+		&i.CreatedBy,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getCorrectionForUpdate = `-- name: GetCorrectionForUpdate :one
+select id, tenant_id, student_id, field, old_value, new_value, reason, proof_file_id, status, requested_by, decided_by, decided_at, note, version, created_at, updated_at from record_corrections where tenant_id = $1 and id = $2 for update
+`
+
+type GetCorrectionForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetCorrectionForUpdate(ctx context.Context, arg GetCorrectionForUpdateParams) (RecordCorrection, error) {
+	row := q.db.QueryRow(ctx, getCorrectionForUpdate, arg.TenantID, arg.ID)
+	var i RecordCorrection
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.StudentID,
+		&i.Field,
+		&i.OldValue,
+		&i.NewValue,
+		&i.Reason,
+		&i.ProofFileID,
+		&i.Status,
+		&i.RequestedBy,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.Note,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getHolder = `-- name: GetHolder :one
 select s.matricule, p.family_name, p.given_names
 from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
@@ -115,10 +316,128 @@ func (q *Queries) GetHolder(ctx context.Context, arg GetHolderParams) (GetHolder
 	return i, err
 }
 
+const getPerson = `-- name: GetPerson :one
+
+select id, tenant_id, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, created_at from persons where tenant_id = $1 and id = $2
+`
+
+type GetPersonParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// ---------- records (A-14, S-02) ----------
+func (q *Queries) GetPerson(ctx context.Context, arg GetPersonParams) (Person, error) {
+	row := q.db.QueryRow(ctx, getPerson, arg.TenantID, arg.ID)
+	var i Person
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.FamilyName,
+		&i.GivenNames,
+		&i.DateOfBirth,
+		&i.PlaceOfBirth,
+		&i.Sex,
+		&i.Nationality,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getRequirement = `-- name: GetRequirement :one
+select id, tenant_id, code, name_en, name_fr, required, active, version, created_at, updated_at from document_requirements where tenant_id = $1 and id = $2
+`
+
+type GetRequirementParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetRequirement(ctx context.Context, arg GetRequirementParams) (DocumentRequirement, error) {
+	row := q.db.QueryRow(ctx, getRequirement, arg.TenantID, arg.ID)
+	var i DocumentRequirement
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Code,
+		&i.NameEn,
+		&i.NameFr,
+		&i.Required,
+		&i.Active,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getRequirementForUpdate = `-- name: GetRequirementForUpdate :one
+select id, tenant_id, code, name_en, name_fr, required, active, version, created_at, updated_at from document_requirements where tenant_id = $1 and id = $2 for update
+`
+
+type GetRequirementForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetRequirementForUpdate(ctx context.Context, arg GetRequirementForUpdateParams) (DocumentRequirement, error) {
+	row := q.db.QueryRow(ctx, getRequirementForUpdate, arg.TenantID, arg.ID)
+	var i DocumentRequirement
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Code,
+		&i.NameEn,
+		&i.NameFr,
+		&i.Required,
+		&i.Active,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getStatusRequestForUpdate = `-- name: GetStatusRequestForUpdate :one
+select id, tenant_id, student_id, kind, reason, effective_on, until_on, evidence_file_id, to_programme_id, to_curriculum_id, to_level, status, requested_by, decided_by, decided_at, decision_note, recorded_by, recorded_at, version, created_at, updated_at from status_change_requests where tenant_id = $1 and id = $2 for update
+`
+
+type GetStatusRequestForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetStatusRequestForUpdate(ctx context.Context, arg GetStatusRequestForUpdateParams) (StatusChangeRequest, error) {
+	row := q.db.QueryRow(ctx, getStatusRequestForUpdate, arg.TenantID, arg.ID)
+	var i StatusChangeRequest
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.StudentID,
+		&i.Kind,
+		&i.Reason,
+		&i.EffectiveOn,
+		&i.UntilOn,
+		&i.EvidenceFileID,
+		&i.ToProgrammeID,
+		&i.ToCurriculumID,
+		&i.ToLevel,
+		&i.Status,
+		&i.RequestedBy,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.DecisionNote,
+		&i.RecordedBy,
+		&i.RecordedAt,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getStudent = `-- name: GetStudent :one
-select id, person_id, matricule, programme_id, curriculum_version_id, faculty_id, level, category, status, version
-from students
-where tenant_id = $1 and id = $2
+select id, tenant_id, person_id, application_id, matricule, programme_id, curriculum_version_id, faculty_id, level, category, status, phone, email, address, emergency_name, emergency_phone, version, created_at, updated_at, origin, entry_year, phone_verified from students where tenant_id = $1 and id = $2
 `
 
 type GetStudentParams struct {
@@ -126,25 +445,14 @@ type GetStudentParams struct {
 	ID       uuid.UUID
 }
 
-type GetStudentRow struct {
-	ID                  uuid.UUID
-	PersonID            uuid.UUID
-	Matricule           string
-	ProgrammeID         uuid.UUID
-	CurriculumVersionID uuid.UUID
-	FacultyID           uuid.UUID
-	Level               int32
-	Category            string
-	Status              string
-	Version             int32
-}
-
-func (q *Queries) GetStudent(ctx context.Context, arg GetStudentParams) (GetStudentRow, error) {
+func (q *Queries) GetStudent(ctx context.Context, arg GetStudentParams) (Student, error) {
 	row := q.db.QueryRow(ctx, getStudent, arg.TenantID, arg.ID)
-	var i GetStudentRow
+	var i Student
 	err := row.Scan(
 		&i.ID,
+		&i.TenantID,
 		&i.PersonID,
+		&i.ApplicationID,
 		&i.Matricule,
 		&i.ProgrammeID,
 		&i.CurriculumVersionID,
@@ -152,7 +460,56 @@ func (q *Queries) GetStudent(ctx context.Context, arg GetStudentParams) (GetStud
 		&i.Level,
 		&i.Category,
 		&i.Status,
+		&i.Phone,
+		&i.Email,
+		&i.Address,
+		&i.EmergencyName,
+		&i.EmergencyPhone,
 		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Origin,
+		&i.EntryYear,
+		&i.PhoneVerified,
+	)
+	return i, err
+}
+
+const getStudentForUpdate = `-- name: GetStudentForUpdate :one
+select id, tenant_id, person_id, application_id, matricule, programme_id, curriculum_version_id, faculty_id, level, category, status, phone, email, address, emergency_name, emergency_phone, version, created_at, updated_at, origin, entry_year, phone_verified from students where tenant_id = $1 and id = $2 for update
+`
+
+type GetStudentForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetStudentForUpdate(ctx context.Context, arg GetStudentForUpdateParams) (Student, error) {
+	row := q.db.QueryRow(ctx, getStudentForUpdate, arg.TenantID, arg.ID)
+	var i Student
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.PersonID,
+		&i.ApplicationID,
+		&i.Matricule,
+		&i.ProgrammeID,
+		&i.CurriculumVersionID,
+		&i.FacultyID,
+		&i.Level,
+		&i.Category,
+		&i.Status,
+		&i.Phone,
+		&i.Email,
+		&i.Address,
+		&i.EmergencyName,
+		&i.EmergencyPhone,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Origin,
+		&i.EntryYear,
+		&i.PhoneVerified,
 	)
 	return i, err
 }
@@ -173,6 +530,437 @@ func (q *Queries) GetStudentIDByPerson(ctx context.Context, arg GetStudentIDByPe
 	return id, err
 }
 
+const getSubmissionFor = `-- name: GetSubmissionFor :one
+select id, tenant_id, student_id, requirement_id, file_id, status, reviewed_by, reviewed_at, reject_reason, version, created_at, updated_at from document_submissions where tenant_id = $1 and student_id = $2 and requirement_id = $3 for update
+`
+
+type GetSubmissionForParams struct {
+	TenantID      uuid.UUID
+	StudentID     uuid.UUID
+	RequirementID uuid.UUID
+}
+
+func (q *Queries) GetSubmissionFor(ctx context.Context, arg GetSubmissionForParams) (DocumentSubmission, error) {
+	row := q.db.QueryRow(ctx, getSubmissionFor, arg.TenantID, arg.StudentID, arg.RequirementID)
+	var i DocumentSubmission
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.StudentID,
+		&i.RequirementID,
+		&i.FileID,
+		&i.Status,
+		&i.ReviewedBy,
+		&i.ReviewedAt,
+		&i.RejectReason,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getSubmissionForUpdate = `-- name: GetSubmissionForUpdate :one
+select id, tenant_id, student_id, requirement_id, file_id, status, reviewed_by, reviewed_at, reject_reason, version, created_at, updated_at from document_submissions where tenant_id = $1 and id = $2 for update
+`
+
+type GetSubmissionForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetSubmissionForUpdate(ctx context.Context, arg GetSubmissionForUpdateParams) (DocumentSubmission, error) {
+	row := q.db.QueryRow(ctx, getSubmissionForUpdate, arg.TenantID, arg.ID)
+	var i DocumentSubmission
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.StudentID,
+		&i.RequirementID,
+		&i.FileID,
+		&i.Status,
+		&i.ReviewedBy,
+		&i.ReviewedAt,
+		&i.RejectReason,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const grantStudentRole = `-- name: GrantStudentRole :exec
+insert into role_assignments (id, tenant_id, user_id, role, scope_type, valid_from, granted_by, reason)
+values ($1, $2, $3, 'student', 'self', $4, $5, 'matriculated')
+`
+
+type GrantStudentRoleParams struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	ValidFrom time.Time
+	GrantedBy uuid.UUID
+}
+
+func (q *Queries) GrantStudentRole(ctx context.Context, arg GrantStudentRoleParams) error {
+	_, err := q.db.Exec(ctx, grantStudentRole,
+		arg.ID,
+		arg.TenantID,
+		arg.UserID,
+		arg.ValidFrom,
+		arg.GrantedBy,
+	)
+	return err
+}
+
+const insertCandidate = `-- name: InsertCandidate :exec
+insert into admission_candidates (id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex,
+  nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, created_by,
+  version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $20)
+`
+
+type InsertCandidateParams struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	Reference           string
+	FamilyName          string
+	GivenNames          string
+	DateOfBirth         time.Time
+	PlaceOfBirth        string
+	Sex                 string
+	Nationality         string
+	Email               string
+	Phone               string
+	ProgrammeID         uuid.UUID
+	CurriculumVersionID uuid.UUID
+	Level               int32
+	Category            string
+	EntryYear           int32
+	Status              string
+	CreatedBy           uuid.UUID
+	Version             int32
+	CreatedAt           time.Time
+}
+
+func (q *Queries) InsertCandidate(ctx context.Context, arg InsertCandidateParams) error {
+	_, err := q.db.Exec(ctx, insertCandidate,
+		arg.ID,
+		arg.TenantID,
+		arg.Reference,
+		arg.FamilyName,
+		arg.GivenNames,
+		arg.DateOfBirth,
+		arg.PlaceOfBirth,
+		arg.Sex,
+		arg.Nationality,
+		arg.Email,
+		arg.Phone,
+		arg.ProgrammeID,
+		arg.CurriculumVersionID,
+		arg.Level,
+		arg.Category,
+		arg.EntryYear,
+		arg.Status,
+		arg.CreatedBy,
+		arg.Version,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertCorrection = `-- name: InsertCorrection :exec
+
+insert into record_corrections (id, tenant_id, student_id, field, old_value, new_value, reason, proof_file_id, status,
+  requested_by, version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+`
+
+type InsertCorrectionParams struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	StudentID   uuid.UUID
+	Field       string
+	OldValue    string
+	NewValue    string
+	Reason      string
+	ProofFileID uuid.UUID
+	Status      string
+	RequestedBy uuid.UUID
+	Version     int32
+	CreatedAt   time.Time
+}
+
+// ---------- record corrections (S-04) ----------
+func (q *Queries) InsertCorrection(ctx context.Context, arg InsertCorrectionParams) error {
+	_, err := q.db.Exec(ctx, insertCorrection,
+		arg.ID,
+		arg.TenantID,
+		arg.StudentID,
+		arg.Field,
+		arg.OldValue,
+		arg.NewValue,
+		arg.Reason,
+		arg.ProofFileID,
+		arg.Status,
+		arg.RequestedBy,
+		arg.Version,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertHistory = `-- name: InsertHistory :exec
+insert into student_programme_history (id, tenant_id, student_id, kind, programme_id, curriculum_version_id, faculty_id,
+                                       level, reason, recorded_by, recorded_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+`
+
+type InsertHistoryParams struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	StudentID           uuid.UUID
+	Kind                string
+	ProgrammeID         uuid.UUID
+	CurriculumVersionID uuid.UUID
+	FacultyID           uuid.UUID
+	Level               int32
+	Reason              string
+	RecordedBy          uuid.UUID
+	RecordedAt          time.Time
+}
+
+func (q *Queries) InsertHistory(ctx context.Context, arg InsertHistoryParams) error {
+	_, err := q.db.Exec(ctx, insertHistory,
+		arg.ID,
+		arg.TenantID,
+		arg.StudentID,
+		arg.Kind,
+		arg.ProgrammeID,
+		arg.CurriculumVersionID,
+		arg.FacultyID,
+		arg.Level,
+		arg.Reason,
+		arg.RecordedBy,
+		arg.RecordedAt,
+	)
+	return err
+}
+
+const insertPerson = `-- name: InsertPerson :exec
+insert into persons (id, tenant_id, family_name, given_names, date_of_birth, place_of_birth, sex, nationality)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertPersonParams struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	FamilyName   string
+	GivenNames   string
+	DateOfBirth  *time.Time
+	PlaceOfBirth *string
+	Sex          *string
+	Nationality  *string
+}
+
+func (q *Queries) InsertPerson(ctx context.Context, arg InsertPersonParams) error {
+	_, err := q.db.Exec(ctx, insertPerson,
+		arg.ID,
+		arg.TenantID,
+		arg.FamilyName,
+		arg.GivenNames,
+		arg.DateOfBirth,
+		arg.PlaceOfBirth,
+		arg.Sex,
+		arg.Nationality,
+	)
+	return err
+}
+
+const insertRequirement = `-- name: InsertRequirement :exec
+
+insert into document_requirements (id, tenant_id, code, name_en, name_fr, required, active, version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+`
+
+type InsertRequirementParams struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Code      string
+	NameEn    string
+	NameFr    string
+	Required  bool
+	Active    bool
+	Version   int32
+	CreatedAt time.Time
+}
+
+// ---------- documents (S-03) ----------
+func (q *Queries) InsertRequirement(ctx context.Context, arg InsertRequirementParams) error {
+	_, err := q.db.Exec(ctx, insertRequirement,
+		arg.ID,
+		arg.TenantID,
+		arg.Code,
+		arg.NameEn,
+		arg.NameFr,
+		arg.Required,
+		arg.Active,
+		arg.Version,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertStatusRequest = `-- name: InsertStatusRequest :exec
+
+insert into status_change_requests (id, tenant_id, student_id, kind, reason, effective_on, until_on, evidence_file_id,
+  to_programme_id, to_curriculum_id, to_level, status, requested_by, version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+`
+
+type InsertStatusRequestParams struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	StudentID      uuid.UUID
+	Kind           string
+	Reason         string
+	EffectiveOn    time.Time
+	UntilOn        *time.Time
+	EvidenceFileID *uuid.UUID
+	ToProgrammeID  *uuid.UUID
+	ToCurriculumID *uuid.UUID
+	ToLevel        *int32
+	Status         string
+	RequestedBy    uuid.UUID
+	Version        int32
+	CreatedAt      time.Time
+}
+
+// ---------- status changes (S-05, A-14) ----------
+func (q *Queries) InsertStatusRequest(ctx context.Context, arg InsertStatusRequestParams) error {
+	_, err := q.db.Exec(ctx, insertStatusRequest,
+		arg.ID,
+		arg.TenantID,
+		arg.StudentID,
+		arg.Kind,
+		arg.Reason,
+		arg.EffectiveOn,
+		arg.UntilOn,
+		arg.EvidenceFileID,
+		arg.ToProgrammeID,
+		arg.ToCurriculumID,
+		arg.ToLevel,
+		arg.Status,
+		arg.RequestedBy,
+		arg.Version,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertStudent = `-- name: InsertStudent :exec
+insert into students (id, tenant_id, person_id, application_id, matricule, programme_id, curriculum_version_id, faculty_id,
+                      level, category, status, phone, email, origin, entry_year, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
+`
+
+type InsertStudentParams struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	PersonID            uuid.UUID
+	ApplicationID       uuid.UUID
+	Matricule           string
+	ProgrammeID         uuid.UUID
+	CurriculumVersionID uuid.UUID
+	FacultyID           uuid.UUID
+	Level               int32
+	Category            string
+	Status              string
+	Phone               *string
+	Email               *string
+	Origin              string
+	EntryYear           *int32
+	CreatedAt           time.Time
+}
+
+func (q *Queries) InsertStudent(ctx context.Context, arg InsertStudentParams) error {
+	_, err := q.db.Exec(ctx, insertStudent,
+		arg.ID,
+		arg.TenantID,
+		arg.PersonID,
+		arg.ApplicationID,
+		arg.Matricule,
+		arg.ProgrammeID,
+		arg.CurriculumVersionID,
+		arg.FacultyID,
+		arg.Level,
+		arg.Category,
+		arg.Status,
+		arg.Phone,
+		arg.Email,
+		arg.Origin,
+		arg.EntryYear,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertStudentUser = `-- name: InsertStudentUser :exec
+insert into users (id, tenant_id, person_id, oidc_subject, status, invited_at, invite_expires_at)
+values ($1, $2, $3, $4, 'invited', $5, $6)
+`
+
+type InsertStudentUserParams struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	PersonID        uuid.UUID
+	OidcSubject     string
+	InvitedAt       *time.Time
+	InviteExpiresAt *time.Time
+}
+
+func (q *Queries) InsertStudentUser(ctx context.Context, arg InsertStudentUserParams) error {
+	_, err := q.db.Exec(ctx, insertStudentUser,
+		arg.ID,
+		arg.TenantID,
+		arg.PersonID,
+		arg.OidcSubject,
+		arg.InvitedAt,
+		arg.InviteExpiresAt,
+	)
+	return err
+}
+
+const insertSubmission = `-- name: InsertSubmission :exec
+insert into document_submissions (id, tenant_id, student_id, requirement_id, file_id, status, version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+`
+
+type InsertSubmissionParams struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	StudentID     uuid.UUID
+	RequirementID uuid.UUID
+	FileID        uuid.UUID
+	Status        string
+	Version       int32
+	CreatedAt     time.Time
+}
+
+func (q *Queries) InsertSubmission(ctx context.Context, arg InsertSubmissionParams) error {
+	_, err := q.db.Exec(ctx, insertSubmission,
+		arg.ID,
+		arg.TenantID,
+		arg.StudentID,
+		arg.RequirementID,
+		arg.FileID,
+		arg.Status,
+		arg.Version,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const isEnrolledFor = `-- name: IsEnrolledFor :one
 select exists (
   select 1 from student_year_enrolments
@@ -191,6 +979,79 @@ func (q *Queries) IsEnrolledFor(ctx context.Context, arg IsEnrolledForParams) (b
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const listCandidates = `-- name: ListCandidates :many
+select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at from admission_candidates
+where tenant_id = $1
+  and ($2::text is null or status = $2)
+  and ($3::uuid is null or programme_id = $3)
+  and ($4::text is null or reference ilike $4 || '%'
+       or family_name ilike '%' || $4 || '%' or given_names ilike '%' || $4 || '%')
+  and ($5::text is null or reference > $5)
+order by reference
+limit $6
+`
+
+type ListCandidatesParams struct {
+	TenantID    uuid.UUID
+	Status      *string
+	ProgrammeID *uuid.UUID
+	Q           *string
+	After       *string
+	RowLimit    int32
+}
+
+func (q *Queries) ListCandidates(ctx context.Context, arg ListCandidatesParams) ([]AdmissionCandidate, error) {
+	rows, err := q.db.Query(ctx, listCandidates,
+		arg.TenantID,
+		arg.Status,
+		arg.ProgrammeID,
+		arg.Q,
+		arg.After,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AdmissionCandidate
+	for rows.Next() {
+		var i AdmissionCandidate
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Reference,
+			&i.FamilyName,
+			&i.GivenNames,
+			&i.DateOfBirth,
+			&i.PlaceOfBirth,
+			&i.Sex,
+			&i.Nationality,
+			&i.Email,
+			&i.Phone,
+			&i.ProgrammeID,
+			&i.CurriculumVersionID,
+			&i.Level,
+			&i.Category,
+			&i.EntryYear,
+			&i.Status,
+			&i.Matricule,
+			&i.StudentID,
+			&i.LastError,
+			&i.CreatedBy,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCategories = `-- name: ListCategories :many
@@ -216,4 +1077,911 @@ func (q *Queries) ListCategories(ctx context.Context, tenantID uuid.UUID) ([]str
 		return nil, err
 	}
 	return items, nil
+}
+
+const listCorrections = `-- name: ListCorrections :many
+select id, tenant_id, student_id, field, old_value, new_value, reason, proof_file_id, status, requested_by, decided_by, decided_at, note, version, created_at, updated_at from record_corrections
+where tenant_id = $1
+  and ($2::uuid is null or student_id = $2)
+  and ($3::text is null or status = $3)
+order by created_at desc, id desc
+limit $4
+`
+
+type ListCorrectionsParams struct {
+	TenantID  uuid.UUID
+	StudentID *uuid.UUID
+	Status    *string
+	RowLimit  int32
+}
+
+func (q *Queries) ListCorrections(ctx context.Context, arg ListCorrectionsParams) ([]RecordCorrection, error) {
+	rows, err := q.db.Query(ctx, listCorrections,
+		arg.TenantID,
+		arg.StudentID,
+		arg.Status,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecordCorrection
+	for rows.Next() {
+		var i RecordCorrection
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.Field,
+			&i.OldValue,
+			&i.NewValue,
+			&i.Reason,
+			&i.ProofFileID,
+			&i.Status,
+			&i.RequestedBy,
+			&i.DecidedBy,
+			&i.DecidedAt,
+			&i.Note,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHistory = `-- name: ListHistory :many
+select id, tenant_id, student_id, kind, programme_id, curriculum_version_id, faculty_id, level, reason, recorded_by, recorded_at from student_programme_history where tenant_id = $1 and student_id = $2 order by recorded_at desc
+`
+
+type ListHistoryParams struct {
+	TenantID  uuid.UUID
+	StudentID uuid.UUID
+}
+
+func (q *Queries) ListHistory(ctx context.Context, arg ListHistoryParams) ([]StudentProgrammeHistory, error) {
+	rows, err := q.db.Query(ctx, listHistory, arg.TenantID, arg.StudentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StudentProgrammeHistory
+	for rows.Next() {
+		var i StudentProgrammeHistory
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.Kind,
+			&i.ProgrammeID,
+			&i.CurriculumVersionID,
+			&i.FacultyID,
+			&i.Level,
+			&i.Reason,
+			&i.RecordedBy,
+			&i.RecordedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRequirements = `-- name: ListRequirements :many
+select id, tenant_id, code, name_en, name_fr, required, active, version, created_at, updated_at from document_requirements where tenant_id = $1 and ($2::bool or active) order by code
+`
+
+type ListRequirementsParams struct {
+	TenantID uuid.UUID
+	AllRows  bool
+}
+
+func (q *Queries) ListRequirements(ctx context.Context, arg ListRequirementsParams) ([]DocumentRequirement, error) {
+	rows, err := q.db.Query(ctx, listRequirements, arg.TenantID, arg.AllRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DocumentRequirement
+	for rows.Next() {
+		var i DocumentRequirement
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Code,
+			&i.NameEn,
+			&i.NameFr,
+			&i.Required,
+			&i.Active,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStatusRequests = `-- name: ListStatusRequests :many
+select r.id, r.tenant_id, r.student_id, r.kind, r.reason, r.effective_on, r.until_on, r.evidence_file_id, r.to_programme_id, r.to_curriculum_id, r.to_level, r.status, r.requested_by, r.decided_by, r.decided_at, r.decision_note, r.recorded_by, r.recorded_at, r.version, r.created_at, r.updated_at from status_change_requests r
+join students s on s.tenant_id = r.tenant_id and s.id = r.student_id
+where r.tenant_id = $1
+  and s.programme_id = any($2::uuid[])
+  and ($3::uuid is null or r.student_id = $3)
+  and ($4::text is null or r.status = $4)
+order by r.created_at desc, r.id desc
+limit $5
+`
+
+type ListStatusRequestsParams struct {
+	TenantID   uuid.UUID
+	Programmes []uuid.UUID
+	StudentID  *uuid.UUID
+	Status     *string
+	RowLimit   int32
+}
+
+func (q *Queries) ListStatusRequests(ctx context.Context, arg ListStatusRequestsParams) ([]StatusChangeRequest, error) {
+	rows, err := q.db.Query(ctx, listStatusRequests,
+		arg.TenantID,
+		arg.Programmes,
+		arg.StudentID,
+		arg.Status,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatusChangeRequest
+	for rows.Next() {
+		var i StatusChangeRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.Kind,
+			&i.Reason,
+			&i.EffectiveOn,
+			&i.UntilOn,
+			&i.EvidenceFileID,
+			&i.ToProgrammeID,
+			&i.ToCurriculumID,
+			&i.ToLevel,
+			&i.Status,
+			&i.RequestedBy,
+			&i.DecidedBy,
+			&i.DecidedAt,
+			&i.DecisionNote,
+			&i.RecordedBy,
+			&i.RecordedAt,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStatusRequestsOf = `-- name: ListStatusRequestsOf :many
+select id, tenant_id, student_id, kind, reason, effective_on, until_on, evidence_file_id, to_programme_id, to_curriculum_id, to_level, status, requested_by, decided_by, decided_at, decision_note, recorded_by, recorded_at, version, created_at, updated_at from status_change_requests where tenant_id = $1 and student_id = $2 order by created_at desc, id desc limit 50
+`
+
+type ListStatusRequestsOfParams struct {
+	TenantID  uuid.UUID
+	StudentID uuid.UUID
+}
+
+func (q *Queries) ListStatusRequestsOf(ctx context.Context, arg ListStatusRequestsOfParams) ([]StatusChangeRequest, error) {
+	rows, err := q.db.Query(ctx, listStatusRequestsOf, arg.TenantID, arg.StudentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatusChangeRequest
+	for rows.Next() {
+		var i StatusChangeRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.Kind,
+			&i.Reason,
+			&i.EffectiveOn,
+			&i.UntilOn,
+			&i.EvidenceFileID,
+			&i.ToProgrammeID,
+			&i.ToCurriculumID,
+			&i.ToLevel,
+			&i.Status,
+			&i.RequestedBy,
+			&i.DecidedBy,
+			&i.DecidedAt,
+			&i.DecisionNote,
+			&i.RecordedBy,
+			&i.RecordedAt,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStudents = `-- name: ListStudents :many
+select s.id, s.tenant_id, s.person_id, s.application_id, s.matricule, s.programme_id, s.curriculum_version_id, s.faculty_id, s.level, s.category, s.status, s.phone, s.email, s.address, s.emergency_name, s.emergency_phone, s.version, s.created_at, s.updated_at, s.origin, s.entry_year, s.phone_verified, p.family_name, p.given_names
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1
+  and s.programme_id = any($2::uuid[])
+  and ($3::text is null or s.status = $3)
+  and ($4::uuid is null or s.faculty_id = $4)
+  and ($5::uuid is null or s.programme_id = $5)
+  and ($6::int is null or s.level = $6)
+  and ($7::text is null or s.matricule ilike $7 || '%'
+       or p.family_name ilike '%' || $7 || '%' or p.given_names ilike '%' || $7 || '%')
+  and ($8::text is null or s.matricule > $8)
+order by s.matricule
+limit $9
+`
+
+type ListStudentsParams struct {
+	TenantID    uuid.UUID
+	Programmes  []uuid.UUID
+	Status      *string
+	FacultyID   *uuid.UUID
+	ProgrammeID *uuid.UUID
+	Level       *int32
+	Q           *string
+	After       *string
+	RowLimit    int32
+}
+
+type ListStudentsRow struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	PersonID            uuid.UUID
+	ApplicationID       uuid.UUID
+	Matricule           string
+	ProgrammeID         uuid.UUID
+	CurriculumVersionID uuid.UUID
+	FacultyID           uuid.UUID
+	Level               int32
+	Category            string
+	Status              string
+	Phone               *string
+	Email               *string
+	Address             *string
+	EmergencyName       *string
+	EmergencyPhone      *string
+	Version             int32
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	Origin              string
+	EntryYear           *int32
+	PhoneVerified       bool
+	FamilyName          string
+	GivenNames          string
+}
+
+// Keyset on matricule. programmes: the ones the caller may read.
+func (q *Queries) ListStudents(ctx context.Context, arg ListStudentsParams) ([]ListStudentsRow, error) {
+	rows, err := q.db.Query(ctx, listStudents,
+		arg.TenantID,
+		arg.Programmes,
+		arg.Status,
+		arg.FacultyID,
+		arg.ProgrammeID,
+		arg.Level,
+		arg.Q,
+		arg.After,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStudentsRow
+	for rows.Next() {
+		var i ListStudentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.PersonID,
+			&i.ApplicationID,
+			&i.Matricule,
+			&i.ProgrammeID,
+			&i.CurriculumVersionID,
+			&i.FacultyID,
+			&i.Level,
+			&i.Category,
+			&i.Status,
+			&i.Phone,
+			&i.Email,
+			&i.Address,
+			&i.EmergencyName,
+			&i.EmergencyPhone,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Origin,
+			&i.EntryYear,
+			&i.PhoneVerified,
+			&i.FamilyName,
+			&i.GivenNames,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSubmissionQueue = `-- name: ListSubmissionQueue :many
+select d.id, d.tenant_id, d.student_id, d.requirement_id, d.file_id, d.status, d.reviewed_by, d.reviewed_at, d.reject_reason, d.version, d.created_at, d.updated_at, s.matricule, s.programme_id, p.family_name, p.given_names, r.code as requirement_code, r.name_en, r.name_fr
+from document_submissions d
+join students s on s.tenant_id = d.tenant_id and s.id = d.student_id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+join document_requirements r on r.tenant_id = d.tenant_id and r.id = d.requirement_id
+where d.tenant_id = $1 and d.status = 'uploaded' and s.programme_id = any($2::uuid[])
+order by d.updated_at, d.id
+limit $3
+`
+
+type ListSubmissionQueueParams struct {
+	TenantID   uuid.UUID
+	Programmes []uuid.UUID
+	RowLimit   int32
+}
+
+type ListSubmissionQueueRow struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	StudentID       uuid.UUID
+	RequirementID   uuid.UUID
+	FileID          uuid.UUID
+	Status          string
+	ReviewedBy      *uuid.UUID
+	ReviewedAt      *time.Time
+	RejectReason    string
+	Version         int32
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	Matricule       string
+	ProgrammeID     uuid.UUID
+	FamilyName      string
+	GivenNames      string
+	RequirementCode string
+	NameEn          string
+	NameFr          string
+}
+
+// Oldest first. programmes: the ones the caller may review.
+func (q *Queries) ListSubmissionQueue(ctx context.Context, arg ListSubmissionQueueParams) ([]ListSubmissionQueueRow, error) {
+	rows, err := q.db.Query(ctx, listSubmissionQueue, arg.TenantID, arg.Programmes, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSubmissionQueueRow
+	for rows.Next() {
+		var i ListSubmissionQueueRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.RequirementID,
+			&i.FileID,
+			&i.Status,
+			&i.ReviewedBy,
+			&i.ReviewedAt,
+			&i.RejectReason,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Matricule,
+			&i.ProgrammeID,
+			&i.FamilyName,
+			&i.GivenNames,
+			&i.RequirementCode,
+			&i.NameEn,
+			&i.NameFr,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSubmissionsOf = `-- name: ListSubmissionsOf :many
+select id, tenant_id, student_id, requirement_id, file_id, status, reviewed_by, reviewed_at, reject_reason, version, created_at, updated_at from document_submissions where tenant_id = $1 and student_id = $2
+`
+
+type ListSubmissionsOfParams struct {
+	TenantID  uuid.UUID
+	StudentID uuid.UUID
+}
+
+func (q *Queries) ListSubmissionsOf(ctx context.Context, arg ListSubmissionsOfParams) ([]DocumentSubmission, error) {
+	rows, err := q.db.Query(ctx, listSubmissionsOf, arg.TenantID, arg.StudentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DocumentSubmission
+	for rows.Next() {
+		var i DocumentSubmission
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.RequirementID,
+			&i.FileID,
+			&i.Status,
+			&i.ReviewedBy,
+			&i.ReviewedAt,
+			&i.RejectReason,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const matriculeTaken = `-- name: MatriculeTaken :one
+select (exists (select 1 from students s where s.tenant_id = $1 and s.matricule = $2)
+    or exists (select 1 from admission_candidates c where c.tenant_id = $1 and c.matricule = $2::text and c.status = 'ready'))::boolean
+`
+
+type MatriculeTakenParams struct {
+	TenantID  uuid.UUID
+	Matricule string
+}
+
+func (q *Queries) MatriculeTaken(ctx context.Context, arg MatriculeTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, matriculeTaken, arg.TenantID, arg.Matricule)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const nextMatriculeNumber = `-- name: NextMatriculeNumber :one
+
+insert into matricule_sequences (tenant_id, year, faculty_code, next_value)
+values ($1, $2, $3, 2)
+on conflict (tenant_id, year, faculty_code) do update set next_value = matricule_sequences.next_value + 1
+returning (next_value - 1)::bigint
+`
+
+type NextMatriculeNumberParams struct {
+	TenantID    uuid.UUID
+	Year        int32
+	FacultyCode string
+}
+
+// ---------- matriculation (A-13) ----------
+// The next number for a year and faculty. The row lock makes concurrent batches take turns.
+func (q *Queries) NextMatriculeNumber(ctx context.Context, arg NextMatriculeNumberParams) (int64, error) {
+	row := q.db.QueryRow(ctx, nextMatriculeNumber, arg.TenantID, arg.Year, arg.FacultyCode)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const peekMatriculeNumber = `-- name: PeekMatriculeNumber :one
+select coalesce((select next_value from matricule_sequences m
+                 where m.tenant_id = $1 and m.year = $2 and m.faculty_code = $3), 1)::bigint
+`
+
+type PeekMatriculeNumberParams struct {
+	TenantID    uuid.UUID
+	Year        int32
+	FacultyCode string
+}
+
+func (q *Queries) PeekMatriculeNumber(ctx context.Context, arg PeekMatriculeNumberParams) (int64, error) {
+	row := q.db.QueryRow(ctx, peekMatriculeNumber, arg.TenantID, arg.Year, arg.FacultyCode)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const programmesWithStudents = `-- name: ProgrammesWithStudents :many
+select distinct programme_id from students where tenant_id = $1
+`
+
+func (q *Queries) ProgrammesWithStudents(ctx context.Context, tenantID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, programmesWithStudents, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var programme_id uuid.UUID
+		if err := rows.Scan(&programme_id); err != nil {
+			return nil, err
+		}
+		items = append(items, programme_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const studentUsesFile = `-- name: StudentUsesFile :one
+select (exists (select 1 from document_submissions d where d.tenant_id = $1 and d.student_id = $2 and d.file_id = $3)
+    or exists (select 1 from record_corrections c where c.tenant_id = $1 and c.student_id = $2 and c.proof_file_id = $3)
+    or exists (select 1 from status_change_requests r where r.tenant_id = $1 and r.student_id = $2 and r.evidence_file_id = $3))::boolean
+`
+
+type StudentUsesFileParams struct {
+	TenantID  uuid.UUID
+	StudentID uuid.UUID
+	FileID    uuid.UUID
+}
+
+func (q *Queries) StudentUsesFile(ctx context.Context, arg StudentUsesFileParams) (bool, error) {
+	row := q.db.QueryRow(ctx, studentUsesFile, arg.TenantID, arg.StudentID, arg.FileID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const updateCandidate = `-- name: UpdateCandidate :execrows
+update admission_candidates set
+  family_name = $3, given_names = $4, date_of_birth = $5, place_of_birth = $6, sex = $7, nationality = $8, email = $9,
+  phone = $10, programme_id = $11, curriculum_version_id = $12, level = $13, category = $14, entry_year = $15,
+  status = $16, matricule = $17, student_id = $18, last_error = $19, version = $20, updated_at = $21
+where tenant_id = $1 and id = $2 and version = $20 - 1
+`
+
+type UpdateCandidateParams struct {
+	TenantID            uuid.UUID
+	ID                  uuid.UUID
+	FamilyName          string
+	GivenNames          string
+	DateOfBirth         time.Time
+	PlaceOfBirth        string
+	Sex                 string
+	Nationality         string
+	Email               string
+	Phone               string
+	ProgrammeID         uuid.UUID
+	CurriculumVersionID uuid.UUID
+	Level               int32
+	Category            string
+	EntryYear           int32
+	Status              string
+	Matricule           *string
+	StudentID           *uuid.UUID
+	LastError           string
+	Version             int32
+	UpdatedAt           time.Time
+}
+
+func (q *Queries) UpdateCandidate(ctx context.Context, arg UpdateCandidateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateCandidate,
+		arg.TenantID,
+		arg.ID,
+		arg.FamilyName,
+		arg.GivenNames,
+		arg.DateOfBirth,
+		arg.PlaceOfBirth,
+		arg.Sex,
+		arg.Nationality,
+		arg.Email,
+		arg.Phone,
+		arg.ProgrammeID,
+		arg.CurriculumVersionID,
+		arg.Level,
+		arg.Category,
+		arg.EntryYear,
+		arg.Status,
+		arg.Matricule,
+		arg.StudentID,
+		arg.LastError,
+		arg.Version,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateCorrection = `-- name: UpdateCorrection :execrows
+update record_corrections set new_value = $3, proof_file_id = $4, status = $5, decided_by = $6, decided_at = $7, note = $8,
+  version = $9, updated_at = $10
+where tenant_id = $1 and id = $2 and version = $9 - 1
+`
+
+type UpdateCorrectionParams struct {
+	TenantID    uuid.UUID
+	ID          uuid.UUID
+	NewValue    string
+	ProofFileID uuid.UUID
+	Status      string
+	DecidedBy   *uuid.UUID
+	DecidedAt   *time.Time
+	Note        string
+	Version     int32
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) UpdateCorrection(ctx context.Context, arg UpdateCorrectionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateCorrection,
+		arg.TenantID,
+		arg.ID,
+		arg.NewValue,
+		arg.ProofFileID,
+		arg.Status,
+		arg.DecidedBy,
+		arg.DecidedAt,
+		arg.Note,
+		arg.Version,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updatePerson = `-- name: UpdatePerson :exec
+update persons set family_name = $3, given_names = $4, date_of_birth = $5, place_of_birth = $6, sex = $7, nationality = $8
+where tenant_id = $1 and id = $2
+`
+
+type UpdatePersonParams struct {
+	TenantID     uuid.UUID
+	ID           uuid.UUID
+	FamilyName   string
+	GivenNames   string
+	DateOfBirth  *time.Time
+	PlaceOfBirth *string
+	Sex          *string
+	Nationality  *string
+}
+
+func (q *Queries) UpdatePerson(ctx context.Context, arg UpdatePersonParams) error {
+	_, err := q.db.Exec(ctx, updatePerson,
+		arg.TenantID,
+		arg.ID,
+		arg.FamilyName,
+		arg.GivenNames,
+		arg.DateOfBirth,
+		arg.PlaceOfBirth,
+		arg.Sex,
+		arg.Nationality,
+	)
+	return err
+}
+
+const updateRequirement = `-- name: UpdateRequirement :execrows
+update document_requirements set name_en = $3, name_fr = $4, required = $5, active = $6, version = $7, updated_at = $8
+where tenant_id = $1 and id = $2 and version = $7 - 1
+`
+
+type UpdateRequirementParams struct {
+	TenantID  uuid.UUID
+	ID        uuid.UUID
+	NameEn    string
+	NameFr    string
+	Required  bool
+	Active    bool
+	Version   int32
+	UpdatedAt time.Time
+}
+
+func (q *Queries) UpdateRequirement(ctx context.Context, arg UpdateRequirementParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateRequirement,
+		arg.TenantID,
+		arg.ID,
+		arg.NameEn,
+		arg.NameFr,
+		arg.Required,
+		arg.Active,
+		arg.Version,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateStatusRequest = `-- name: UpdateStatusRequest :execrows
+update status_change_requests set reason = $3, effective_on = $4, until_on = $5, evidence_file_id = $6, status = $7,
+  decided_by = $8, decided_at = $9, decision_note = $10, recorded_by = $11, recorded_at = $12, version = $13, updated_at = $14
+where tenant_id = $1 and id = $2 and version = $13 - 1
+`
+
+type UpdateStatusRequestParams struct {
+	TenantID       uuid.UUID
+	ID             uuid.UUID
+	Reason         string
+	EffectiveOn    time.Time
+	UntilOn        *time.Time
+	EvidenceFileID *uuid.UUID
+	Status         string
+	DecidedBy      *uuid.UUID
+	DecidedAt      *time.Time
+	DecisionNote   string
+	RecordedBy     *uuid.UUID
+	RecordedAt     *time.Time
+	Version        int32
+	UpdatedAt      time.Time
+}
+
+func (q *Queries) UpdateStatusRequest(ctx context.Context, arg UpdateStatusRequestParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateStatusRequest,
+		arg.TenantID,
+		arg.ID,
+		arg.Reason,
+		arg.EffectiveOn,
+		arg.UntilOn,
+		arg.EvidenceFileID,
+		arg.Status,
+		arg.DecidedBy,
+		arg.DecidedAt,
+		arg.DecisionNote,
+		arg.RecordedBy,
+		arg.RecordedAt,
+		arg.Version,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateStudent = `-- name: UpdateStudent :execrows
+update students set
+  programme_id = $3, curriculum_version_id = $4, faculty_id = $5, level = $6, status = $7,
+  phone = $8, email = $9, address = $10, emergency_name = $11, emergency_phone = $12, phone_verified = $13,
+  version = $14, updated_at = $15
+where tenant_id = $1 and id = $2 and version = $14 - 1
+`
+
+type UpdateStudentParams struct {
+	TenantID            uuid.UUID
+	ID                  uuid.UUID
+	ProgrammeID         uuid.UUID
+	CurriculumVersionID uuid.UUID
+	FacultyID           uuid.UUID
+	Level               int32
+	Status              string
+	Phone               *string
+	Email               *string
+	Address             *string
+	EmergencyName       *string
+	EmergencyPhone      *string
+	PhoneVerified       bool
+	Version             int32
+	UpdatedAt           time.Time
+}
+
+func (q *Queries) UpdateStudent(ctx context.Context, arg UpdateStudentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateStudent,
+		arg.TenantID,
+		arg.ID,
+		arg.ProgrammeID,
+		arg.CurriculumVersionID,
+		arg.FacultyID,
+		arg.Level,
+		arg.Status,
+		arg.Phone,
+		arg.Email,
+		arg.Address,
+		arg.EmergencyName,
+		arg.EmergencyPhone,
+		arg.PhoneVerified,
+		arg.Version,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateSubmission = `-- name: UpdateSubmission :execrows
+update document_submissions set file_id = $3, status = $4, reviewed_by = $5, reviewed_at = $6, reject_reason = $7,
+  version = $8, updated_at = $9
+where tenant_id = $1 and id = $2 and version = $8 - 1
+`
+
+type UpdateSubmissionParams struct {
+	TenantID     uuid.UUID
+	ID           uuid.UUID
+	FileID       uuid.UUID
+	Status       string
+	ReviewedBy   *uuid.UUID
+	ReviewedAt   *time.Time
+	RejectReason string
+	Version      int32
+	UpdatedAt    time.Time
+}
+
+func (q *Queries) UpdateSubmission(ctx context.Context, arg UpdateSubmissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateSubmission,
+		arg.TenantID,
+		arg.ID,
+		arg.FileID,
+		arg.Status,
+		arg.ReviewedBy,
+		arg.ReviewedAt,
+		arg.RejectReason,
+		arg.Version,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const userOfPerson = `-- name: UserOfPerson :one
+select id, oidc_subject from users where tenant_id = $1 and person_id = $2
+`
+
+type UserOfPersonParams struct {
+	TenantID uuid.UUID
+	PersonID uuid.UUID
+}
+
+type UserOfPersonRow struct {
+	ID          uuid.UUID
+	OidcSubject string
+}
+
+func (q *Queries) UserOfPerson(ctx context.Context, arg UserOfPersonParams) (UserOfPersonRow, error) {
+	row := q.db.QueryRow(ctx, userOfPerson, arg.TenantID, arg.PersonID)
+	var i UserOfPersonRow
+	err := row.Scan(&i.ID, &i.OidcSubject)
+	return i, err
 }

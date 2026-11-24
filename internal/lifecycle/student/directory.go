@@ -47,7 +47,8 @@ func (d *Directory) Basic(ctx context.Context, id uuid.UUID) (StudentBasic, erro
 	if err != nil {
 		return StudentBasic{}, err
 	}
-	return StudentBasic{ID: s.ID, PersonID: s.PersonID, ProgrammeID: s.ProgrammeID,
+	return StudentBasic{ID: s.ID,
+		PersonID: s.PersonID, ProgrammeID: s.ProgrammeID,
 		CurriculumVersionID: s.CurriculumVersionID, FacultyID: s.FacultyID,
 		Level: s.Level, Status: s.Status, Category: s.Category}, nil
 }

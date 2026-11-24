@@ -22,6 +22,7 @@ import (
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/curriculum"
+	"unisys/internal/foundation/files"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/me"
 	"unisys/internal/foundation/module"
@@ -80,6 +81,8 @@ type App struct {
 	institution  *institution.Service
 	setup        *setup.Service
 	student      *student.Service
+	files        *files.Service
+	filesDir     *files.Directory
 	fee          *fee.Service
 	hold         *hold.Service
 	payment      *payment.Service

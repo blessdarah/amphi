@@ -300,6 +300,38 @@ components:
         - userId
         - role
       type: object
+    BatchItem:
+      additionalProperties: false
+      properties:
+        candidateId:
+          format: uuid
+          type: string
+        inviteSent:
+          type: boolean
+        matricule:
+          type: string
+        message:
+          type: string
+        outcome:
+          enum:
+            - matriculated
+            - readmitted
+            - already
+            - failed
+          type: string
+        problem:
+          type: string
+        reference:
+          type: string
+        studentId:
+          format: uuid
+          type: string
+      required:
+        - candidateId
+        - reference
+        - outcome
+        - inviteSent
+      type: object
     CalendarClosure:
       additionalProperties: false
       properties:
@@ -484,6 +516,138 @@ components:
         - createdAt
         - updatedAt
       type: object
+    Candidate:
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+        curriculumVersionId:
+          format: uuid
+          type: string
+        dateOfBirth:
+          format: date
+          type: string
+        email:
+          type: string
+        entryYear:
+          format: int64
+          type: integer
+        familyName:
+          type: string
+        givenNames:
+          type: string
+        id:
+          format: uuid
+          type: string
+        lastError:
+          description: The error code of the last failed attempt
+          type: string
+        level:
+          format: int64
+          type: integer
+        matricule:
+          type: string
+        nationality:
+          type: string
+        phone:
+          type: string
+        placeOfBirth:
+          type: string
+        programmeId:
+          format: uuid
+          type: string
+        reference:
+          type: string
+        sex:
+          type: string
+        status:
+          enum:
+            - ready
+            - matriculated
+            - removed
+          type: string
+        studentId:
+          format: uuid
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - reference
+        - familyName
+        - givenNames
+        - dateOfBirth
+        - email
+        - programmeId
+        - level
+        - category
+        - entryYear
+        - status
+        - version
+      type: object
+    CandidateBody:
+      additionalProperties: false
+      properties:
+        category:
+          maxLength: 40
+          minLength: 1
+          type: string
+        curriculumVersionId:
+          description: "Default: the version in force for the entry year"
+          format: uuid
+          type: string
+        dateOfBirth:
+          format: date
+          type: string
+        email:
+          format: email
+          type: string
+        entryYear:
+          format: int64
+          minimum: 1950
+          type: integer
+        familyName:
+          maxLength: 100
+          minLength: 1
+          type: string
+        givenNames:
+          maxLength: 100
+          minLength: 1
+          type: string
+        level:
+          format: int64
+          minimum: 100
+          type: integer
+        nationality:
+          maxLength: 60
+          type: string
+        phone:
+          maxLength: 20
+          type: string
+        placeOfBirth:
+          maxLength: 100
+          type: string
+        programmeId:
+          format: uuid
+          type: string
+        reference:
+          description: Required when adding; ignored when editing
+          maxLength: 40
+          type: string
+        sex:
+          maxLength: 1
+          type: string
+      required:
+        - familyName
+        - givenNames
+        - dateOfBirth
+        - email
+        - programmeId
+        - level
+        - category
+        - entryYear
+      type: object
     CatalogueOutputBody:
       additionalProperties: false
       properties:
@@ -562,6 +726,17 @@ components:
           type: integer
       required:
         - version
+      type: object
+    ChecklistItem:
+      additionalProperties: false
+      properties:
+        document:
+          $ref: "#/components/schemas/Document"
+          description: "Absent: still to submit"
+        requirement:
+          $ref: "#/components/schemas/Requirement"
+      required:
+        - requirement
       type: object
     ClearAction:
       additionalProperties: false
@@ -662,6 +837,50 @@ components:
       required:
         - structureId
         - reason
+      type: object
+    Correction:
+      additionalProperties: false
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        decidedAt:
+          format: date-time
+          type: string
+        field:
+          type: string
+        id:
+          format: uuid
+          type: string
+        newValue:
+          type: string
+        note:
+          type: string
+        oldValue:
+          type: string
+        proofFileId:
+          format: uuid
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        studentId:
+          format: uuid
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - studentId
+        - field
+        - oldValue
+        - newValue
+        - proofFileId
+        - status
+        - version
+        - createdAt
       type: object
     Course:
       additionalProperties: false
@@ -1110,6 +1329,31 @@ components:
         - qualificationFr
         - levels
         - totalCredits
+      type: object
+    CreateRequirementRequest:
+      additionalProperties: false
+      properties:
+        code:
+          examples:
+            - birth_certificate
+          maxLength: 40
+          minLength: 2
+          type: string
+        nameEn:
+          maxLength: 200
+          minLength: 1
+          type: string
+        nameFr:
+          maxLength: 200
+          minLength: 1
+          type: string
+        required:
+          type: boolean
+      required:
+        - code
+        - nameEn
+        - nameFr
+        - required
       type: object
     CreateYearInputBody:
       additionalProperties: false
@@ -1691,6 +1935,27 @@ components:
         - version
         - createdAt
       type: object
+    DecisionInputBody:
+      additionalProperties: false
+      properties:
+        decision:
+          enum:
+            - approve
+            - reject
+            - ask
+            - return
+          type: string
+        note:
+          maxLength: 500
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - decision
+      type: object
     Department:
       additionalProperties: false
       properties:
@@ -1771,6 +2036,43 @@ components:
       required:
         - items
       type: object
+    Document:
+      additionalProperties: false
+      properties:
+        fileId:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        rejectReason:
+          type: string
+        requirementId:
+          format: uuid
+          type: string
+        reviewedAt:
+          format: date-time
+          type: string
+        status:
+          type: string
+        studentId:
+          format: uuid
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - studentId
+        - requirementId
+        - fileId
+        - status
+        - version
+        - updatedAt
+      type: object
     EditCampusInputBody:
       additionalProperties: false
       properties:
@@ -1786,6 +2088,93 @@ components:
         town:
           maxLength: 100
           type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    EditCandidateRequest:
+      additionalProperties: false
+      properties:
+        category:
+          maxLength: 40
+          minLength: 1
+          type: string
+        curriculumVersionId:
+          description: "Default: the version in force for the entry year"
+          format: uuid
+          type: string
+        dateOfBirth:
+          format: date
+          type: string
+        email:
+          format: email
+          type: string
+        entryYear:
+          format: int64
+          minimum: 1950
+          type: integer
+        familyName:
+          maxLength: 100
+          minLength: 1
+          type: string
+        givenNames:
+          maxLength: 100
+          minLength: 1
+          type: string
+        level:
+          format: int64
+          minimum: 100
+          type: integer
+        nationality:
+          maxLength: 60
+          type: string
+        phone:
+          maxLength: 20
+          type: string
+        placeOfBirth:
+          maxLength: 100
+          type: string
+        programmeId:
+          format: uuid
+          type: string
+        reference:
+          description: Required when adding; ignored when editing
+          maxLength: 40
+          type: string
+        sex:
+          maxLength: 1
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - familyName
+        - givenNames
+        - dateOfBirth
+        - email
+        - programmeId
+        - level
+        - category
+        - entryYear
+      type: object
+    EditRequirementRequest:
+      additionalProperties: false
+      properties:
+        active:
+          type: boolean
+        nameEn:
+          maxLength: 200
+          type: string
+        nameFr:
+          maxLength: 200
+          type: string
+        required:
+          type: boolean
         version:
           format: int64
           minimum: 1
@@ -2247,6 +2636,71 @@ components:
       required:
         - message
       type: object
+    FileInfo:
+      additionalProperties: false
+      properties:
+        contentType:
+          type: string
+        fileName:
+          type: string
+        id:
+          format: uuid
+          type: string
+        purpose:
+          type: string
+        size:
+          format: int64
+          type: integer
+        status:
+          type: string
+      required:
+        - id
+        - purpose
+        - fileName
+        - contentType
+        - size
+        - status
+      type: object
+    FileSlotOutputBody:
+      additionalProperties: false
+      properties:
+        expiresAt:
+          format: date-time
+          type: string
+        file:
+          $ref: "#/components/schemas/FileInfo"
+        uploadUrl:
+          description: PUT the file here, with the same Content-Type
+          type: string
+      required:
+        - file
+        - uploadUrl
+        - expiresAt
+      type: object
+    FileURL:
+      additionalProperties: false
+      properties:
+        expiresAt:
+          format: date-time
+          type: string
+        url:
+          type: string
+      required:
+        - url
+        - expiresAt
+      type: object
+    FileURLOutputBody:
+      additionalProperties: false
+      properties:
+        expiresAt:
+          format: date-time
+          type: string
+        url:
+          type: string
+      required:
+        - url
+        - expiresAt
+      type: object
     Gate:
       additionalProperties: false
       properties:
@@ -2343,6 +2797,35 @@ components:
         - version
         - createdAt
       type: object
+    HistoryRecord:
+      additionalProperties: false
+      properties:
+        facultyId:
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - transfer
+            - readmission
+          type: string
+        level:
+          format: int64
+          type: integer
+        programmeId:
+          format: uuid
+          type: string
+        reason:
+          type: string
+        recordedAt:
+          format: date-time
+          type: string
+      required:
+        - kind
+        - programmeId
+        - facultyId
+        - level
+        - recordedAt
+      type: object
     HoldView:
       additionalProperties: false
       properties:
@@ -2385,6 +2868,48 @@ components:
         - lecture
         - tutorial
         - practical
+      type: object
+    IdsInputBody:
+      additionalProperties: false
+      properties:
+        candidateIds:
+          items:
+            type: string
+          maxItems: 200
+          minItems: 1
+          type: array
+      required:
+        - candidateIds
+      type: object
+    ImportOutputBody:
+      additionalProperties: false
+      properties:
+        created:
+          format: int64
+          type: integer
+        dryRun:
+          type: boolean
+        errors:
+          items:
+            $ref: "#/components/schemas/StudentImportRowError"
+          type: array
+        items:
+          items:
+            $ref: "#/components/schemas/StudentImportItem"
+          type: array
+        rowsRead:
+          format: int64
+          type: integer
+        skipped:
+          format: int64
+          type: integer
+      required:
+        - dryRun
+        - rowsRead
+        - created
+        - skipped
+        - items
+        - errors
       type: object
     ImportReport:
       additionalProperties: false
@@ -2887,6 +3412,123 @@ components:
         - inviteExpired
         - version
         - createdAt
+      type: object
+    ItemsBatchItemBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/BatchItem"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsCandidateBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Candidate"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsChecklistItemBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsCorrectionBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Correction"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsPreviewItemBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/PreviewItem"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsQueuedDocumentBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/QueuedDocument"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsRequirementBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Requirement"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsStatusRequestBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/StatusRequest"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsStudentRowBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/StudentRow"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
       type: object
     LineView:
       additionalProperties: false
@@ -3401,6 +4043,29 @@ components:
         - dueOn
         - blocksRegistration
       type: object
+    PreviewItem:
+      additionalProperties: false
+      properties:
+        candidateId:
+          format: uuid
+          type: string
+        matricule:
+          description: "Expected, not reserved: a concurrent batch may take it"
+          type: string
+        message:
+          type: string
+        problem:
+          type: string
+        readmission:
+          description: "The person has a record: their matricule is reused"
+          type: boolean
+        reference:
+          type: string
+      required:
+        - candidateId
+        - reference
+        - readmission
+      type: object
     PreviewLine:
       additionalProperties: false
       properties:
@@ -3681,6 +4346,56 @@ components:
       required:
         - version
       type: object
+    QueuedDocument:
+      additionalProperties: false
+      properties:
+        fileId:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        matricule:
+          type: string
+        name:
+          type: string
+        rejectReason:
+          type: string
+        requirementCode:
+          type: string
+        requirementId:
+          format: uuid
+          type: string
+        requirementName:
+          description: In the caller's language
+          type: string
+        reviewedAt:
+          format: date-time
+          type: string
+        status:
+          type: string
+        studentId:
+          format: uuid
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - matricule
+        - name
+        - requirementCode
+        - requirementName
+        - id
+        - studentId
+        - requirementId
+        - fileId
+        - status
+        - version
+        - updatedAt
+      type: object
     ReactivateCampusInputBody:
       additionalProperties: false
       properties:
@@ -3842,6 +4557,125 @@ components:
         - version
         - reason
       type: object
+    RemoveCandidateRequest:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 500
+          minLength: 1
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - reason
+      type: object
+    ReplyCorrectionRequest:
+      additionalProperties: false
+      properties:
+        newValue:
+          maxLength: 200
+          type: string
+        proofFileId:
+          format: uuid
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    RequestCorrectionRequest:
+      additionalProperties: false
+      properties:
+        field:
+          enum:
+            - family_name
+            - given_names
+            - date_of_birth
+            - place_of_birth
+            - sex
+            - nationality
+          type: string
+        newValue:
+          maxLength: 200
+          minLength: 1
+          type: string
+        proofFileId:
+          format: uuid
+          type: string
+        reason:
+          maxLength: 500
+          type: string
+      required:
+        - field
+        - newValue
+        - proofFileId
+      type: object
+    RequestUploadInputBody:
+      additionalProperties: false
+      properties:
+        contentType:
+          enum:
+            - application/pdf
+            - image/jpeg
+            - image/png
+          type: string
+        fileName:
+          maxLength: 200
+          minLength: 1
+          type: string
+        purpose:
+          enum:
+            - document
+            - evidence
+          examples:
+            - document
+          maxLength: 40
+          minLength: 1
+          type: string
+        size:
+          description: In bytes; at most 5 MB
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - purpose
+        - fileName
+        - contentType
+        - size
+      type: object
+    Requirement:
+      additionalProperties: false
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        id:
+          format: uuid
+          type: string
+        nameEn:
+          type: string
+        nameFr:
+          type: string
+        required:
+          type: boolean
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - code
+        - nameEn
+        - nameFr
+        - required
+        - active
+        - version
+      type: object
     ResubmitSlipInputBody:
       additionalProperties: false
       properties:
@@ -3883,6 +4717,28 @@ components:
         - paidOn
         - fileKey
       type: object
+    ResubmitStatusRequestRequest:
+      additionalProperties: false
+      properties:
+        effectiveOn:
+          format: date
+          type: string
+        evidenceFileId:
+          format: uuid
+          type: string
+        reason:
+          maxLength: 500
+          type: string
+        untilOn:
+          format: date
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
     RetireCourseInputBody:
       additionalProperties: false
       properties:
@@ -3897,6 +4753,23 @@ components:
           type: integer
       required:
         - version
+      type: object
+    ReviewDocumentRequest:
+      additionalProperties: false
+      properties:
+        accept:
+          type: boolean
+        reason:
+          description: Required when rejecting
+          maxLength: 500
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - accept
       type: object
     RevokeRoleInputBody:
       additionalProperties: false
@@ -4376,6 +5249,103 @@ components:
         - amount
         - paidOn
       type: object
+    StatusRequest:
+      additionalProperties: false
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        decidedAt:
+          format: date-time
+          type: string
+        decisionNote:
+          type: string
+        effectiveOn:
+          format: date
+          type: string
+        evidenceFileId:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        kind:
+          type: string
+        reason:
+          type: string
+        recordedAt:
+          format: date-time
+          type: string
+        status:
+          type: string
+        studentId:
+          format: uuid
+          type: string
+        toLevel:
+          format: int64
+          type: integer
+        toProgrammeId:
+          format: uuid
+          type: string
+        untilOn:
+          format: date
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - studentId
+        - kind
+        - reason
+        - effectiveOn
+        - status
+        - version
+        - createdAt
+      type: object
+    StatusRequestBody:
+      additionalProperties: false
+      properties:
+        effectiveOn:
+          format: date
+          type: string
+        evidenceFileId:
+          format: uuid
+          type: string
+        kind:
+          description: Students may ask for defer, withdraw or return
+          enum:
+            - defer
+            - withdraw
+            - return
+            - suspend
+            - reinstate
+            - exclude
+            - transfer
+          type: string
+        reason:
+          maxLength: 500
+          minLength: 1
+          type: string
+        toCurriculumId:
+          format: uuid
+          type: string
+        toLevel:
+          format: int64
+          minimum: 100
+          type: integer
+        toProgrammeId:
+          description: For a transfer
+          format: uuid
+          type: string
+        untilOn:
+          format: date
+          type: string
+      required:
+        - kind
+        - reason
+        - effectiveOn
+      type: object
     StructureCheck:
       additionalProperties: false
       properties:
@@ -4545,6 +5515,169 @@ components:
         - courses
         - students
         - vacant
+      type: object
+    StudentImportItem:
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        id:
+          format: uuid
+          type: string
+        row:
+          format: int64
+          type: integer
+      required:
+        - row
+        - id
+        - code
+      type: object
+    StudentImportRowError:
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        column:
+          type: string
+        message:
+          type: string
+        params:
+          additionalProperties: {}
+          type: object
+        row:
+          format: int64
+          type: integer
+      required:
+        - row
+        - code
+        - message
+      type: object
+    StudentRecord:
+      additionalProperties: false
+      properties:
+        address:
+          type: string
+        category:
+          type: string
+        curriculumVersionId:
+          format: uuid
+          type: string
+        dateOfBirth:
+          format: date
+          type: string
+        email:
+          type: string
+        emergencyName:
+          type: string
+        emergencyPhone:
+          type: string
+        entryYear:
+          format: int64
+          type: integer
+        facultyId:
+          format: uuid
+          type: string
+        familyName:
+          type: string
+        givenNames:
+          type: string
+        history:
+          items:
+            $ref: "#/components/schemas/HistoryRecord"
+          type: array
+        id:
+          format: uuid
+          type: string
+        level:
+          format: int64
+          type: integer
+        matricule:
+          type: string
+        nationality:
+          type: string
+        origin:
+          type: string
+        phone:
+          type: string
+        phoneVerified:
+          description: "False until the OTP flow exists: nothing relies on this number for sign-in or recovery"
+          type: boolean
+        placeOfBirth:
+          type: string
+        programmeId:
+          format: uuid
+          type: string
+        sex:
+          type: string
+        status:
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - matricule
+        - familyName
+        - givenNames
+        - programmeId
+        - curriculumVersionId
+        - facultyId
+        - level
+        - category
+        - status
+        - origin
+        - phoneVerified
+        - history
+        - version
+      type: object
+    StudentRow:
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+        facultyId:
+          format: uuid
+          type: string
+        familyName:
+          type: string
+        givenNames:
+          type: string
+        id:
+          format: uuid
+          type: string
+        level:
+          format: int64
+          type: integer
+        matricule:
+          type: string
+        origin:
+          type: string
+        programmeId:
+          format: uuid
+          type: string
+        status:
+          type: string
+      required:
+        - id
+        - matricule
+        - familyName
+        - givenNames
+        - programmeId
+        - facultyId
+        - level
+        - category
+        - status
+        - origin
+      type: object
+    SubmitMyDocumentRequest:
+      additionalProperties: false
+      properties:
+        fileId:
+          description: A confirmed upload of yours
+          format: uuid
+          type: string
+      required:
+        - fileId
       type: object
     SwitchModuleInputBody:
       additionalProperties: false
@@ -4767,6 +5900,31 @@ components:
       required:
         - locale
       type: object
+    UpdateMyContactRequest:
+      additionalProperties: false
+      properties:
+        address:
+          maxLength: 300
+          type: string
+        email:
+          maxLength: 200
+          type: string
+        emergencyName:
+          maxLength: 150
+          type: string
+        emergencyPhone:
+          maxLength: 20
+          type: string
+        phone:
+          maxLength: 20
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
     UpdateProgrammeInputBody:
       additionalProperties: false
       properties:
@@ -4885,6 +6043,16 @@ components:
           type: string
         version:
           description: The version you last read
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    VersionInputBody:
+      additionalProperties: false
+      properties:
+        version:
           format: int64
           minimum: 1
           type: integer
@@ -8512,6 +9680,300 @@ paths:
       summary: Move a department to another faculty while the school is being set up (registrar or system administrator)
       tags:
         - Departments
+  /v1/document-requirements:
+    get:
+      operationId: listRequirements
+      parameters:
+        - description: Include retired ones
+          explode: false
+          in: query
+          name: all
+          schema:
+            description: Include retired ones
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsRequirementBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: What students must submit
+      tags:
+        - Student documents
+    post:
+      operationId: createRequirement
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRequirementRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Requirement"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Add a required document
+      tags:
+        - Student documents
+  /v1/document-requirements/{id}:
+    patch:
+      operationId: editRequirement
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditRequirementRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Requirement"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Change or retire a required document
+      tags:
+        - Student documents
+  /v1/documents/review:
+    get:
+      operationId: documentReviewQueue
+      parameters:
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsQueuedDocumentBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Documents waiting for your review, oldest first
+      tags:
+        - Student documents
+  /v1/documents/{id}/review:
+    post:
+      operationId: reviewDocument
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewDocumentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Accept or reject a document
+      tags:
+        - Student documents
   /v1/faculties:
     get:
       operationId: listFaculties
@@ -9663,6 +11125,191 @@ paths:
       summary: Publish a draft; it replaces the version in force (Bursar)
       tags:
         - Fee structures
+  /v1/files:
+    post:
+      operationId: requestFileUpload
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestUploadInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileSlotOutputBody"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Gateway
+      summary: Get a signed upload slot
+      tags:
+        - Files
+  /v1/files/{fileId}/confirm:
+    post:
+      operationId: confirmFileUpload
+      parameters:
+        - in: path
+          name: fileId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileInfo"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Gateway
+      summary: "Confirm an upload: checks its real size and type"
+      tags:
+        - Files
+  /v1/files/{fileId}/url:
+    get:
+      operationId: getMyFileUrl
+      parameters:
+        - in: path
+          name: fileId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileURLOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Gateway
+      summary: A short-lived link to a file you uploaded
+      tags:
+        - Files
   /v1/head-appointments:
     get:
       description: "The registrar, the Vice-Chancellor and whoever reads roles see them all. `toDecide=true` lists only the pending ones you can confirm or decline: a Dean's comes this way."
@@ -10249,6 +11896,519 @@ paths:
       summary: Switch a module on or off (system administrator)
       tags:
         - Modules
+  /v1/matriculation/batches:
+    post:
+      description: "Each candidate is handled on their own: a failure doesn't stop the batch, and sending the same ids again finishes the rest without duplicates."
+      operationId: matriculateBatch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdsInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsBatchItemBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Issue matricules, accounts and records
+      tags:
+        - Matriculation
+  /v1/matriculation/candidates:
+    get:
+      operationId: listCandidates
+      parameters:
+        - explode: false
+          in: query
+          name: status
+          schema:
+            enum:
+              - ready
+              - matriculated
+              - removed
+              - ""
+            type: string
+        - explode: false
+          in: query
+          name: programmeId
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: q
+          schema:
+            maxLength: 100
+            type: string
+        - explode: false
+          in: query
+          name: after
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsCandidateBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The ready list
+      tags:
+        - Matriculation
+    post:
+      operationId: addCandidate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Add someone admitted to the ready list
+      tags:
+        - Matriculation
+  /v1/matriculation/candidates/import:
+    post:
+      operationId: importCandidates
+      parameters:
+        - description: Check every row and report, without saving anything
+          explode: false
+          in: query
+          name: dryRun
+          schema:
+            default: false
+            description: Check every row and report, without saving anything
+            type: boolean
+        - description: "Migration only: import the good rows and report the rest"
+          explode: false
+          in: query
+          name: skipErrors
+          schema:
+            default: false
+            description: "Migration only: import the good rows and report the rest"
+            type: boolean
+      requestBody:
+        content:
+          multipart/form-data:
+            encoding:
+              file:
+                contentType: text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream
+            schema:
+              properties:
+                file:
+                  contentEncoding: binary
+                  contentMediaType: application/octet-stream
+                  format: binary
+                  type: string
+              required:
+                - file
+              type: object
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Fill the ready list from a spreadsheet: all rows or none"
+      tags:
+        - Matriculation
+  /v1/matriculation/candidates/import/template:
+    get:
+      operationId: candidatesTemplate
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                contentEncoding: base64
+                type: string
+          description: OK
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The ready list's CSV template
+      tags:
+        - Matriculation
+  /v1/matriculation/candidates/{id}:
+    put:
+      operationId: editCandidate
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditCandidateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Correct someone on the ready list
+      tags:
+        - Matriculation
+  /v1/matriculation/candidates/{id}/remove:
+    post:
+      operationId: removeCandidate
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RemoveCandidateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Take someone off the ready list
+      tags:
+        - Matriculation
+  /v1/matriculation/preview:
+    post:
+      operationId: previewMatriculation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdsInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsPreviewItemBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The matricules a batch would issue. Nothing is reserved
+      tags:
+        - Matriculation
   /v1/me:
     get:
       description: Call once after sign-in. Sign-in and sign-out themselves happen at the identity provider (the institution's Keycloak realm); this API only checks the bearer token. A suspended or deactivated account gets 403 `identity.account_disabled`.
@@ -10545,6 +12705,117 @@ paths:
       summary: Correct and resubmit a rejected slip
       tags:
         - Bank slips
+  /v1/me/documents:
+    get:
+      operationId: getMyDocuments
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsChecklistItemBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: My document checklist (S-03)
+      tags:
+        - Student documents
+  /v1/me/documents/{requirementId}:
+    put:
+      operationId: submitMyDocument
+      parameters:
+        - in: path
+          name: requirementId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitMyDocumentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Submit or replace a document
+      tags:
+        - Student documents
   /v1/me/eligibility:
     get:
       operationId: getMyEligibility
@@ -10879,6 +13150,379 @@ paths:
       summary: Download a receipt as a PDF with a verification QR (S-09)
       tags:
         - Payments
+  /v1/me/record-corrections:
+    get:
+      operationId: listMyCorrections
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsCorrectionBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: My correction requests
+      tags:
+        - Record corrections
+    post:
+      operationId: requestCorrection
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestCorrectionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Correction"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Ask to change a locked field, with proof (S-04)
+      tags:
+        - Record corrections
+  /v1/me/record-corrections/{id}/reply:
+    post:
+      operationId: replyCorrection
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplyCorrectionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Correction"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Answer a request for more information
+      tags:
+        - Record corrections
+  /v1/me/status-requests:
+    get:
+      operationId: listMyStatusRequests
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsStatusRequestBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: My status requests
+      tags:
+        - Status changes
+    post:
+      operationId: requestMyStatusChange
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusRequestBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusRequest"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Ask to defer, withdraw or return (S-05)
+      tags:
+        - Status changes
+  /v1/me/student:
+    get:
+      operationId: getMyStudentRecord
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentRecord"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: My student record (S-02)
+      tags:
+        - Students
+  /v1/me/student/contact:
+    patch:
+      description: A new phone number is saved unverified.
+      operationId: updateMyContact
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMyContactRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentRecord"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Update my contact details (S-02)
+      tags:
+        - Students
   /v1/org-units/{unitId}/campuses:
     get:
       operationId: getUnitCampuses
@@ -11700,6 +14344,137 @@ paths:
       summary: "Today's picture: queues and how old they are (cashier, Bursar)"
       tags:
         - Reconciliation
+  /v1/record-corrections:
+    get:
+      operationId: listCorrections
+      parameters:
+        - explode: false
+          in: query
+          name: studentId
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: status
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsCorrectionBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The registry's correction queue
+      tags:
+        - Record corrections
+  /v1/record-corrections/{id}/decide:
+    post:
+      operationId: decideCorrection
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Correction"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Approve, reject or ask for more (`approve`, `reject`, `ask`)
+      tags:
+        - Record corrections
   /v1/role-assignments:
     get:
       description: "Your own (`userId` = you) for anyone; everyone's with role.read (system administrator, registrar, Vice-Chancellor). Who heads a department now: `?scopeId=<department>&role=hod&state=active`."
@@ -12582,6 +15357,323 @@ paths:
       summary: Stop an active account from signing in for now; roles are kept
       tags:
         - Staff
+  /v1/status-requests:
+    get:
+      operationId: listStatusRequests
+      parameters:
+        - explode: false
+          in: query
+          name: studentId
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: status
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsStatusRequestBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Status requests in your scope
+      tags:
+        - Status changes
+  /v1/status-requests/{id}/cancel:
+    post:
+      operationId: cancelStatusRequest
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusRequest"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Take a request back before it's approved
+      tags:
+        - Status changes
+  /v1/status-requests/{id}/decide:
+    post:
+      operationId: decideStatusRequest
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusRequest"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The Vice-Dean's answer (`approve`, `reject`, `return`)
+      tags:
+        - Status changes
+  /v1/status-requests/{id}/record:
+    post:
+      operationId: recordStatusRequest
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusRequest"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "The registrar's last step: the record changes"
+      tags:
+        - Status changes
+  /v1/status-requests/{id}/resubmit:
+    post:
+      operationId: resubmitStatusRequest
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResubmitStatusRequestRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusRequest"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Send a returned request back, by whoever made it
+      tags:
+        - Status changes
   /v1/structure:
     get:
       description: "Every faculty and school with its departments, by code: who heads each one, the appointment waiting for confirmation, open programmes, active courses and current students (US-M01-10). Refused proposals never show."
@@ -12622,6 +15714,469 @@ paths:
       summary: The structure as a tree, with heads and counts (anyone signed in)
       tags:
         - Faculties
+  /v1/students:
+    get:
+      operationId: listStudents
+      parameters:
+        - explode: false
+          in: query
+          name: status
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: facultyId
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: programmeId
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: level
+          schema:
+            format: int64
+            type: integer
+        - explode: false
+          in: query
+          name: q
+          schema:
+            maxLength: 100
+            type: string
+        - explode: false
+          in: query
+          name: after
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsStudentRowBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Student records in your scope
+      tags:
+        - Students
+  /v1/students/migrate:
+    post:
+      description: "Nothing is saved while a row fails, unless `skipErrors` is set. No email is sent: use `/v1/students/{id}/invite`."
+      operationId: migrateStudents
+      parameters:
+        - description: Check every row and report, without saving anything
+          explode: false
+          in: query
+          name: dryRun
+          schema:
+            default: false
+            description: Check every row and report, without saving anything
+            type: boolean
+        - description: "Migration only: import the good rows and report the rest"
+          explode: false
+          in: query
+          name: skipErrors
+          schema:
+            default: false
+            description: "Migration only: import the good rows and report the rest"
+            type: boolean
+      requestBody:
+        content:
+          multipart/form-data:
+            encoding:
+              file:
+                contentType: text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream
+            schema:
+              properties:
+                file:
+                  contentEncoding: binary
+                  contentMediaType: application/octet-stream
+                  format: binary
+                  type: string
+              required:
+                - file
+              type: object
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Bring current students over, keeping their matricule
+      tags:
+        - Matriculation
+  /v1/students/migrate/template:
+    get:
+      operationId: migrationTemplate
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                contentEncoding: base64
+                type: string
+          description: OK
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The migration CSV template
+      tags:
+        - Matriculation
+  /v1/students/{id}:
+    get:
+      operationId: getStudent
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentRecord"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One student's record
+      tags:
+        - Students
+  /v1/students/{id}/files/{fileId}/url:
+    get:
+      operationId: getStudentFileUrl
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: fileId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileURL"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: A short-lived link to a file on the record
+      tags:
+        - Students
+  /v1/students/{id}/invite:
+    post:
+      operationId: inviteStudent
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Send or resend the activation email
+      tags:
+        - Students
+  /v1/students/{id}/status-requests:
+    post:
+      operationId: requestStatusChange
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusRequestBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusRequest"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Enter a status change for a student (A-14)
+      tags:
+        - Status changes
 security:
   - bearer: []
 servers:
@@ -12630,6 +16185,8 @@ servers:
       tenant:
         default: uba
 tags:
+  - description: "Private uploads: a signed slot, a confirmation, a short-lived link (ADR-011)."
+    name: Files
   - description: "The signed-in user: account, roles held today, staff or student record, modules switched on. Sign-in itself is at the identity provider."
     name: Me
   - description: "The school itself: its profile, its set-up checks, and taking it live (M01 A)."
@@ -12668,9 +16225,20 @@ tags:
     name: Reconciliation
   - description: What is blocking a student from an action, and how to clear it (ADR-008).
     name: Eligibility
+  - description: The ready list, preview, batch matriculation and migration from the old system (A-13).
+    name: Matriculation
+  - description: Student records and a student's own profile (A-14, S-01, S-02).
+    name: Students
+  - description: Required documents, submission and review (S-03).
+    name: Student documents
+  - description: Changing a locked identity field, with proof and the registrar's approval (S-04).
+    name: Record corrections
+  - description: Deferral, withdrawal, return, suspension, exclusion and transfer (S-05, A-14).
+    name: Status changes
 x-tagGroups:
   - name: Foundation
     tags:
+      - Files
       - Me
       - Institution
       - Modules
@@ -12694,3 +16262,8 @@ x-tagGroups:
   - name: Lifecycle
     tags:
       - Eligibility
+      - Matriculation
+      - Students
+      - Student documents
+      - Record corrections
+      - Status changes

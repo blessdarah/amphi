@@ -158,5 +158,8 @@ a few services, swapping the token verifier or identity provider) is in
 - **Outbox dispatch (ADR-004)** works: the worker claims due events on a lease, runs each subscriber in
   its own tenant transaction, retries with backoff and dead-letters after 10 attempts. No module
   subscribes yet, so events are marked delivered at once.
-- **Not yet:** idempotency middleware, payments (M18), registration (M07), the M06 write side,
-  the student portal, relationship/office access scopes. `TODO(...)` markers name the LLD or ADR each gap belongs to.
+- **M06 students (A-13, A-14, S-01 to S-05)** works in the API: the ready list and matriculation
+  batches, migration from the old system, records, documents with private file uploads,
+  corrections and status changes (`docs/manual-tests/students.md`). No virus scanning yet, so uploads
+  count as clean only on local and test.
+- **Not yet:** idempotency middleware, payments (M18), registration (M07), the student portal, relationship/office access scopes. `TODO(...)` markers name the LLD or ADR each gap belongs to.

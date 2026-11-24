@@ -27,6 +27,8 @@ const (
 	RoleViceChancellor          Role = "vice_chancellor"
 	RoleDean                    Role = "dean"
 	RoleViceDeanProgs           Role = "vice_dean_programmes"
+	RoleViceDeanRecords         Role = "vice_dean_student_records"
+	RoleDirectorStudentAffairs  Role = "director_student_affairs"
 	RoleSystemAdmin             Role = "system_admin"
 	RoleDirectorAcademicAffairs Role = "director_academic_affairs"
 	RoleDirectorHR              Role = "director_hr"
@@ -64,7 +66,13 @@ var Policy = map[Action][]Grant{
 	InstitutionGoLive:           {{RoleRegistrar, ScopeInstitution}},
 	InstitutionProfileManage:    {{RoleRegistrar, ScopeInstitution}},
 	InstitutionSettingsManage:   {{RoleSystemAdmin, ScopeInstitution}},
-	StudentProfileRead:          {{RoleStudent, ScopeSelf}, {RoleFacultyOfficer, ScopeFaculty}, {RoleRegistrar, ScopeInstitution}, {RoleAdviser, ScopeRelationship}},
+	StudentProfileRead:          {{RoleStudent, ScopeSelf}, {RoleFacultyOfficer, ScopeFaculty}, {RoleRegistrar, ScopeInstitution}, {RoleAdviser, ScopeRelationship}, {RoleViceDeanRecords, ScopeFaculty}, {RoleDirectorStudentAffairs, ScopeInstitution}, {RoleHOD, ScopeDepartment}},
+	StudentMatriculate:          {{RoleRegistrar, ScopeInstitution}},
+	StudentStatusRequest:        {{RoleFacultyOfficer, ScopeFaculty}, {RoleRegistrar, ScopeInstitution}, {RoleDirectorStudentAffairs, ScopeInstitution}},
+	StudentStatusApprove:        {{RoleViceDeanRecords, ScopeFaculty}},
+	StudentStatusRecord:         {{RoleRegistrar, ScopeInstitution}},
+	StudentCorrectionDecide:     {{RoleRegistrar, ScopeInstitution}},
+	DocumentRequirementManage:   {{RoleRegistrar, ScopeInstitution}},
 	StudentProfileUpdateContact: {{RoleStudent, ScopeSelf}},
 	StudentDocumentUpload:       {{RoleStudent, ScopeSelf}},
 	StudentDocumentReview:       {{RoleFacultyOfficer, ScopeFaculty}},

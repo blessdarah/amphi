@@ -24,6 +24,33 @@ type AcademicYear struct {
 	CreatedAt   time.Time
 }
 
+type AdmissionCandidate struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	Reference           string
+	FamilyName          string
+	GivenNames          string
+	DateOfBirth         time.Time
+	PlaceOfBirth        string
+	Sex                 string
+	Nationality         string
+	Email               string
+	Phone               string
+	ProgrammeID         uuid.UUID
+	CurriculumVersionID uuid.UUID
+	Level               int32
+	Category            string
+	EntryYear           int32
+	Status              string
+	Matricule           *string
+	StudentID           *uuid.UUID
+	LastError           string
+	CreatedBy           uuid.UUID
+	Version             int32
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
 type AuditLog struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
@@ -201,6 +228,34 @@ type CurriculumVersion struct {
 	UpdatedAt    time.Time
 }
 
+type DocumentRequirement struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Code      string
+	NameEn    string
+	NameFr    string
+	Required  bool
+	Active    bool
+	Version   int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type DocumentSubmission struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	StudentID     uuid.UUID
+	RequirementID uuid.UUID
+	FileID        uuid.UUID
+	Status        string
+	ReviewedBy    *uuid.UUID
+	ReviewedAt    *time.Time
+	RejectReason  string
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type FeeStructure struct {
 	ID             uuid.UUID
 	TenantID       uuid.UUID
@@ -231,6 +286,20 @@ type FeeStructureItem struct {
 	StructureID uuid.UUID
 	ItemCode    string
 	Amount      int64
+}
+
+type File struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	OwnerID     uuid.UUID
+	Purpose     string
+	ObjectKey   string
+	FileName    string
+	ContentType string
+	SizeBytes   int64
+	Status      string
+	CreatedAt   time.Time
+	UploadedAt  *time.Time
 }
 
 type HeadAppointment struct {
@@ -506,6 +575,25 @@ type ReceiptCounter struct {
 	NextValue int64
 }
 
+type RecordCorrection struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	StudentID   uuid.UUID
+	Field       string
+	OldValue    string
+	NewValue    string
+	Reason      string
+	ProofFileID uuid.UUID
+	Status      string
+	RequestedBy uuid.UUID
+	DecidedBy   *uuid.UUID
+	DecidedAt   *time.Time
+	Note        string
+	Version     int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type RoleAssignment struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID
@@ -561,6 +649,30 @@ type StaffMember struct {
 	UpdatedAt   time.Time
 }
 
+type StatusChangeRequest struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	StudentID      uuid.UUID
+	Kind           string
+	Reason         string
+	EffectiveOn    time.Time
+	UntilOn        *time.Time
+	EvidenceFileID *uuid.UUID
+	ToProgrammeID  *uuid.UUID
+	ToCurriculumID *uuid.UUID
+	ToLevel        *int32
+	Status         string
+	RequestedBy    uuid.UUID
+	DecidedBy      *uuid.UUID
+	DecidedAt      *time.Time
+	DecisionNote   string
+	RecordedBy     *uuid.UUID
+	RecordedAt     *time.Time
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type Student struct {
 	ID                  uuid.UUID
 	TenantID            uuid.UUID
@@ -581,6 +693,23 @@ type Student struct {
 	Version             int32
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	Origin              string
+	EntryYear           *int32
+	PhoneVerified       bool
+}
+
+type StudentProgrammeHistory struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	StudentID           uuid.UUID
+	Kind                string
+	ProgrammeID         uuid.UUID
+	CurriculumVersionID uuid.UUID
+	FacultyID           uuid.UUID
+	Level               int32
+	Reason              string
+	RecordedBy          uuid.UUID
+	RecordedAt          time.Time
 }
 
 type StudentYearEnrolment struct {

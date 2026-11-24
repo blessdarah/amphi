@@ -2,6 +2,7 @@ package curriculum
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 )
@@ -11,6 +12,8 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
+//	ForIntake         internal/server/adapter
+//	IsApproved        internal/server/adapter
 //	CourseInApproved  internal/server/adapter
 //
 // End of service index.
@@ -21,6 +24,25 @@ import (
 type Directory struct{ store Store }
 
 func NewDirectory(s Store) *Directory { return &Directory{store: s} }
+
+// ForIntake is the approved version in force for an entry year: the newest from that year or
+// before. ErrNotFound if the programme has none. Offered to student.
+func (d *Directory) ForIntake(ctx context.Context, programme uuid.UUID, year int) (uuid.UUID, error) {
+	v, err := d.store.LatestApproved(ctx, programme, year+1)
+	return v.ID, err
+}
+
+// IsApproved: this version belongs to the programme and is approved. Offered to student.
+func (d *Directory) IsApproved(ctx context.Context, programme, version uuid.UUID) (bool, error) {
+	v, err := d.store.Get(ctx, version)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return v.ProgrammeID == programme && v.Status == StatusApproved, nil
+}
 
 // CourseInApproved: a course in an approved curriculum can't be deleted and its credits and
 // weighting can't change (BR-FND-013, BR-FND-015). Offered to course.

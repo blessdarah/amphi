@@ -8,6 +8,7 @@ import (
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/curriculum"
+	"unisys/internal/foundation/files"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/me"
 	"unisys/internal/foundation/module"
@@ -79,9 +80,15 @@ func buildModules(a *App, inf *infra) {
 		Students: a.studentDir, Cache: adapter.TenantCache(inf.tenants), Access: inf.access, Clock: inf.clock,
 	})
 
-	a.student = student.NewService(student.Deps{
-		Tx: inf.db, Store: studentStore, Calendar: studentCal, Access: inf.access, Clock: inf.clock,
-	})
+	objects := objectstore.New(objectstore.Config{Endpoint: a.cfg.Storage.Endpoint, Region: a.cfg.Storage.Region, Bucket: a.cfg.Storage.Bucket,
+		AccessKey: a.cfg.Storage.AccessKey, SecretKey: a.cfg.Storage.SecretKey})
+	filesStore := files.NewStore()
+	// No virus scanner yet: uploads count as clean only on local and test environments, so a
+	// staging or production school can't rely on a file nobody scanned.
+	a.files = files.NewService(files.Deps{Tx: inf.db, Store: filesStore, Objects: objects, Clock: inf.clock,
+		TrustUploads: a.cfg.Env == "local" || a.cfg.Env == "test"})
+	a.filesDir = files.NewDirectory(filesStore, a.files)
+	a.student = newStudent(a, inf)
 
 	a.hold = hold.NewService(hold.Deps{Tx: inf.db, Store: hold.NewStore(), Clock: inf.clock})
 
@@ -111,6 +118,17 @@ func newPayment(a *App, inf *infra, g payment.Gateway, f payment.Files) *payment
 		Invoices: adapter.PaymentInvoices(a.feeDir), Students: adapter.PaymentStudents(a.studentDir), Files: f,
 		Calendar: adapter.PaymentCalendar(a.calendarDir), Schools: adapter.PaymentSchools(institution.NewStore()),
 		Access: inf.access, Clock: inf.clock,
+	})
+}
+
+// newStudent builds the student service around the identity provider in inf (integration tests
+// swap in a fake one, testkit.go).
+func newStudent(a *App, inf *infra) *student.Service {
+	return student.NewService(student.Deps{
+		Tx: inf.db, Store: student.NewStore(), Calendar: adapter.StudentCalendar(a.calendarDir),
+		Programmes: adapter.StudentProgrammes(a.programmeDir, a.orgunitDir), Curricula: adapter.StudentCurricula(a.curriculaDir),
+		Institution: adapter.StudentInstitution(institution.NewStore()), Identity: adapter.StudentIdentity(inf.identityProvider),
+		Files: a.filesDir, Access: inf.access, Clock: inf.clock,
 	})
 }
 

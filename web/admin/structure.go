@@ -244,9 +244,18 @@ func (h *handlers) holderName(ctx context.Context, role string) string {
 // unitFormFrom reads a drawer's fields from the query (re-rendering after a person search) or a
 // posted form. role is "dean" or "hod" when the drawer can appoint a head, "" otherwise.
 func (h *handlers) unitFormFrom(ctx context.Context, vals url.Values, role string) *unitForm {
-	f := &unitForm{ID: vals.Get("id"), Version: vals.Get("version"), NameEN: vals.Get("nameEn"), NameFR: vals.Get("nameFr"),
-		Code: strings.ToUpper(strings.TrimSpace(vals.Get("code"))), Type: vals.Get("type"), Established: vals.Get("established"),
-		Colour: vals.Get("colour"), Campus: vals.Get("campus"), Errs: map[string]string{}}
+	f := &unitForm{
+		ID:          vals.Get("id"),
+		Version:     vals.Get("version"),
+		NameEN:      vals.Get("nameEn"),
+		NameFR:      vals.Get("nameFr"),
+		Code:        strings.ToUpper(strings.TrimSpace(vals.Get("code"))),
+		Type:        vals.Get("type"),
+		Established: vals.Get("established"),
+		Colour:      vals.Get("colour"),
+		Campus:      vals.Get("campus"),
+		Errs:        map[string]string{},
+	}
 	if f.Type == "" {
 		f.Type = string(orgunit.TypeFaculty)
 	}
@@ -255,7 +264,12 @@ func (h *handlers) unitFormFrom(ctx context.Context, vals url.Values, role strin
 }
 
 func (h *handlers) headPickFrom(ctx context.Context, vals url.Values) *headPick {
-	p := &headPick{Q: strings.TrimSpace(vals.Get("who")), From: vals.Get("from"), Years: vals.Get("years"), Reason: vals.Get("reason")}
+	p := &headPick{
+		Q:      strings.TrimSpace(vals.Get("who")),
+		From:   vals.Get("from"),
+		Years:  vals.Get("years"),
+		Reason: vals.Get("reason"),
+	}
 	if p.From == "" {
 		p.From = time.Now().Format(time.DateOnly)
 	}
@@ -427,8 +441,14 @@ func (h *handlers) renderFaculty(w http.ResponseWriter, r *http.Request, status 
 		return
 	}
 	q := r.URL.Query()
-	p := facultyPage{R: h.rightsFor(ctx), F: f, Show: q.Get("show"), Q: strings.TrimSpace(q.Get("q")), Glance: q.Get("glance") == "1",
-		Counts: map[string]int{}, ToMe: map[uuid.UUID]bool{}}
+	p := facultyPage{
+		R:      h.rightsFor(ctx),
+		F:      f,
+		Show:   q.Get("show"),
+		Q:      strings.TrimSpace(q.Get("q")),
+		Glance: q.Get("glance") == "1",
+		Counts: map[string]int{}, ToMe: map[uuid.UUID]bool{},
+	}
 	if p.Show != "archived" {
 		p.Show = "active"
 	}

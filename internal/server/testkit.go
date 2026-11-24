@@ -86,5 +86,6 @@ func (a *App) UseVerifier(v identity.Verifier) {
 func (a *App) UseIdentityProvider(p staff.IdentityProvider) {
 	a.inf.identityProvider = p
 	a.staff = newStaff(a, a.inf)
+	a.student = newStudent(a, a.inf)
 	a.handler = newRouter(a.cfg, a.inf, a)
 }

@@ -8,6 +8,12 @@ const (
 	StudentProfileUpdateContact Action = "student.profile.update_contact"
 	StudentDocumentUpload       Action = "student.document.upload"
 	StudentDocumentReview       Action = "student.document.review"
+	StudentMatriculate          Action = "student.matriculate"        // ready list, batches, migration (M06, A-13)
+	StudentStatusRequest        Action = "student.status.request"     // enter a status change for a student (A-14)
+	StudentStatusApprove        Action = "student.status.approve"     // approve, return or refuse one (US-M06-06)
+	StudentStatusRecord         Action = "student.status.record"      // the last step: the record changes (A-14)
+	StudentCorrectionDecide     Action = "student.correction.decide"  // approve a change to a locked field (S-04)
+	DocumentRequirementManage   Action = "student.requirement.manage" // what students must submit (S-03)
 	FeeInvoiceRead              Action = "fee.invoice.read"
 	FeeStructureRead            Action = "fee.structure.read"
 	FeeStructureManage          Action = "fee.structure.manage"
