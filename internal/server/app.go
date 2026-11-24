@@ -59,6 +59,7 @@ type App struct {
 	courseDir    *course.Directory
 	programmeDir *programme.Directory
 	curriculaDir *curriculum.Directory
+	feeDir       *fee.Directory
 	rolesDir     *roles.Directory
 	staffDir     *staff.Directory
 	holdDir      *hold.Directory

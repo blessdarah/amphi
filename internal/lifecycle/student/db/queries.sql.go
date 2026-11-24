@@ -90,6 +90,31 @@ func (q *Queries) CountInProgrammes(ctx context.Context, arg CountInProgrammesPa
 	return column_1, err
 }
 
+const getHolder = `-- name: GetHolder :one
+select s.matricule, p.family_name, p.given_names
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and s.id = $2
+`
+
+type GetHolderParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+type GetHolderRow struct {
+	Matricule  string
+	FamilyName string
+	GivenNames string
+}
+
+// The name and matricule printed on a receipt.
+func (q *Queries) GetHolder(ctx context.Context, arg GetHolderParams) (GetHolderRow, error) {
+	row := q.db.QueryRow(ctx, getHolder, arg.TenantID, arg.ID)
+	var i GetHolderRow
+	err := row.Scan(&i.Matricule, &i.FamilyName, &i.GivenNames)
+	return i, err
+}
+
 const getStudent = `-- name: GetStudent :one
 select id, person_id, matricule, programme_id, curriculum_version_id, faculty_id, level, category, status, version
 from students

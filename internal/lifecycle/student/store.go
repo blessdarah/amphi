@@ -105,3 +105,18 @@ func (PGStore) Categories(ctx context.Context) ([]string, error) {
 	}
 	return db.New(database.Conn(ctx)).ListCategories(ctx, tid)
 }
+
+func (PGStore) Holder(ctx context.Context, id uuid.UUID) (Holder, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return Holder{}, err
+	}
+	r, err := db.New(database.Conn(ctx)).GetHolder(ctx, db.GetHolderParams{TenantID: tid, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Holder{}, ErrNotFound
+	}
+	if err != nil {
+		return Holder{}, err
+	}
+	return Holder{Name: r.GivenNames + " " + r.FamilyName, Matricule: r.Matricule}, nil
+}

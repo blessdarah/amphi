@@ -59,6 +59,43 @@ func (q *Queries) DeleteStructureItems(ctx context.Context, arg DeleteStructureI
 	return err
 }
 
+const getInvoiceForUpdate = `-- name: GetInvoiceForUpdate :one
+
+select id, student_id, academic_year_id, structure_id, status, total, version
+from invoices where tenant_id = $1 and id = $2 for update
+`
+
+type GetInvoiceForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+type GetInvoiceForUpdateRow struct {
+	ID             uuid.UUID
+	StudentID      uuid.UUID
+	AcademicYearID uuid.UUID
+	StructureID    uuid.UUID
+	Status         string
+	Total          int64
+	Version        int32
+}
+
+// ---------- allocation (M18) ----------
+func (q *Queries) GetInvoiceForUpdate(ctx context.Context, arg GetInvoiceForUpdateParams) (GetInvoiceForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getInvoiceForUpdate, arg.TenantID, arg.ID)
+	var i GetInvoiceForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.StudentID,
+		&i.AcademicYearID,
+		&i.StructureID,
+		&i.Status,
+		&i.Total,
+		&i.Version,
+	)
+	return i, err
+}
+
 const getInvoiceForYear = `-- name: GetInvoiceForYear :one
 select id, student_id, academic_year_id, structure_id, status, total, version
 from invoices
@@ -186,6 +223,32 @@ func (q *Queries) GetStructureForUpdate(ctx context.Context, arg GetStructureFor
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const insertAllocation = `-- name: InsertAllocation :exec
+insert into invoice_allocations (tenant_id, invoice_id, payment_id, seq, amount, allocated_at)
+values ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertAllocationParams struct {
+	TenantID    uuid.UUID
+	InvoiceID   uuid.UUID
+	PaymentID   uuid.UUID
+	Seq         int32
+	Amount      int64
+	AllocatedAt time.Time
+}
+
+func (q *Queries) InsertAllocation(ctx context.Context, arg InsertAllocationParams) error {
+	_, err := q.db.Exec(ctx, insertAllocation,
+		arg.TenantID,
+		arg.InvoiceID,
+		arg.PaymentID,
+		arg.Seq,
+		arg.Amount,
+		arg.AllocatedAt,
+	)
+	return err
 }
 
 const insertStructure = `-- name: InsertStructure :exec
@@ -677,6 +740,31 @@ func (q *Queries) PublishedStructureForUpdate(ctx context.Context, arg Published
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const updateInvoiceStatus = `-- name: UpdateInvoiceStatus :execrows
+update invoices set status = $1, version = $2
+where tenant_id = $3 and id = $4 and version = $2::int - 1
+`
+
+type UpdateInvoiceStatusParams struct {
+	Status   string
+	Version  int32
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) UpdateInvoiceStatus(ctx context.Context, arg UpdateInvoiceStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateInvoiceStatus,
+		arg.Status,
+		arg.Version,
+		arg.TenantID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateStructure = `-- name: UpdateStructure :execrows

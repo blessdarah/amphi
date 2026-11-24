@@ -21,6 +21,7 @@ type Store interface {
 	Categories(ctx context.Context) ([]string, error)
 	CountCurrentByFaculty(ctx context.Context) (map[uuid.UUID]int, error)
 	CountInProgrammes(ctx context.Context, programmes []uuid.UUID) (int, error)
+	Holder(ctx context.Context, id uuid.UUID) (Holder, error) // ErrNotFound
 }
 
 // Calendar is what student needs from foundation.

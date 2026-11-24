@@ -55,3 +55,28 @@ func TestOverdueBlockingAndNext(t *testing.T) {
 		t.Fatalf("got %s", st)
 	}
 }
+
+func allocInvoice() *Invoice {
+	return &Invoice{ID: uuid.New(), Status: InvoiceIssued, Version: 1, Lines: []Line{{"tuition", 300}},
+		Instalments: []Instalment{{Seq: 1, Amount: 100}, {Seq: 2, Amount: 200}}}
+}
+
+func TestAllocateTargetThenOldestAndNeverPastTheBalance(t *testing.T) {
+	inv := allocInvoice()
+	pay := uuid.New()
+	target := 2
+	added, excess := inv.Allocate(pay, &target, 250, time.Now())
+	if len(added) != 2 || added[0].Seq != 2 || added[0].Amount != 200 || added[1].Seq != 1 || added[1].Amount != 50 || excess != 0 {
+		t.Fatalf("allocated: %+v excess %d", added, excess)
+	}
+	if inv.Status != InvoicePartiallyPaid || inv.Balance() != 50 || inv.Version != 2 {
+		t.Fatalf("after: %s %d v%d", inv.Status, inv.Balance(), inv.Version)
+	}
+	if again, _ := inv.Allocate(pay, &target, 250, time.Now()); again != nil || inv.Version != 2 {
+		t.Fatal("the same payment applied twice")
+	}
+	_, excess = inv.Allocate(uuid.New(), nil, 80, time.Now())
+	if excess != 30 || inv.Status != InvoicePaid || inv.Balance() != 0 {
+		t.Fatalf("overpaid: excess %d %s %d", excess, inv.Status, inv.Balance())
+	}
+}

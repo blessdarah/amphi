@@ -100,3 +100,17 @@ delete from fee_structure_items where tenant_id = $1 and structure_id = $2;
 
 -- name: DeleteStructureInstalments :exec
 delete from fee_structure_instalments where tenant_id = $1 and structure_id = $2;
+
+-- ---------- allocation (M18) ----------
+
+-- name: GetInvoiceForUpdate :one
+select id, student_id, academic_year_id, structure_id, status, total, version
+from invoices where tenant_id = $1 and id = $2 for update;
+
+-- name: UpdateInvoiceStatus :execrows
+update invoices set status = sqlc.arg(status), version = sqlc.arg(version)
+where tenant_id = sqlc.arg(tenant_id) and id = sqlc.arg(id) and version = sqlc.arg(version)::int - 1;
+
+-- name: InsertAllocation :exec
+insert into invoice_allocations (tenant_id, invoice_id, payment_id, seq, amount, allocated_at)
+values ($1, $2, $3, $4, $5, $6);

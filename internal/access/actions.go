@@ -12,6 +12,7 @@ const (
 	FeeStructureRead            Action = "fee.structure.read"
 	FeeStructureManage          Action = "fee.structure.manage"
 	PaymentInitiate             Action = "payment.initiate"
+	PaymentRead                 Action = "payment.read"
 	PaymentSlipConfirm          Action = "payment.slip.confirm"
 	PaymentApprove              Action = "payment.approve"
 	RegistrationRead            Action = "registration.read"

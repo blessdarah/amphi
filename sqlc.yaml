@@ -94,6 +94,15 @@ sql:
         emit_pointers_for_null_types: true
   - engine: postgresql
     schema: db/migrations
+    queries: internal/finance/payment/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/finance/payment/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema: db/migrations
     queries: internal/foundation/course/queries.sql
     gen:
       go:

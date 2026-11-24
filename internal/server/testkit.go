@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"unisys/internal/database"
+	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/module"
@@ -16,6 +17,7 @@ import (
 	"unisys/internal/foundation/staff"
 	"unisys/internal/gate"
 	"unisys/internal/identity"
+	"unisys/internal/outbox"
 	"unisys/internal/platform/telemetry"
 	"unisys/internal/tenancy"
 )
@@ -51,6 +53,26 @@ type Services struct {
 func (a *App) Services() Services {
 	return Services{Roles: a.roles, Campus: a.campus, Orgunit: a.orgunit, Institution: a.institution, Modules: a.modules,
 		Setup: a.setup, Gates: a.gates}
+}
+
+// UsePaymentFakes replaces the payment gateway and file store and rebuilds the router.
+func (a *App) UsePaymentFakes(g payment.Gateway, f payment.Files) {
+	a.payment = newPayment(a, a.inf, g, f)
+	a.handler = newRouter(a.cfg, a.inf, a)
+}
+
+// Payments is the payment service, for tests that run its jobs and subscribers directly.
+func (a *App) Payments() *payment.Service { return a.payment }
+
+// Deliver hands one event to its subscribers in their own transactions, as the dispatcher does,
+// without claiming it (a worker running locally may claim it first).
+func (a *App) Deliver(ctx context.Context, e outbox.Envelope) error {
+	for _, sub := range a.registry.For(e.Type) {
+		if err := a.db.Tx(ctx, func(ctx context.Context) error { return sub.Handler(ctx, e) }); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UseVerifier replaces the token verifier and rebuilds the router (tests sign in without an IdP).

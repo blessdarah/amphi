@@ -10,6 +10,7 @@ import (
 	"unisys/db"
 	"unisys/internal/database"
 	"unisys/internal/finance/fee"
+	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
@@ -77,6 +78,7 @@ func i18nKeys(a *App) []string {
 		"fee.no_invoice", "student.not_found", "calendar.no_current_year",
 		"hold.registration", "hold.registration.unpaid_instalment", "hold.documents", "hold.results")
 	keys = append(keys, fee.StructureErrorCodes...)
+	keys = append(keys, payment.ErrorCodes...)
 	for _, item := range fee.ItemCodes {
 		keys = append(keys, "fee.item."+item)
 	}

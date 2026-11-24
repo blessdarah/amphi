@@ -45,7 +45,7 @@ type AppliedWaiver struct {
 }
 
 // Invoice is the aggregate root. Lines are a snapshot of the fee structure at issue time.
-// TODO(M18): Allocate, ApplyWaiver, IssueForEnrolment (write side).
+// TODO(M17): ApplyWaiver, IssueForEnrolment (write side).
 type Invoice struct {
 	ID          uuid.UUID
 	StudentID   uuid.UUID
@@ -59,7 +59,10 @@ type Invoice struct {
 	Version     int
 }
 
-var ErrNoInvoice = apperr.NotFound("fee.no_invoice")
+var (
+	ErrNoInvoice    = apperr.NotFound("fee.no_invoice")
+	ErrNothingToPay = apperr.Conflict("fee.nothing_to_pay")
+)
 
 func (i *Invoice) Total() money.XAF {
 	var t money.XAF
@@ -146,4 +149,64 @@ func (i *Invoice) OverdueBlocking(today time.Time) []int {
 		}
 	}
 	return seqs
+}
+
+// HasAllocation reports whether this payment has already been applied.
+func (i *Invoice) HasAllocation(paymentID uuid.UUID) bool {
+	for _, a := range i.Allocations {
+		if a.PaymentID == paymentID {
+			return true
+		}
+	}
+	return false
+}
+
+// Allocate applies a confirmed payment: first to the instalment it was for, then oldest first,
+// never beyond the balance. It returns the new allocations and what was left over. The excess
+// stays visible as the payment's unallocated part: credit or refund is still an open question
+// (LLD M17). Applying the same payment twice does nothing.
+func (i *Invoice) Allocate(paymentID uuid.UUID, target *int, amount money.XAF, now time.Time) ([]Allocation, money.XAF) {
+	if i.HasAllocation(paymentID) {
+		return nil, 0
+	}
+	var added []Allocation
+	remaining := amount
+	for _, seq := range i.allocationOrder(target) {
+		take := min(i.InstalmentRemaining(seq), i.Balance(), remaining)
+		if take <= 0 {
+			continue
+		}
+		a := Allocation{PaymentID: paymentID, Seq: seq, Amount: take, At: now}
+		i.Allocations, added = append(i.Allocations, a), append(added, a)
+		remaining -= take
+	}
+	i.refreshStatus()
+	i.Version++
+	return added, remaining
+}
+
+func (i *Invoice) allocationOrder(target *int) []int {
+	order := make([]int, 0, len(i.Instalments))
+	if target != nil {
+		order = append(order, *target)
+	}
+	for _, in := range i.Instalments {
+		if target == nil || in.Seq != *target {
+			order = append(order, in.Seq)
+		}
+	}
+	return order
+}
+
+func (i *Invoice) refreshStatus() {
+	switch {
+	case i.Balance() == 0 && i.Paid() == 0 && i.Waived() > 0:
+		i.Status = InvoiceWaived
+	case i.Balance() == 0:
+		i.Status = InvoicePaid
+	case i.Paid() > 0:
+		i.Status = InvoicePartiallyPaid
+	default:
+		i.Status = InvoiceIssued
+	}
 }

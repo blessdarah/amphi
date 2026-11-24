@@ -11,6 +11,7 @@ import (
 
 	"unisys/internal/database"
 	"unisys/internal/finance/fee/db"
+	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/money"
 )
 
@@ -34,17 +35,62 @@ func (PGStore) CurrentForStudent(ctx context.Context, studentID, yearID uuid.UUI
 	}
 	inv := &Invoice{ID: r.ID, StudentID: r.StudentID, YearID: r.AcademicYearID, StructureID: r.StructureID,
 		Status: InvoiceStatus(r.Status), Version: int(r.Version)}
+	return inv, loadInvoice(ctx, q, tid, inv)
+}
 
-	lines, err := q.ListInvoiceLines(ctx, db.ListInvoiceLinesParams{TenantID: tid, InvoiceID: inv.ID})
+// InvoiceForUpdate loads an invoice and locks it, so allocations to it run one at a time.
+func (PGStore) InvoiceForUpdate(ctx context.Context, id uuid.UUID) (*Invoice, error) {
+	tid, err := database.TenantID(ctx)
 	if err != nil {
 		return nil, err
+	}
+	q := db.New(database.Conn(ctx))
+	r, err := q.GetInvoiceForUpdate(ctx, db.GetInvoiceForUpdateParams{TenantID: tid, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNoInvoice
+	}
+	if err != nil {
+		return nil, err
+	}
+	inv := &Invoice{ID: r.ID, StudentID: r.StudentID, YearID: r.AcademicYearID, StructureID: r.StructureID,
+		Status: InvoiceStatus(r.Status), Version: int(r.Version)}
+	return inv, loadInvoice(ctx, q, tid, inv)
+}
+
+// SaveAllocations appends the new allocations and writes the invoice's status and version.
+func (PGStore) SaveAllocations(ctx context.Context, inv *Invoice, added []Allocation) error {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return err
+	}
+	q := db.New(database.Conn(ctx))
+	for _, a := range added {
+		if err := q.InsertAllocation(ctx, db.InsertAllocationParams{TenantID: tid, InvoiceID: inv.ID, PaymentID: a.PaymentID,
+			Seq: int32(a.Seq), Amount: int64(a.Amount), AllocatedAt: a.At}); err != nil {
+			return err
+		}
+	}
+	n, err := q.UpdateInvoiceStatus(ctx, db.UpdateInvoiceStatusParams{TenantID: tid, ID: inv.ID, Status: string(inv.Status), Version: int32(inv.Version)})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return apperr.Conflict(apperr.CodeConflict)
+	}
+	return nil
+}
+
+func loadInvoice(ctx context.Context, q *db.Queries, tid uuid.UUID, inv *Invoice) error {
+	lines, err := q.ListInvoiceLines(ctx, db.ListInvoiceLinesParams{TenantID: tid, InvoiceID: inv.ID})
+	if err != nil {
+		return err
 	}
 	for _, l := range lines {
 		inv.Lines = append(inv.Lines, Line{Item: l.ItemCode, Amount: money.XAF(l.Amount)})
 	}
 	ins, err := q.ListInvoiceInstalments(ctx, db.ListInvoiceInstalmentsParams{TenantID: tid, InvoiceID: inv.ID})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, in := range ins {
 		inv.Instalments = append(inv.Instalments, Instalment{Seq: int(in.Seq), Amount: money.XAF(in.Amount),
@@ -52,7 +98,7 @@ func (PGStore) CurrentForStudent(ctx context.Context, studentID, yearID uuid.UUI
 	}
 	allocs, err := q.ListInvoiceAllocations(ctx, db.ListInvoiceAllocationsParams{TenantID: tid, InvoiceID: inv.ID})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, a := range allocs {
 		inv.Allocations = append(inv.Allocations, Allocation{PaymentID: a.PaymentID, Seq: int(a.Seq),
@@ -60,12 +106,12 @@ func (PGStore) CurrentForStudent(ctx context.Context, studentID, yearID uuid.UUI
 	}
 	ws, err := q.ListApprovedWaivers(ctx, db.ListApprovedWaiversParams{TenantID: tid, InvoiceID: inv.ID})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, w := range ws {
 		inv.Waivers = append(inv.Waivers, AppliedWaiver{ID: w.ID, Sponsor: w.Sponsor, Amount: money.XAF(w.Amount)})
 	}
-	return inv, nil
+	return nil
 }
 
 // ---------- fee structures (A-09) ----------

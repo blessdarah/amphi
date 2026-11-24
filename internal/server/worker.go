@@ -45,9 +45,10 @@ func eventCatalogue() map[string]bool {
 
 // registerSubscribers wires consumed events to handlers.
 func registerSubscribers(r *outbox.Registry, a *App) {
-	// TODO(M18/S-06): r.Subscribe(payment.EventConfirmed, hold.SubscriberLiftOnPayment, a.hold.OnPaymentConfirmed)
-	_ = r
-	_ = a
+	// A confirmed payment updates the invoice; the new balance lifts holds and issues the receipt.
+	r.Subscribe(payment.EventConfirmed, fee.SubscriberAllocatePayment, a.fee.OnPaymentConfirmed)
+	r.Subscribe(fee.EventInvoiceBalanceChanged, hold.SubscriberLiftOnPayment, a.hold.OnBalanceChanged)
+	r.Subscribe(fee.EventInvoiceBalanceChanged, payment.SubscriberIssueReceipt, a.payment.OnBalanceChanged)
 }
 
 // RunWorker starts the outbox dispatcher (and, later, River) plus a small health
@@ -69,6 +70,7 @@ func (a *App) RunWorker(ctx context.Context) error {
 
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return d.Run(gctx) })
+	g.Go(func() error { return a.runPaymentChecks(gctx) })
 	g.Go(func() error {
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 			return err
@@ -87,4 +89,21 @@ func (a *App) RunWorker(ctx context.Context) error {
 	err := g.Wait()
 	slog.Info("worker stopped")
 	return err
+}
+
+// runPaymentChecks asks the provider about payments whose callback hasn't come (ADR-007).
+// TODO(ADR-003 spike): a River periodic job.
+func (a *App) runPaymentChecks(ctx context.Context) error {
+	t := time.NewTicker(30 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+			if _, err := a.payment.CheckDue(ctx, 100); err != nil && ctx.Err() == nil {
+				slog.ErrorContext(ctx, "payment status checks failed", "err", err)
+			}
+		}
+	}
 }

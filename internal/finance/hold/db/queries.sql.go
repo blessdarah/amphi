@@ -12,6 +12,79 @@ import (
 	"github.com/google/uuid"
 )
 
+const liftHold = `-- name: LiftHold :execrows
+update holds set status = 'lifted', lifted_at = $3
+where tenant_id = $1 and id = $2 and status = 'active'
+`
+
+type LiftHoldParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+	LiftedAt *time.Time
+}
+
+func (q *Queries) LiftHold(ctx context.Context, arg LiftHoldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, liftHold, arg.TenantID, arg.ID, arg.LiftedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const listActiveFromSource = `-- name: ListActiveFromSource :many
+select id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at
+from holds
+where tenant_id = $1 and student_id = $2 and status = 'active' and source_type = 'invoice_instalment'
+  and source_ref like $3::text || ':%'
+for update
+`
+
+type ListActiveFromSourceParams struct {
+	TenantID     uuid.UUID
+	StudentID    uuid.UUID
+	SourcePrefix string
+}
+
+type ListActiveFromSourceRow struct {
+	ID         uuid.UUID
+	StudentID  uuid.UUID
+	Kind       string
+	SourceType string
+	SourceRef  string
+	Status     string
+	PlacedAt   time.Time
+	LiftedAt   *time.Time
+}
+
+func (q *Queries) ListActiveFromSource(ctx context.Context, arg ListActiveFromSourceParams) ([]ListActiveFromSourceRow, error) {
+	rows, err := q.db.Query(ctx, listActiveFromSource, arg.TenantID, arg.StudentID, arg.SourcePrefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveFromSourceRow
+	for rows.Next() {
+		var i ListActiveFromSourceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.StudentID,
+			&i.Kind,
+			&i.SourceType,
+			&i.SourceRef,
+			&i.Status,
+			&i.PlacedAt,
+			&i.LiftedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActiveHolds = `-- name: ListActiveHolds :many
 select id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at
 from holds

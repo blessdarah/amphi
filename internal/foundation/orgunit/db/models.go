@@ -39,6 +39,49 @@ type AuditLog struct {
 	Reason     *string
 }
 
+type BankSlip struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	StudentID        uuid.UUID
+	InvoiceID        uuid.UUID
+	BankCode         string
+	Branch           string
+	BankReference    string
+	Amount           int64
+	ConfirmedAmount  *int64
+	PaidOn           time.Time
+	FileKey          *string
+	Status           string
+	SubmittedBy      uuid.UUID
+	ConfirmedBy      *uuid.UUID
+	ConfirmedAt      *time.Time
+	StatementLineRef *string
+	ApprovedBy       *uuid.UUID
+	ApprovedAt       *time.Time
+	RejectReason     *string
+	PaymentID        *uuid.UUID
+	Version          int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type BankStatementLine struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	BankCode   string
+	Reference  string
+	Amount     int64
+	PaidOn     time.Time
+	Status     string
+	SlipID     *uuid.UUID
+	Note       string
+	ImportedBy uuid.UUID
+	ResolvedBy *uuid.UUID
+	ImportedAt time.Time
+	ResolvedAt *time.Time
+	Version    int32
+}
+
 type CalendarClosure struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID
@@ -356,6 +399,39 @@ type OutboxEvent struct {
 	NextAttemptAt time.Time
 }
 
+type Payment struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	StudentID     uuid.UUID
+	InvoiceID     uuid.UUID
+	InstalmentSeq *int32
+	Amount        int64
+	Channel       string
+	PayerMsisdn   *string
+	Status        string
+	Provider      string
+	ProviderRef   *string
+	FailureCode   *string
+	InitiatedBy   uuid.UUID
+	ConfirmedAt   *time.Time
+	CheckCount    int32
+	NextCheckAt   *time.Time
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type PaymentCallback struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	PaymentID   uuid.UUID
+	Provider    string
+	ProviderRef *string
+	State       string
+	Body        []byte
+	ReceivedAt  time.Time
+}
+
 type Person struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID
@@ -405,6 +481,29 @@ type ProgrammeOption struct {
 	NameEn      string
 	NameFr      string
 	FromLevel   int32
+}
+
+type Receipt struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	PaymentID        uuid.UUID
+	Number           string
+	VerificationCode string
+	StudentID        uuid.UUID
+	HolderName       string
+	Matricule        string
+	Amount           int64
+	Channel          string
+	Allocations      []byte
+	BalanceAfter     int64
+	Status           string
+	IssuedAt         time.Time
+}
+
+type ReceiptCounter struct {
+	TenantID  uuid.UUID
+	Year      int32
+	NextValue int64
 }
 
 type RoleAssignment struct {

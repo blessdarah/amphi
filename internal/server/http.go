@@ -44,7 +44,10 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 	}
 
 	// provider callbacks: signature-verified, no user auth
-	mux.Handle("POST /v1/payment-callbacks/{provider}", httpx.Chain(payment.CallbackHandler(a.payment),
+	mux.Handle("POST /v1/payment-callbacks/{provider}", httpx.Chain(payment.CallbackHandler(a.payment), RateLimit()))
+
+	// public receipt verification behind the QR code: a school's host, no login (ADR-012)
+	mux.Handle("GET /v1/verify/receipts/{code}", httpx.Chain(payment.VerifyHandler(a.payment),
 		tenancy.Middleware(inf.tenants), RateLimit()))
 
 	// web app (templ + htmx, ADR-003 §9) on the same services, on each school's host. Signed in

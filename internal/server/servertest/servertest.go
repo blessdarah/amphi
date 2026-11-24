@@ -36,6 +36,11 @@ var seedNS = uuid.MustParse("6f1c3c56-2f7e-4a43-9d5b-1d1a3b0f7a10")
 // SeedID is the id the seed gives name in tenant, e.g. SeedID("uba", "user:registrar").
 func SeedID(tenant, name string) uuid.UUID { return uuid.NewSHA1(seedNS, []byte(tenant+":"+name)) }
 
+// Query runs a query on the transaction in ctx (database.Tx or ReadTx).
+func Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	return database.Conn(ctx).Query(ctx, sql, args...)
+}
+
 // QueryRow runs one query on the transaction in ctx (database.Tx or ReadTx).
 func QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
 	return database.Conn(ctx).QueryRow(ctx, sql, args...)

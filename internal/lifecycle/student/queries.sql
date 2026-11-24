@@ -34,3 +34,9 @@ select count(*)::int from students where tenant_id = $1 and programme_id = any(s
 -- name: ListCategories :many
 -- The student categories in use (the fee structures matrix, A-09).
 select distinct category from students where tenant_id = $1 order by category;
+
+-- name: GetHolder :one
+-- The name and matricule printed on a receipt.
+select s.matricule, p.family_name, p.given_names
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and s.id = $2;

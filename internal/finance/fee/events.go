@@ -46,3 +46,24 @@ const (
 	AuditStructureSupersede audit.Action = "fee_structure.supersede"
 	AuditStructureDelete    audit.Action = "fee_structure.delete"
 )
+
+// AllocatedPart is how much of a payment went to one instalment.
+type AllocatedPart struct {
+	Seq    int   `json:"seq"`
+	Amount int64 `json:"amount"`
+}
+
+// BalanceChanged says what a payment did to an invoice. Holds lift from OverdueBlocking, and the
+// receipt is issued from it, so a receipt always shows the balance after the payment.
+type BalanceChanged struct {
+	InvoiceID       uuid.UUID       `json:"invoiceId"`
+	StudentID       uuid.UUID       `json:"studentId"`
+	PaymentID       uuid.UUID       `json:"paymentId"`
+	Balance         int64           `json:"balance"`
+	Allocated       []AllocatedPart `json:"allocated"`
+	Unallocated     int64           `json:"unallocated"`
+	OverdueBlocking []int           `json:"overdueBlocking"`
+}
+
+func (BalanceChanged) EventType() string        { return EventInvoiceBalanceChanged }
+func (e BalanceChanged) AggregateID() uuid.UUID { return e.InvoiceID }

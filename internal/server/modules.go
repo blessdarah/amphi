@@ -18,6 +18,7 @@ import (
 	"unisys/internal/foundation/staff"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
+	"unisys/internal/platform/objectstore"
 	"unisys/internal/server/adapter"
 )
 
@@ -90,13 +91,25 @@ func buildModules(a *App, inf *infra) {
 		Access: inf.access, Clock: inf.clock,
 	})
 
-	a.payment = payment.NewService(payment.Deps{
-		Tx: inf.db, Store: payment.NewStore(), Gateway: payment.NewAggregator(),
-		Access: inf.access, Clock: inf.clock,
-	})
+	a.feeDir = fee.NewDirectory(fee.NewStore(), adapter.FeeCalendar(a.calendarDir))
+	a.payment = newPayment(a, inf, payment.NewAggregator(payment.AggregatorConfig{BaseURL: a.cfg.Payment.AggregatorURL,
+		Secret: a.cfg.Payment.CallbackSecret, CallbackURL: a.cfg.Payment.CallbackURL}), objectstore.New(objectstore.Config{
+		Endpoint: a.cfg.Storage.Endpoint, Region: a.cfg.Storage.Region, Bucket: a.cfg.Storage.Bucket,
+		AccessKey: a.cfg.Storage.AccessKey, SecretKey: a.cfg.Storage.SecretKey}))
 
 	a.registration = registration.NewService(registration.Deps{
 		Tx: inf.db, Store: registration.NewStore(), Eligibility: a.gates,
+		Access: inf.access, Clock: inf.clock,
+	})
+}
+
+// newPayment builds the payment service around a gateway and file store (integration tests
+// swap in fakes, testkit.go).
+func newPayment(a *App, inf *infra, g payment.Gateway, f payment.Files) *payment.Service {
+	return payment.NewService(payment.Deps{
+		Tx: inf.db, Store: payment.NewStore(), Routes: payment.NewRoutes(inf.db.Platform()), Tenants: inf.tenants, Gateway: g,
+		Invoices: adapter.PaymentInvoices(a.feeDir), Students: adapter.PaymentStudents(a.studentDir), Files: f,
+		Calendar: adapter.PaymentCalendar(a.calendarDir), Schools: adapter.PaymentSchools(institution.NewStore()),
 		Access: inf.access, Clock: inf.clock,
 	})
 }

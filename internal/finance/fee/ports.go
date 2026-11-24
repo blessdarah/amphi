@@ -15,6 +15,8 @@ type Tx interface {
 // InvoiceRepo loads the Invoice aggregate (store.go).
 type InvoiceRepo interface {
 	CurrentForStudent(ctx context.Context, studentID, yearID uuid.UUID) (*Invoice, error) // ErrNoInvoice if none
+	InvoiceForUpdate(ctx context.Context, id uuid.UUID) (*Invoice, error)                 // locked until the Tx ends; ErrNoInvoice
+	SaveAllocations(ctx context.Context, inv *Invoice, added []Allocation) error
 }
 
 // StudentDirectory: only what fee uses from lifecycle/student.

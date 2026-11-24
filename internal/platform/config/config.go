@@ -23,6 +23,7 @@ type Config struct {
 	Worker    WorkerConfig
 	Crypto    CryptoConfig
 	Keycloak  KeycloakConfig
+	Payment   PaymentConfig
 }
 
 type HTTPConfig struct {
@@ -52,6 +53,14 @@ type StorageConfig struct {
 	Bucket    string `env:"S3_BUCKET" default:"unisys"`
 	AccessKey string `env:"S3_ACCESS_KEY" secret:"true"`
 	SecretKey string `env:"S3_SECRET_KEY" secret:"true"`
+}
+
+// PaymentConfig is the mobile-money aggregator (ADR-007). With no URL, MoMo payments are refused
+// as provider_unavailable; with no secret, every callback is refused.
+type PaymentConfig struct {
+	AggregatorURL  string `env:"PAYMENT_AGGREGATOR_URL"`
+	CallbackSecret string `env:"PAYMENT_CALLBACK_SECRET" secret:"true"`
+	CallbackURL    string `env:"PAYMENT_CALLBACK_URL"`
 }
 
 type OIDCConfig struct {

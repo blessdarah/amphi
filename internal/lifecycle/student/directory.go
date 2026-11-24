@@ -14,13 +14,14 @@ import (
 //
 //	Basic                     —
 //	ForPerson                 internal/server/adapter
-//	CurrentFor                port fee.StudentDirectory
+//	CurrentFor                internal/server/adapter · port fee.StudentDirectory
 //	IsEnrolledForCurrentYear  —
 //	CurrentInProgramme        port programme.Students
 //	CurrentByFaculty          port orgunit.StudentCounter
 //	InProgrammes              port orgunit.StudentCounter
 //	AnyStudents               port institution.Students
 //	Categories                port fee.StudentDirectory
+//	Holder                    internal/server/adapter
 //
 // End of service index.
 
@@ -107,4 +108,14 @@ func (d *Directory) AnyStudents(ctx context.Context) (bool, error) {
 // Categories lists the student categories in use (the fee structures matrix, A-09).
 func (d *Directory) Categories(ctx context.Context) ([]string, error) {
 	return d.store.Categories(ctx)
+}
+
+// Holder is what a receipt prints about a student.
+type Holder struct {
+	Name, Matricule string
+}
+
+// Holder returns a student's name and matricule (receipts, S-09).
+func (d *Directory) Holder(ctx context.Context, id uuid.UUID) (Holder, error) {
+	return d.store.Holder(ctx, id)
 }
