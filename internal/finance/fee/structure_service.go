@@ -22,16 +22,47 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	CreateStructure      API (RegisterFeeStructures)
+//	CreateStructure      API (RegisterFeeStructures) · web POST /admin/fees/structures
 //	GetStructure         API (RegisterFeeStructures)
-//	ListStructures       API (RegisterFeeStructures)
-//	UpdateStructure      API (RegisterFeeStructures)
-//	DeleteStructure      API (RegisterFeeStructures)
-//	PublishStructure     API (RegisterFeeStructures)
-//	NewStructureVersion  API (RegisterFeeStructures)
-//	CopyStructures       API (RegisterFeeStructures)
-//	PreviewStructure     API (RegisterFeeStructures)
-//	StructureCoverage    API (RegisterFeeStructures)
+//	ListStructures       API (RegisterFeeStructures) · web GET /admin/fees/structures ·
+//	                       web POST /admin/fees/structures · web POST /admin/fees/structures/copy
+//	UpdateStructure      API (RegisterFeeStructures) · web POST /admin/fees/structures/{id}
+//	DeleteStructure      API (RegisterFeeStructures) · web POST /admin/fees/structures/{id}/delete
+//	PublishStructure     API (RegisterFeeStructures) · web POST /admin/fees/structures/{id}/publish
+//	NewStructureVersion  API (RegisterFeeStructures) · web POST /admin/fees/structures/{id}/new-version
+//	CopyStructures       API (RegisterFeeStructures) · web POST /admin/fees/structures/copy
+//	PreviewStructure     API (RegisterFeeStructures) · web GET /admin/fees/structures/{id} ·
+//	                       web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
+//	                       web POST /admin/fees/structures/{id}/new-version ·
+//	                       web POST /admin/fees/structures/{id}/publish
+//	StructureCoverage    API (RegisterFeeStructures) · web GET /admin/fees/structures ·
+//	                       web POST /admin/fees/structures · web POST /admin/fees/structures/copy
+//	CanManageStructures  web GET /admin/fees/structures · web GET /admin/fees/structures/{id} ·
+//	                       web POST /admin/fees/structures · web POST /admin/fees/structures/copy ·
+//	                       web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
+//	                       web POST /admin/fees/structures/{id}/new-version ·
+//	                       web POST /admin/fees/structures/{id}/publish
+//	CanReadStructures    web GET /admin/fees/structures · web GET /admin/fees/structures/{id} ·
+//	                       web GET /admin/reconciliation · web GET /admin/roles · web GET /admin/roles/duties ·
+//	                       web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
+//	                       web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/import ·
+//	                       web GET /admin/structure/{id} · web GET /home · web POST /admin/fees/structures ·
+//	                       web POST /admin/fees/structures/copy · web POST /admin/fees/structures/{id} ·
+//	                       web POST /admin/fees/structures/{id}/delete ·
+//	                       web POST /admin/fees/structures/{id}/new-version ·
+//	                       web POST /admin/fees/structures/{id}/publish · web POST /admin/reconciliation/import ·
+//	                       web POST /admin/reconciliation/lines/{id}/assign ·
+//	                       web POST /admin/reconciliation/lines/{id}/close ·
+//	                       web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                       web POST /admin/reconciliation/slips/{id}/reject ·
+//	                       web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
+//	                       web POST /admin/structure/appointments/{id}/{verb} ·
+//	                       web POST /admin/structure/departments/{id}/archive ·
+//	                       web POST /admin/structure/departments/{id}/edit ·
+//	                       web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	                       web POST /admin/structure/heads · web POST /admin/structure/import ·
+//	                       web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
+//	                       web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
 //
 // End of service index.
 
@@ -572,6 +603,19 @@ func (s *Service) requireStructure(ctx context.Context, act access.Action) error
 		return apperr.Unauthorized()
 	}
 	return access.Require(ctx, s.d.Access, act, access.Resource{Type: "fee_structure"})
+}
+
+// CanManageStructures says whether the caller drafts, publishes and deletes fee structures
+// (the Bursar), so the pages show only what the service would allow.
+func (s *Service) CanManageStructures(ctx context.Context) bool {
+	return s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		return s.requireStructure(ctx, access.FeeStructureManage)
+	}) == nil
+}
+
+// CanReadStructures says whether the caller reads any fee structure (Bursar, VC, a Dean).
+func (s *Service) CanReadStructures(ctx context.Context) bool {
+	return s.d.Tx.ReadTx(ctx, s.requireStructureReader) == nil
 }
 
 // requireStructureReader refuses anyone with no role that reads fee structures.

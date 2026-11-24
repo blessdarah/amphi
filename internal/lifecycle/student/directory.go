@@ -22,6 +22,7 @@ import (
 //	AnyStudents               port institution.Students
 //	Categories                port fee.StudentDirectory
 //	Holder                    internal/server/adapter
+//	HolderByMatricule         internal/server/adapter
 //	EnrolledCounts            internal/server/adapter
 //	EnrolledIn                internal/server/adapter
 //	Rows                      internal/server/adapter
@@ -122,6 +123,12 @@ type Holder struct {
 // Holder returns a student's name and matricule (receipts, S-09).
 func (d *Directory) Holder(ctx context.Context, id uuid.UUID) (Holder, error) {
 	return d.store.Holder(ctx, id)
+}
+
+// HolderByMatricule finds a student by matricule, any case (a cashier assigning a bank
+// statement line, A-10). ErrNotFound when there is none. Call inside a Tx.
+func (d *Directory) HolderByMatricule(ctx context.Context, matricule string) (uuid.UUID, Holder, error) {
+	return d.store.HolderByMatricule(ctx, matricule)
 }
 
 // ProgrammeLevel keys a count by programme and level.

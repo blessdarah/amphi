@@ -1,0 +1,522 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/finance/fee"
+	"unisys/web"
+	c "unisys/web/components"
+	"unisys/web/dash"
+)
+
+// ---------- the list (P2-09 · Fee structures list, Empty state) ----------
+
+func feesHref(p feesPage, extra string) string {
+	u := "/admin/fees/structures?year=" + p.Year.ID.String()
+	if p.View == "versions" {
+		u += "&view=versions"
+	}
+	return u + extra
+}
+
+templ feesHeader(v web.View, p feesPage) {
+	@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: v.T("web.admin.fees.title"), Sub: v.T("web.admin.fees.sub"),
+		Crumbs: []c.Crumb{{Label: v.T("web.shell.money"), Href: "/admin/fees/structures"}, {Label: v.T("web.admin.fees.title")}}}) {
+		if p.Manage {
+			if len(p.Others) > 0 {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.fees.copy"), Href: feesHref(p, "&copy=1"), Variant: c.Secondary})
+			}
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.fees.new"), Href: feesHref(p, "&new=1")})
+		}
+	}
+}
+
+templ feesEmptyView(v web.View, shell c.ShellProps) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: v.T("web.admin.fees.title"),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.money"), Href: "/admin/fees/structures"}, {Label: v.T("web.admin.fees.title")}}})
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.admin.fees.no_year"), Body: v.T("web.admin.fees.no_year_body")})
+	}
+}
+
+templ feesPageView(v web.View, shell c.ShellProps, p feesPage) {
+	@c.Shell(shell) {
+		@feesHeader(v, p)
+		<div class="x-moneymeta">
+			@c.Tag(p.Year.Code, "")
+			if p.Cov.Missing > 0 {
+				@c.Status(count(v.T(plural(p.Cov.Missing, "web.admin.fees.missing_one", "web.admin.fees.missing")), p.Cov.Missing), c.Warning)
+			} else if len(p.Cov.Cells) > 0 {
+				@c.Status(v.T("web.admin.fees.all_covered"), c.Success)
+			}
+			<span class="x-muted">
+				{ count(v.T("web.admin.fees.n_published"), p.Counts["published"]) } · { count(v.T("web.admin.fees.n_drafts"), p.Counts["drafts"]) }
+			</span>
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash, Role: "status"})
+		}
+		if p.Cov.Missing > 0 {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Role: "status",
+				Title: strconvReplace(v.T(plural(p.Cov.Missing, "web.admin.fees.gap_title_one", "web.admin.fees.gap_title")), "{n}", strconv.Itoa(p.Cov.Missing), "{year}", p.Year.Code),
+				Body: v.T("web.admin.fees.gap_body")})
+		}
+		@c.FilterTabs(v.T("web.admin.fees.years"), p.Years)
+		@c.TableCard(c.TableCardProps{Toolbar: feesToolbar(v, p), Footer: v.T("web.admin.fees.foot")}) {
+			if p.View == "versions" {
+				@versionsTable(v, p)
+			} else {
+				@coverageTable(v, p)
+			}
+		}
+		if p.New != nil {
+			@newStructureDrawer(v, p)
+		}
+		if p.Copy != nil {
+			@copyDialog(v, p)
+		}
+	}
+}
+
+templ feesToolbar(v web.View, p feesPage) {
+	@c.FilterTabs(v.T("web.admin.fees.views"), []c.Tab{
+		{Label: v.T("web.admin.fees.view.matrix"), Href: "/admin/fees/structures?year=" + p.Year.ID.String(), Active: p.View == "matrix"},
+		{Label: v.T("web.admin.fees.view.versions"), Href: "/admin/fees/structures?view=versions&year=" + p.Year.ID.String(), Active: p.View == "versions"},
+	})
+}
+
+// coverageTable is the matrix: a row per programme and level, a column per category.
+templ coverageTable(v web.View, p feesPage) {
+	if len(p.Rows) == 0 || len(p.Cov.Categories) == 0 {
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admin.fees.empty"), Body: v.T("web.admin.fees.empty_body")}) {
+			if p.Manage {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.fees.new"), Href: feesHref(p, "&new=1")})
+			}
+		}
+	} else {
+		<table class="c-table x-coverage">
+			<thead>
+				<tr>
+					<th>{ v.T("web.admin.fees.col.programme") }</th>
+					<th>{ v.T("web.admin.fees.col.level") }</th>
+					for _, cat := range p.Cov.Categories {
+						<th class="c-num">{ cat }</th>
+					}
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range p.Rows {
+					<tr>
+						<td class="c-cell__title c-mono">{ row.Programme }</td>
+						<td>{ levelLabel(v, row.Level) }</td>
+						for _, cell := range row.Cells {
+							<td class="c-num">
+								@coverageCell(v, p, cell)
+							</td>
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}
+
+templ coverageCell(v web.View, p feesPage, cell fee.CoverageCell) {
+	if cell.Published != nil {
+		<a class="x-feecell" href={ templ.SafeURL("/admin/fees/structures/" + cell.Published.String()) }>
+			<strong>{ xaf(v, cell.Total) }</strong>
+			@c.Status(v.T("web.admin.fees.state.published"), c.Success)
+		</a>
+		if cell.Draft != nil {
+			<a class="x-feecell__draft" href={ templ.SafeURL("/admin/fees/structures/" + cell.Draft.String()) }>{ v.T("web.admin.fees.state.draft_open") }</a>
+		}
+	} else if cell.Draft != nil {
+		<a class="x-feecell" href={ templ.SafeURL("/admin/fees/structures/" + cell.Draft.String()) }>
+			<strong>{ xaf(v, cell.Total) }</strong>
+			@c.Status(v.T("web.admin.fees.state.draft"), c.Neutral)
+		</a>
+	} else {
+		<div class="x-feecell x-feecell--none">
+			@c.Status(v.T("web.admin.fees.state.none"), c.Warning)
+			if p.Manage {
+				<form method="post" action="/admin/fees/structures" class="x-inline">
+					@web.CSRFField(v)
+					<input type="hidden" name="year" value={ p.Year.ID.String() }/>
+					<input type="hidden" name="programme" value={ cell.ProgrammeID.String() }/>
+					<input type="hidden" name="level" value={ strconv.Itoa(cell.Level) }/>
+					<input type="hidden" name="category" value={ cell.Category }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.admin.fees.start"), Variant: c.Ghost, Size: c.Small,
+						Attrs: templ.Attributes{"aria-label": v.T("web.admin.fees.start") + " · " + cell.ProgrammeCode + " " + levelLabel(v, cell.Level) + " " + cell.Category}})
+				</form>
+			}
+		</div>
+	}
+}
+
+// versionsTable is every structure of the year, newest version first.
+templ versionsTable(v web.View, p feesPage) {
+	if len(p.Versions) == 0 {
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admin.fees.empty"), Body: v.T("web.admin.fees.empty_body")})
+	} else {
+		<table class="c-table">
+			<thead>
+				<tr>
+					<th>{ v.T("web.admin.fees.col.structure") }</th>
+					<th>{ v.T("web.admin.fees.col.version") }</th>
+					<th class="c-num">{ v.T("web.admin.fees.col.total") }</th>
+					<th>{ v.T("web.admin.fees.col.status") }</th>
+					<th>{ v.T("web.admin.fees.col.published") }</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, s := range p.Versions {
+					<tr>
+						<td><a class="c-cell__title" href={ templ.SafeURL("/admin/fees/structures/" + s.ID.String()) }>{ structureTitle(v, s) }</a></td>
+						<td class="c-mono">{ "v" + strconv.Itoa(s.Number) }</td>
+						<td class="c-num">{ xaf(v, s.Total) }</td>
+						<td>
+							@c.Status(phaseStatus(v, s.Phase))
+						</td>
+						<td>
+							if s.PublishedAt != nil {
+								{ dash.ShortDate(v, *s.PublishedAt) }
+							} else {
+								<span class="c-muted">—</span>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}
+
+templ moneyDrawerFooter(v web.View, form, close, submit string) {
+	<span>{ v.T("web.structure.logged") }</span>
+	<div class="c-dialog__actions">
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: close, Variant: c.Secondary})
+		@c.Button(c.ButtonProps{Label: submit, Attrs: templ.Attributes{"form": form}})
+	</div>
+}
+
+templ newStructureDrawer(v web.View, p feesPage) {
+	@c.Drawer(c.DrawerProps{ID: "new-structure", Title: v.T("web.admin.fees.new"), Sub: p.Year.Code, CloseURL: feesHref(p, ""), CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "new-structure-form", feesHref(p, ""), v.T("web.admin.fees.create"))}) {
+		if p.New.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.New.Alert, Role: "alert"})
+		}
+		<form id="new-structure-form" method="post" action="/admin/fees/structures" class="x-assignform">
+			@web.CSRFField(v)
+			<input type="hidden" name="year" value={ p.Year.ID.String() }/>
+			@c.Field(c.FieldProps{ID: "programme", Label: v.T("web.admin.fees.col.programme"), Error: p.New.Errs["programme"]}) {
+				@c.Select(c.SelectProps{ID: "programme", Name: "programme", Options: p.New.Programmes, Selected: p.New.Programme, Invalid: p.New.Errs["programme"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "level", Label: v.T("web.admin.fees.col.level"), Error: p.New.Errs["level"]}) {
+				@c.Select(c.SelectProps{ID: "level", Name: "level", Options: p.New.Levels, Selected: p.New.Level, Invalid: p.New.Errs["level"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "category", Label: v.T("web.admin.fees.category"), Error: p.New.Errs["category"], Hint: categoryHint(v, p.Cov.Categories)}) {
+				@c.TextInput(c.InputProps{ID: "category", Name: "category", Value: p.New.Category, Mono: true, Required: true, MaxLength: 40, Invalid: p.New.Errs["category"] != ""})
+			}
+			@c.Note(v.T("web.admin.fees.new_note"))
+		</form>
+	}
+}
+
+func categoryHint(v web.View, cats []string) string {
+	if len(cats) == 0 {
+		return v.T("web.admin.fees.category_hint")
+	}
+	return v.T("web.admin.fees.category_hint") + " " + strconvReplace(v.T("web.admin.fees.category_used"), "{list}", join(", ", cats...))
+}
+
+templ copyDialog(v web.View, p feesPage) {
+	@c.Dialog(c.DialogProps{ID: "copy", CloseURL: feesHref(p, ""), Title: strconvReplace(v.T("web.admin.fees.copy.title"), "{year}", p.Year.Code),
+		Body: v.T("web.admin.fees.copy.body")}) {
+		if p.Copy.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Copy.Alert, Role: "alert"})
+		}
+		<form method="post" action="/admin/fees/structures/copy" class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="to" value={ p.Year.ID.String() }/>
+			@c.Field(c.FieldProps{ID: "from", Label: v.T("web.admin.fees.copy.from")}) {
+				@c.Select(c.SelectProps{ID: "from", Name: "from", Options: p.Others, Selected: p.Copy.From})
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: feesHref(p, ""), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.admin.fees.copy.submit")})
+			</div>
+		</form>
+	}
+}
+
+// ---------- one structure (P2-09 · editor, instalments, preview) ----------
+
+func structureHref(p feeStructurePage, extra string) string {
+	return "/admin/fees/structures/" + p.S.ID.String() + extra
+}
+
+templ feeStructureView(v web.View, shell c.ShellProps, p feeStructurePage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: structureTitle(v, p.S), Tag: "v" + strconv.Itoa(p.S.Number),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.money"), Href: "/admin/fees/structures"},
+				{Label: v.T("web.admin.fees.title"), Href: "/admin/fees/structures?year=" + p.S.YearID.String()}, {Label: structureTitle(v, p.S)}}}) {
+			if p.Editable {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.fees.delete"), Href: structureHref(p, "?delete=1"), Variant: c.Ghost})
+				@c.Button(c.ButtonProps{Label: v.T("web.admin.fees.save"), Variant: c.Secondary, Attrs: templ.Attributes{"form": "structure-form"}})
+				<form method="post" action={ templ.SafeURL(structureHref(p, "/publish")) } class="x-inline">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.admin.fees.publish"), Disabled: !p.P.Ready})
+				</form>
+			} else if p.Manage && p.S.Status == fee.StructurePublished && p.S.Phase != fee.PhaseClosed {
+				<form method="post" action={ templ.SafeURL(structureHref(p, "/new-version")) } class="x-inline">
+					@web.CSRFField(v)
+					@c.Button(c.ButtonProps{Label: v.T("web.admin.fees.new_version"), Variant: c.Secondary})
+				</form>
+			}
+		}
+		<div class="x-moneymeta">
+			@c.Tag(p.S.YearCode, "")
+			@c.Status(phaseStatus(v, p.S.Phase))
+			<span class="x-muted">
+				if p.S.PublishedAt != nil {
+					{ strconvReplace(v.T("web.admin.fees.published_on"), "{date}", dash.ShortDate(v, *p.S.PublishedAt)) }
+				} else {
+					{ strconvReplace(v.T("web.admin.fees.updated_on"), "{date}", dash.ShortDate(v, p.S.UpdatedAt)) }
+				}
+			</span>
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash, Role: "status"})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.S.Status == fee.StructureSuperseded {
+			@c.Note(v.T("web.admin.fees.superseded_note"))
+		} else if p.S.Status == fee.StructurePublished {
+			@c.Note(v.T("web.admin.fees.published_note"))
+		}
+		<div class="x-feegrid">
+			<div class="x-feemain">
+				if p.Editable {
+					<form id="structure-form" method="post" action={ templ.SafeURL(structureHref(p, "")) } class="x-feeform">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
+						@itemsCard(v, p)
+						@instalmentsCard(v, p)
+						<div class="x-actionsrow">
+							@c.Button(c.ButtonProps{Label: v.T("web.admin.fees.save")})
+						</div>
+					</form>
+				} else {
+					@itemsCard(v, p)
+					@instalmentsCard(v, p)
+				}
+			</div>
+			<aside class="x-feeside">
+				@previewCard(v, p)
+				@checksCard(v, p)
+			</aside>
+		</div>
+		if p.Delete {
+			@c.Dialog(c.DialogProps{ID: "delete", Danger: true, CloseURL: structureHref(p, ""),
+				Title: strconvReplace(v.T("web.admin.fees.delete.title"), "{name}", structureTitle(v, p.S)), Body: v.T("web.admin.fees.delete.body")}) {
+				<form method="post" action={ templ.SafeURL(structureHref(p, "/delete")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
+					<input type="hidden" name="year" value={ p.S.YearID.String() }/>
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: structureHref(p, ""), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.admin.fees.delete"), Variant: c.Destructive})
+					</div>
+				</form>
+			}
+		}
+	}
+}
+
+// itemsCard is what a student owes for the year, item by item.
+templ itemsCard(v web.View, p feeStructurePage) {
+	@c.TableCard(c.TableCardProps{Toolbar: cardHead(v.T("web.admin.fees.items"), v.T("web.admin.fees.items_sub"))}) {
+		if p.Form.Errs["items"] != "" {
+			@c.Inline(c.InlineProps{Tone: c.Danger, Text: p.Form.Errs["items"]})
+		}
+		<table class="c-table">
+			<thead>
+				<tr>
+					<th>{ v.T("web.admin.fees.col.item") }</th>
+					<th class="c-num">{ v.T("web.admin.fees.col.amount") }</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, code := range fee.ItemCodes {
+					if p.Editable || p.Form.Items[code] != "" {
+						<tr>
+							<td><label for={ "item-" + code }>{ itemLabel(v, code) }</label></td>
+							<td class="c-num">
+								if p.Editable {
+									<div class="x-amount">
+										@c.TextInput(c.InputProps{ID: "item-" + code, Name: "item." + code, Value: p.Form.Items[code], Mono: true,
+											Invalid: p.Form.Errs["item."+code] != "", Attrs: templ.Attributes{"inputmode": "numeric", "placeholder": "0"}})
+										<span class="x-muted">XAF</span>
+									</div>
+									if e := p.Form.Errs["item." + code]; e != "" {
+										@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+									}
+								} else {
+									{ itemAmount(v, p.Form.Items[code]) }
+								}
+							</td>
+						</tr>
+					}
+				}
+				<tr class="x-totalrow">
+					<td>{ v.T("web.admin.fees.total") }</td>
+					<td class="c-num">{ xaf(v, p.S.Total) }</td>
+				</tr>
+			</tbody>
+		</table>
+	}
+}
+
+func itemAmount(v web.View, raw string) string {
+	n, _ := amountOf(raw)
+	return xaf(v, n)
+}
+
+templ cardHead(title, sub string) {
+	<div class="x-cardhead">
+		<h2 class="c-card__title">{ title }</h2>
+		<p class="x-muted">{ sub }</p>
+	</div>
+}
+
+// instalmentsCard is the payment plan: shares of the total, due dates, which ones hold registration.
+templ instalmentsCard(v web.View, p feeStructurePage) {
+	@c.TableCard(c.TableCardProps{Toolbar: cardHead(v.T("web.admin.fees.instalments"), v.T("web.admin.fees.instalments_sub"))}) {
+		if p.Form.Errs["instalments"] != "" {
+			@c.Inline(c.InlineProps{Tone: c.Danger, Text: p.Form.Errs["instalments"]})
+		}
+		if len(p.Form.Inst) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.admin.fees.no_instalments"), Body: v.T("web.admin.fees.no_instalments_body")})
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.admin.fees.col.seq") }</th>
+						<th>{ v.T("web.admin.fees.col.share") }</th>
+						<th>{ v.T("web.admin.fees.col.due") }</th>
+						<th>{ v.T("web.admin.fees.col.blocks") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for i, in := range p.Form.Inst {
+						<tr>
+							<td class="c-mono">{ strconv.Itoa(i + 1) }</td>
+							if p.Editable {
+								<td>
+									<div class="x-amount">
+										@c.TextInput(c.InputProps{ID: "inst" + strconv.Itoa(i) + "-percent", Name: "inst" + strconv.Itoa(i) + ".percent", Value: in.Percent, Mono: true,
+											Invalid: p.Form.Errs["inst"+strconv.Itoa(i)+".percent"] != "",
+											Attrs: templ.Attributes{"inputmode": "decimal", "aria-label": v.T("web.admin.fees.col.share") + " " + strconv.Itoa(i+1)}})
+										<span class="x-muted">%</span>
+									</div>
+									if e := p.Form.Errs["inst" + strconv.Itoa(i) + ".percent"]; e != "" {
+										@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+									}
+								</td>
+								<td>
+									@c.TextInput(c.InputProps{ID: "inst" + strconv.Itoa(i) + "-due", Name: "inst" + strconv.Itoa(i) + ".due", Type: "date", Value: in.Due,
+										Invalid: p.Form.Errs["inst"+strconv.Itoa(i)+".due"] != "",
+										Attrs: templ.Attributes{"aria-label": v.T("web.admin.fees.col.due") + " " + strconv.Itoa(i+1)}})
+									if e := p.Form.Errs["inst" + strconv.Itoa(i) + ".due"]; e != "" {
+										@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+									}
+								</td>
+								<td>
+									<label class="c-check">
+										<input type="checkbox" name={ "inst" + strconv.Itoa(i) + ".blocks" } value="1" checked?={ in.Blocks }/>
+										<span>{ v.T("web.admin.fees.blocks") }</span>
+									</label>
+								</td>
+							} else {
+								<td>{ in.Percent + " %" }</td>
+								<td>{ dueText(v, in.Due) }</td>
+								<td>
+									if in.Blocks {
+										@c.Status(v.T("web.admin.fees.blocks"), c.Warning)
+									} else {
+										<span class="c-muted">—</span>
+									}
+								</td>
+							}
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+// previewCard is the invoice a student on this structure would get.
+templ previewCard(v web.View, p feeStructurePage) {
+	@c.Card(c.CardProps{Title: v.T("web.admin.fees.preview")}) {
+		<p class="x-muted">{ strconvReplace(v.T("web.admin.fees.preview_sub"), "{name}", structureTitle(v, p.S), "{year}", p.S.YearCode) }</p>
+		if len(p.P.Lines) == 0 {
+			@c.Note(v.T("web.admin.fees.preview_empty"))
+		} else {
+			<dl class="x-invoice">
+				for _, l := range p.P.Lines {
+					<div><dt>{ l.Label }</dt><dd>{ xaf(v, l.Amount) }</dd></div>
+				}
+				<div class="x-invoice__total"><dt>{ v.T("web.admin.fees.total") }</dt><dd>{ xaf(v, p.P.Total) }</dd></div>
+			</dl>
+		}
+		if len(p.P.Instalments) > 0 {
+			<ol class="x-invoice__plan">
+				for _, in := range p.P.Instalments {
+					<li>
+						<span>{ strconvReplace(v.T("web.admin.fees.by_date"), "{date}", dash.ShortDate(v, in.DueOn)) }</span>
+						<strong>{ xaf(v, in.Amount) }</strong>
+						if in.BlocksRegistration {
+							@c.Tag(v.T("web.admin.fees.hold_tag"), "sun")
+						}
+					</li>
+				}
+			</ol>
+		}
+	}
+}
+
+// checksCard is what publishing needs, ticked or not.
+templ checksCard(v web.View, p feeStructurePage) {
+	@c.Card(c.CardProps{Title: v.T("web.admin.fees.checks")}) {
+		<ul class="x-checks">
+			for _, chk := range p.P.Checks {
+				<li class={ "x-checks__item", templ.KV("x-checks__item--ok", chk.OK) }>
+					if chk.OK {
+						@c.Icon(c.IconCheck, 14)
+					} else {
+						@c.Icon(c.IconCross, 14)
+					}
+					<span>{ v.T("web.admin.fees.check." + chk.Code) }</span>
+				</li>
+			}
+		</ul>
+		if p.S.Status == fee.StructureDraft {
+			if p.P.Ready {
+				@c.Inline(c.InlineProps{Tone: c.Success, Text: v.T("web.admin.fees.ready")})
+			} else {
+				@c.Inline(c.InlineProps{Tone: c.Warning, Text: v.T("web.admin.fees.not_ready")})
+			}
+		}
+	}
+}
+
+func dueText(v web.View, s string) string {
+	if t, err := parseDate(s); err == nil {
+		return dash.ShortDate(v, t)
+	}
+	return s
+}

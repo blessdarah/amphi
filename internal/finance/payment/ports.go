@@ -137,6 +137,7 @@ type Holder struct{ Name, Matricule string }
 type Students interface {
 	CurrentFor(ctx context.Context, personID uuid.UUID) (uuid.UUID, error)
 	Holder(ctx context.Context, studentID uuid.UUID) (Holder, error)
+	ByMatricule(ctx context.Context, matricule string) (uuid.UUID, Holder, error) // student.not_found
 }
 
 // Files is private object storage for slip photos (ADR-011).

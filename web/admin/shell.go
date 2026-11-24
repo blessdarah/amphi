@@ -46,7 +46,7 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 		{Label: v.T("web.shell.modules"), Items: []c.RailItem{
 			{Label: v.T("web.shell.academics"), Icon: c.IconAcademics, Href: "/admin/structure", Active: mod == "academics"},
 			{Label: v.T("web.shell.students"), Icon: c.IconStudents},
-			{Label: v.T("web.shell.money"), Icon: c.IconMoney}, {Label: v.T("web.shell.halls"), Icon: c.IconHalls},
+			{Label: v.T("web.shell.money"), Icon: c.IconMoney, Href: h.moneyHref(ctx), Active: mod == "money"}, {Label: v.T("web.shell.halls"), Icon: c.IconHalls},
 			{Label: v.T("web.shell.staff"), Icon: c.IconStaff}, {Label: v.T("web.shell.reports"), Icon: c.IconReports}}},
 		{Label: v.T("web.shell.admin_zone"), Items: []c.RailItem{
 			{Label: v.T("web.shell.setup"), Icon: c.IconSetup, Href: "/admin/roles", Active: mod == "setup"}}},
@@ -82,6 +82,8 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 			}},
 		}
 		p.Footnote = v.T("web.shell.academics_note")
+	case "money":
+		h.moneyPanel(ctx, v, &p, active)
 	default:
 		p.Title, p.Tag, p.Footnote = v.T("web.shell.setup"), v.T("web.shell.admin"), v.T("web.shell.setup_note")
 		campuses := ""

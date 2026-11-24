@@ -42,6 +42,12 @@ select s.matricule, p.family_name, p.given_names
 from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
 where s.tenant_id = $1 and s.id = $2;
 
+-- name: GetHolderByMatricule :one
+-- A student found by matricule, any case (a cashier assigning a statement line, A-10).
+select s.id, s.matricule, p.family_name, p.given_names
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and upper(s.matricule) = upper(sqlc.arg(matricule)::text);
+
 -- name: EnrolledCounts :many
 -- Active students enrolled for a year, per programme and level (the registration board, A-17).
 select s.programme_id, s.level, count(*)::int as n

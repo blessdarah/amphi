@@ -415,6 +415,37 @@ func (q *Queries) GetHolder(ctx context.Context, arg GetHolderParams) (GetHolder
 	return i, err
 }
 
+const getHolderByMatricule = `-- name: GetHolderByMatricule :one
+select s.id, s.matricule, p.family_name, p.given_names
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and upper(s.matricule) = upper($2::text)
+`
+
+type GetHolderByMatriculeParams struct {
+	TenantID  uuid.UUID
+	Matricule string
+}
+
+type GetHolderByMatriculeRow struct {
+	ID         uuid.UUID
+	Matricule  string
+	FamilyName string
+	GivenNames string
+}
+
+// A student found by matricule, any case (a cashier assigning a statement line, A-10).
+func (q *Queries) GetHolderByMatricule(ctx context.Context, arg GetHolderByMatriculeParams) (GetHolderByMatriculeRow, error) {
+	row := q.db.QueryRow(ctx, getHolderByMatricule, arg.TenantID, arg.Matricule)
+	var i GetHolderByMatriculeRow
+	err := row.Scan(
+		&i.ID,
+		&i.Matricule,
+		&i.FamilyName,
+		&i.GivenNames,
+	)
+	return i, err
+}
+
 const getPerson = `-- name: GetPerson :one
 
 select id, tenant_id, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, created_at from persons where tenant_id = $1 and id = $2

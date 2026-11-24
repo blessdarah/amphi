@@ -21,7 +21,8 @@ import (
 //
 //	CreateYear      API POST /v1/academic-years
 //	GetYear         API GET /v1/academic-years/{yearId}
-//	ListYears       API GET /v1/academic-years
+//	ListYears       API GET /v1/academic-years · web GET /admin/fees/structures ·
+//	                  web POST /admin/fees/structures · web POST /admin/fees/structures/copy
 //	EditYear        API PATCH /v1/academic-years/{yearId}
 //	Publish         API POST /v1/academic-years/{yearId}/publish
 //	Close           API POST /v1/academic-years/{yearId}/close
