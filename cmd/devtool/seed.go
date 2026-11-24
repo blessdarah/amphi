@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,6 +62,9 @@ var tenants = []tenantSeed{
 			{"daa", "Director of Academic Affairs: the academic calendar (years, semesters, windows, closures)"},
 			{"dvc_teaching", "DVC teaching: approves curriculum versions for senate"},
 			{"superadmin", "super administrator: every permission at every scope, for manual testing (never in production)"},
+			{"admissions", "admissions officer (M05): intakes, vetting, lists and offers; dean_sc approves the Science list"},
+			{"applicant01", "applicant (M05) with a draft application to INT-2627-MAIN"},
+			{"applicant02", "applicant (M05) whose birth certificate was rejected: upload a clearer copy"},
 		}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
 		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
@@ -433,8 +437,137 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 					id(s, "hold:"+key), t.ID, sid, inv.String()+":1")
 			}
 		}
+		if slices.Contains(t.Enabled, "M05") {
+			seedAdmissions(q, s, t.ID, mat, programme, year, user, person, grant, staffMember)
+		}
 		return tx.SendBatch(ctx, b).Close()
 	})
+}
+
+// seedAdmissions is a small M05 demo: an admissions officer, an open intake for BSC-CSC and
+// BSC-MAT, and applications in different states (draft, needs info, submitted, in vetting,
+// shortlisted, waitlisted, not admitted). The superadmin gets nothing new: it passes every check.
+func seedAdmissions(q func(string, ...any), s string, tid, mat, csc, year uuid.UUID,
+	user func(string, uuid.UUID) uuid.UUID, person func(string, string, string, time.Time) uuid.UUID,
+	grant func(uuid.UUID, string, string, *uuid.UUID), staffMember func(string)) {
+	officer := user("admissions", person("admissions", "Rose", "Mbinglo", d(1983, 6, 17)))
+	grant(officer, "admissions_officer", "institution", nil)
+	staffMember("admissions")
+
+	// a second active programme in the Faculty of Science, so the intake offers two
+	bscMat := id(s, "programme:BSc-MAT")
+	q(`insert into programmes (id, tenant_id, department_id, code, name_en, name_fr, cycle, qualification_en, qualification_fr,
+	     levels, total_credits, mode, status, activated_at)
+	   values ($1,$2,$3,'BSC-MAT','BSc Mathematics','Licence en Mathématiques','licence','Bachelor of Science',
+	     'Licence en Sciences',3,180,'full_time','active','2024-06-01') on conflict do nothing`, bscMat, tid, mat)
+
+	intake := id(s, "intake:INT-2627-MAIN")
+	q(`insert into admission_intakes (id, tenant_id, code, name_en, name_fr, academic_year_id, opens_on, closes_on, list_due_on,
+	     letters_by, accept_by, form_fee, acceptance_fee, documents, status, created_by, version, created_at, updated_at)
+	   values ($1,$2,'INT-2627-MAIN','2026/27 · Main intake','2026/27 · Campagne principale',$3,'2026-11-01','2027-01-31','2027-02-15',
+	     '2027-02-28','2027-03-31',10000,50000,$4,'open',$5,3,'2026-10-20T08:00:00Z','2026-11-01T08:00:00Z') on conflict do nothing`,
+		intake, tid, year, `[{"key":"birth_certificate","labelEn":"Birth certificate","labelFr":"Acte de naissance","required":true},`+
+			`{"key":"gce_certificate","labelEn":"GCE A level certificate","labelFr":"Relevé du GCE A level","required":true},`+
+			`{"key":"photo","labelEn":"Passport photo","labelFr":"Photo d'identité","required":false}]`, officer)
+	for _, p := range []struct {
+		id     uuid.UUID
+		places int
+	}{{csc, 60}, {bscMat, 40}} {
+		q(`insert into admission_intake_programmes (tenant_id, intake_id, programme_id, places, route, requirement_en, requirement_fr)
+		   values ($1,$2,$3,$4,'on_file','GCE A level: 2 papers including Mathematics','GCE A level : 2 matières dont les mathématiques')
+		   on conflict do nothing`, tid, intake, p.id, p.places)
+	}
+
+	type seeded struct {
+		key, given, family, status string
+		choices                    []uuid.UUID
+		fee                        bool
+		score                      *float64
+		decision                   *uuid.UUID
+		reason                     string
+		docs                       string // uploaded, verified, rejected, or "" for none
+	}
+	sc := func(v float64) *float64 { return &v }
+	apps := []seeded{
+		{"applicant01", "Clarisse", "Ndum", "draft", []uuid.UUID{csc}, false, nil, nil, "", ""},
+		{"applicant02", "Bertrand", "Fru", "needs_info", []uuid.UUID{csc, bscMat}, true, nil, nil, "", "rejected"},
+		{"applicant03", "Glory", "Ambe", "submitted", []uuid.UUID{bscMat}, false, nil, nil, "", "uploaded"},
+		{"applicant04", "Yannick", "Tchoua", "in_vetting", []uuid.UUID{csc}, true, sc(13.5), nil, "", "uploaded"},
+		{"applicant05", "Precious", "Akum", "shortlisted", []uuid.UUID{csc, bscMat}, true, sc(16.25), &csc, "", "verified"},
+		{"applicant06", "Hervé", "Kamga", "waitlisted", []uuid.UUID{bscMat}, true, sc(12), &bscMat, "", "verified"},
+		{"applicant07", "Esther", "Nfor", "not_admitted", []uuid.UUID{csc}, true, sc(8.5), nil, "below the cut-off", "verified"},
+	}
+	for n, a := range apps {
+		pid := person(a.key, a.given, a.family, d(2007, time.Month(1+n), 10+n))
+		uid := user(a.key, pid)
+		grant(uid, "applicant", "self", nil)
+		email := a.key + "@" + s + ".localhost"
+		q(`insert into applicants (tenant_id, person_id, user_id, email, locale, created_at, updated_at)
+		   values ($1,$2,$3,$4,'en','2026-11-02T09:00:00Z','2026-11-02T09:00:00Z') on conflict do nothing`, tid, pid, uid, email)
+		app := id(s, "application:"+a.key)
+		var submitted, feeOn, decidedAt, infoDeadline *time.Time
+		feeRef := ""
+		if a.status != "draft" {
+			t := time.Date(2026, 11, 5+n, 10, 0, 0, 0, time.UTC)
+			submitted = &t
+		}
+		if a.fee {
+			t := d(2026, 11, 6+n)
+			feeOn, feeRef = &t, fmt.Sprintf("MOMO-2026-%04d", n+1)
+		}
+		if a.decision != nil || a.reason != "" {
+			t := time.Date(2026, 11, 20, 15, 0, 0, 0, time.UTC)
+			decidedAt = &t
+		}
+		if a.status == "needs_info" {
+			t := time.Date(2026, 12, 15, 23, 59, 0, 0, time.UTC)
+			infoDeadline = &t
+		}
+		var exam any
+		if a.status != "draft" {
+			exam = `{"kind":"gce","series":"Science","session":"2026","centre":"Bamenda","subjects":[{"name":"Mathematics","grade":"A"},{"name":"Physics","grade":"B"}]}`
+		}
+		var decider *uuid.UUID
+		if decidedAt != nil {
+			decider = &officer
+		}
+		q(`insert into applications (id, tenant_id, intake_id, number, person_id, user_id, status, family_name, given_names, date_of_birth,
+		     sex, nationality, email, phone, exam, route, score, fee_ref, fee_paid_on, fee_recorded_by, decision_programme_id, decision_reason,
+		     decided_by, decided_at, info_deadline, submitted_at, version, created_at, updated_at)
+		   values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'',  'Cameroonian',$11,$12,$13::jsonb,'on_file',$14,$15,$16,
+		     case when $15 <> '' then $17::uuid end,$18,$19,$20,$21,$22,$23,2,'2026-11-02T09:00:00Z','2026-11-20T15:00:00Z') on conflict do nothing`,
+			app, tid, intake, fmt.Sprintf("APP-2026-%05d", n+1), pid, uid, a.status, a.family, a.given, d(2007, time.Month(1+n), 10+n),
+			email, fmt.Sprintf("+2376700001%02d", n), exam, a.score, feeRef, feeOn, officer, a.decision, a.reason, decider, decidedAt, infoDeadline, submitted)
+		for rank, p := range a.choices {
+			q(`insert into application_choices (tenant_id, application_id, rank, programme_id) values ($1,$2,$3,$4) on conflict do nothing`,
+				tid, app, rank+1, p)
+		}
+		if a.docs == "" {
+			continue
+		}
+		for _, doc := range []string{"birth_certificate", "gce_certificate"} {
+			file := id(s, "file:"+a.key+":"+doc)
+			q(`insert into files (id, tenant_id, owner_id, purpose, object_key, file_name, content_type, size_bytes, status, created_at, uploaded_at)
+			   values ($1,$2,$3,'document',$4,$5,'application/pdf',120000,'clean','2026-11-04T10:00:00Z','2026-11-04T10:00:00Z') on conflict do nothing`,
+				file, tid, uid, tid.String()+"/document/"+uid.String()+"/"+file.String(), doc+".pdf")
+			status, reason := a.docs, ""
+			var deadline *time.Time
+			if status == "rejected" && doc == "gce_certificate" {
+				status = "verified" // only the birth certificate was rejected
+			}
+			if status == "rejected" {
+				reason, deadline = "The scan is blurred: upload a clearer copy", infoDeadline
+			}
+			var reviewer *uuid.UUID
+			if status != "uploaded" {
+				reviewer = &officer
+			}
+			q(`insert into application_documents (tenant_id, application_id, key, file_id, status, reason, deadline, reviewed_by, reviewed_at, uploaded_at)
+			   values ($1,$2,$3,$4,$5,$6,$7,$8,case when $8::uuid is not null then '2026-11-18T10:00:00Z'::timestamptz end,'2026-11-04T10:00:00Z')
+			   on conflict do nothing`, tid, app, doc, file, status, reason, deadline, reviewer)
+		}
+	}
+	q(`insert into admission_number_sequences (tenant_id, year, next_value) values ($1, 2026, $2) on conflict do nothing`, tid, len(apps)+1)
 }
 
 // Students 1–35 paid instalment 1, 36–45 paid part of it, 46–50 paid nothing (small tenants: all paid).
