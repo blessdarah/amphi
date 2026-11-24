@@ -42,6 +42,16 @@ func (PGStore) ForStudentYearForUpdate(ctx context.Context, studentID, yearID uu
 }
 
 // InvoiceForUpdate loads an invoice and locks it, so changes to it run one at a time.
+func (PGStore) Invoice(ctx context.Context, id uuid.UUID) (*Invoice, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := db.New(database.Conn(ctx))
+	r, err := q.GetInvoice(ctx, db.GetInvoiceParams{TenantID: tid, ID: id})
+	return loadOne(ctx, q, tid, r, err)
+}
+
 func (PGStore) InvoiceForUpdate(ctx context.Context, id uuid.UUID) (*Invoice, error) {
 	tid, err := database.TenantID(ctx)
 	if err != nil {

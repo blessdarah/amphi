@@ -143,6 +143,9 @@ delete from fee_structure_instalments where tenant_id = $1 and structure_id = $2
 
 -- ---------- allocation (M18) ----------
 
+-- name: GetInvoice :one
+select * from invoices where tenant_id = $1 and id = $2;
+
 -- name: GetInvoiceForUpdate :one
 select * from invoices where tenant_id = $1 and id = $2 for update;
 

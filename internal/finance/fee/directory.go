@@ -88,7 +88,7 @@ type OverdueItem struct {
 }
 
 // OverdueBlocking lists every instalment that blocks today (Invoice.OverdueBlocking), for the
-// hold module's nightly reconcile. It locks each open invoice with a past-due instalment in turn.
+// hold module's nightly reconcile (a read-only transaction: nothing is locked).
 func (d *Directory) OverdueBlocking(ctx context.Context) ([]OverdueItem, error) {
 	today := d.calendar.Today(ctx)
 	ids, err := d.invoices.OverdueCandidates(ctx, today)
@@ -97,7 +97,7 @@ func (d *Directory) OverdueBlocking(ctx context.Context) ([]OverdueItem, error) 
 	}
 	var out []OverdueItem
 	for _, id := range ids {
-		inv, err := d.invoices.InvoiceForUpdate(ctx, id)
+		inv, err := d.invoices.Invoice(ctx, id)
 		if err != nil {
 			return nil, err
 		}

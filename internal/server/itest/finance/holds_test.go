@@ -70,6 +70,10 @@ func newHoldSchool(t *testing.T) *holdSchool {
 				values ($1, $2, $3, $4, $5, 'issued', 350000, now())`, invoice, tid, student, year, structure); err != nil {
 				return err
 			}
+			if err := exec(`insert into invoice_lines (tenant_id, invoice_id, item_code, amount) values ($1, $2, 'tuition', 350000)`,
+				tid, invoice); err != nil {
+				return err
+			}
 			if err := exec(`insert into invoice_instalments (tenant_id, invoice_id, seq, amount, due_on, blocks_registration) values
 				($1, $2, 1, 150000, $3, true), ($1, $2, 2, 200000, $4, false)`, tid, invoice, today.AddDate(0, 0, -5), today.AddDate(0, 2, 0)); err != nil {
 				return err

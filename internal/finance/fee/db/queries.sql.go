@@ -240,8 +240,48 @@ func (q *Queries) GetAwardForUpdate(ctx context.Context, arg GetAwardForUpdatePa
 	return i, err
 }
 
-const getInvoiceForUpdate = `-- name: GetInvoiceForUpdate :one
+const getInvoice = `-- name: GetInvoice :one
 
+select id, tenant_id, student_id, academic_year_id, kind, structure_id, status, total, version, issued_at, penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap, hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons, credited, updated_at from invoices where tenant_id = $1 and id = $2
+`
+
+type GetInvoiceParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// ---------- allocation (M18) ----------
+func (q *Queries) GetInvoice(ctx context.Context, arg GetInvoiceParams) (Invoice, error) {
+	row := q.db.QueryRow(ctx, getInvoice, arg.TenantID, arg.ID)
+	var i Invoice
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.StudentID,
+		&i.AcademicYearID,
+		&i.Kind,
+		&i.StructureID,
+		&i.Status,
+		&i.Total,
+		&i.Version,
+		&i.IssuedAt,
+		&i.PenaltyAmount,
+		&i.PenaltyType,
+		&i.PenaltyAfterDays,
+		&i.PenaltyMode,
+		&i.PenaltyCap,
+		&i.HoldGraceDays,
+		&i.HoldIgnoreBelow,
+		&i.HoldBlocks,
+		&i.HoldLiftRoles,
+		&i.HoldReasons,
+		&i.Credited,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getInvoiceForUpdate = `-- name: GetInvoiceForUpdate :one
 select id, tenant_id, student_id, academic_year_id, kind, structure_id, status, total, version, issued_at, penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap, hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons, credited, updated_at from invoices where tenant_id = $1 and id = $2 for update
 `
 
@@ -250,7 +290,6 @@ type GetInvoiceForUpdateParams struct {
 	ID       uuid.UUID
 }
 
-// ---------- allocation (M18) ----------
 func (q *Queries) GetInvoiceForUpdate(ctx context.Context, arg GetInvoiceForUpdateParams) (Invoice, error) {
 	row := q.db.QueryRow(ctx, getInvoiceForUpdate, arg.TenantID, arg.ID)
 	var i Invoice

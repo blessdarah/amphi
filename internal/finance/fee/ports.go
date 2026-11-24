@@ -19,6 +19,7 @@ type Tx interface {
 type InvoiceRepo interface {
 	CurrentForStudent(ctx context.Context, studentID, yearID uuid.UUID) (*Invoice, error) // ErrNoInvoice if none
 	ForStudentYearForUpdate(ctx context.Context, studentID, yearID uuid.UUID) (*Invoice, error)
+	Invoice(ctx context.Context, id uuid.UUID) (*Invoice, error)          // not locked; ErrNoInvoice
 	InvoiceForUpdate(ctx context.Context, id uuid.UUID) (*Invoice, error) // locked until the Tx ends; ErrNoInvoice
 	SaveAllocations(ctx context.Context, inv *Invoice, added []Allocation) error
 	InsertInvoice(ctx context.Context, inv *Invoice) error // ErrInvoiceExists for the same student, year and kind
