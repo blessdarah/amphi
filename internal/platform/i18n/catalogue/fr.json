@@ -2228,5 +2228,13 @@
   "web.admin.matriculation.migration_body": "Les étudiants de l’ancien système gardent leur matricule. Aucun e-mail n’est envoyé : invitez-les depuis leur dossier le moment venu.",
   "web.admin.matriculation.skip_errors": "Importer les bonnes lignes même si certaines posent problème",
   "web.admin.matriculation.dry_run": "Vérifier le fichier",
-  "web.admin.matriculation.check_ok": "La vérification est passée. Rien n’est enregistré avant l’import."
+  "web.admin.matriculation.check_ok": "La vérification est passée. Rien n’est enregistré avant l’import.",
+  "web.table.rows": "Lignes",
+  "web.table.range": "{from}–{to} sur {total}",
+  "web.table.prev": "Page précédente",
+  "web.table.next": "Page suivante",
+  "web.table.add_filter": "+ Filtre",
+  "web.table.clear": "Effacer les filtres",
+  "web.table.remove_filter": "Retirer le filtre : {field} {value}",
+  "web.table.is": "{field} :"
 }

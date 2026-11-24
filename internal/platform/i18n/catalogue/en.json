@@ -2228,5 +2228,13 @@
   "web.admin.matriculation.migration_body": "Students from the old system keep their matricules. No email is sent: invite them from their record when ready.",
   "web.admin.matriculation.skip_errors": "Import the good rows even if some have problems",
   "web.admin.matriculation.dry_run": "Check the file",
-  "web.admin.matriculation.check_ok": "The check passed. Nothing is saved until you import."
+  "web.admin.matriculation.check_ok": "The check passed. Nothing is saved until you import.",
+  "web.table.rows": "Rows",
+  "web.table.range": "{from}–{to} of {total}",
+  "web.table.prev": "Previous page",
+  "web.table.next": "Next page",
+  "web.table.add_filter": "+ Filter",
+  "web.table.clear": "Clear filters",
+  "web.table.remove_filter": "Remove filter: {field} {value}",
+  "web.table.is": "{field} is"
 }

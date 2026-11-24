@@ -56,11 +56,15 @@ templ CountPill(n string, tone Tone, selected bool) {
 	<span class={ classes("c-count", when("c-count--selected", selected && tone == ""), when("c-count--"+string(tone), tone != "")) }>{ n }</span>
 }
 
-// TableCard is the white card around a table: toolbar, the table (children), footer.
+// TableCard is the white card around a table: toolbar, filter chips, the table (children),
+// footer. A records table (Paper "09 Tables") has all four: filter tabs and search in the
+// toolbar, the applied filters as chips, and the pager in the footer.
 type TableCardProps struct {
 	Toolbar templ.Component // filter tabs, search, buttons
+	Filters templ.Component // FilterBar: the applied filters as chips, "+ Filter", "N match"
 	Footer  string          // left of the footer, e.g. "System roles can't be deleted"
-	Count   string          // right of the footer, e.g. "1–10 of 10"
+	Count   string          // right of the footer when there is no Pager, e.g. "10 roles"
+	Pager   templ.Component // right of the footer: Pager
 }
 
 templ TableCard(p TableCardProps) {
@@ -70,16 +74,149 @@ templ TableCard(p TableCardProps) {
 				@p.Toolbar
 			</div>
 		}
+		if p.Filters != nil {
+			@p.Filters
+		}
 		<div class="c-tablecard__scroll">
 			{ children... }
 		</div>
-		if p.Footer != "" || p.Count != "" {
+		if p.Footer != "" || p.Count != "" || p.Pager != nil {
 			<div class="c-tablecard__foot">
 				<span>{ p.Footer }</span>
-				<span class="c-tablecard__count">{ p.Count }</span>
+				if p.Pager != nil {
+					@p.Pager
+				} else {
+					<span class="c-tablecard__count">{ p.Count }</span>
+				}
 			</div>
 		}
 	</section>
+}
+
+// Chip is one applied filter, "Faculty is Science ×": Remove is the page without it.
+type Chip struct {
+	Field       string // "Faculty is"
+	Value       string // "Science"
+	Remove      string // href
+	RemoveLabel string // "Remove filter Faculty is Science"
+}
+
+// FilterMenu is one field "+ Filter" offers; each option is a link that applies it.
+type FilterMenu struct {
+	Label   string // "Level"
+	Options []MenuOption
+}
+
+// MenuOption is one row of a menu panel (Paper "10 Dropdowns"): a link, its count, a tick
+// when it is the current choice.
+type MenuOption struct {
+	Label  string
+	Href   string
+	Count  string
+	Active bool
+}
+
+type FilterBarProps struct {
+	Chips      []Chip
+	Add        []FilterMenu // fields not applied yet; empty: no "+ Filter"
+	AddLabel   string       // "+ Filter"
+	Match      string       // "412 students match"
+	Clear      string       // href that drops every filter; "" none
+	ClearLabel string
+}
+
+// FilterBar is the row under a table's toolbar: the applied filters as chips, "+ Filter" (a
+// <details> menu of links, so it works without JavaScript) and how many rows match.
+templ FilterBar(p FilterBarProps) {
+	<div class="c-filterbar">
+		for _, ch := range p.Chips {
+			<a class="c-chip" href={ templ.SafeURL(ch.Remove) } aria-label={ ch.RemoveLabel }>
+				<span class="c-chip__field">{ ch.Field }</span>
+				<span class="c-chip__value">{ ch.Value }</span>
+				@Icon(IconClose, 12)
+			</a>
+		}
+		if len(p.Add) > 0 {
+			<details class="c-dropdown c-filterbar__add">
+				<summary class="c-chip c-chip--add">{ p.AddLabel }</summary>
+				<div class="c-menu" role="menu">
+					for _, m := range p.Add {
+						<p class="c-menu__group">{ m.Label }</p>
+						for _, o := range m.Options {
+							@menuLink(o)
+						}
+					}
+				</div>
+			</details>
+		}
+		if p.Clear != "" && len(p.Chips) > 1 {
+			<a class="c-filterbar__clear" href={ templ.SafeURL(p.Clear) }>{ p.ClearLabel }</a>
+		}
+		<span class="c-filterbar__match">{ p.Match }</span>
+	</div>
+}
+
+templ menuLink(o MenuOption) {
+	<a class={ classes("c-menu__item", when("c-menu__item--active", o.Active)) } href={ templ.SafeURL(o.Href) } role="menuitem"
+		if o.Active {
+			aria-current="true"
+		}
+	>
+		<span class="c-menu__label">{ o.Label }</span>
+		if o.Count != "" {
+			<span class="c-menu__count">{ o.Count }</span>
+		}
+		<span class="c-menu__tick">
+			if o.Active {
+				@Icon(IconCheck, 15)
+			}
+		</span>
+	</a>
+}
+
+// Pager is the table footer's right side: rows per page (a menu of links), "1–25 of 412",
+// previous and next. A direction with no page is shown disabled, not hidden.
+type PagerProps struct {
+	RowsLabel string       // "Rows"
+	Size      string       // "25"
+	Sizes     []MenuOption // the page sizes on offer
+	Range     string       // "1–25 of 412"
+	Prev      string       // href; "" on the first page
+	Next      string       // href; "" on the last page
+	PrevLabel string       // "Previous page"
+	NextLabel string       // "Next page"
+}
+
+templ Pager(p PagerProps) {
+	<nav class="c-pager" aria-label={ p.Range }>
+		if len(p.Sizes) > 1 {
+			<span class="c-pager__label">{ p.RowsLabel }</span>
+			<details class="c-dropdown c-dropdown--up">
+				<summary class="c-pager__size">
+					{ p.Size }
+					@Icon(IconChevronDown, 12)
+				</summary>
+				<div class="c-menu c-menu--narrow" role="menu">
+					for _, o := range p.Sizes {
+						@menuLink(o)
+					}
+				</div>
+			</details>
+		}
+		<span class="c-pager__range">{ p.Range }</span>
+		<span class="c-pager__steps">
+			@pageStep(p.Prev, p.PrevLabel, "‹")
+			@pageStep(p.Next, p.NextLabel, "›")
+		</span>
+	</nav>
+}
+
+templ pageStep(href, label, mark string) {
+	if href == "" {
+		<span class="c-pager__step c-pager__step--off" aria-disabled="true" aria-label={ label }>{ mark }</span>
+	} else {
+		<a class="c-pager__step" href={ templ.SafeURL(href) } aria-label={ label }>{ mark }</a>
+	}
 }
 
 // Search is the toolbar's search field: a GET form, so the URL keeps the query.

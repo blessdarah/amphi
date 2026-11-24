@@ -41,7 +41,7 @@ Each component takes a props struct and matches a board on the Paper "Design sys
 | `card.templ` | 06 Components | `Card`, `ToggleCard` (a module card), `Summary` (the review list) |
 | `stepper.templ` | P0-01 step panel | `Stepper` with steps to do, current, done or with an error |
 | `shell.templ` | 08 Shell and breadcrumb | `Shell` (module rail + context panel + page; no panel when it has no title or groups, as on Home), `PageHeader` (breadcrumb, title, actions) |
-| `table.templ` | 07 Tabs · 09 Tables · 14 Count pill | `UnderlineTabs` (a tab without `Href` shows greyed out: not built yet), `FilterTabs`, `CountPill`, `TableCard` (style `<table class="c-table">` inside), `Search`, `Avatar`, `Tag`, `Status`, `Mark` (a permission cell) |
+| `table.templ` | 07 Tabs · 09 Tables · 14 Count pill | `UnderlineTabs` (a tab without `Href` shows greyed out: not built yet), `FilterTabs`, `CountPill`, `TableCard` (style `<table class="c-table">` inside; `Filters` and `Pager` slots), `FilterBar` (applied filters as chips, "+ Filter" menu, "N match"), `Pager` (rows per page, "1–25 of 412", previous/next), `Search`, `Avatar`, `Tag`, `Status`, `Mark` (a permission cell) |
 | `overlay.templ` | 11 Overlays · 12 States | `Drawer`, `Dialog` (open when the page's URL asks, closed by links, so no JavaScript is needed), `EmptyState` |
 | `dashboard.templ` | 07 Tabs and cards · dashboard kit | `Glance` (the "at a glance" band of `Figure`s, folds away without JavaScript), `ListCard`, `TaskRow`, `DuePill`, `DateRow` (a deadline on a calendar page), `ListEmpty` |
 | `icon.templ` | Line icons | `Icon(name, size)`, drawn in `currentColor` |
@@ -61,6 +61,7 @@ A new component: draw or find it in Paper first, add a `.templ` named after its 
 - **Text** comes from the i18n catalogues (`web.*` keys in `internal/platform/i18n/catalogue/{en,fr}.json`, `web.<area>.*` for an area's pages), so every page works in English and French. The language follows the user's preference, then `Accept-Language`, then the school's default.
 - **`hx-boost` is on** for the whole body: links and forms swap the page without a full reload, and still work without JavaScript. Error answers swap in too (a form with mistakes comes back 422).
 - **Weight and CSP:** pages must stay under the 3G budget (NFR-PERF-02) and work without JavaScript where possible. The strict Content-Security-Policy allows no inline scripts or styles: put them in `static/`.
+- **List tables** follow Paper "09 Tables": filter tabs (with counts) and search in the toolbar, the applied filters as chips with "+ Filter" and "N match" under it, and the pager in the footer. The table's state lives in the query string (filters, `q`, `page`, `rows`), so it is a link and works without JavaScript. `web.TableOf(r.URL)` reads it; `Href` changes one key and goes back to page 1, `Keep` is the search form's hidden fields, `Slice` cuts a loaded list to the page, `Filters` and `Pager` build the props. Lists too big to load whole page in SQL (`Offset`, `Size`) and count with the same filter. Fixed tables that aren't lists (a permission matrix, a fee grid, a registration's own courses, an import preview) have no pager.
 - **Tests:** `go test ./web/...` renders pages without a server. `TestSetupWizard` (integration) walks the wizard through the real router.
 
 ## Not built yet
