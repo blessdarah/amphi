@@ -13,6 +13,7 @@ import (
 //
 //	ForUser  internal/server/adapter
 //	Names    internal/server/adapter
+//	Search   internal/server/adapter
 //
 // End of service index.
 
@@ -42,4 +43,20 @@ func (d *Directory) Names(ctx context.Context, people []uuid.UUID) (map[uuid.UUI
 		return map[uuid.UUID]string{}, nil
 	}
 	return d.store.Names(ctx, people)
+}
+
+// Search finds current staff (active or invited) by name, email or staff number prefix
+// (choosing lecturers for offerings, M07).
+func (d *Directory) Search(ctx context.Context, query string, limit int) ([]Member, error) {
+	ms, err := d.store.List(ctx, Filter{Query: query}, limit*2)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Member, 0, limit)
+	for _, m := range ms {
+		if (m.Status == StatusActive || m.Status == StatusInvited) && len(out) < limit {
+			out = append(out, m)
+		}
+	}
+	return out, nil
 }

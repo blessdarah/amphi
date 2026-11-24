@@ -1,0 +1,317 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/lifecycle/student"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- Matriculation (A-13, Paper P3-13) ----------
+
+templ matriculationView(v web.View, shell c.ShellProps, p matriculationPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admin.matriculation.title"), Sub: v.T("web.admin.matriculation.sub"),
+			Crumbs: studentCrumbs(v, v.T("web.admin.matriculation.title"))}) {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.matriculation.migrate"), Href: "/admin/matriculation/migrate", Variant: c.Secondary})
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.matriculation.import"), Href: "/admin/matriculation/import", Variant: c.Secondary})
+		}
+		if p.Imported > 0 {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: count(v.T("web.admin.matriculation.imported"), p.Imported), Role: "status"})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if len(p.Outcomes) > 0 {
+			@batchOutcomes(v, p)
+		} else if len(p.Preview) > 0 {
+			@batchPreview(v, p)
+		}
+		@readyList(v, p)
+	}
+}
+
+templ readyList(v web.View, p matriculationPage) {
+	<form method="post" action="/admin/matriculation/preview" class="x-dialogform">
+		@web.CSRFField(v)
+		@c.TableCard(c.TableCardProps{Toolbar: readyToolbar(v, p), Footer: readyFooter(v, p),
+			Count: count(v.T(plural(len(p.Rows), "web.admin.matriculation.n_person", "web.admin.matriculation.n_people")), len(p.Rows))}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconIDCard, Title: v.T("web.admin.matriculation.empty"), Body: v.T("web.admin.matriculation.empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							if p.Status == "ready" {
+								<th><span class="x-sr">{ v.T("web.admin.matriculation.pick") }</span></th>
+							}
+							<th>{ v.T("web.admin.matriculation.col.applicant") }</th>
+							<th>{ v.T("web.admin.matriculation.col.reference") }</th>
+							<th>{ v.T("web.admin.window.col.programme") }</th>
+							<th class="c-num">{ v.T("web.admin.window.col.level") }</th>
+							<th class="c-num">{ v.T("web.admin.matriculation.col.entry") }</th>
+							<th>{ v.T("web.admin.matriculation.col.matricule") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, x := range p.Rows {
+							<tr>
+								if p.Status == "ready" {
+									<td>
+										<input class="x-check" type="checkbox" name="id" value={ x.ID.String() } checked
+											aria-label={ v.T("web.admin.matriculation.pick") + " · " + x.GivenNames + " " + x.FamilyName }/>
+									</td>
+								}
+								<td>
+									<div class="c-cell">
+										@c.Avatar(c.AvatarProps{Initials: initialsOf(x.GivenNames + " " + x.FamilyName), Size: "sm"})
+										<div class="c-cell__text">
+											<span class="c-cell__title">{ x.GivenNames } { x.FamilyName }</span>
+											if x.LastError != "" {
+												<span class="c-cell__sub x-danger">{ message(v.Locale, errOf(x.LastError)) }</span>
+											} else {
+												<span class="c-cell__sub">{ x.Email }</span>
+											}
+										</div>
+									</div>
+								</td>
+								<td class="c-mono">{ x.Reference }</td>
+								<td class="c-mono">{ p.Programmes[x.ProgrammeID] }</td>
+								<td class="c-num">{ strconv.Itoa(x.Level) }</td>
+								<td class="c-num">{ strconv.Itoa(x.EntryYear) }</td>
+								<td class="c-mono">{ or(x.Matricule, "—") }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Status == "ready" && len(p.Rows) > 0 {
+			<div class="x-actionsrow">
+				@c.Button(c.ButtonProps{Label: v.T("web.admin.matriculation.preview")})
+			</div>
+		}
+	</form>
+}
+
+func readyFooter(v web.View, p matriculationPage) string {
+	if p.Status != "ready" || len(p.Rows) == 0 {
+		return ""
+	}
+	return v.T("web.admin.matriculation.footer")
+}
+
+templ readyToolbar(v web.View, p matriculationPage) {
+	@c.FilterTabs(v.T("web.admin.window.filter"), []c.Tab{
+		{Label: v.T("web.admin.matriculation.tab.ready"), Href: "/admin/matriculation", Active: p.Status == "ready"},
+		{Label: v.T("web.admin.matriculation.tab.matriculated"), Href: "/admin/matriculation?status=matriculated", Active: p.Status == "matriculated"},
+		{Label: v.T("web.admin.matriculation.tab.removed"), Href: "/admin/matriculation?status=removed", Active: p.Status == "removed"},
+	})
+	@c.Search(c.SearchProps{Action: "/admin/matriculation", Value: p.Q, Placeholder: v.T("web.admin.matriculation.search"), Hidden: hiddenIf("status", showParamReady(p.Status))})
+}
+
+func showParamReady(s string) string {
+	if s == "ready" {
+		return ""
+	}
+	return s
+}
+
+// batchPreview is what the batch would issue, nothing reserved; Matriculate confirms it.
+templ batchPreview(v web.View, p matriculationPage) {
+	<section class="c-card x-dialogform">
+		<h2 class="c-card__title">{ v.T("web.admin.matriculation.preview_title") }</h2>
+		<p class="x-muted">{ v.T("web.admin.matriculation.preview_body") }</p>
+		<form method="post" action="/admin/matriculation/batch" class="x-dialogform">
+			@web.CSRFField(v)
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.admin.matriculation.col.reference") }</th>
+						<th>{ v.T("web.admin.matriculation.col.expected") }</th>
+						<th>{ v.T("web.admin.window.col.status") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, it := range p.Preview {
+						<tr>
+							<td class="c-mono">{ it.Reference }</td>
+							<td class="c-mono">{ or(it.Matricule, "—") }</td>
+							<td>
+								if it.Problem != nil {
+									@c.Status(message(v.Locale, it.Problem), c.Danger)
+								} else {
+									<input type="hidden" name="id" value={ it.CandidateID.String() }/>
+									if it.Readmission {
+										@c.Status(v.T("web.admin.matriculation.readmission"), c.Info)
+									} else {
+										@c.Status(v.T("web.admin.matriculation.ok"), c.Success)
+									}
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: "/admin/matriculation", Variant: c.Secondary})
+				if n := previewOK(p.Preview); n > 0 {
+					@c.Button(c.ButtonProps{Label: count(v.T("web.admin.matriculation.matriculate_n"), n)})
+				}
+			</div>
+		</form>
+	</section>
+}
+
+func previewOK(items []student.PreviewItem) int {
+	n := 0
+	for _, it := range items {
+		if it.Problem == nil {
+			n++
+		}
+	}
+	return n
+}
+
+// batchOutcomes is what happened to each person (Paper P3-13 · Batch complete).
+templ batchOutcomes(v web.View, p matriculationPage) {
+	<section class="c-card x-dialogform">
+		<h2 class="c-card__title">{ v.T("web.admin.matriculation.done_title") }</h2>
+		<p class="x-muted">{ v.T("web.admin.matriculation.done_body") }</p>
+		<table class="c-table">
+			<thead>
+				<tr>
+					<th>{ v.T("web.admin.matriculation.col.reference") }</th>
+					<th>{ v.T("web.admin.matriculation.col.matricule") }</th>
+					<th>{ v.T("web.admin.matriculation.col.outcome") }</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, it := range p.Outcomes {
+					<tr class={ templ.KV("x-outcome--failed", it.Outcome == "failed") }>
+						<td class="c-mono">{ it.Reference }</td>
+						<td class="c-mono">
+							if it.StudentID != nil {
+								<a href={ templ.SafeURL("/admin/students/" + it.StudentID.String()) }>{ or(it.Matricule, "—") }</a>
+							} else {
+								{ or(it.Matricule, "—") }
+							}
+						</td>
+						<td>
+							@c.Status(v.T("web.admin.matriculation.outcome."+it.Outcome), c.Tone(outcomeTone(it.Outcome)))
+							if it.Err != nil {
+								<span class="x-muted">{ " " + message(v.Locale, it.Err) }</span>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</section>
+}
+
+// studentImportView is the two-step import of the ready list or of existing students.
+templ studentImportView(v web.View, shell c.ShellProps, p studentImport) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admin.matriculation." + p.Kind + "_title"),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.students"), Href: "/admin/students"}, {Label: v.T("web.admin.matriculation.title"), Href: "/admin/matriculation"}, {Label: v.T("web.admin.matriculation." + p.Kind + "_title")}}})
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.Report == nil {
+			<section class="c-card x-importcard">
+				<form method="post" action={ templ.SafeURL(importAction(p.Kind)) } enctype="multipart/form-data" class="x-assignform" hx-boost="false">
+					@web.CSRFField(v)
+					<input type="hidden" name="do" value="check"/>
+					<input type="hidden" name="kind" value={ p.Kind }/>
+					<p class="x-muted">{ v.T("web.admin.matriculation." + p.Kind + "_body") }</p>
+					@c.Field(c.FieldProps{ID: "file", Label: v.T("web.structure.import.file"), Hint: v.T("web.structure.import.file_hint")}) {
+						<input id="file" name="file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="x-file" required/>
+					}
+					<p class="x-muted">
+						{ v.T("web.structure.import.columns") }
+						for i, col := range p.Columns {
+							if i > 0 {
+								{ ", " }
+							}
+							<code>{ col }</code>
+						}
+						· <a href={ templ.SafeURL("/admin/matriculation/import/template?kind=" + p.Kind) } hx-boost="false">{ v.T("web.structure.import.template") }</a>
+					</p>
+					if p.Kind == "migration" {
+						<label class="x-checkline">
+							<input class="x-check" type="checkbox" name="skip" value="1"/>
+							<span>{ v.T("web.admin.matriculation.skip_errors") }</span>
+						</label>
+					}
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: "/admin/matriculation", Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.admin.matriculation.dry_run")})
+					</div>
+				</form>
+			</section>
+		} else {
+			<section class="c-card x-filecard">
+				<span class="x-filecard__icon" aria-hidden="true">{ fileExt(p.File) }</span>
+				<div class="c-cell__text">
+					<span class="c-cell__title">{ p.File }</span>
+					<span class="c-cell__sub">{ count(v.T(plural(p.Report.Rows, "web.structure.import.n_row", "web.structure.import.n_rows")), p.Report.Rows) }</span>
+				</div>
+				<span class="x-grow"></span>
+				@c.Status(count(v.T("web.structure.import.n_ready"), studentReady(p)), c.Success)
+				if len(p.Issues) > 0 {
+					@c.Status(count(v.T(plural(len(p.Issues), "web.structure.import.n_error", "web.structure.import.n_errors")), len(p.Issues)), c.Danger)
+				}
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.structure.import.replace"), Href: importAction(p.Kind), Variant: c.Secondary, Size: c.Small})
+			</section>
+			if len(p.Issues) > 0 {
+				@c.TableCard(c.TableCardProps{Footer: v.T("web.structure.import.fix_in_file")}) {
+					<table class="c-table">
+						<thead>
+							<tr>
+								<th class="c-num">{ v.T("web.structure.import.row") }</th>
+								<th>{ v.T("web.admin.matriculation.col.column") }</th>
+								<th>{ v.T("web.structure.import.issue") }</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, is := range p.Issues {
+								<tr class="x-issue">
+									<td class="c-num">{ strconv.Itoa(is.Row) }</td>
+									<td class="c-mono">{ or(is.Bad, "—") }</td>
+									<td class="x-issue__msg">{ is.Message }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				}
+			}
+			<section class="c-card x-importbar">
+				if len(p.Issues) > 0 && !(p.SkipErrors && studentReady(p) > 0) {
+					<p class="x-muted">{ v.T("web.structure.import.all_or_nothing") }</p>
+				} else {
+					<p class="x-muted">{ v.T("web.admin.matriculation.check_ok") }</p>
+					<form method="post" action={ templ.SafeURL(importAction(p.Kind)) } class="x-inline">
+						@web.CSRFField(v)
+						<input type="hidden" name="do" value="import"/>
+						<input type="hidden" name="kind" value={ p.Kind }/>
+						<input type="hidden" name="name" value={ p.File }/>
+						<input type="hidden" name="data" value={ p.Data }/>
+						if p.SkipErrors {
+							<input type="hidden" name="skip" value="1"/>
+						}
+						@c.Button(c.ButtonProps{Label: count(v.T("web.structure.import.import_n"), studentReady(p))})
+					</form>
+				}
+			</section>
+		}
+	}
+}
+
+func importAction(kind string) string {
+	if kind == "migration" {
+		return "/admin/matriculation/migrate"
+	}
+	return "/admin/matriculation/import"
+}

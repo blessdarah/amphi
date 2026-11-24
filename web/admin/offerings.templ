@@ -1,0 +1,437 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/lifecycle/registration"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- Course offerings (A-15, Paper P4-15) ----------
+
+templ offeringsView(v web.View, shell c.ShellProps, p offeringsPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.admin.offerings.title"), Sub: offeringsSub(v, p),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.admin.offerings.title")}}}) {
+			if p.Manage && p.Sem.Sel != nil {
+				<form method="post" action="/admin/offerings/start" class="x-inline">
+					@web.CSRFField(v)
+					@offeringsHidden(p)
+					@c.Button(c.ButtonProps{Label: v.T("web.admin.offerings.start"), Variant: c.Secondary})
+				</form>
+				@c.LinkButton(c.LinkButtonProps{Label: "+ " + v.T("web.admin.offerings.add"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "add", "1"), Variant: c.Secondary})
+				if p.Counts["draft"] > 0 {
+					<form method="post" action="/admin/offerings/submit" class="x-inline">
+						@web.CSRFField(v)
+						@offeringsHidden(p)
+						@c.Button(c.ButtonProps{Label: v.T("web.admin.offerings.submit")})
+					</form>
+				}
+			}
+			if p.Approve && p.Counts["submitted"] > 0 {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.offerings.return"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "return", "1"), Variant: c.Secondary})
+				<form method="post" action="/admin/offerings/decision" class="x-inline">
+					@web.CSRFField(v)
+					@offeringsHidden(p)
+					<input type="hidden" name="decision" value="approve"/>
+					@c.Button(c.ButtonProps{Label: count(v.T("web.admin.offerings.approve"), p.Counts["submitted"])})
+				</form>
+			}
+		}
+		@pickerForm(v, "/admin/offerings", p.Sem, p.Depts, p.Dept.ID.String())
+		if p.Notice != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.Sem.Sel == nil {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.admin.offerings.no_semester"), Body: v.T("web.admin.offerings.no_semester_body")})
+		} else if len(p.Depts) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconLock, Title: v.T("web.admin.offerings.no_department"), Body: v.T("web.admin.offerings.no_department_body")})
+		} else {
+			@offeringsBanner(v, p)
+			if len(p.All) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admin.offerings.empty"), Body: emptyOfferingsBody(v, p)})
+			} else {
+				@offeringsTable(v, p)
+			}
+		}
+		if p.Form != nil {
+			@offeringDrawer(v, p, p.Form)
+		}
+		if p.Return != nil {
+			@returnDialog(v, p, p.Return)
+		}
+		if p.Withdraw != nil {
+			@offeringConfirm(v, p, p.Withdraw, "withdraw")
+		}
+		if p.Delete != nil {
+			@offeringConfirm(v, p, p.Delete, "delete")
+		}
+	}
+}
+
+func offeringsSub(v web.View, p offeringsPage) string {
+	if p.Dept.Code == "" {
+		return p.Sem.Name(v.Locale)
+	}
+	return join(" · ", p.Dept.Code+" "+p.Dept.Name, p.Sem.Name(v.Locale))
+}
+
+func emptyOfferingsBody(v web.View, p offeringsPage) string {
+	if p.Manage {
+		return v.T("web.admin.offerings.empty_manage")
+	}
+	return v.T("web.admin.offerings.empty_read")
+}
+
+templ offeringsHidden(p offeringsPage) {
+	<input type="hidden" name="semester" value={ p.Sem.ID() }/>
+	<input type="hidden" name="dept" value={ p.Dept.ID.String() }/>
+}
+
+// pickerForm chooses the semester (and the department when there's a choice). It works without
+// JavaScript: Show submits it.
+templ pickerForm(v web.View, action string, sem semesterPick, depts []deptChoice, dept string) {
+	if len(sem.List) > 0 {
+		<form method="get" action={ templ.SafeURL(action) } class="x-picker">
+			<label class="x-picker__field">
+				<span class="x-picker__label">{ v.T("web.admin.window.semester") }</span>
+				@c.Select(c.SelectProps{ID: "semester", Name: "semester", Options: semesterOptions(v, sem), Selected: sem.ID()})
+			</label>
+			if len(depts) > 1 {
+				<label class="x-picker__field">
+					<span class="x-picker__label">{ v.T("web.admin.offerings.department") }</span>
+					@c.Select(c.SelectProps{ID: "dept", Name: "dept", Options: deptOptions(depts), Selected: dept})
+				</label>
+			} else if dept != "" {
+				<input type="hidden" name="dept" value={ dept }/>
+			}
+			@c.Button(c.ButtonProps{Label: v.T("web.admin.offerings.show"), Variant: c.Secondary, Size: c.Small})
+		</form>
+	}
+}
+
+templ offeringsBanner(v web.View, p offeringsPage) {
+	if p.Returned != "" && p.Counts["draft"] > 0 {
+		@c.Alert(c.AlertProps{Tone: c.Warning, Role: "status", Title: v.T("web.admin.offerings.returned_title"), Body: p.Returned})
+	} else if p.Counts["submitted"] > 0 && p.Approve {
+		@c.Alert(c.AlertProps{Tone: c.Info, Role: "status", Title: count(v.T("web.admin.offerings.waiting_dean_you"), p.Counts["submitted"])})
+	} else if p.Counts["submitted"] > 0 {
+		@c.Alert(c.AlertProps{Tone: c.Info, Role: "status", Title: count(v.T("web.admin.offerings.waiting_dean"), p.Counts["submitted"])})
+	} else if p.Counts["draft"] > 0 && p.Manage {
+		@c.Alert(c.AlertProps{Tone: c.Info, Role: "status", Title: v.T("web.admin.offerings.draft_title"), Body: v.T("web.admin.offerings.draft_body")})
+	}
+}
+
+templ offeringsToolbar(v web.View, p offeringsPage) {
+	@c.FilterTabs(v.T("web.admin.offerings.filter"), []c.Tab{
+		{Label: v.T("web.admin.offerings.tab.all"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String()), Count: strconv.Itoa(p.Counts["all"]), Active: p.Show == "all"},
+		{Label: v.T("web.admin.offerings.tab.draft"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "show", "draft"), Count: strconv.Itoa(p.Counts["draft"]), Active: p.Show == "draft"},
+		{Label: v.T("web.admin.offerings.tab.submitted"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "show", "submitted"), Count: strconv.Itoa(p.Counts["submitted"]), Active: p.Show == "submitted"},
+		{Label: v.T("web.admin.offerings.tab.approved"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "show", "approved"), Count: strconv.Itoa(p.Counts["approved"]), Active: p.Show == "approved"},
+		{Label: v.T("web.admin.offerings.tab.withdrawn"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "show", "withdrawn"), Count: strconv.Itoa(p.Counts["withdrawn"]), Active: p.Show == "withdrawn"},
+	})
+	@c.Search(c.SearchProps{Action: "/admin/offerings", Value: p.Q, Placeholder: v.T("web.admin.offerings.search"),
+		Hidden: map[string]string{"semester": p.Sem.ID(), "dept": p.Dept.ID.String(), "show": showParam(p.Show)}})
+}
+
+templ offeringsTable(v web.View, p offeringsPage) {
+	@c.TableCard(c.TableCardProps{Toolbar: offeringsToolbar(v, p), Footer: readyLine(v, p.All),
+		Count: count(v.T(plural(len(p.Rows), "web.admin.offerings.n_offering", "web.admin.offerings.n_offerings")), len(p.Rows))}) {
+		if len(p.Rows) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.offerings.none"), Body: v.T("web.structure.none_body")})
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.admin.offerings.col.code") }</th>
+						<th>{ v.T("web.admin.offerings.col.course") }</th>
+						<th>{ v.T("web.admin.offerings.col.group") }</th>
+						<th>{ v.T("web.admin.offerings.col.lecturer") }</th>
+						<th>{ v.T("web.admin.offerings.col.slots") }</th>
+						<th class="c-num">{ v.T("web.admin.offerings.col.seats") }</th>
+						<th>{ v.T("web.admin.offerings.col.status") }</th>
+						<th><span class="x-sr">{ v.T("web.structure.col.actions") }</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, x := range p.Rows {
+						<tr>
+							<td>
+								@c.Tag(x.CourseCode, "")
+							</td>
+							<td>
+								<div class="c-cell__text">
+									<span class="c-cell__title">{ x.Title(v.Locale) }</span>
+									<span class="c-cell__sub">{ count(v.T("web.admin.offerings.credits"), x.Credits) }</span>
+								</div>
+							</td>
+							<td class="c-mono">{ x.Group }</td>
+							<td>
+								if len(x.Lecturers) == 0 {
+									if p.Manage && editable(x.Status) {
+										<a href={ templ.SafeURL(offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "edit", x.ID.String())) }>+ { v.T("web.admin.offerings.assign_lecturer") }</a>
+									} else {
+										<span class="c-muted">—</span>
+									}
+								} else {
+									<div class="c-cell">
+										@c.Avatar(c.AvatarProps{Initials: initialsOf(x.LecturerNames[x.Lecturers[0]]), Size: "sm"})
+										<span>
+											{ x.LecturerNames[x.Lecturers[0]] }
+											if len(x.Lecturers) > 1 {
+												<span class="x-muted">{ " +" + strconv.Itoa(len(x.Lecturers)-1) }</span>
+											}
+										</span>
+									</div>
+								}
+							</td>
+							<td class="x-muted">{ or(slotText(v, x.Slots), "—") }</td>
+							<td class="c-num">{ seatsText(v, x) }</td>
+							<td>
+								@c.Status(offeringStatus(v, x))
+							</td>
+							<td class="x-actions">
+								<span class="x-rowlinks">
+									if p.Manage && editable(x.Status) {
+										<a href={ templ.SafeURL(offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "edit", x.ID.String())) } aria-label={ v.T("web.edit") + " · " + x.CourseCode + " " + x.Group }>{ v.T("web.edit") }</a>
+									}
+									if x.Status == registration.OfferingApproved {
+										<a href={ templ.SafeURL("/admin/offerings/" + x.ID.String() + "/class-list") } aria-label={ v.T("web.admin.offerings.class_list") + " · " + x.CourseCode + " " + x.Group }>{ v.T("web.admin.offerings.class_list") }</a>
+									}
+									if p.Manage && x.Status == registration.OfferingApproved {
+										<a class="x-rowlinks__danger" href={ templ.SafeURL(offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "withdraw", x.ID.String())) }>{ v.T("web.admin.offerings.withdraw") }</a>
+									}
+									if p.Manage && x.Deletable() {
+										<a class="x-rowlinks__danger" href={ templ.SafeURL(offeringsBack(p.Sem.ID(), p.Dept.ID.String(), "delete", x.ID.String())) }>{ v.T("web.admin.offerings.delete") }</a>
+									}
+								</span>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+// offeringDrawer adds a group of a course or changes an offering's plan (Paper P4-15 · Groups and
+// capacity, Assign lecturer). Find posts it back with do=search to look for a lecturer.
+templ offeringDrawer(v web.View, p offeringsPage, f *offeringForm) {
+	@c.Drawer(c.DrawerProps{ID: "offering-drawer", Title: offeringDrawerTitle(v, f), Sub: offeringsSub(v, p),
+		CloseURL: offeringsBack(p.Sem.ID(), p.Dept.ID.String()), CloseLbl: v.T("web.close"),
+		Footer: drawerFooter(v, "offering-form", offeringsBack(p.Sem.ID(), p.Dept.ID.String()), v.T(offeringSubmitKey(f)))}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		if f.Published {
+			@c.Note(v.T("web.admin.offerings.form.published_note"))
+		}
+		<form id="offering-form" method="post" action="/admin/offerings/save" class="x-assignform">
+			@web.CSRFField(v)
+			<button type="submit" name="do" value="save" class="x-sr" tabindex="-1" aria-hidden="true"></button>
+			@offeringsHidden(p)
+			if f.ID != "" {
+				<input type="hidden" name="id" value={ f.ID }/>
+				<input type="hidden" name="version" value={ f.Version }/>
+				<input type="hidden" name="title" value={ f.Title }/>
+			} else {
+				@c.Field(c.FieldProps{ID: "course", Label: v.T("web.admin.offerings.form.course"), Error: f.Errs["course"]}) {
+					@c.Select(c.SelectProps{ID: "course", Name: "course", Options: f.Courses, Selected: f.Course, Invalid: f.Errs["course"] != ""})
+				}
+			}
+			if f.Published {
+				<input type="hidden" name="published" value="1"/>
+				<input type="hidden" name="group" value={ f.Group }/>
+			}
+			<div class="wizard__row">
+				@c.Field(c.FieldProps{ID: "group", Label: v.T("web.admin.offerings.form.group"), Error: f.Errs["group"], Hint: v.T("web.admin.offerings.form.group_hint"), Class: "wizard__grow"}) {
+					@c.TextInput(c.InputProps{ID: "group", Name: groupName(f), Value: f.Group, Mono: true, MaxLength: 8, Disabled: f.Published, Invalid: f.Errs["group"] != ""})
+				}
+				@c.Field(c.FieldProps{ID: "capacity", Label: v.T("web.admin.offerings.form.capacity"), Optional: v.T("web.optional"), Error: f.Errs["capacity"], Hint: v.T("web.admin.offerings.form.capacity_hint"), Class: "wizard__grow"}) {
+					@c.TextInput(c.InputProps{ID: "capacity", Name: "capacity", Type: "number", Value: f.Capacity, Invalid: f.Errs["capacity"] != "", Attrs: templ.Attributes{"min": "1", "max": "5000"}})
+				}
+			</div>
+			<fieldset class="c-field">
+				<legend class="c-field__label">{ v.T("web.admin.offerings.form.lecturers") }</legend>
+				if len(f.Lecturers) > 0 {
+					<ul class="x-people">
+						for _, l := range f.Lecturers {
+							<li>
+								<label class="x-person">
+									<input type="checkbox" name="lecturer" value={ l.ID } checked/>
+									@c.Avatar(c.AvatarProps{Initials: initialsOf(l.Name), Size: "sm"})
+									<span>{ l.Name }</span>
+								</label>
+								<input type="hidden" name={ "ln." + l.ID } value={ l.Name }/>
+							</li>
+						}
+					</ul>
+				}
+				<div class="x-searchrow">
+					@c.TextInput(c.InputProps{ID: "who", Name: "who", Value: f.Q, Placeholder: v.T("web.admin.offerings.form.find_lecturer"),
+						Invalid: f.Errs["lecturers"] != "", Attrs: templ.Attributes{"autocomplete": "off", "aria-label": v.T("web.admin.offerings.form.find_lecturer")}})
+					@c.Button(c.ButtonProps{Label: v.T("web.structure.find"), Variant: c.Secondary, Name: "do", Value: "search"})
+				</div>
+				if f.Errs["lecturers"] != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: f.Errs["lecturers"]})
+				}
+				if len(f.People) > 0 {
+					<ul class="x-people">
+						for _, person := range f.People {
+							<li>
+								<label class="x-person">
+									<input type="checkbox" name="lecturer" value={ person.PersonID.String() }/>
+									@c.Avatar(c.AvatarProps{Initials: initialsOf(person.Name), Size: "sm"})
+									<span>{ person.Name }</span>
+								</label>
+								<input type="hidden" name={ "ln." + person.PersonID.String() } value={ person.Name }/>
+							</li>
+						}
+					</ul>
+				} else if f.Q != "" {
+					<p class="x-muted">{ v.T("web.access.assign.nobody_found") }</p>
+				}
+				<p class="c-field__hint">{ v.T("web.admin.offerings.form.lecturers_hint") }</p>
+			</fieldset>
+			<fieldset class="c-field">
+				<legend class="c-field__label">{ v.T("web.admin.offerings.form.slots") }</legend>
+				if f.Published {
+					for _, s := range f.Slots {
+						<input type="hidden" name="slotDay" value={ s.Day }/>
+						<input type="hidden" name="slotStart" value={ s.Start }/>
+						<input type="hidden" name="slotEnd" value={ s.End }/>
+					}
+					<p class="x-muted">{ or(slotRowsText(v, f.Slots), "—") }</p>
+				} else {
+					<div class="x-slots">
+						for i, s := range f.Slots {
+							<div class="x-slots__row">
+								@c.Select(c.SelectProps{ID: "slotDay" + strconv.Itoa(i), Name: "slotDay", Options: dayOptions(v), Selected: s.Day,
+									Attrs: templ.Attributes{"aria-label": v.T("web.admin.offerings.form.day")}})
+								@c.TextInput(c.InputProps{ID: "slotStart" + strconv.Itoa(i), Name: "slotStart", Type: "time", Value: s.Start,
+									Invalid: f.Errs["slots"] != "", Attrs: templ.Attributes{"aria-label": v.T("web.admin.offerings.form.start")}})
+								<span class="x-muted" aria-hidden="true">–</span>
+								@c.TextInput(c.InputProps{ID: "slotEnd" + strconv.Itoa(i), Name: "slotEnd", Type: "time", Value: s.End,
+									Invalid: f.Errs["slots"] != "", Attrs: templ.Attributes{"aria-label": v.T("web.admin.offerings.form.end")}})
+							</div>
+						}
+					</div>
+					if f.Errs["slots"] != "" {
+						@c.Inline(c.InlineProps{Tone: c.Danger, Text: f.Errs["slots"]})
+					} else {
+						<p class="c-field__hint">{ v.T("web.admin.offerings.form.slots_hint") }</p>
+					}
+				}
+			</fieldset>
+		</form>
+	}
+}
+
+// groupName: a published offering's group is posted from a hidden field (a disabled input isn't sent).
+func groupName(f *offeringForm) string {
+	if f.Published {
+		return ""
+	}
+	return "group"
+}
+
+func offeringDrawerTitle(v web.View, f *offeringForm) string {
+	if f.ID == "" {
+		return v.T("web.admin.offerings.add")
+	}
+	return f.Title + " · " + f.Group
+}
+
+func offeringSubmitKey(f *offeringForm) string {
+	if f.ID == "" {
+		return "web.admin.offerings.form.create"
+	}
+	return "web.save"
+}
+
+func slotRowsText(v web.View, ss []slotRow) string {
+	out := ""
+	for _, s := range ss {
+		if out != "" {
+			out += ", "
+		}
+		out += v.T("web.admin.offerings.day_short."+s.Day) + " " + s.Start + "–" + s.End
+	}
+	return out
+}
+
+// returnDialog is the Dean sending the department's submitted offerings back, with a comment.
+templ returnDialog(v web.View, p offeringsPage, f *reasonForm) {
+	@c.Dialog(c.DialogProps{ID: "return", CloseURL: offeringsBack(p.Sem.ID(), p.Dept.ID.String()),
+		Title: v.T("web.admin.offerings.return_title"), Body: v.T("web.admin.offerings.return_body")}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		<form method="post" action="/admin/offerings/decision" class="x-dialogform">
+			@web.CSRFField(v)
+			@offeringsHidden(p)
+			<input type="hidden" name="decision" value="return"/>
+			@c.Field(c.FieldProps{ID: "comment", Label: v.T("web.admin.offerings.return.comment"), Error: f.Errs["comment"]}) {
+				@c.Textarea(c.TextareaProps{ID: "comment", Name: "comment", Value: f.Reason, MaxLength: 1000, Rows: 3, Invalid: f.Errs["comment"] != ""})
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String()), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.admin.offerings.return")})
+			</div>
+		</form>
+	}
+}
+
+// offeringConfirm withdraws an approved offering or deletes a draft.
+templ offeringConfirm(v web.View, p offeringsPage, x *registration.OfferingView, verb string) {
+	@c.Dialog(c.DialogProps{ID: verb, Danger: true, CloseURL: offeringsBack(p.Sem.ID(), p.Dept.ID.String()),
+		Title: strconvReplace(v.T("web.admin.offerings."+verb+"_title"), "{name}", x.CourseCode+" "+x.Group), Body: v.T("web.admin.offerings." + verb + "_body")}) {
+		<form method="post" action={ templ.SafeURL("/admin/offerings/" + x.ID.String() + "/" + verb) } class="x-dialogform">
+			@web.CSRFField(v)
+			@offeringsHidden(p)
+			<input type="hidden" name="version" value={ strconv.Itoa(x.Version) }/>
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: offeringsBack(p.Sem.ID(), p.Dept.ID.String()), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.admin.offerings." + verb), Variant: c.Destructive})
+			</div>
+		</form>
+	}
+}
+
+// classListView is the students registered on an offering.
+templ classListView(v web.View, shell c.ShellProps, p classListPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: p.O.CourseCode + " " + p.O.Group + " · " + v.T("web.admin.offerings.class_list"),
+			Sub: join(" · ", p.O.Title(v.Locale), lecturerNames(p.O)),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.admin.offerings.title"), Href: p.Back}, {Label: p.O.CourseCode + " " + p.O.Group}}})
+		@c.TableCard(c.TableCardProps{Count: count(v.T(plural(len(p.Students), "web.admin.window.n_student", "web.admin.window.n_students")), len(p.Students)),
+			Footer: seatsText(v, p.O)}) {
+			if len(p.Students) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconStudents, Title: v.T("web.admin.offerings.class_empty"), Body: v.T("web.admin.offerings.class_empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.admin.window.col.matricule") }</th>
+							<th>{ v.T("web.admin.window.col.student") }</th>
+							<th class="c-num">{ v.T("web.admin.window.col.level") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, s := range p.Students {
+							<tr>
+								<td class="c-mono">{ s.Matricule }</td>
+								<td>{ s.Name }</td>
+								<td class="c-num">{ strconv.Itoa(s.Level) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}

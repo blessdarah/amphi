@@ -28,11 +28,14 @@ import (
 //	AddCandidate      API POST /v1/matriculation/candidates
 //	EditCandidate     API PUT /v1/matriculation/candidates/{id}
 //	RemoveCandidate   API POST /v1/matriculation/candidates/{id}/remove
-//	ListCandidates    API GET /v1/matriculation/candidates
-//	ImportCandidates  API POST /v1/matriculation/candidates/import
-//	Preview           API POST /v1/matriculation/preview
-//	Matriculate       API POST /v1/matriculation/batches
-//	Migrate           API POST /v1/students/migrate
+//	ListCandidates    API GET /v1/matriculation/candidates · web GET /admin/matriculation ·
+//	                    web POST /admin/matriculation/batch · web POST /admin/matriculation/preview
+//	ImportCandidates  API POST /v1/matriculation/candidates/import · web POST /admin/matriculation/import ·
+//	                    web POST /admin/matriculation/migrate
+//	Preview           API POST /v1/matriculation/preview · web POST /admin/matriculation/preview
+//	Matriculate       API POST /v1/matriculation/batches · web POST /admin/matriculation/batch
+//	Migrate           API POST /v1/students/migrate · web POST /admin/matriculation/import ·
+//	                    web POST /admin/matriculation/migrate
 //
 // End of service index.
 

@@ -166,6 +166,14 @@ type Courses interface {
 // Staff names lecturers; people who aren't staff are left out.
 type Staff interface {
 	Names(ctx context.Context, personIDs []uuid.UUID) (map[uuid.UUID]string, error)
+	// Search finds current staff (active or invited) by name, email or staff number.
+	Search(ctx context.Context, query string, limit int) ([]Lecturer, error)
+}
+
+// Lecturer is a staff member who can teach an offering.
+type Lecturer struct {
+	PersonID uuid.UUID
+	Name     string
 }
 
 // Eligibility is the gate registry (ADR-008).
