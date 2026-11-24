@@ -30,6 +30,8 @@ func buildInfra(ctx context.Context, cfg config.Config, a *App) (*infra, error) 
 	if err != nil {
 		return nil, err
 	}
+	// The superadmin role (manual testing with one account) never counts in production.
+	access.EnableSuperAdmin(cfg.Env != "production")
 	db, err := database.Open(ctx, cfg.DB)
 	if err != nil {
 		return nil, err

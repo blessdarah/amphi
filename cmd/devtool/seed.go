@@ -60,6 +60,7 @@ var tenants = []tenantSeed{
 			{"sysadmin", "system administrator: time zone, currency and default language of the institution"},
 			{"daa", "Director of Academic Affairs: the academic calendar (years, semesters, windows, closures)"},
 			{"dvc_teaching", "DVC teaching: approves curriculum versions for senate"},
+			{"superadmin", "super administrator: every permission at every scope, for manual testing (never in production)"},
 		}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
 		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
@@ -287,7 +288,10 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		grant(daa, "director_academic_affairs", "institution", nil)
 		dvc := user("dvc_teaching", person("dvc_teaching", "Victor", "Ngwa", d(1965, 10, 8)))
 		grant(dvc, "dvc_teaching", "institution", nil)
-		for _, key := range []string{"bursar", "cashier", "officer", "hod_csc", "hod_mat", "registrar", "vc", "dean_sc", "vdp_sc", "sysadmin", "daa", "dvc_teaching"} {
+		// One account that can do everything (access.RoleSuperAdmin): for testing every flow by hand.
+		superadmin := user("superadmin", person("superadmin", "Sandra", "Fombe", d(1984, 4, 11)))
+		grant(superadmin, "superadmin", "institution", nil)
+		for _, key := range []string{"bursar", "cashier", "officer", "hod_csc", "hod_mat", "registrar", "vc", "dean_sc", "vdp_sc", "sysadmin", "daa", "dvc_teaching", "superadmin"} {
 			staffMember(key)
 		}
 		grant(sysadmin, "system_admin", "institution", nil)

@@ -122,8 +122,13 @@ curl -s -H 'Host: uba.localhost' -H "Authorization: Bearer $TOKEN" localhost:808
 ```
 
 `go run ./cmd/devtool users` lists the seeded accounts (student01 paid, student40 part-paid with a hold,
-student50 unpaid, bursar). After changing logins in `cmd/devtool/seed.go`, run `devtool keycloak` and
-recreate the `idp` container.
+student50 unpaid, bursar). `superadmin` (uba) holds every permission at every scope, for testing any flow
+with one account: the role isn't grantable from the app and counts everywhere but production.
+Separation-of-duties rules still apply to it (nobody approves their own proposal).
+
+After changing logins in `cmd/devtool/seed.go`, run `devtool keycloak` (the realm files, for a new `idp`
+container), `devtool seed`, then `devtool keycloak-sync` to add the new logins to the running Keycloak
+with the seed's ids, without recreating the container.
 
 | Target | Does |
 |---|---|

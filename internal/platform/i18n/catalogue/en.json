@@ -2495,5 +2495,8 @@
   "web.structure.history.failed": "The history couldn't be loaded. Try again in a moment.",
   "web.structure.overview.att_n_no_hod": "{n} departments have no head of department.",
   "web.structure.overview.att_n_pending_hod": "{n} heads of department are waiting for confirmation.",
-  "web.structure.overview.att_show": "Show"
+  "web.structure.overview.att_show": "Show",
+  "role.name.superadmin": "Super administrator",
+  "web.role.desc.superadmin": "Everything, everywhere: for testing (never in production)",
+  "web.access.short.superadmin": "Super admin"
 }

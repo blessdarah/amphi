@@ -78,7 +78,7 @@ func (c Cell) Applies() bool { return c.Everyone || len(c.Actions) > 0 }
 // Grant is how far a role has a cell: not at all (ok false), or over a kind of scope.
 // Everyone-cells are granted institution-wide.
 func (c Cell) Grant(role Role) (ScopeType, bool) {
-	if c.Everyone {
+	if c.Everyone || (role == RoleSuperAdmin && len(c.Actions) > 0) {
 		return ScopeInstitution, true
 	}
 	widest, ok := ScopeType(""), false

@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -11,6 +12,25 @@ import (
 	"unisys/internal/platform/actor"
 	"unisys/internal/tenancy"
 )
+
+var superAdmin atomic.Bool
+
+// EnableSuperAdmin makes the superadmin role count (RoleSuperAdmin). The server turns it on
+// everywhere but production, at start-up.
+func EnableSuperAdmin(on bool) { superAdmin.Store(on) }
+
+// isSuperAdmin: one of the assignments is the superadmin role, and it counts here.
+func isSuperAdmin(as []Assignment) bool {
+	if !superAdmin.Load() {
+		return false
+	}
+	for _, a := range as {
+		if a.Role == RoleSuperAdmin && a.Scope == ScopeInstitution {
+			return true
+		}
+	}
+	return false
+}
 
 // Assignment is one active role_assignments row for the actor.
 type Assignment struct {
@@ -59,6 +79,9 @@ func HasGrant(ctx context.Context, action Action) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if _, known := Policy[action]; known && isSuperAdmin(as) {
+		return true, nil
+	}
 	for _, g := range Policy[action] {
 		for _, a := range as {
 			if a.Role == g.Role && a.Scope == g.Scope {
@@ -83,6 +106,9 @@ func HasStaffGrant(ctx context.Context, action Action) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if _, known := Policy[action]; known && isSuperAdmin(as) {
+		return true, nil
+	}
 	for _, g := range Policy[action] {
 		if g.Scope == ScopeSelf || g.Scope == ScopeRelationship {
 			continue
@@ -102,6 +128,9 @@ type OrgCheck func(ctx context.Context, ancestor, descendant uuid.UUID) (bool, e
 // Decide is the pure policy evaluation: the first assignment whose role is granted the
 // action and whose scope covers the resource allows it. Deny by default.
 func Decide(ctx context.Context, grants []Grant, as []Assignment, act actor.Actor, r Resource, inOrg OrgCheck) (Decision, error) {
+	if len(grants) > 0 && isSuperAdmin(as) {
+		return Decision{Allowed: true, Reason: string(RoleSuperAdmin)}, nil
+	}
 	for _, g := range grants {
 		for _, a := range as {
 			if a.Role != g.Role || a.Scope != g.Scope {

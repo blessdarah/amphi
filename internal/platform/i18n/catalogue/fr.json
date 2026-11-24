@@ -2495,5 +2495,8 @@
   "web.structure.history.failed": "L’historique n’a pas pu être chargé. Réessayez dans un instant.",
   "web.structure.overview.att_n_no_hod": "{n} départements n’ont pas de chef de département.",
   "web.structure.overview.att_n_pending_hod": "{n} chefs de département attendent une confirmation.",
-  "web.structure.overview.att_show": "Afficher"
+  "web.structure.overview.att_show": "Afficher",
+  "role.name.superadmin": "Super administrateur",
+  "web.role.desc.superadmin": "Tout, partout : pour les tests (jamais en production)",
+  "web.access.short.superadmin": "Super admin"
 }

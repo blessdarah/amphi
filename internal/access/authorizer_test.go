@@ -58,3 +58,45 @@ func TestCanDeniesWithoutActorAndAllowsSystem(t *testing.T) {
 		t.Fatal("job actor should be allowed")
 	}
 }
+
+// The superadmin role passes every action at every scope, but only where it is switched on.
+func TestSuperAdmin(t *testing.T) {
+	me := actor.Actor{UserID: uuid.New(), PersonID: uuid.New(), Kind: actor.KindUser}
+	other, unit := uuid.New(), uuid.New()
+	inOrg := func(context.Context, uuid.UUID, uuid.UUID) (bool, error) { return false, nil }
+	sa := []Assignment{{Role: RoleSuperAdmin, Scope: ScopeInstitution}}
+	res := Resource{OwnerID: &other, OrgUnit: &unit}
+	decide := func(a Action) bool {
+		d, err := Decide(context.Background(), Policy[a], sa, me, res, inOrg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.Allowed
+	}
+
+	EnableSuperAdmin(true)
+	t.Cleanup(func() { EnableSuperAdmin(false) })
+	for a := range Policy {
+		if !decide(a) {
+			t.Errorf("superadmin denied %s", a)
+		}
+	}
+	if decide("no.such.action") {
+		t.Error("superadmin allowed an action no policy knows")
+	}
+	if !isSuperAdmin(sa) || isSuperAdmin([]Assignment{{Role: RoleSuperAdmin, Scope: ScopeFaculty, ScopeID: ptr(unit)}}) {
+		t.Error("only an institution-wide superadmin assignment counts")
+	}
+	for _, area := range Matrix {
+		for verb, cell := range area.Cells {
+			if _, ok := cell.Grant(RoleSuperAdmin); cell.Applies() && !ok {
+				t.Errorf("matrix: superadmin lacks %s/%s", area.Key, verb)
+			}
+		}
+	}
+
+	EnableSuperAdmin(false) // production
+	if decide(RoleAssign) || decide(StudentMatriculate) {
+		t.Error("superadmin counted while switched off")
+	}
+}

@@ -299,6 +299,22 @@
       "id": "ef0e7845-e58c-505e-a045-feba50c0abc4",
       "lastName": "uba",
       "username": "dvc_teaching"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "superadmin@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "superadmin",
+      "id": "50763f90-c2d3-52bc-b68a-6d37afff9846",
+      "lastName": "uba",
+      "username": "superadmin"
     }
   ]
 }

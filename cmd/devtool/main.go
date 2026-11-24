@@ -26,11 +26,13 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return errors.New("devtool only runs with APP_ENV=local or test")
 	}
 	if len(args) == 0 {
-		return errors.New("usage: devtool seed | users | keycloak | licence <slug> [M05 M06 …]")
+		return errors.New("usage: devtool seed | users | keycloak | keycloak-sync [--fix-ids] | licence <slug> [M05 M06 …]")
 	}
 	switch args[0] {
 	case "keycloak":
 		return writeRealms("tools/keycloak")
+	case "keycloak-sync": // add seeded logins missing from the running Keycloak (no container restart)
+		return syncLogins(ctx, getenv, len(args) > 1 && args[1] == "--fix-ids")
 	case "users":
 		printUsers()
 		return nil

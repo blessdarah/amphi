@@ -33,6 +33,12 @@ const (
 	RoleDirectorAcademicAffairs Role = "director_academic_affairs"
 	RoleDirectorHR              Role = "director_hr"
 	RoleDVCTeaching             Role = "dvc_teaching"
+
+	// RoleSuperAdmin may do everything, at every scope: for testing every flow with one account.
+	// It is not in the roles catalogue, so nobody can grant it from the app (the dev seed does),
+	// and it counts only where EnableSuperAdmin was called: never in production (internal/server).
+	// Separation-of-duties rules are domain rules, so they still apply to it.
+	RoleSuperAdmin Role = "superadmin"
 )
 
 type Grant struct {
