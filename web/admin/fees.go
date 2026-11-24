@@ -48,8 +48,17 @@ type feesPage struct {
 	Versions []fee.StructureView
 	Counts   map[string]int // published, drafts
 	Flash    string         // after a copy
-	New      *newStructureForm
-	Copy     *copyForm
+
+	// All versions as a records table: ?q=, ?status= (phase), ?programme=, ?level=, ?category=,
+	// ?page=, ?rows=. The coverage matrix is fixed (no pager).
+	T         web.Table
+	ViewTabs  []c.Tab
+	Search    c.SearchProps
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
+
+	New  *newStructureForm
+	Copy *copyForm
 }
 
 // coverageRow is one programme and level of the matrix, a cell per category.
@@ -110,11 +119,18 @@ func (h *handlers) renderFees(w http.ResponseWriter, r *http.Request, status int
 			p.Counts["drafts"]++
 		}
 	}
+	p.T = feesTable(r, p.Year, p.View)
 	if p.View == "versions" {
-		if p.Versions, err = h.d.Fees.ListStructures(ctx, fee.StructureFilter{YearID: &year}); err != nil {
+		all, err := h.d.Fees.ListStructures(ctx, fee.StructureFilter{YearID: &year})
+		if err != nil {
 			h.problem(w, r, err)
 			return
 		}
+		pageVersions(v, &p, all)
+	}
+	p.ViewTabs = []c.Tab{
+		{Label: v.T("web.admin.fees.view.matrix"), Href: p.T.Href(append([]string{"view", ""}, clearVersionFilters...)...), Active: p.View == "matrix"},
+		{Label: v.T("web.admin.fees.view.versions"), Href: p.T.Href("view", "versions"), Active: p.View == "versions"},
 	}
 	p.Years, p.Others, p.CopyFrom = yearTabs(years, p.Year, p.View)
 	if n := q.Get("copied"); n != "" {
@@ -138,6 +154,102 @@ func (h *handlers) renderFees(w http.ResponseWriter, r *http.Request, status int
 		}
 	}
 	web.Render(w, r, status, v, feesPageView(v, h.moneyShell(r, v, "structures"), p))
+}
+
+// clearVersionFilters are Href pairs that drop the versions table's search and filters.
+var clearVersionFilters = []string{"q", "", "status", "", "programme", "", "level", "", "category", ""}
+
+// feesTable is the list's place in its table, for the shown year and view, without the
+// overlays and notices.
+func feesTable(r *http.Request, year feeYear, view string) web.Table {
+	t := web.TableOf(r.URL)
+	t.Path = "/admin/fees/structures"
+	for _, k := range []string{"new", "copy", "copied", "skipped"} {
+		t.Query.Del(k)
+	}
+	if r.Method != http.MethodGet { // a form posted back: its fields aren't filters
+		t.Query, t.Page = url.Values{}, 1
+	}
+	t.Query.Set("year", year.ID.String())
+	t.Query.Del("view")
+	if view == "versions" {
+		t.Query.Set("view", view)
+	}
+	return t
+}
+
+// pageVersions filters the year's versions (search on programme and category; status,
+// programme, level, category), keeps one page of them and builds the table's props. A year
+// has a few hundred structures at most, so they are paged in memory.
+func pageVersions(v web.View, p *feesPage, all []fee.StructureView) {
+	t := &p.T
+	search := strings.ToLower(t.Get("q"))
+	type facet struct {
+		key, label string
+		of         func(fee.StructureView) (string, string) // value, label
+	}
+	facets := []facet{
+		{"status", v.T("web.admin.fees.col.status"), func(s fee.StructureView) (string, string) {
+			l, _ := phaseStatus(v, s.Phase)
+			return string(s.Phase), l
+		}},
+		{"programme", v.T("web.admin.fees.col.programme"), func(s fee.StructureView) (string, string) { return s.ProgrammeID.String(), s.ProgrammeCode }},
+		{"level", v.T("web.admin.fees.col.level"), func(s fee.StructureView) (string, string) {
+			return strconv.Itoa(s.Level), levelLabel(v, s.Level)
+		}},
+		{"category", v.T("web.admin.fees.category"), func(s fee.StructureView) (string, string) { return s.Category, s.Category }},
+	}
+	var rows []fee.StructureView
+	filters := make([]web.Filter, len(facets))
+	counts := make([]map[string]int, len(facets))
+	for i, f := range facets {
+		filters[i], counts[i] = web.Filter{Key: f.key, Label: f.label}, map[string]int{}
+	}
+	for _, s := range all {
+		if search != "" && !strings.Contains(strings.ToLower(s.ProgrammeCode+" "+s.Category), search) {
+			continue
+		}
+		keep := true
+		for i, f := range facets {
+			val, label := f.of(s)
+			if counts[i][val] == 0 {
+				filters[i].Options = append(filters[i].Options, web.FilterValue{Value: val, Label: label})
+			}
+			counts[i][val]++
+			if cur := t.Get(f.key); cur != "" && cur != val {
+				keep = false
+			}
+		}
+		if keep {
+			rows = append(rows, s)
+		}
+	}
+	// every phase is on offer, so a status with no structure still shows as a chip
+	phases := []fee.Phase{fee.PhaseDraft, fee.PhaseApproved, fee.PhaseActive, fee.PhaseClosed, fee.PhaseSuperseded}
+	filters[0].Options = nil
+	for _, ph := range phases {
+		l, _ := phaseStatus(v, ph)
+		filters[0].Options = append(filters[0].Options, web.FilterValue{Value: string(ph), Label: l})
+	}
+	for i := range filters {
+		for j, o := range filters[i].Options {
+			filters[i].Options[j].Count = counts[i][o.Value]
+		}
+		switch facets[i].key {
+		case "programme", "category":
+			slices.SortStableFunc(filters[i].Options, func(a, b web.FilterValue) int { return strings.Compare(a.Label, b.Label) })
+		case "level":
+			slices.SortStableFunc(filters[i].Options, func(a, b web.FilterValue) int {
+				x, _ := strconv.Atoi(a.Value)
+				y, _ := strconv.Atoi(b.Value)
+				return x - y
+			})
+		}
+	}
+	p.Versions = web.Slice(t, rows)
+	p.Pager = t.Pager(v, len(rows), len(p.Versions))
+	p.FilterBar = t.Filters(v, v.T(plural(len(rows), "web.admin.fees.match_one", "web.admin.fees.match")), len(rows), filters...)
+	p.Search = c.SearchProps{Action: t.Path, Value: t.Get("q"), Placeholder: v.T("web.admin.fees.search"), Hidden: t.Keep("q")}
 }
 
 // pickYear is the year asked for, else the one today falls in, else the next to start, else

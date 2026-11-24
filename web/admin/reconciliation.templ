@@ -30,12 +30,6 @@ templ reconciliationView(v web.View, shell c.ShellProps, p reconPage) {
 		if p.Failed != "" {
 			@c.Alert(c.AlertProps{Tone: c.Warning, Title: p.Failed, Role: "alert"})
 		}
-		@c.FilterTabs(v.T("web.admin.reconciliation.queues"), []c.Tab{
-			{Label: v.T("web.admin.reconciliation.tab.check"), Href: reconHref("check", ""), Count: strconv.Itoa(p.Rec.SlipsToCheck), Active: p.Tab == "check"},
-			{Label: v.T("web.admin.reconciliation.tab.approve"), Href: reconHref("approve", ""), Count: strconv.Itoa(p.Rec.SlipsToApprove), Active: p.Tab == "approve"},
-			{Label: v.T("web.admin.reconciliation.tab.lines"), Href: reconHref("lines", ""), Count: strconv.Itoa(p.Rec.UnmatchedLines), Active: p.Tab == "lines"},
-			{Label: v.T("web.admin.reconciliation.tab.done"), Href: reconHref("done", ""), Active: p.Tab == "done"},
-		})
 		switch p.Tab {
 			case "approve":
 				@approveTable(v, p)
@@ -110,15 +104,31 @@ templ photoLink(v web.View, b payment.BankSlip) {
 	}
 }
 
-templ reconEmpty(v web.View, title string) {
-	@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: title, Body: v.T("web.admin.reconciliation.empty_body")})
+// reconEmpty is an empty queue, or a search or filter that matches nothing.
+templ reconEmpty(v web.View, p reconPage, title string) {
+	if p.T.Get("q") != "" || p.T.Get("bank") != "" || p.T.Get("status") != "" {
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.reconciliation.empty.filtered"), Body: v.T("web.admin.reconciliation.empty.filtered_body")})
+	} else {
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: title, Body: v.T("web.admin.reconciliation.empty_body")})
+	}
+}
+
+// reconToolbar is the queues as filter tabs, and the search.
+templ reconToolbar(v web.View, p reconPage) {
+	@c.FilterTabs(v.T("web.admin.reconciliation.queues"), p.Tabs)
+	@c.Search(p.Search)
+}
+
+// reconCard is a queue's table card: tabs and search, the filters, the pager in the footer.
+func reconCard(v web.View, p reconPage, foot string) c.TableCardProps {
+	return c.TableCardProps{Toolbar: reconToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Footer: foot, Pager: c.Pager(p.Pager)}
 }
 
 // checkTable is the slips waiting for a cashier, oldest first.
 templ checkTable(v web.View, p reconPage) {
-	@c.TableCard(c.TableCardProps{Footer: v.T("web.admin.reconciliation.check_foot"), Count: count(v.T("web.admin.reconciliation.n_slips"), len(p.Slips))}) {
+	@c.TableCard(reconCard(v, p, v.T("web.admin.reconciliation.check_foot"))) {
 		if len(p.Slips) == 0 {
-			@reconEmpty(v, v.T("web.admin.reconciliation.empty.check"))
+			@reconEmpty(v, p, v.T("web.admin.reconciliation.empty.check"))
 		} else {
 			<table class="c-table">
 				<thead>
@@ -151,8 +161,8 @@ templ checkTable(v web.View, p reconPage) {
 							</td>
 							if p.R.Confirm {
 								<td class="x-actions">
-									<a class="x-rowlink" href={ templ.SafeURL(reconHref("check", "&confirm="+b.ID.String())) }>{ v.T("web.admin.reconciliation.confirm") }</a>
-									<a class="x-rowlink x-rowlink--danger" href={ templ.SafeURL(reconHref("check", "&reject="+b.ID.String())) }>{ v.T("web.admin.reconciliation.reject") }</a>
+									<a class="x-rowlink" href={ templ.SafeURL(p.open("confirm", b.ID.String())) }>{ v.T("web.admin.reconciliation.confirm") }</a>
+									<a class="x-rowlink x-rowlink--danger" href={ templ.SafeURL(p.open("reject", b.ID.String())) }>{ v.T("web.admin.reconciliation.reject") }</a>
 								</td>
 							}
 						</tr>
@@ -188,9 +198,9 @@ func anyApprovable(p reconPage) bool {
 
 // approveTable is the confirmed slips the Bursar signs off, one by one or ticked together.
 templ approveTable(v web.View, p reconPage) {
-	@c.TableCard(c.TableCardProps{Footer: v.T("web.admin.reconciliation.approve_foot"), Count: count(v.T("web.admin.reconciliation.n_slips"), len(p.Slips))}) {
+	@c.TableCard(reconCard(v, p, v.T("web.admin.reconciliation.approve_foot"))) {
 		if len(p.Slips) == 0 {
-			@reconEmpty(v, v.T("web.admin.reconciliation.empty.approve"))
+			@reconEmpty(v, p, v.T("web.admin.reconciliation.empty.approve"))
 		} else {
 			<form id="approve-form" method="post" action="/admin/reconciliation/approve" class="x-approveform">
 				@web.CSRFField(v)
@@ -248,7 +258,7 @@ templ approveTable(v web.View, p reconPage) {
 										<span class="x-muted">{ v.T("web.admin.reconciliation.you_confirmed") }</span>
 									}
 									if p.R.Confirm {
-										<a class="x-rowlink x-rowlink--danger" href={ templ.SafeURL(reconHref("approve", "&reject="+b.ID.String())) }>{ v.T("web.admin.reconciliation.reject") }</a>
+										<a class="x-rowlink x-rowlink--danger" href={ templ.SafeURL(p.open("reject", b.ID.String())) }>{ v.T("web.admin.reconciliation.reject") }</a>
 									}
 								</td>
 							</tr>
@@ -268,9 +278,9 @@ templ approveTable(v web.View, p reconPage) {
 
 // doneTable is the slips approved or rejected, latest first.
 templ doneTable(v web.View, p reconPage) {
-	@c.TableCard(c.TableCardProps{Count: count(v.T("web.admin.reconciliation.n_slips"), len(p.Slips))}) {
+	@c.TableCard(reconCard(v, p, "")) {
 		if len(p.Slips) == 0 {
-			@reconEmpty(v, v.T("web.admin.reconciliation.empty.done"))
+			@reconEmpty(v, p, v.T("web.admin.reconciliation.empty.done"))
 		} else {
 			<table class="c-table x-done">
 				<thead>
@@ -313,9 +323,9 @@ templ doneTable(v web.View, p reconPage) {
 
 // linesTable is the statement lines no slip matched, oldest first.
 templ linesTable(v web.View, p reconPage) {
-	@c.TableCard(c.TableCardProps{Footer: v.T("web.admin.reconciliation.lines_foot"), Count: count(v.T("web.admin.reconciliation.n_lines"), len(p.Lines))}) {
+	@c.TableCard(reconCard(v, p, v.T("web.admin.reconciliation.lines_foot"))) {
 		if len(p.Lines) == 0 {
-			@reconEmpty(v, v.T("web.admin.reconciliation.empty.lines"))
+			@reconEmpty(v, p, v.T("web.admin.reconciliation.empty.lines"))
 		} else {
 			<table class="c-table">
 				<thead>
@@ -340,8 +350,8 @@ templ linesTable(v web.View, p reconPage) {
 							<td>{ ago(v, l.ImportedAt, p.Now) }</td>
 							if p.R.Confirm {
 								<td class="x-actions">
-									<a class="x-rowlink" href={ templ.SafeURL(reconHref("lines", "&assign="+l.ID.String())) }>{ v.T("web.admin.reconciliation.assign") }</a>
-									<a class="x-rowlink" href={ templ.SafeURL(reconHref("lines", "&close="+l.ID.String())) }>{ v.T("web.admin.reconciliation.close") }</a>
+									<a class="x-rowlink" href={ templ.SafeURL(p.open("assign", l.ID.String())) }>{ v.T("web.admin.reconciliation.assign") }</a>
+									<a class="x-rowlink" href={ templ.SafeURL(p.open("close", l.ID.String())) }>{ v.T("web.admin.reconciliation.close") }</a>
 								</td>
 							}
 						</tr>
@@ -356,19 +366,19 @@ templ linesTable(v web.View, p reconPage) {
 
 templ reconOverlays(v web.View, p reconPage) {
 	if p.Confirm != nil {
-		@confirmDrawer(v, p.Confirm)
+		@confirmDrawer(v, p.here(), p.Confirm)
 	}
 	if p.Reject != nil {
 		@rejectDialog(v, p)
 	}
 	if p.Assign != nil {
-		@assignLineDrawer(v, p.Assign)
+		@assignLineDrawer(v, p.here(), p.Assign)
 	}
 	if p.Close != nil {
-		@closeDialog(v, p.Close)
+		@closeDialog(v, p.here(), p.Close)
 	}
 	if p.Import != nil {
-		@importDrawer(v, p.Import)
+		@importDrawer(v, p.here(), p.Import)
 	}
 }
 
@@ -380,10 +390,10 @@ func slipSummary(v web.View, b payment.BankSlip) []c.SummaryRow {
 	}
 }
 
-templ confirmDrawer(v web.View, f *slipForm) {
+templ confirmDrawer(v web.View, back string, f *slipForm) {
 	@c.Drawer(c.DrawerProps{ID: "confirm-slip", Title: v.T("web.admin.reconciliation.confirm_title"), Sub: xaf(v, f.Slip.Amount) + " · " + f.Slip.BankCode,
-		CloseURL: reconHref("check", ""), CloseLbl: v.T("web.close"),
-		Footer: moneyDrawerFooter(v, "confirm-form", reconHref("check", ""), v.T("web.admin.reconciliation.confirm"))}) {
+		CloseURL: back, CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "confirm-form", back, v.T("web.admin.reconciliation.confirm"))}) {
 		if f.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
 		}
@@ -412,7 +422,7 @@ templ confirmDrawer(v web.View, f *slipForm) {
 }
 
 templ rejectDialog(v web.View, p reconPage) {
-	@c.Dialog(c.DialogProps{ID: "reject-slip", Danger: true, CloseURL: reconHref(p.Tab, ""),
+	@c.Dialog(c.DialogProps{ID: "reject-slip", Danger: true, CloseURL: p.here(),
 		Title: strconvReplace(v.T("web.admin.reconciliation.reject_title"), "{ref}", p.Reject.Slip.Reference), Body: v.T("web.admin.reconciliation.reject_body")}) {
 		if p.Reject.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Reject.Alert, Role: "alert"})
@@ -425,7 +435,7 @@ templ rejectDialog(v web.View, p reconPage) {
 				@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Reject.Re, MaxLength: 500, Rows: 3, Invalid: p.Reject.Errs["reason"] != ""})
 			}
 			<div class="c-dialog__actions">
-				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: reconHref(p.Tab, ""), Variant: c.Secondary})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: p.here(), Variant: c.Secondary})
 				@c.Button(c.ButtonProps{Label: v.T("web.admin.reconciliation.reject"), Variant: c.Destructive})
 			</div>
 		</form>
@@ -440,10 +450,10 @@ func lineSummary(v web.View, l payment.StatementLine) []c.SummaryRow {
 	}
 }
 
-templ assignLineDrawer(v web.View, f *lineForm) {
+templ assignLineDrawer(v web.View, back string, f *lineForm) {
 	@c.Drawer(c.DrawerProps{ID: "assign-line", Title: v.T("web.admin.reconciliation.assign_title"), Sub: xaf(v, f.Line.Amount) + " · " + f.Line.BankCode,
-		CloseURL: reconHref("lines", ""), CloseLbl: v.T("web.close"),
-		Footer: moneyDrawerFooter(v, "assign-form", reconHref("lines", ""), v.T("web.admin.reconciliation.assign"))}) {
+		CloseURL: back, CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "assign-form", back, v.T("web.admin.reconciliation.assign"))}) {
 		if f.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
 		}
@@ -463,8 +473,8 @@ templ assignLineDrawer(v web.View, f *lineForm) {
 	}
 }
 
-templ closeDialog(v web.View, f *lineForm) {
-	@c.Dialog(c.DialogProps{ID: "close-line", CloseURL: reconHref("lines", ""),
+templ closeDialog(v web.View, back string, f *lineForm) {
+	@c.Dialog(c.DialogProps{ID: "close-line", CloseURL: back,
 		Title: strconvReplace(v.T("web.admin.reconciliation.close_title"), "{ref}", f.Line.Reference), Body: v.T("web.admin.reconciliation.close_body")}) {
 		if f.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
@@ -481,17 +491,17 @@ templ closeDialog(v web.View, f *lineForm) {
 				@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: f.Reason, MaxLength: 500, Rows: 3, Invalid: f.Errs["reason"] != ""})
 			}
 			<div class="c-dialog__actions">
-				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: reconHref("lines", ""), Variant: c.Secondary})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: back, Variant: c.Secondary})
 				@c.Button(c.ButtonProps{Label: v.T("web.admin.reconciliation.close")})
 			</div>
 		</form>
 	}
 }
 
-templ importDrawer(v web.View, f *importForm) {
+templ importDrawer(v web.View, back string, f *importForm) {
 	@c.Drawer(c.DrawerProps{ID: "import-statement", Title: v.T("web.admin.reconciliation.import"), Sub: v.T("web.admin.reconciliation.import_sub"),
-		CloseURL: reconHref("lines", ""), CloseLbl: v.T("web.close"),
-		Footer: moneyDrawerFooter(v, "import-form", reconHref("lines", ""), v.T("web.admin.reconciliation.import_submit"))}) {
+		CloseURL: back, CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "import-form", back, v.T("web.admin.reconciliation.import_submit"))}) {
 		if f.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
 		}

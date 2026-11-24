@@ -2236,5 +2236,18 @@
   "web.table.add_filter": "+ Filter",
   "web.table.clear": "Clear filters",
   "web.table.remove_filter": "Remove filter: {field} {value}",
-  "web.table.is": "{field} is"
+  "web.table.is": "{field} is",
+  "web.admin.reconciliation.search_slips": "Search reference or matricule",
+  "web.admin.reconciliation.search_lines": "Search reference",
+  "web.admin.reconciliation.match_slips": "{n} slips match",
+  "web.admin.reconciliation.match_slips_one": "{n} slip matches",
+  "web.admin.reconciliation.match_lines": "{n} lines match",
+  "web.admin.reconciliation.match_lines_one": "{n} line matches",
+  "web.admin.reconciliation.empty.filtered": "Nothing matches",
+  "web.admin.reconciliation.empty.filtered_body": "Try another search, or remove a filter.",
+  "web.admin.fees.search": "Search programme or category",
+  "web.admin.fees.match": "{n} structures match",
+  "web.admin.fees.match_one": "{n} structure matches",
+  "web.admin.fees.empty_filtered": "No fee structure matches",
+  "web.admin.fees.empty_filtered_body": "Try another search, or remove a filter."
 }

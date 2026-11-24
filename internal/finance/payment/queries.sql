@@ -61,6 +61,34 @@ where tenant_id = sqlc.arg(tenant_id)
 order by created_at, id
 limit sqlc.arg(row_limit);
 
+-- name: PageSlips :many
+-- One page of a staff queue (A-10): the statuses, a bank, a search on the slip's or the
+-- statement's reference or the student (a matricule found by the caller). Oldest first, or the
+-- latest change first.
+select * from bank_slips
+where tenant_id = sqlc.arg(tenant_id)
+  and status = any(sqlc.arg(statuses)::text[])
+  and (sqlc.narg(bank_code)::text is null or bank_code = sqlc.narg(bank_code)::text)
+  and (sqlc.narg(search)::text is null or bank_reference ilike '%' || sqlc.narg(search)::text || '%'
+       or statement_line_ref ilike '%' || sqlc.narg(search)::text || '%' or student_id = sqlc.narg(student_id)::uuid)
+order by case when sqlc.arg(newest)::bool then updated_at end desc, created_at, id
+limit sqlc.arg(row_limit) offset sqlc.arg(row_offset);
+
+-- name: CountSlips :one
+select count(*)::int from bank_slips
+where tenant_id = sqlc.arg(tenant_id)
+  and status = any(sqlc.arg(statuses)::text[])
+  and (sqlc.narg(bank_code)::text is null or bank_code = sqlc.narg(bank_code)::text)
+  and (sqlc.narg(search)::text is null or bank_reference ilike '%' || sqlc.narg(search)::text || '%'
+       or statement_line_ref ilike '%' || sqlc.narg(search)::text || '%' or student_id = sqlc.narg(student_id)::uuid);
+
+-- name: SlipFacets :many
+-- How many slips of the statuses each bank and status has (the queue's filter menu).
+select bank_code, status, count(*)::int as n from bank_slips
+where tenant_id = sqlc.arg(tenant_id) and status = any(sqlc.arg(statuses)::text[])
+group by bank_code, status
+order by bank_code, status;
+
 -- name: UpdateSlip :execrows
 update bank_slips
 set branch = sqlc.arg(branch), bank_code = sqlc.arg(bank_code), bank_reference = sqlc.arg(bank_reference),
@@ -92,6 +120,27 @@ select * from bank_statement_lines
 where tenant_id = sqlc.arg(tenant_id) and (sqlc.narg(status)::text is null or status = sqlc.narg(status))
 order by paid_on, id
 limit sqlc.arg(row_limit);
+
+-- name: PageLines :many
+-- One page of the statement queue: a status, a bank, a search on the reference.
+select * from bank_statement_lines
+where tenant_id = sqlc.arg(tenant_id) and status = sqlc.arg(status)
+  and (sqlc.narg(bank_code)::text is null or bank_code = sqlc.narg(bank_code)::text)
+  and (sqlc.narg(search)::text is null or reference ilike '%' || sqlc.narg(search)::text || '%')
+order by paid_on, id
+limit sqlc.arg(row_limit) offset sqlc.arg(row_offset);
+
+-- name: CountLines :one
+select count(*)::int from bank_statement_lines
+where tenant_id = sqlc.arg(tenant_id) and status = sqlc.arg(status)
+  and (sqlc.narg(bank_code)::text is null or bank_code = sqlc.narg(bank_code)::text)
+  and (sqlc.narg(search)::text is null or reference ilike '%' || sqlc.narg(search)::text || '%');
+
+-- name: LineBanks :many
+select bank_code, count(*)::int as n from bank_statement_lines
+where tenant_id = sqlc.arg(tenant_id) and status = sqlc.arg(status)
+group by bank_code
+order by bank_code;
 
 -- name: UpdateLine :execrows
 update bank_statement_lines

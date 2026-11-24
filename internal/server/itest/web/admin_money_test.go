@@ -70,11 +70,15 @@ func moneySchool(t *testing.T, a *App) (slug string, year, programme uuid.UUID, 
 					($1,$2,$3,'BSC-CSC','CS','Info','licence','BSc','Licence',3,180,'full_time',6,18,'active',now())`, programme, tid, dept)
 			},
 		}
-		// The invoices hang off a structure of another programme, so the matrix starts empty.
-		structure := uuid.New()
+		// The invoices hang off a structure of another (closed) programme, so the matrix starts empty.
+		structure, old := uuid.New(), uuid.New()
 		steps = append(steps, func() error {
+			return exec(`insert into programmes (id, tenant_id, department_id, code, name_en, name_fr, cycle, qualification_en, qualification_fr,
+				levels, total_credits, mode, min_semester_credits, max_semester_credits, status, activated_at) values
+				($1,$2,$3,'BSC-OLD','Old','Ancien','licence','BSc','Licence',3,180,'full_time',6,18,'closed',now())`, old, tid, dept)
+		}, func() error {
 			return exec(`insert into fee_structures (id, tenant_id, academic_year_id, programme_id, level, category, version, status, published_at)
-				values ($1, $2, $3, $4, 200, 'regular', 1, 'published', now())`, structure, tid, year, uuid.New())
+				values ($1, $2, $3, $4, 200, 'regular', 1, 'published', now())`, structure, tid, year, old)
 		})
 		for i, u := range []string{"stu1", "stu2"} {
 			student, invoice := servertest.SeedID(slug, "student:"+u), servertest.SeedID(slug, "invoice:"+u)
@@ -266,5 +270,74 @@ func TestWebMoney(t *testing.T) {
 	}
 	if st, body, _ := bursar.get("/admin/reconciliation?tab=approve"); st != 200 || !strings.Contains(body, "REF-2002") || !strings.Contains(body, "stu2 Test") {
 		t.Fatalf("assigned line waits for the Bursar: %d", st)
+	}
+
+	// The queues as records tables: search by reference or matricule, filter by status and bank, pages.
+	for _, q := range []string{"REF-1001", "26sc0001"} {
+		if st, body, _ := bursar.get("/admin/reconciliation?tab=done&q=" + q); st != 200 || !strings.Contains(body, "REF-1001") || !strings.Contains(body, "1 slip matches") {
+			t.Fatalf("done, searching %s: %d", q, st)
+		}
+	}
+	if st, body, _ := bursar.get("/admin/reconciliation?tab=done&q=NOPE"); st != 200 || strings.Contains(body, "REF-1001") || !strings.Contains(body, "Nothing matches") {
+		t.Fatalf("done, no match: %d", st)
+	}
+	st, body, _ = bursar.get("/admin/reconciliation?tab=done&status=approved")
+	if st != 200 || !strings.Contains(body, "REF-1001") || !strings.Contains(body, `aria-label="Remove filter: Status is Approved"`) ||
+		!strings.Contains(body, `href="/admin/reconciliation?tab=done"`) {
+		t.Fatalf("done, approved: %d", st)
+	}
+	if st, body, _ := bursar.get("/admin/reconciliation?tab=done&status=rejected"); st != 200 || strings.Contains(body, "REF-1001") {
+		t.Fatalf("done, rejected: %d", st)
+	}
+	var many strings.Builder
+	for i := range 26 {
+		fmt.Fprintf(&many, "UBA-%03d, %d, %s\n", i+1, 1000+i, today)
+	}
+	for bank, text := range map[string]string{"UBA": many.String(), "ECOBANK": "ECO-1, 500, " + today + "\nECO-2, 600, " + today} {
+		if st, _, back := cashier.post("/admin/reconciliation/import", url.Values{"bank": {bank}, "lines": {text}}); st != 303 || !strings.Contains(back, "done=imported") {
+			t.Fatalf("import %s: %d %s", bank, st, back)
+		}
+	}
+	st, body, _ = cashier.get("/admin/reconciliation?tab=lines")
+	if st != 200 || !strings.Contains(body, "1–25 of 28") || !strings.Contains(body, "28 lines match") ||
+		!strings.Contains(body, `href="/admin/reconciliation?page=2&amp;tab=lines"`) || !strings.Contains(body, `href="/admin/reconciliation?bank=ECOBANK&amp;tab=lines"`) {
+		t.Fatalf("lines, page 1: %d", st)
+	}
+	st, body, _ = cashier.get("/admin/reconciliation?tab=lines&page=2")
+	if st != 200 || !strings.Contains(body, "26–28 of 28") || !strings.Contains(body, `href="/admin/reconciliation?tab=lines" aria-label="Previous page"`) ||
+		!strings.Contains(body, `href="/admin/reconciliation?bank=UBA&amp;tab=lines"`) || // a filter goes back to page 1
+		!strings.Contains(body, `href="/admin/reconciliation?rows=50&amp;tab=lines"`) {
+		t.Fatalf("lines, page 2: %d", st)
+	}
+	st, body, _ = cashier.get("/admin/reconciliation?tab=lines&bank=ECOBANK")
+	if st != 200 || !strings.Contains(body, "ECO-1") || strings.Contains(body, "UBA-001") || !strings.Contains(body, "2 lines match") ||
+		!strings.Contains(body, `aria-label="Remove filter: Bank is ECOBANK"`) || !strings.Contains(body, `name="bank" value="ECOBANK"`) {
+		t.Fatalf("lines, one bank: %d", st)
+	}
+	if st, body, _ := cashier.get("/admin/reconciliation?tab=lines&q=uba-026"); st != 200 || !strings.Contains(body, "UBA-026") || !strings.Contains(body, "1 line matches") {
+		t.Fatalf("lines, search: %d", st)
+	}
+	// an overlay opened from page 2 keeps the page
+	st, body, _ = cashier.get("/admin/reconciliation?tab=lines&page=2")
+	if i := strings.Index(body, "&amp;page=2&amp;tab=lines"); st != 200 || i < 0 || !strings.Contains(body[max(0, i-60):i], "assign=") {
+		t.Fatalf("lines, page 2 actions: %d", st)
+	}
+
+	// All versions of the year: a status filter and a pager.
+	st, body, _ = bursar.get("/admin/fees/structures?view=versions&year=" + year.String())
+	if st != 200 || !strings.Contains(body, "BSC-CSC") || !strings.Contains(body, "BSC-OLD") || !strings.Contains(body, "2 structures match") ||
+		!strings.Contains(body, `class="c-pager"`) || !strings.Contains(body, "1–2 of 2") ||
+		!strings.Contains(body, `href="/admin/fees/structures?status=active&amp;view=versions&amp;year=`+year.String()+`"`) {
+		t.Fatalf("versions: %d", st)
+	}
+	st, body, _ = bursar.get("/admin/fees/structures?view=versions&programme=" + programme.String() + "&year=" + year.String())
+	if st != 200 || !strings.Contains(body, "BSC-CSC") || strings.Contains(body, "BSC-OLD") || !strings.Contains(body, "1 structure matches") ||
+		!strings.Contains(body, `aria-label="Remove filter: Programme is BSC-CSC"`) {
+		t.Fatalf("versions, one programme: %d", st)
+	}
+	st, body, _ = bursar.get("/admin/fees/structures?view=versions&status=draft&year=" + year.String())
+	if st != 200 || strings.Contains(body, `href="`+page+`"`) ||
+		!strings.Contains(body, "No fee structure matches") || !strings.Contains(body, `aria-label="Remove filter: Status is Draft"`) {
+		t.Fatalf("versions, drafts: %d", st)
 	}
 }

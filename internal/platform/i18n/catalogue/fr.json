@@ -2236,5 +2236,18 @@
   "web.table.add_filter": "+ Filtre",
   "web.table.clear": "Effacer les filtres",
   "web.table.remove_filter": "Retirer le filtre : {field} {value}",
-  "web.table.is": "{field} :"
+  "web.table.is": "{field} :",
+  "web.admin.reconciliation.search_slips": "Rechercher une référence ou un matricule",
+  "web.admin.reconciliation.search_lines": "Rechercher une référence",
+  "web.admin.reconciliation.match_slips": "{n} bordereaux correspondent",
+  "web.admin.reconciliation.match_slips_one": "{n} bordereau correspond",
+  "web.admin.reconciliation.match_lines": "{n} lignes correspondent",
+  "web.admin.reconciliation.match_lines_one": "{n} ligne correspond",
+  "web.admin.reconciliation.empty.filtered": "Aucun résultat",
+  "web.admin.reconciliation.empty.filtered_body": "Essayez une autre recherche, ou retirez un filtre.",
+  "web.admin.fees.search": "Rechercher un programme ou une catégorie",
+  "web.admin.fees.match": "{n} grilles correspondent",
+  "web.admin.fees.match_one": "{n} grille correspond",
+  "web.admin.fees.empty_filtered": "Aucune grille ne correspond",
+  "web.admin.fees.empty_filtered_body": "Essayez une autre recherche, ou retirez un filtre."
 }

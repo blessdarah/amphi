@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -393,6 +394,106 @@ func (PGStore) ListLines(ctx context.Context, status *LineStatus, limit int) ([]
 	out := make([]StatementLine, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, fromLine(r))
+	}
+	return out, nil
+}
+
+// likeText is a search typed by a person, its LIKE wildcards taken literally; nil when empty.
+func likeText(s string) *string {
+	if s == "" {
+		return nil
+	}
+	s = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+	return &s
+}
+
+func textOrNil(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func statusTexts(sts []SlipStatus) []string {
+	out := make([]string, len(sts))
+	for i, s := range sts {
+		out[i] = string(s)
+	}
+	return out
+}
+
+func (PGStore) PageSlips(ctx context.Context, f SlipQuery, student *uuid.UUID) ([]BankSlip, int, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	sts, bank, search := statusTexts(f.Statuses), textOrNil(f.Bank), likeText(f.Search)
+	rows, err := dbq.PageSlips(ctx, db.PageSlipsParams{TenantID: tid, Statuses: sts, BankCode: bank, Search: search, StudentID: student,
+		Newest: f.Newest, RowOffset: int32(f.Offset), RowLimit: int32(f.Limit)})
+	if err != nil {
+		return nil, 0, err
+	}
+	n, err := dbq.CountSlips(ctx, db.CountSlipsParams{TenantID: tid, Statuses: sts, BankCode: bank, Search: search, StudentID: student})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]BankSlip, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, fromSlip(r))
+	}
+	return out, int(n), nil
+}
+
+func (PGStore) SlipFacets(ctx context.Context, statuses []SlipStatus) ([]SlipFacet, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := dbq.SlipFacets(ctx, db.SlipFacetsParams{TenantID: tid, Statuses: statusTexts(statuses)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SlipFacet, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, SlipFacet{Bank: r.BankCode, Status: SlipStatus(r.Status), N: int(r.N)})
+	}
+	return out, nil
+}
+
+func (PGStore) PageLines(ctx context.Context, f LineQuery) ([]StatementLine, int, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	bank, search := textOrNil(f.Bank), likeText(f.Search)
+	rows, err := dbq.PageLines(ctx, db.PageLinesParams{TenantID: tid, Status: string(f.Status), BankCode: bank, Search: search,
+		RowOffset: int32(f.Offset), RowLimit: int32(f.Limit)})
+	if err != nil {
+		return nil, 0, err
+	}
+	n, err := dbq.CountLines(ctx, db.CountLinesParams{TenantID: tid, Status: string(f.Status), BankCode: bank, Search: search})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]StatementLine, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, fromLine(r))
+	}
+	return out, int(n), nil
+}
+
+func (PGStore) LineBanks(ctx context.Context, status LineStatus) (map[string]int, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := dbq.LineBanks(ctx, db.LineBanksParams{TenantID: tid, Status: string(status)})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(rows))
+	for _, r := range rows {
+		out[r.BankCode] = int(r.N)
 	}
 	return out, nil
 }

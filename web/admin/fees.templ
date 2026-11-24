@@ -62,7 +62,7 @@ templ feesPageView(v web.View, shell c.ShellProps, p feesPage) {
 				Body: v.T("web.admin.fees.gap_body")})
 		}
 		@c.FilterTabs(v.T("web.admin.fees.years"), p.Years)
-		@c.TableCard(c.TableCardProps{Toolbar: feesToolbar(v, p), Footer: v.T("web.admin.fees.foot")}) {
+		@c.TableCard(feesCard(v, p)) {
 			if p.View == "versions" {
 				@versionsTable(v, p)
 			} else {
@@ -79,10 +79,20 @@ templ feesPageView(v web.View, shell c.ShellProps, p feesPage) {
 }
 
 templ feesToolbar(v web.View, p feesPage) {
-	@c.FilterTabs(v.T("web.admin.fees.views"), []c.Tab{
-		{Label: v.T("web.admin.fees.view.matrix"), Href: "/admin/fees/structures?year=" + p.Year.ID.String(), Active: p.View == "matrix"},
-		{Label: v.T("web.admin.fees.view.versions"), Href: "/admin/fees/structures?view=versions&year=" + p.Year.ID.String(), Active: p.View == "versions"},
-	})
+	@c.FilterTabs(v.T("web.admin.fees.views"), p.ViewTabs)
+	if p.View == "versions" {
+		@c.Search(p.Search)
+	}
+}
+
+// feesCard is the list's card: the coverage matrix is fixed; All versions is a records table
+// with filters and a pager.
+func feesCard(v web.View, p feesPage) c.TableCardProps {
+	props := c.TableCardProps{Toolbar: feesToolbar(v, p), Footer: v.T("web.admin.fees.foot")}
+	if p.View == "versions" {
+		props.Filters, props.Pager = c.FilterBar(p.FilterBar), c.Pager(p.Pager)
+	}
+	return props
 }
 
 // coverageTable is the matrix: a row per programme and level, a column per category.
@@ -155,7 +165,9 @@ templ coverageCell(v web.View, p feesPage, cell fee.CoverageCell) {
 
 // versionsTable is every structure of the year, newest version first.
 templ versionsTable(v web.View, p feesPage) {
-	if len(p.Versions) == 0 {
+	if len(p.Versions) == 0 && (len(p.FilterBar.Chips) > 0 || p.T.Get("q") != "") {
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.fees.empty_filtered"), Body: v.T("web.admin.fees.empty_filtered_body")})
+	} else if len(p.Versions) == 0 {
 		@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admin.fees.empty"), Body: v.T("web.admin.fees.empty_body")})
 	} else {
 		<table class="c-table">

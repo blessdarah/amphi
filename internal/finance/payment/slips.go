@@ -28,8 +28,15 @@ import (
 //	ResubmitSlip     API (RegisterPayments) · web POST /fees/slips · web POST /fees/slips/{id}
 //	ListMySlips      API (RegisterPayments) · web GET /fees · web GET /fees/slips · web GET /fees/slips/{id} ·
 //	                   web POST /fees/slips · web POST /fees/slips/{id}
-//	ListSlips        API (RegisterPayments) · web GET /admin/reconciliation ·
-//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
+//	ListSlips        API (RegisterPayments) · web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                   web POST /admin/reconciliation/slips/{id}/reject
+//	PageSlips        web GET /admin/reconciliation · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	                   web POST /admin/reconciliation/lines/{id}/close ·
+//	                   web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                   web POST /admin/reconciliation/slips/{id}/reject
+//	PageLines        web GET /admin/reconciliation · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
 //	                   web POST /admin/reconciliation/lines/{id}/close ·
 //	                   web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                   web POST /admin/reconciliation/slips/{id}/reject
@@ -39,11 +46,8 @@ import (
 //	ApproveSlip      API (RegisterPayments) · web POST /admin/reconciliation/approve
 //	ApproveSlips     API (RegisterPayments) · web POST /admin/reconciliation/approve
 //	ImportStatement  API (RegisterPayments) · web POST /admin/reconciliation/import
-//	ListLines        API (RegisterPayments) · web GET /admin/reconciliation ·
-//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
-//	                   web POST /admin/reconciliation/lines/{id}/close ·
-//	                   web POST /admin/reconciliation/slips/{id}/confirm ·
-//	                   web POST /admin/reconciliation/slips/{id}/reject
+//	ListLines        API (RegisterPayments) · web POST /admin/reconciliation/lines/{id}/assign ·
+//	                   web POST /admin/reconciliation/lines/{id}/close
 //	AssignLine       API (RegisterPayments) · web POST /admin/reconciliation/lines/{id}/assign
 //	CloseLine        API (RegisterPayments) · web POST /admin/reconciliation/lines/{id}/close
 //	Reconciliation   API (RegisterPayments) · web GET /admin/announcements · web GET /admin/announcements/new ·
@@ -361,6 +365,70 @@ func (s *Service) ListSlips(ctx context.Context, status *SlipStatus) ([]BankSlip
 		}
 		var err error
 		out, err = s.d.Store.ListSlips(ctx, status, nil, listLimit)
+		return err
+	})
+	return out, err
+}
+
+// PageSlips is one page of a queue (the staff pages, A-10): its slips, how many match the
+// filter, and the queue's slips by bank and status. A search that is a student's matricule
+// finds that student's slips too.
+func (s *Service) PageSlips(ctx context.Context, f SlipQuery) (SlipPage, error) {
+	var out SlipPage
+	f.Search, f.Bank = strings.TrimSpace(f.Search), strings.ToUpper(strings.TrimSpace(f.Bank))
+	f.Limit, f.Offset = min(max(f.Limit, 1), listLimit), max(f.Offset, 0)
+	if len(f.Statuses) == 0 {
+		return out, invalid("status", "required")
+	}
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if _, err := s.staff(ctx, access.PaymentRead); err != nil {
+			return err
+		}
+		var student *uuid.UUID
+		if f.Search != "" {
+			id, _, err := s.d.Students.ByMatricule(ctx, f.Search)
+			switch {
+			case err == nil:
+				student = &id
+			case !isNotFound(err):
+				return err
+			}
+		}
+		var err error
+		if out.Slips, out.Total, err = s.d.Store.PageSlips(ctx, f, student); err != nil {
+			return err
+		}
+		facets, err := s.d.Store.SlipFacets(ctx, f.Statuses)
+		if err != nil {
+			return err
+		}
+		out.Banks, out.Statuses = map[string]int{}, map[SlipStatus]int{}
+		for _, fc := range facets {
+			out.Banks[fc.Bank] += fc.N
+			out.Statuses[fc.Status] += fc.N
+		}
+		return nil
+	})
+	return out, err
+}
+
+// PageLines is one page of the statement queue, how many match, and the queue's lines by bank.
+func (s *Service) PageLines(ctx context.Context, f LineQuery) (LinePage, error) {
+	var out LinePage
+	f.Search, f.Bank = strings.TrimSpace(f.Search), strings.ToUpper(strings.TrimSpace(f.Bank))
+	f.Limit, f.Offset = min(max(f.Limit, 1), listLimit), max(f.Offset, 0)
+	if f.Status == "" {
+		f.Status = LineUnmatched
+	}
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if _, err := s.staff(ctx, access.PaymentRead); err != nil {
+			return err
+		}
+		var err error
+		if out.Lines, out.Total, err = s.d.Store.PageLines(ctx, f); err != nil {
+			return err
+		}
+		out.Banks, err = s.d.Store.LineBanks(ctx, f.Status)
 		return err
 	})
 	return out, err
