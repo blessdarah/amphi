@@ -256,3 +256,11 @@ func (PGStore) CourseInApproved(ctx context.Context, courseID uuid.UUID) (bool, 
 	}
 	return db.New(database.Conn(ctx)).CourseInApproved(ctx, db.CourseInApprovedParams{TenantID: tid, CourseID: courseID})
 }
+
+func (PGStore) CoursesInSemester(ctx context.Context, semester int) ([]uuid.UUID, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return db.New(database.Conn(ctx)).CoursesInSemester(ctx, db.CoursesInSemesterParams{TenantID: tid, Semester: int32(semester)})
+}

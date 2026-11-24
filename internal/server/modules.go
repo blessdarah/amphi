@@ -105,8 +105,10 @@ func buildModules(a *App, inf *infra) {
 		AccessKey: a.cfg.Storage.AccessKey, SecretKey: a.cfg.Storage.SecretKey}))
 
 	a.registration = registration.NewService(registration.Deps{
-		Tx: inf.db, Store: registration.NewStore(), Eligibility: a.gates,
-		Access: inf.access, Clock: inf.clock,
+		Tx: inf.db, Store: registration.NewStore(), Eligibility: a.gates, Access: inf.access, Clock: inf.clock,
+		Students: adapter.RegistrationStudents(a.studentDir), Calendar: adapter.RegistrationCalendar(a.calendarDir),
+		Curricula: adapter.RegistrationCurricula(a.curriculaDir), Programmes: adapter.RegistrationProgrammes(a.programmeDir, a.orgunitDir),
+		Courses: adapter.RegistrationCourses(a.courseDir), Staff: adapter.RegistrationStaff(a.staffDir),
 	})
 }
 

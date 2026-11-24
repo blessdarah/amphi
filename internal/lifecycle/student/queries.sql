@@ -42,6 +42,29 @@ select s.matricule, p.family_name, p.given_names
 from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
 where s.tenant_id = $1 and s.id = $2;
 
+-- name: EnrolledCounts :many
+-- Active students enrolled for a year, per programme and level (the registration board, A-17).
+select s.programme_id, s.level, count(*)::int as n
+from students s join student_year_enrolments e on e.tenant_id = s.tenant_id and e.student_id = s.id
+where s.tenant_id = $1 and e.academic_year_id = $2 and s.status = 'active'
+group by s.programme_id, s.level;
+
+-- name: EnrolledIn :many
+-- Active students of a programme enrolled for a year, by matricule (the not-registered list).
+select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
+from students s
+join student_year_enrolments e on e.tenant_id = s.tenant_id and e.student_id = s.id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and e.academic_year_id = $2 and s.status = 'active' and s.programme_id = $3
+  and (sqlc.narg(level)::int is null or s.level = sqlc.narg(level))
+order by s.matricule
+limit 5000;
+
+-- name: StudentRows :many
+select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and s.id = any(sqlc.arg(ids)::uuid[]);
+
 -- ---------- matriculation (A-13) ----------
 
 -- name: NextMatriculeNumber :one

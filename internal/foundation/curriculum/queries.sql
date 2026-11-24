@@ -80,3 +80,9 @@ select exists (
   join curriculum_versions v on v.tenant_id = e.tenant_id and v.id = e.version_id
   where e.tenant_id = $1 and e.course_id = $2 and v.status = 'approved'
 )::boolean;
+
+-- name: CoursesInSemester :many
+-- The courses an approved version puts in a semester (1 or 2): what a department offers (M07, A-15).
+select distinct e.course_id from curriculum_entries e
+join curriculum_versions v on v.tenant_id = e.tenant_id and v.id = e.version_id
+where e.tenant_id = $1 and e.semester = $2 and v.status = 'approved';

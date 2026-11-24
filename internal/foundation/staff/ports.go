@@ -22,6 +22,7 @@ type Store interface {
 	Update(ctx context.Context, m Member) error // ErrStaleVersion unless still at m.Version-1
 	StaffNumberTaken(ctx context.Context, number string, except uuid.UUID) (bool, error)
 	EmailTaken(ctx context.Context, email string, except uuid.UUID) (bool, error)
+	Names(ctx context.Context, people []uuid.UUID) (map[uuid.UUID]string, error) // staff only
 }
 
 // Login is what the identity provider holds about a staff member.

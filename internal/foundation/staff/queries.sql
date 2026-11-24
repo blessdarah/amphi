@@ -59,3 +59,9 @@ select exists (select 1 from staff_members where tenant_id = $1 and staff_number
 
 -- name: EmailTaken :one
 select exists (select 1 from staff_members where tenant_id = $1 and lower(email) = lower(sqlc.arg(email)::text) and person_id <> sqlc.arg(person_id));
+
+-- name: StaffNames :many
+-- The names of the staff members among these people (lecturers on offerings, M07).
+select p.id, p.given_names, p.family_name
+from staff_members m join persons p on p.tenant_id = m.tenant_id and p.id = m.person_id
+where m.tenant_id = $1 and m.person_id = any(sqlc.arg(people)::uuid[]);

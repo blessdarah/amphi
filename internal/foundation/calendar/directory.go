@@ -21,6 +21,7 @@ import (
 //	IsOpen            —
 //	HasPublishedYear  internal/server/adapter
 //	Year              internal/server/adapter
+//	CurrentCalendar   internal/server/adapter
 //
 // End of service index.
 
@@ -68,4 +69,21 @@ func (s *Directory) HasPublishedYear(ctx context.Context) (bool, error) {
 // Year is one academic year's dates (fee structures). ErrYearNotFound. Call inside a Tx.
 func (s *Directory) Year(ctx context.Context, id uuid.UUID) (AcademicYear, error) {
 	return s.store.YearByID(ctx, id)
+}
+
+// CurrentCalendar is the current year with its semesters and windows, once published (the
+// registration window, M07). ErrNoCurrentYear otherwise. Call inside a Tx.
+func (s *Directory) CurrentCalendar(ctx context.Context) (Year, error) {
+	y, err := s.CurrentYear(ctx)
+	if err != nil {
+		return Year{}, err
+	}
+	full, err := s.store.LoadYear(ctx, y.ID, false)
+	if err != nil {
+		return Year{}, err
+	}
+	if full.Status != YearPublished {
+		return Year{}, ErrNoCurrentYear
+	}
+	return full, nil
 }

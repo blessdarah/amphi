@@ -12,9 +12,11 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	ForIntake         internal/server/adapter
-//	IsApproved        internal/server/adapter
-//	CourseInApproved  internal/server/adapter
+//	ForIntake          internal/server/adapter
+//	IsApproved         internal/server/adapter
+//	CourseInApproved   internal/server/adapter
+//	Entries            internal/server/adapter
+//	CoursesInSemester  internal/server/adapter
 //
 // End of service index.
 
@@ -48,4 +50,26 @@ func (d *Directory) IsApproved(ctx context.Context, programme, version uuid.UUID
 // weighting can't change (BR-FND-013, BR-FND-015). Offered to course.
 func (d *Directory) CourseInApproved(ctx context.Context, courseID uuid.UUID) (bool, error) {
 	return d.store.CourseInApproved(ctx, courseID)
+}
+
+// Entries are a version's courses for every student of a level in a semester (no option yet:
+// students don't record one). Offered to registration (M07).
+func (d *Directory) Entries(ctx context.Context, version uuid.UUID, level, semester int) ([]Entry, error) {
+	v, err := d.store.Get(ctx, version)
+	if err != nil {
+		return nil, err
+	}
+	var out []Entry
+	for _, e := range v.Entries {
+		if e.Level == level && e.Semester == semester && e.Option == "" {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+// CoursesInSemester lists the courses any approved version puts in a semester (1 or 2).
+// Offered to registration (A-15: start from the curriculum).
+func (d *Directory) CoursesInSemester(ctx context.Context, semester int) ([]uuid.UUID, error) {
+	return d.store.CoursesInSemester(ctx, semester)
 }

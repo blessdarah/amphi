@@ -56,7 +56,8 @@ var Matrix = []Area{
 		VerbEdit:    acts(StudentProfileUpdateContact, StudentStatusRecord),
 		VerbApprove: acts(StudentDocumentReview, StudentStatusApprove, StudentCorrectionDecide), VerbConfigure: acts(DocumentRequirementManage)}},
 	{Key: "registration", Group: "students", Module: "M07", Cells: map[Verb]Cell{
-		VerbView: acts(RegistrationRead), VerbCreate: acts(RegistrationSubmit)}},
+		VerbView: acts(RegistrationRead, RegistrationMonitor, OfferingRead), VerbCreate: acts(RegistrationSubmit, OfferingManage),
+		VerbEdit: acts(OfferingManage), VerbApprove: acts(OfferingApprove, RegistrationLateDecide, RegistrationCreditDecide)}},
 	{Key: "fees", Group: "money", Module: "M17", Cells: map[Verb]Cell{
 		VerbView: acts(FeeInvoiceRead, FeeStructureRead, PaymentRead), VerbCreate: acts(PaymentInitiate), VerbEdit: acts(PaymentSlipConfirm),
 		VerbApprove: acts(PaymentApprove), VerbConfigure: acts(FeeStructureManage)}},

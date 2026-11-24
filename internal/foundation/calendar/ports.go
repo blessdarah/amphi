@@ -13,6 +13,7 @@ type Store interface {
 	YearByID(ctx context.Context, id uuid.UUID) (AcademicYear, error) // ErrYearNotFound
 	OpenWindows(ctx context.Context, day time.Time, t *WindowType, faculty *uuid.UUID) ([]Window, error)
 	HasPublishedYear(ctx context.Context) (bool, error)
+	LoadYear(ctx context.Context, id uuid.UUID, lock bool) (Year, error) // with semesters, windows, closures; ErrYearNotFound
 }
 
 // AdminStore persists whole calendars (store.go). Call inside a Tx. Each write names one row;
@@ -20,7 +21,6 @@ type Store interface {
 type AdminStore interface {
 	Store
 	InsertYear(ctx context.Context, y Year) error                                          // ErrCodeTaken on a duplicate code
-	LoadYear(ctx context.Context, id uuid.UUID, lock bool) (Year, error)                   // with semesters, windows, closures; ErrYearNotFound
 	ListYears(ctx context.Context, status *YearStatus, includeDrafts bool) ([]Year, error) // headers only, newest first
 	SaveYear(ctx context.Context, y Year) error                                            // header + version; ErrStaleVersion unless still at y.Version-1
 	DeleteYear(ctx context.Context, id uuid.UUID) error

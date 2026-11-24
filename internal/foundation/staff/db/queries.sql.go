@@ -288,6 +288,44 @@ func (q *Queries) LockUser(ctx context.Context, arg LockUserParams) error {
 	return err
 }
 
+const staffNames = `-- name: StaffNames :many
+select p.id, p.given_names, p.family_name
+from staff_members m join persons p on p.tenant_id = m.tenant_id and p.id = m.person_id
+where m.tenant_id = $1 and m.person_id = any($2::uuid[])
+`
+
+type StaffNamesParams struct {
+	TenantID uuid.UUID
+	People   []uuid.UUID
+}
+
+type StaffNamesRow struct {
+	ID         uuid.UUID
+	GivenNames string
+	FamilyName string
+}
+
+// The names of the staff members among these people (lecturers on offerings, M07).
+func (q *Queries) StaffNames(ctx context.Context, arg StaffNamesParams) ([]StaffNamesRow, error) {
+	rows, err := q.db.Query(ctx, staffNames, arg.TenantID, arg.People)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StaffNamesRow
+	for rows.Next() {
+		var i StaffNamesRow
+		if err := rows.Scan(&i.ID, &i.GivenNames, &i.FamilyName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const staffNumberTaken = `-- name: StaffNumberTaken :one
 select exists (select 1 from staff_members where tenant_id = $1 and staff_number = $2 and person_id <> $3)
 `

@@ -101,8 +101,16 @@ func TestS06Gates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// window.closed depends on today's date against the seeded calendar: when it shows, it
+		// comes first (ADR-008), and the rest is what this test is about.
 		var got []string
-		for _, g := range res.Blocked {
+		for i, g := range res.Blocked {
+			if g.Code == string(gate.WindowClosed) {
+				if i != 0 {
+					t.Errorf("%s: window.closed at %d, want first", matricule, i)
+				}
+				continue
+			}
 			got = append(got, g.Code)
 		}
 		if len(got) != len(want) {

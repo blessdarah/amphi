@@ -427,6 +427,44 @@ type MatriculeSequence struct {
 	NextValue   int64
 }
 
+type Offering struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	SemesterID    uuid.UUID
+	CourseID      uuid.UUID
+	DepartmentID  uuid.UUID
+	GroupCode     string
+	CourseCode    string
+	TitleEn       string
+	TitleFr       string
+	Credits       int32
+	Capacity      *int32
+	SeatsTaken    int32
+	Status        string
+	ReturnComment string
+	SubmittedBy   *uuid.UUID
+	SubmittedAt   *time.Time
+	DecidedBy     *uuid.UUID
+	DecidedAt     *time.Time
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type OfferingLecturer struct {
+	TenantID   uuid.UUID
+	OfferingID uuid.UUID
+	PersonID   uuid.UUID
+}
+
+type OfferingSlot struct {
+	TenantID   uuid.UUID
+	OfferingID uuid.UUID
+	Day        int32
+	StartsAt   pgtype.Time
+	EndsAt     pgtype.Time
+}
+
 type OrgClosure struct {
 	TenantID     uuid.UUID
 	AncestorID   uuid.UUID
@@ -592,6 +630,72 @@ type RecordCorrection struct {
 	Version     int32
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+type Registration struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	StudentID    uuid.UUID
+	SemesterID   uuid.UUID
+	ProgrammeID  uuid.UUID
+	DepartmentID uuid.UUID
+	FacultyID    uuid.UUID
+	Level        int32
+	Status       string
+	CreditMin    int32
+	CreditMax    int32
+	Reference    *string
+	RegisteredAt *time.Time
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type RegistrationChange struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	RegistrationID uuid.UUID
+	Added          []uuid.UUID
+	Dropped        []uuid.UUID
+	CreditsAfter   int32
+	ChangedBy      uuid.UUID
+	ChangedAt      time.Time
+}
+
+type RegistrationCounter struct {
+	TenantID   uuid.UUID
+	SemesterID uuid.UUID
+	NextValue  int32
+}
+
+type RegistrationException struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	StudentID    uuid.UUID
+	SemesterID   uuid.UUID
+	DepartmentID uuid.UUID
+	Kind         string
+	Status       string
+	Reason       string
+	Credits      *int32
+	UntilOn      *time.Time
+	RequestedBy  uuid.UUID
+	RequestedAt  time.Time
+	DecidedBy    *uuid.UUID
+	DecidedAt    *time.Time
+	DecisionNote string
+	Version      int32
+}
+
+type RegistrationLine struct {
+	TenantID       uuid.UUID
+	RegistrationID uuid.UUID
+	OfferingID     uuid.UUID
+	CourseID       uuid.UUID
+	Credits        int32
+	Kind           string
+	Locked         bool
+	AddedAt        time.Time
 }
 
 type RoleAssignment struct {

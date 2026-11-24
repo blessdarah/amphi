@@ -68,6 +68,9 @@ type Store interface {
 	AnyStudents(ctx context.Context) (bool, error)
 	Categories(ctx context.Context) ([]string, error)
 	Holder(ctx context.Context, id uuid.UUID) (Holder, error) // ErrNotFound
+	EnrolledCounts(ctx context.Context, yearID uuid.UUID) (map[ProgrammeLevel]int, error)
+	EnrolledIn(ctx context.Context, yearID, programmeID uuid.UUID, level *int) ([]Row, error)
+	Rows(ctx context.Context, ids []uuid.UUID) ([]Row, error)
 	CountCurrentByFaculty(ctx context.Context) (map[uuid.UUID]int, error)
 	CountInProgrammes(ctx context.Context, programmes []uuid.UUID) (int, error)
 }

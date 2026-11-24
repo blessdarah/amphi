@@ -23,6 +23,7 @@ import (
 	"unisys/internal/foundation/roles"
 	"unisys/internal/foundation/setup"
 	"unisys/internal/foundation/staff"
+	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/i18n"
@@ -81,6 +82,7 @@ func i18nKeys(a *App) []string {
 		"hold.registration", "hold.registration.unpaid_instalment", "hold.documents", "hold.results")
 	keys = append(keys, fee.StructureErrorCodes...)
 	keys = append(keys, payment.ErrorCodes...)
+	keys = append(keys, registration.ErrorCodes...)
 	for _, item := range fee.ItemCodes {
 		keys = append(keys, "fee.item."+item)
 	}

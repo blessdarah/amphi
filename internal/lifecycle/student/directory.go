@@ -12,7 +12,7 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Basic                     —
+//	Basic                     internal/server/adapter
 //	ForPerson                 internal/server/adapter
 //	CurrentFor                internal/server/adapter · port fee.StudentDirectory
 //	IsEnrolledForCurrentYear  —
@@ -22,6 +22,9 @@ import (
 //	AnyStudents               port institution.Students
 //	Categories                port fee.StudentDirectory
 //	Holder                    internal/server/adapter
+//	EnrolledCounts            internal/server/adapter
+//	EnrolledIn                internal/server/adapter
+//	Rows                      internal/server/adapter
 //
 // End of service index.
 
@@ -119,4 +122,46 @@ type Holder struct {
 // Holder returns a student's name and matricule (receipts, S-09).
 func (d *Directory) Holder(ctx context.Context, id uuid.UUID) (Holder, error) {
 	return d.store.Holder(ctx, id)
+}
+
+// ProgrammeLevel keys a count by programme and level.
+type ProgrammeLevel struct {
+	ProgrammeID uuid.UUID
+	Level       int
+}
+
+// Row is a student on a list: matricule, name, programme and level.
+type Row struct {
+	ID          uuid.UUID
+	Matricule   string
+	Name        string
+	ProgrammeID uuid.UUID
+	Level       int
+}
+
+// EnrolledCounts is how many active students are enrolled this year, per programme and level
+// (the registration board, A-17). Call inside a Tx.
+func (d *Directory) EnrolledCounts(ctx context.Context) (map[ProgrammeLevel]int, error) {
+	year, err := d.calendar.CurrentYearID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return d.store.EnrolledCounts(ctx, year)
+}
+
+// EnrolledIn lists a programme's active students enrolled this year, optionally one level.
+func (d *Directory) EnrolledIn(ctx context.Context, programmeID uuid.UUID, level *int) ([]Row, error) {
+	year, err := d.calendar.CurrentYearID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return d.store.EnrolledIn(ctx, year, programmeID, level)
+}
+
+// Rows are the students with these ids (class lists, exception queues).
+func (d *Directory) Rows(ctx context.Context, ids []uuid.UUID) ([]Row, error) {
+	if len(ids) == 0 {
+		return []Row{}, nil
+	}
+	return d.store.Rows(ctx, ids)
 }

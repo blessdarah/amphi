@@ -806,3 +806,59 @@ func (PGStore) RequestsOf(ctx context.Context, student uuid.UUID) ([]StatusReque
 	}
 	return out, nil
 }
+
+// ---------- lists for registration (M07) ----------
+
+func (PGStore) EnrolledCounts(ctx context.Context, yearID uuid.UUID) (map[ProgrammeLevel]int, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).EnrolledCounts(ctx, db.EnrolledCountsParams{TenantID: tid, AcademicYearID: yearID})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[ProgrammeLevel]int, len(rows))
+	for _, r := range rows {
+		out[ProgrammeLevel{ProgrammeID: r.ProgrammeID, Level: int(r.Level)}] = int(r.N)
+	}
+	return out, nil
+}
+
+func (PGStore) EnrolledIn(ctx context.Context, yearID, programmeID uuid.UUID, level *int) ([]Row, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var l *int32
+	if level != nil {
+		v := int32(*level)
+		l = &v
+	}
+	rows, err := db.New(database.Conn(ctx)).EnrolledIn(ctx, db.EnrolledInParams{TenantID: tid, AcademicYearID: yearID,
+		ProgrammeID: programmeID, Level: l})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Row, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Row{ID: r.ID, Matricule: r.Matricule, Name: r.GivenNames + " " + r.FamilyName, ProgrammeID: r.ProgrammeID, Level: int(r.Level)})
+	}
+	return out, nil
+}
+
+func (PGStore) Rows(ctx context.Context, ids []uuid.UUID) ([]Row, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).StudentRows(ctx, db.StudentRowsParams{TenantID: tid, Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Row, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Row{ID: r.ID, Matricule: r.Matricule, Name: r.GivenNames + " " + r.FamilyName, ProgrammeID: r.ProgrammeID, Level: int(r.Level)})
+	}
+	return out, nil
+}

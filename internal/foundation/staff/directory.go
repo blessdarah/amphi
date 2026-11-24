@@ -12,6 +12,7 @@ import (
 // this package, or not yet.
 //
 //	ForUser  internal/server/adapter
+//	Names    —
 //
 // End of service index.
 
@@ -32,4 +33,13 @@ func (d *Directory) ForUser(ctx context.Context, userID uuid.UUID) (*Member, err
 		return nil, err
 	}
 	return &m, nil
+}
+
+// Names are the names of the staff members among these people; anyone else is left out
+// (lecturers on offerings, M07).
+func (d *Directory) Names(ctx context.Context, people []uuid.UUID) (map[uuid.UUID]string, error) {
+	if len(people) == 0 {
+		return map[uuid.UUID]string{}, nil
+	}
+	return d.store.Names(ctx, people)
 }

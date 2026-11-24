@@ -10,6 +10,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"unisys/internal/lifecycle/registration"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/httpx"
 )
@@ -33,7 +34,7 @@ func TestOpenAPISpecIsCurrent(t *testing.T) {
 func serveAPI(t *testing.T, target string) (*httptest.ResponseRecorder, httpx.Problem) {
 	t.Helper()
 	mux := http.NewServeMux()
-	newAPI(mux, &App{})
+	newAPI(mux, &App{registration: registration.NewService(registration.Deps{})})
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
 	var p httpx.Problem
@@ -56,9 +57,10 @@ func TestValidationErrorIsProblem(t *testing.T) {
 	}
 }
 
+// The service refuses a call with no signed-in user before it touches the database.
 func TestServiceErrorKeepsItsCode(t *testing.T) {
 	rec, p := serveAPI(t, "/v1/me/eligibility?action=registration.submit")
-	if rec.Code != http.StatusNotImplemented || p.Code != apperr.CodeNotImplemented || p.Type != httpx.ErrorTypeBase+"not_implemented" {
+	if rec.Code != http.StatusUnauthorized || p.Code != apperr.CodeUnauthorized || p.Type != httpx.ErrorTypeBase+string(apperr.CodeUnauthorized) {
 		t.Fatalf("status %d problem %+v", rec.Code, p)
 	}
 }

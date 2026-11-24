@@ -156,10 +156,16 @@ a few services, swapping the token verifier or identity provider) is in
 - **S-06 (see my fees and holds)** works end to end: `GET /v1/me/fees` with the LLD M17 read model,
   plus the `status.not_enrolled` and `hold.registration` gates.
 - **Outbox dispatch (ADR-004)** works: the worker claims due events on a lease, runs each subscriber in
-  its own tenant transaction, retries with backoff and dead-letters after 10 attempts. No module
-  subscribes yet, so events are marked delivered at once.
+  its own tenant transaction, retries with backoff and dead-letters after 10 attempts. Fees, holds and
+  payments subscribe to payment events; events nobody subscribes to are marked delivered at once.
 - **M06 students (A-13, A-14, S-01 to S-05)** works in the API: the ready list and matriculation
   batches, migration from the old system, records, documents with private file uploads,
   corrections and status changes (`docs/manual-tests/students.md`). No virus scanning yet, so uploads
   count as clean only on local and test.
-- **Not yet:** idempotency middleware, payments (M18), registration (M07), the student portal, relationship/office access scopes. `TODO(...)` markers name the LLD or ADR each gap belongs to.
+- **M18 payments (A-10, S-07 to S-09)** works in the API: mobile money through the aggregator, bank slips and
+  reconciliation, receipts with a verification QR, and holds lifted by the payment (`docs/manual-tests/payments.md`).
+- **M07 course registration (A-15, A-17, S-10, S-11)** works in the API: offerings drafted by the HOD and approved
+  by the Dean, the registration window gate, prefilled drafts, final submit with seats and clash checks, add/drop,
+  the progress board, and late and over-credit requests (`docs/manual-tests/registration.md`). Prerequisites and
+  carry-overs wait for published results (M15).
+- **Not yet:** idempotency middleware, the student portal, relationship/office access scopes. `TODO(...)` markers name the LLD or ADR each gap belongs to.

@@ -11,6 +11,10 @@ const (
 	tagDocuments     = "Student documents"
 	tagCorrections   = "Record corrections"
 	tagStatus        = "Status changes"
+
+	tagOfferings          = "Course offerings"
+	tagRegistration       = "Course registration"
+	tagRegistrationWindow = "Registration window"
 )
 
 // Tags lists this module's resources, in the order the docs show them.
@@ -22,5 +26,8 @@ func Tags() []*huma.Tag {
 		{Name: tagDocuments, Description: "Required documents, submission and review (S-03)."},
 		{Name: tagCorrections, Description: "Changing a locked identity field, with proof and the registrar's approval (S-04)."},
 		{Name: tagStatus, Description: "Deferral, withdrawal, return, suspension, exclusion and transfer (S-05, A-14)."},
+		{Name: tagOfferings, Description: "Which courses run in a semester, in which groups, for how many, taught by whom; HOD drafts, Dean approves (A-15)."},
+		{Name: tagRegistration, Description: "A student's course registration, final on submit, and add/drop (S-10, S-11)."},
+		{Name: tagRegistrationWindow, Description: "Following the window: progress, who hasn't registered, late and over-credit requests (A-17)."},
 	}
 }

@@ -168,3 +168,19 @@ func escapeLike(s string) string {
 	}
 	return string(r)
 }
+
+func (PGStore) Names(ctx context.Context, people []uuid.UUID) (map[uuid.UUID]string, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).StaffNames(ctx, db.StaffNamesParams{TenantID: tid, People: people})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.GivenNames + " " + r.FamilyName
+	}
+	return out, nil
+}

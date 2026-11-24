@@ -144,6 +144,105 @@ func (q *Queries) EnrolForYear(ctx context.Context, arg EnrolForYearParams) erro
 	return err
 }
 
+const enrolledCounts = `-- name: EnrolledCounts :many
+select s.programme_id, s.level, count(*)::int as n
+from students s join student_year_enrolments e on e.tenant_id = s.tenant_id and e.student_id = s.id
+where s.tenant_id = $1 and e.academic_year_id = $2 and s.status = 'active'
+group by s.programme_id, s.level
+`
+
+type EnrolledCountsParams struct {
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+}
+
+type EnrolledCountsRow struct {
+	ProgrammeID uuid.UUID
+	Level       int32
+	N           int32
+}
+
+// Active students enrolled for a year, per programme and level (the registration board, A-17).
+func (q *Queries) EnrolledCounts(ctx context.Context, arg EnrolledCountsParams) ([]EnrolledCountsRow, error) {
+	rows, err := q.db.Query(ctx, enrolledCounts, arg.TenantID, arg.AcademicYearID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EnrolledCountsRow
+	for rows.Next() {
+		var i EnrolledCountsRow
+		if err := rows.Scan(&i.ProgrammeID, &i.Level, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const enrolledIn = `-- name: EnrolledIn :many
+select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
+from students s
+join student_year_enrolments e on e.tenant_id = s.tenant_id and e.student_id = s.id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and e.academic_year_id = $2 and s.status = 'active' and s.programme_id = $3
+  and ($4::int is null or s.level = $4)
+order by s.matricule
+limit 5000
+`
+
+type EnrolledInParams struct {
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          *int32
+}
+
+type EnrolledInRow struct {
+	ID          uuid.UUID
+	Matricule   string
+	ProgrammeID uuid.UUID
+	Level       int32
+	FamilyName  string
+	GivenNames  string
+}
+
+// Active students of a programme enrolled for a year, by matricule (the not-registered list).
+func (q *Queries) EnrolledIn(ctx context.Context, arg EnrolledInParams) ([]EnrolledInRow, error) {
+	rows, err := q.db.Query(ctx, enrolledIn,
+		arg.TenantID,
+		arg.AcademicYearID,
+		arg.ProgrammeID,
+		arg.Level,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EnrolledInRow
+	for rows.Next() {
+		var i EnrolledInRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Matricule,
+			&i.ProgrammeID,
+			&i.Level,
+			&i.FamilyName,
+			&i.GivenNames,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const findExistingStudent = `-- name: FindExistingStudent :one
 select s.id from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
 where s.tenant_id = $1
@@ -1644,6 +1743,53 @@ func (q *Queries) ProgrammesWithStudents(ctx context.Context, tenantID uuid.UUID
 			return nil, err
 		}
 		items = append(items, programme_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const studentRows = `-- name: StudentRows :many
+select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and s.id = any($2::uuid[])
+`
+
+type StudentRowsParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+type StudentRowsRow struct {
+	ID          uuid.UUID
+	Matricule   string
+	ProgrammeID uuid.UUID
+	Level       int32
+	FamilyName  string
+	GivenNames  string
+}
+
+func (q *Queries) StudentRows(ctx context.Context, arg StudentRowsParams) ([]StudentRowsRow, error) {
+	rows, err := q.db.Query(ctx, studentRows, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StudentRowsRow
+	for rows.Next() {
+		var i StudentRowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Matricule,
+			&i.ProgrammeID,
+			&i.Level,
+			&i.FamilyName,
+			&i.GivenNames,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

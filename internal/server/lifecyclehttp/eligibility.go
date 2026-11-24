@@ -9,6 +9,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"unisys/internal/gate"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/platform/apperr"
 )
@@ -25,16 +26,24 @@ type Eligibility struct {
 type EligibilityOutput struct{ Body Eligibility }
 
 // Register adds the lifecycle operations to api.
-func Register(api huma.API, _ *registration.Service) {
+func Register(api huma.API, s *registration.Service) {
 	huma.Register(api, huma.Operation{
 		OperationID: "getMyEligibility",
 		Method:      http.MethodGet,
 		Path:        "/v1/me/eligibility",
 		Tags:        []string{tagEligibility},
 		Summary:     "Preview the gates for an action (ADR-008, pattern 1)",
-		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotImplemented},
+		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
 	}, func(ctx context.Context, in *EligibilityInput) (*EligibilityOutput, error) {
-		// TODO(M07): registration.Service.MyEligibility → gate.Registry.Check for the actor's student.
-		return nil, apperr.NotImplemented()
+		res, err := s.MyEligibility(ctx, gate.StudentAction(in.Action))
+		if err != nil {
+			return nil, err
+		}
+		if res.Blocked == nil {
+			res.Blocked = []apperr.Gate{}
+		}
+		return &EligibilityOutput{Body: Eligibility{Allowed: res.Allowed, Blocked: res.Blocked}}, nil
 	})
+	RegisterOfferings(api, s)
+	RegisterRegistration(api, s)
 }

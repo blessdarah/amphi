@@ -68,6 +68,38 @@ func (q *Queries) CourseInApproved(ctx context.Context, arg CourseInApprovedPara
 	return column_1, err
 }
 
+const coursesInSemester = `-- name: CoursesInSemester :many
+select distinct e.course_id from curriculum_entries e
+join curriculum_versions v on v.tenant_id = e.tenant_id and v.id = e.version_id
+where e.tenant_id = $1 and e.semester = $2 and v.status = 'approved'
+`
+
+type CoursesInSemesterParams struct {
+	TenantID uuid.UUID
+	Semester int32
+}
+
+// The courses an approved version puts in a semester (1 or 2): what a department offers (M07, A-15).
+func (q *Queries) CoursesInSemester(ctx context.Context, arg CoursesInSemesterParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, coursesInSemester, arg.TenantID, arg.Semester)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var course_id uuid.UUID
+		if err := rows.Scan(&course_id); err != nil {
+			return nil, err
+		}
+		items = append(items, course_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteEntries = `-- name: DeleteEntries :exec
 delete from curriculum_entries where tenant_id = $1 and version_id = $2
 `

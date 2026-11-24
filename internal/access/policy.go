@@ -85,4 +85,10 @@ var Policy = map[Action][]Grant{
 	PaymentApprove:              {{RoleBursar, ScopeInstitution}},
 	RegistrationRead:            {{RoleStudent, ScopeSelf}, {RoleAdviser, ScopeRelationship}, {RoleHOD, ScopeDepartment}, {RoleRegistrar, ScopeInstitution}},
 	RegistrationSubmit:          {{RoleStudent, ScopeSelf}},
+	RegistrationMonitor:         {{RoleRegistrar, ScopeInstitution}, {RoleDean, ScopeFaculty}, {RoleHOD, ScopeDepartment}},
+	RegistrationLateDecide:      {{RoleRegistrar, ScopeInstitution}},
+	RegistrationCreditDecide:    {{RoleHOD, ScopeDepartment}},
+	OfferingRead:                {{RoleHOD, ScopeDepartment}, {RoleDean, ScopeFaculty}, {RoleViceDeanProgs, ScopeFaculty}, {RoleRegistrar, ScopeInstitution}, {RoleDirectorAcademicAffairs, ScopeInstitution}},
+	OfferingManage:              {{RoleHOD, ScopeDepartment}},
+	OfferingApprove:             {{RoleDean, ScopeFaculty}},
 }
