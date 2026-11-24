@@ -53,6 +53,88 @@ func (q *Queries) CandidateReferencesTaken(ctx context.Context, arg CandidateRef
 	return items, nil
 }
 
+const countCandidates = `-- name: CountCandidates :many
+select status, programme_id, count(*)::int as n from admission_candidates
+where tenant_id = $1
+  and ($2::text is null or reference ilike $2 || '%'
+       or family_name ilike '%' || $2 || '%' or given_names ilike '%' || $2 || '%')
+group by status, programme_id
+`
+
+type CountCandidatesParams struct {
+	TenantID uuid.UUID
+	Q        *string
+}
+
+type CountCandidatesRow struct {
+	Status      string
+	ProgrammeID uuid.UUID
+	N           int32
+}
+
+// The ready list's counts per status and programme, under the same search as ListCandidates.
+func (q *Queries) CountCandidates(ctx context.Context, arg CountCandidatesParams) ([]CountCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, countCandidates, arg.TenantID, arg.Q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountCandidatesRow
+	for rows.Next() {
+		var i CountCandidatesRow
+		if err := rows.Scan(&i.Status, &i.ProgrammeID, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countCorrections = `-- name: CountCorrections :many
+select c.status, c.field, count(*)::int as n from record_corrections c
+join students s on s.tenant_id = c.tenant_id and s.id = c.student_id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where c.tenant_id = $1
+  and ($2::text is null or s.matricule ilike $2 || '%'
+       or p.family_name ilike '%' || $2 || '%' or p.given_names ilike '%' || $2 || '%')
+group by c.status, c.field
+`
+
+type CountCorrectionsParams struct {
+	TenantID uuid.UUID
+	Q        *string
+}
+
+type CountCorrectionsRow struct {
+	Status string
+	Field  string
+	N      int32
+}
+
+// The corrections queue's counts per status and field, under the same search as ListCorrections.
+func (q *Queries) CountCorrections(ctx context.Context, arg CountCorrectionsParams) ([]CountCorrectionsRow, error) {
+	rows, err := q.db.Query(ctx, countCorrections, arg.TenantID, arg.Q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountCorrectionsRow
+	for rows.Next() {
+		var i CountCorrectionsRow
+		if err := rows.Scan(&i.Status, &i.Field, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countCurrentByFaculty = `-- name: CountCurrentByFaculty :many
 select faculty_id, count(*)::int as students from students
 where tenant_id = $1 and status in ('active', 'deferred', 'suspended')
@@ -118,6 +200,103 @@ func (q *Queries) CountInProgrammes(ctx context.Context, arg CountInProgrammesPa
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const countStatusRequests = `-- name: CountStatusRequests :many
+select r.status, r.kind, count(*)::int as n from status_change_requests r
+join students s on s.tenant_id = r.tenant_id and s.id = r.student_id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where r.tenant_id = $1
+  and s.programme_id = any($2::uuid[])
+  and ($3::text is null or s.matricule ilike $3 || '%'
+       or p.family_name ilike '%' || $3 || '%' or p.given_names ilike '%' || $3 || '%')
+group by r.status, r.kind
+`
+
+type CountStatusRequestsParams struct {
+	TenantID   uuid.UUID
+	Programmes []uuid.UUID
+	Q          *string
+}
+
+type CountStatusRequestsRow struct {
+	Status string
+	Kind   string
+	N      int32
+}
+
+// The status changes queue's counts per status and kind, under the same scope and search as
+// ListStatusRequests.
+func (q *Queries) CountStatusRequests(ctx context.Context, arg CountStatusRequestsParams) ([]CountStatusRequestsRow, error) {
+	rows, err := q.db.Query(ctx, countStatusRequests, arg.TenantID, arg.Programmes, arg.Q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountStatusRequestsRow
+	for rows.Next() {
+		var i CountStatusRequestsRow
+		if err := rows.Scan(&i.Status, &i.Kind, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countStudents = `-- name: CountStudents :many
+select s.status, s.faculty_id, s.programme_id, s.level, count(*)::int as n
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1
+  and s.programme_id = any($2::uuid[])
+  and ($3::text is null or s.matricule ilike $3 || '%'
+       or p.family_name ilike '%' || $3 || '%' or p.given_names ilike '%' || $3 || '%')
+group by s.status, s.faculty_id, s.programme_id, s.level
+`
+
+type CountStudentsParams struct {
+	TenantID   uuid.UUID
+	Programmes []uuid.UUID
+	Q          *string
+}
+
+type CountStudentsRow struct {
+	Status      string
+	FacultyID   uuid.UUID
+	ProgrammeID uuid.UUID
+	Level       int32
+	N           int32
+}
+
+// The records table's counts per status, faculty, programme and level, under the same scope and
+// search as ListStudents: the tabs, the filter options and the total all come from it.
+func (q *Queries) CountStudents(ctx context.Context, arg CountStudentsParams) ([]CountStudentsRow, error) {
+	rows, err := q.db.Query(ctx, countStudents, arg.TenantID, arg.Programmes, arg.Q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountStudentsRow
+	for rows.Next() {
+		var i CountStudentsRow
+		if err := rows.Scan(
+			&i.Status,
+			&i.FacultyID,
+			&i.ProgrammeID,
+			&i.Level,
+			&i.N,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const enrolForYear = `-- name: EnrolForYear :exec
@@ -1120,7 +1299,7 @@ where tenant_id = $1
        or family_name ilike '%' || $4 || '%' or given_names ilike '%' || $4 || '%')
   and ($5::text is null or reference > $5)
 order by reference
-limit $6
+limit $7 offset $6
 `
 
 type ListCandidatesParams struct {
@@ -1129,6 +1308,7 @@ type ListCandidatesParams struct {
 	ProgrammeID *uuid.UUID
 	Q           *string
 	After       *string
+	RowOffset   int32
 	RowLimit    int32
 }
 
@@ -1139,6 +1319,7 @@ func (q *Queries) ListCandidates(ctx context.Context, arg ListCandidatesParams) 
 		arg.ProgrammeID,
 		arg.Q,
 		arg.After,
+		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -1210,18 +1391,26 @@ func (q *Queries) ListCategories(ctx context.Context, tenantID uuid.UUID) ([]str
 }
 
 const listCorrections = `-- name: ListCorrections :many
-select id, tenant_id, student_id, field, old_value, new_value, reason, proof_file_id, status, requested_by, decided_by, decided_at, note, version, created_at, updated_at from record_corrections
-where tenant_id = $1
-  and ($2::uuid is null or student_id = $2)
-  and ($3::text is null or status = $3)
-order by created_at desc, id desc
-limit $4
+select c.id, c.tenant_id, c.student_id, c.field, c.old_value, c.new_value, c.reason, c.proof_file_id, c.status, c.requested_by, c.decided_by, c.decided_at, c.note, c.version, c.created_at, c.updated_at from record_corrections c
+join students s on s.tenant_id = c.tenant_id and s.id = c.student_id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where c.tenant_id = $1
+  and ($2::uuid is null or c.student_id = $2)
+  and ($3::text is null or c.status = $3)
+  and ($4::text is null or c.field = $4)
+  and ($5::text is null or s.matricule ilike $5 || '%'
+       or p.family_name ilike '%' || $5 || '%' or p.given_names ilike '%' || $5 || '%')
+order by c.created_at desc, c.id desc
+limit $7 offset $6
 `
 
 type ListCorrectionsParams struct {
 	TenantID  uuid.UUID
 	StudentID *uuid.UUID
 	Status    *string
+	Field     *string
+	Q         *string
+	RowOffset int32
 	RowLimit  int32
 }
 
@@ -1230,6 +1419,9 @@ func (q *Queries) ListCorrections(ctx context.Context, arg ListCorrectionsParams
 		arg.TenantID,
 		arg.StudentID,
 		arg.Status,
+		arg.Field,
+		arg.Q,
+		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -1351,12 +1543,16 @@ func (q *Queries) ListRequirements(ctx context.Context, arg ListRequirementsPara
 const listStatusRequests = `-- name: ListStatusRequests :many
 select r.id, r.tenant_id, r.student_id, r.kind, r.reason, r.effective_on, r.until_on, r.evidence_file_id, r.to_programme_id, r.to_curriculum_id, r.to_level, r.status, r.requested_by, r.decided_by, r.decided_at, r.decision_note, r.recorded_by, r.recorded_at, r.version, r.created_at, r.updated_at from status_change_requests r
 join students s on s.tenant_id = r.tenant_id and s.id = r.student_id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
 where r.tenant_id = $1
   and s.programme_id = any($2::uuid[])
   and ($3::uuid is null or r.student_id = $3)
   and ($4::text is null or r.status = $4)
+  and ($5::text is null or r.kind = $5)
+  and ($6::text is null or s.matricule ilike $6 || '%'
+       or p.family_name ilike '%' || $6 || '%' or p.given_names ilike '%' || $6 || '%')
 order by r.created_at desc, r.id desc
-limit $5
+limit $8 offset $7
 `
 
 type ListStatusRequestsParams struct {
@@ -1364,6 +1560,9 @@ type ListStatusRequestsParams struct {
 	Programmes []uuid.UUID
 	StudentID  *uuid.UUID
 	Status     *string
+	Kind       *string
+	Q          *string
+	RowOffset  int32
 	RowLimit   int32
 }
 
@@ -1373,6 +1572,9 @@ func (q *Queries) ListStatusRequests(ctx context.Context, arg ListStatusRequests
 		arg.Programmes,
 		arg.StudentID,
 		arg.Status,
+		arg.Kind,
+		arg.Q,
+		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -1479,7 +1681,7 @@ where s.tenant_id = $1
        or p.family_name ilike '%' || $7 || '%' or p.given_names ilike '%' || $7 || '%')
   and ($8::text is null or s.matricule > $8)
 order by s.matricule
-limit $9
+limit $10 offset $9
 `
 
 type ListStudentsParams struct {
@@ -1491,6 +1693,7 @@ type ListStudentsParams struct {
 	Level       *int32
 	Q           *string
 	After       *string
+	RowOffset   int32
 	RowLimit    int32
 }
 
@@ -1532,6 +1735,7 @@ func (q *Queries) ListStudents(ctx context.Context, arg ListStudentsParams) ([]L
 		arg.Level,
 		arg.Q,
 		arg.After,
+		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"encoding/csv"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -15,6 +16,7 @@ import (
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/spreadsheet"
 	"unisys/web"
+	c "unisys/web/components"
 )
 
 // Students → Intake → Matriculation (A-13, Paper P3-13): the ready list of admitted people
@@ -32,29 +34,80 @@ type matriculationPage struct {
 	Preview    []student.PreviewItem
 	Outcomes   []student.BatchItem
 	Alert      string
+	Tabs       []c.Tab
+	Search     c.SearchProps
+	FilterBar  c.FilterBarProps
+	Pager      c.PagerProps
 }
 
+var candidateTabs = []student.CandidateStatus{student.CandidateReady, student.CandidateMatriculated, student.CandidateRemoved}
+
 func (h *handlers) matriculation(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	p := &matriculationPage{Status: q.Get("status"), Q: strings.TrimSpace(q.Get("q"))}
-	p.Imported, _ = strconv.Atoi(q.Get("imported"))
+	p := &matriculationPage{}
+	p.Imported, _ = strconv.Atoi(r.URL.Query().Get("imported"))
 	h.renderMatriculation(w, r, http.StatusOK, p)
 }
 
+// renderMatriculation is the page with the ready list as the query string has it (a preview or
+// a batch posts without one: the list's first page). The list pages in SQL: it can hold a whole
+// intake.
 func (h *handlers) renderMatriculation(w http.ResponseWriter, r *http.Request, status int, p *matriculationPage) {
 	ctx := r.Context()
 	v := web.NewView(r, "web.admin.matriculation.title")
-	switch student.CandidateStatus(p.Status) {
-	case student.CandidateMatriculated, student.CandidateRemoved:
-	default:
+	t := listTable(r, "/admin/matriculation", "imported")
+	p.Status, p.Q = t.Get("status"), t.Get("q")
+	if !slices.Contains(candidateTabs, student.CandidateStatus(p.Status)) {
 		p.Status = string(student.CandidateReady)
 	}
-	rows, _, err := h.d.Students.ListCandidates(ctx, student.CandidateFilter{Status: student.CandidateStatus(p.Status), Query: p.Q}, 500)
+	p.Programmes = h.programmeCodes(ctx)
+	f := student.CandidateFilter{Status: student.CandidateStatus(p.Status), Query: p.Q}
+	if id := idParam(t, "programme"); id != nil && p.Programmes[*id] != "" {
+		f.ProgrammeID = id
+	}
+	counts, err := h.d.Students.CountCandidates(ctx, f.Query)
 	if err != nil {
 		h.problem(w, r, err)
 		return
 	}
-	p.Rows, p.Programmes = rows, h.programmeCodes(ctx)
+	total, byStatus, byProgramme := 0, map[student.CandidateStatus]int{}, map[uuid.UUID]int{}
+	for _, x := range counts {
+		inStatus, inProg := x.Status == f.Status, f.ProgrammeID == nil || x.ProgrammeID == *f.ProgrammeID
+		if inStatus && inProg {
+			total += x.N
+		}
+		if inProg {
+			byStatus[x.Status] += x.N
+		}
+		if inStatus {
+			byProgramme[x.ProgrammeID] += x.N
+		}
+	}
+	fitPage(&t, total)
+	f.Offset = t.Offset()
+	rows, _, err := h.d.Students.ListCandidates(ctx, f, t.Size)
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	p.Rows = rows
+	for i, s := range candidateTabs {
+		value := string(s)
+		if i == 0 {
+			value = "" // ready is the default
+		}
+		p.Tabs = append(p.Tabs, c.Tab{Label: v.T("web.admin.matriculation.tab." + string(s)), Href: t.Href("status", value),
+			Count: web.Number(v, byStatus[s]), Active: p.Status == string(s)})
+	}
+	p.Search = c.SearchProps{Action: t.Path, Value: p.Q, Placeholder: v.T("web.admin.matriculation.search"), Hidden: t.Keep("q")}
+	programmes := web.Filter{Key: "programme", Label: v.T("web.admin.window.col.programme")}
+	for id, code := range p.Programmes {
+		if byProgramme[id] > 0 || (f.ProgrammeID != nil && *f.ProgrammeID == id) {
+			programmes.Options = append(programmes.Options, web.FilterValue{Value: id.String(), Label: code, Count: byProgramme[id]})
+		}
+	}
+	sortOptions(&programmes)
+	p.FilterBar = t.Filters(v, v.T(plural(total, "web.admin.matriculation.match_one", "web.admin.matriculation.match")), total, programmes)
+	p.Pager = t.Pager(v, total, len(rows))
 	web.Render(w, r, status, v, matriculationView(v, h.studentsShell(r, v, "matriculation"), *p))
 }
 

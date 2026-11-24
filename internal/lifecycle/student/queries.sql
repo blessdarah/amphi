@@ -165,7 +165,15 @@ where tenant_id = sqlc.arg(tenant_id)
        or family_name ilike '%' || sqlc.narg(q) || '%' or given_names ilike '%' || sqlc.narg(q) || '%')
   and (sqlc.narg(after)::text is null or reference > sqlc.narg(after))
 order by reference
-limit sqlc.arg(row_limit);
+limit sqlc.arg(row_limit) offset sqlc.arg(row_offset);
+
+-- name: CountCandidates :many
+-- The ready list's counts per status and programme, under the same search as ListCandidates.
+select status, programme_id, count(*)::int as n from admission_candidates
+where tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(q)::text is null or reference ilike sqlc.narg(q) || '%'
+       or family_name ilike '%' || sqlc.narg(q) || '%' or given_names ilike '%' || sqlc.narg(q) || '%')
+group by status, programme_id;
 
 -- name: CandidateReferencesTaken :many
 select reference from admission_candidates where tenant_id = sqlc.arg(tenant_id) and reference = any(sqlc.arg(refs)::text[]);
@@ -196,7 +204,18 @@ where s.tenant_id = sqlc.arg(tenant_id)
        or p.family_name ilike '%' || sqlc.narg(q) || '%' or p.given_names ilike '%' || sqlc.narg(q) || '%')
   and (sqlc.narg(after)::text is null or s.matricule > sqlc.narg(after))
 order by s.matricule
-limit sqlc.arg(row_limit);
+limit sqlc.arg(row_limit) offset sqlc.arg(row_offset);
+
+-- name: CountStudents :many
+-- The records table's counts per status, faculty, programme and level, under the same scope and
+-- search as ListStudents: the tabs, the filter options and the total all come from it.
+select s.status, s.faculty_id, s.programme_id, s.level, count(*)::int as n
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = sqlc.arg(tenant_id)
+  and s.programme_id = any(sqlc.arg(programmes)::uuid[])
+  and (sqlc.narg(q)::text is null or s.matricule ilike sqlc.narg(q) || '%'
+       or p.family_name ilike '%' || sqlc.narg(q) || '%' or p.given_names ilike '%' || sqlc.narg(q) || '%')
+group by s.status, s.faculty_id, s.programme_id, s.level;
 
 -- name: StudentUsesFile :one
 select (exists (select 1 from document_submissions d where d.tenant_id = sqlc.arg(tenant_id) and d.student_id = sqlc.arg(student_id) and d.file_id = sqlc.arg(file_id))
@@ -267,12 +286,27 @@ update record_corrections set new_value = $3, proof_file_id = $4, status = $5, d
 where tenant_id = $1 and id = $2 and version = $9 - 1;
 
 -- name: ListCorrections :many
-select * from record_corrections
-where tenant_id = sqlc.arg(tenant_id)
-  and (sqlc.narg(student_id)::uuid is null or student_id = sqlc.narg(student_id))
-  and (sqlc.narg(status)::text is null or status = sqlc.narg(status))
-order by created_at desc, id desc
-limit sqlc.arg(row_limit);
+select c.* from record_corrections c
+join students s on s.tenant_id = c.tenant_id and s.id = c.student_id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where c.tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(student_id)::uuid is null or c.student_id = sqlc.narg(student_id))
+  and (sqlc.narg(status)::text is null or c.status = sqlc.narg(status))
+  and (sqlc.narg(field)::text is null or c.field = sqlc.narg(field))
+  and (sqlc.narg(q)::text is null or s.matricule ilike sqlc.narg(q) || '%'
+       or p.family_name ilike '%' || sqlc.narg(q) || '%' or p.given_names ilike '%' || sqlc.narg(q) || '%')
+order by c.created_at desc, c.id desc
+limit sqlc.arg(row_limit) offset sqlc.arg(row_offset);
+
+-- name: CountCorrections :many
+-- The corrections queue's counts per status and field, under the same search as ListCorrections.
+select c.status, c.field, count(*)::int as n from record_corrections c
+join students s on s.tenant_id = c.tenant_id and s.id = c.student_id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where c.tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(q)::text is null or s.matricule ilike sqlc.narg(q) || '%'
+       or p.family_name ilike '%' || sqlc.narg(q) || '%' or p.given_names ilike '%' || sqlc.narg(q) || '%')
+group by c.status, c.field;
 
 -- ---------- status changes (S-05, A-14) ----------
 
@@ -292,12 +326,28 @@ where tenant_id = $1 and id = $2 and version = $13 - 1;
 -- name: ListStatusRequests :many
 select r.* from status_change_requests r
 join students s on s.tenant_id = r.tenant_id and s.id = r.student_id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
 where r.tenant_id = sqlc.arg(tenant_id)
   and s.programme_id = any(sqlc.arg(programmes)::uuid[])
   and (sqlc.narg(student_id)::uuid is null or r.student_id = sqlc.narg(student_id))
   and (sqlc.narg(status)::text is null or r.status = sqlc.narg(status))
+  and (sqlc.narg(kind)::text is null or r.kind = sqlc.narg(kind))
+  and (sqlc.narg(q)::text is null or s.matricule ilike sqlc.narg(q) || '%'
+       or p.family_name ilike '%' || sqlc.narg(q) || '%' or p.given_names ilike '%' || sqlc.narg(q) || '%')
 order by r.created_at desc, r.id desc
-limit sqlc.arg(row_limit);
+limit sqlc.arg(row_limit) offset sqlc.arg(row_offset);
+
+-- name: CountStatusRequests :many
+-- The status changes queue's counts per status and kind, under the same scope and search as
+-- ListStatusRequests.
+select r.status, r.kind, count(*)::int as n from status_change_requests r
+join students s on s.tenant_id = r.tenant_id and s.id = r.student_id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where r.tenant_id = sqlc.arg(tenant_id)
+  and s.programme_id = any(sqlc.arg(programmes)::uuid[])
+  and (sqlc.narg(q)::text is null or s.matricule ilike sqlc.narg(q) || '%'
+       or p.family_name ilike '%' || sqlc.narg(q) || '%' or p.given_names ilike '%' || sqlc.narg(q) || '%')
+group by r.status, r.kind;
 
 -- name: ListStatusRequestsOf :many
 select * from status_change_requests where tenant_id = $1 and student_id = $2 order by created_at desc, id desc limit 50;

@@ -32,11 +32,15 @@ templ matriculationView(v web.View, shell c.ShellProps, p matriculationPage) {
 	}
 }
 
+// readyList is the list with a tick per person; the ticks belong to the preview form (form=), so
+// the search and the filter links in the card aren't inside it.
 templ readyList(v web.View, p matriculationPage) {
-	<form method="post" action="/admin/matriculation/preview" class="x-dialogform">
-		@web.CSRFField(v)
-		@c.TableCard(c.TableCardProps{Toolbar: readyToolbar(v, p), Footer: readyFooter(v, p),
-			Count: count(v.T(plural(len(p.Rows), "web.admin.matriculation.n_person", "web.admin.matriculation.n_people")), len(p.Rows))}) {
+	<div class="x-dialogform">
+		<form id="ready-form" method="post" action="/admin/matriculation/preview" class="x-inline">
+			@web.CSRFField(v)
+		</form>
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar),
+			Footer: readyFooter(v, p), Pager: c.Pager(p.Pager)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconIDCard, Title: v.T("web.admin.matriculation.empty"), Body: v.T("web.admin.matriculation.empty_body")})
 			} else {
@@ -59,7 +63,7 @@ templ readyList(v web.View, p matriculationPage) {
 							<tr>
 								if p.Status == "ready" {
 									<td>
-										<input class="x-check" type="checkbox" name="id" value={ x.ID.String() } checked
+										<input class="x-check" type="checkbox" name="id" value={ x.ID.String() } checked form="ready-form"
 											aria-label={ v.T("web.admin.matriculation.pick") + " · " + x.GivenNames + " " + x.FamilyName }/>
 									</td>
 								}
@@ -89,10 +93,10 @@ templ readyList(v web.View, p matriculationPage) {
 		}
 		if p.Status == "ready" && len(p.Rows) > 0 {
 			<div class="x-actionsrow">
-				@c.Button(c.ButtonProps{Label: v.T("web.admin.matriculation.preview")})
+				@c.Button(c.ButtonProps{Label: v.T("web.admin.matriculation.preview"), Attrs: templ.Attributes{"form": "ready-form"}})
 			</div>
 		}
-	</form>
+	</div>
 }
 
 func readyFooter(v web.View, p matriculationPage) string {
@@ -100,22 +104,6 @@ func readyFooter(v web.View, p matriculationPage) string {
 		return ""
 	}
 	return v.T("web.admin.matriculation.footer")
-}
-
-templ readyToolbar(v web.View, p matriculationPage) {
-	@c.FilterTabs(v.T("web.admin.window.filter"), []c.Tab{
-		{Label: v.T("web.admin.matriculation.tab.ready"), Href: "/admin/matriculation", Active: p.Status == "ready"},
-		{Label: v.T("web.admin.matriculation.tab.matriculated"), Href: "/admin/matriculation?status=matriculated", Active: p.Status == "matriculated"},
-		{Label: v.T("web.admin.matriculation.tab.removed"), Href: "/admin/matriculation?status=removed", Active: p.Status == "removed"},
-	})
-	@c.Search(c.SearchProps{Action: "/admin/matriculation", Value: p.Q, Placeholder: v.T("web.admin.matriculation.search"), Hidden: hiddenIf("status", showParamReady(p.Status))})
-}
-
-func showParamReady(s string) string {
-	if s == "ready" {
-		return ""
-	}
-	return s
 }
 
 // batchPreview is what the batch would issue, nothing reserved; Matriculate confirms it.

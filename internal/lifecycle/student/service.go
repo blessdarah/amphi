@@ -32,6 +32,7 @@ import (
 //	                   web POST /requests/correction · web POST /requests/correction/{id}/reply ·
 //	                   web POST /requests/status/{id}/cancel
 //	ListStudents     API GET /v1/students · web GET /admin/students
+//	CountStudents    web GET /admin/students
 //	UpdateMyContact  API PATCH /v1/me/student/contact · web POST /profile/contact
 //	SendInvite       API POST /v1/students/{id}/invite
 //	FileURL          API GET /v1/students/{id}/files/{fileId}/url · web GET /admin/students/{id}/files/{file}
@@ -192,7 +193,18 @@ type StudentFilter struct {
 	ProgrammeID *uuid.UUID
 	Level       *int
 	Query       string // matricule prefix, or part of a name
-	After       string
+	After       string // the API's keyset: the last matricule of the previous page
+	Offset      int    // rows to skip: the web table's page
+}
+
+// StudentCount is how many records in the caller's scope have one status, faculty, programme
+// and level: the records table tallies its tabs, filter options and total from them.
+type StudentCount struct {
+	Status      Status
+	FacultyID   uuid.UUID
+	ProgrammeID uuid.UUID
+	Level       int
+	N           int
 }
 
 // Listed is one row of the records table.
@@ -281,6 +293,27 @@ func (s *Service) ListStudents(ctx context.Context, f StudentFilter, limit int) 
 		return nil
 	})
 	return out, next, err
+}
+
+// CountStudents counts the records a search (a matricule prefix or part of a name) finds, in
+// the same scope as ListStudents, per status, faculty, programme and level.
+func (s *Service) CountStudents(ctx context.Context, query string) ([]StudentCount, error) {
+	if _, err := userID(ctx); err != nil {
+		return nil, err
+	}
+	var out []StudentCount
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		programmes, err := s.visible(ctx, access.StudentProfileRead)
+		if err != nil {
+			return err
+		}
+		if len(programmes) == 0 {
+			return s.requireAnyReader(ctx)
+		}
+		out, err = s.d.Store.CountStudents(ctx, programmes, query)
+		return err
+	})
+	return out, err
 }
 
 // requireAnyReader tells "nothing in your scope yet" (empty list) from "not for you" (403):

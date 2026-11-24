@@ -33,12 +33,14 @@ type Store interface {
 	GetCandidate(ctx context.Context, id uuid.UUID, lock bool) (Candidate, error)
 	UpdateCandidate(ctx context.Context, c Candidate) error
 	ListCandidates(ctx context.Context, f CandidateFilter, limit int) ([]Candidate, error)
+	CountCandidates(ctx context.Context, query string) ([]CandidateCount, error)
 	ReferencesTaken(ctx context.Context, refs []string) ([]string, error)
 
 	Person(ctx context.Context, id uuid.UUID) (Person, error)
 	UpdatePerson(ctx context.Context, p Person) error
 	ProgrammesWithStudents(ctx context.Context) ([]uuid.UUID, error)
 	List(ctx context.Context, programmes []uuid.UUID, f StudentFilter, limit int) ([]Listed, error)
+	CountStudents(ctx context.Context, programmes []uuid.UUID, query string) ([]StudentCount, error)
 	UsesFile(ctx context.Context, student, file uuid.UUID) (bool, error)
 
 	InsertRequirement(ctx context.Context, r Requirement, now time.Time) error
@@ -55,12 +57,14 @@ type Store interface {
 	InsertCorrection(ctx context.Context, c Correction) error
 	GetCorrection(ctx context.Context, id uuid.UUID) (Correction, error) // locks it
 	UpdateCorrection(ctx context.Context, c Correction) error
-	Corrections(ctx context.Context, student *uuid.UUID, status CorrectionStatus, limit int) ([]Correction, error)
+	Corrections(ctx context.Context, f CorrectionFilter, limit int) ([]Correction, error)
+	CountCorrections(ctx context.Context, query string) ([]CorrectionCount, error)
 
 	InsertRequest(ctx context.Context, r StatusRequest) error
 	GetRequest(ctx context.Context, id uuid.UUID) (StatusRequest, error) // locks it
 	UpdateRequest(ctx context.Context, r StatusRequest) error
-	Requests(ctx context.Context, programmes []uuid.UUID, student *uuid.UUID, status RequestStatus, limit int) ([]StatusRequest, error)
+	Requests(ctx context.Context, programmes []uuid.UUID, f RequestFilter, limit int) ([]StatusRequest, error)
+	CountRequests(ctx context.Context, programmes []uuid.UUID, query string) ([]RequestCount, error)
 	RequestsOf(ctx context.Context, student uuid.UUID) ([]StatusRequest, error)
 	IDByPerson(ctx context.Context, personID uuid.UUID) (uuid.UUID, error)
 	IsEnrolledFor(ctx context.Context, id, yearID uuid.UUID) (bool, error)

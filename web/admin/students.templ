@@ -21,7 +21,7 @@ templ studentsView(v web.View, shell c.ShellProps, p studentsPage) {
 		if p.Notice != "" {
 			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: studentsToolbar(v, p), Count: count(v.T(plural(len(p.Rows), "web.admin.window.n_student", "web.admin.window.n_students")), len(p.Rows))}) {
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.students.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconStudents, Title: v.T("web.admin.students.none"), Body: v.T("web.admin.students.none_body")})
 			} else {
@@ -56,29 +56,16 @@ templ studentsView(v web.View, shell c.ShellProps, p studentsPage) {
 					</tbody>
 				</table>
 			}
-			if p.Next != "" || p.After != "" {
-				<div class="x-actionsrow x-pager">
-					if p.After != "" {
-						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.students.first_page"), Href: studentsBack(p), Variant: c.Secondary, Size: c.Small})
-					}
-					if p.Next != "" {
-						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.students.next_page"), Href: studentsBack(p, "after", p.Next), Variant: c.Secondary, Size: c.Small})
-					}
-				</div>
-			}
 		}
 	}
 }
 
-templ studentsToolbar(v web.View, p studentsPage) {
-	@c.FilterTabs(v.T("web.admin.students.filter"), []c.Tab{
-		{Label: v.T("web.admin.students.tab.all"), Href: withQuery("/admin/students", "q", p.Q), Active: p.Status == ""},
-		{Label: v.T("web.admin.students.status.active"), Href: withQuery("/admin/students", "q", p.Q, "status", "active"), Active: p.Status == "active"},
-		{Label: v.T("web.admin.students.status.deferred"), Href: withQuery("/admin/students", "q", p.Q, "status", "deferred"), Active: p.Status == "deferred"},
-		{Label: v.T("web.admin.students.status.suspended"), Href: withQuery("/admin/students", "q", p.Q, "status", "suspended"), Active: p.Status == "suspended"},
-		{Label: v.T("web.admin.students.status.withdrawn"), Href: withQuery("/admin/students", "q", p.Q, "status", "withdrawn"), Active: p.Status == "withdrawn"},
-	})
-	@c.Search(c.SearchProps{Action: "/admin/students", Value: p.Q, Placeholder: v.T("web.admin.students.search"), Hidden: hiddenIf("status", p.Status)})
+// listToolbar is a list table's toolbar: its filter tabs (with counts) and its search.
+templ listToolbar(label string, tabs []c.Tab, search c.SearchProps) {
+	if len(tabs) > 0 {
+		@c.FilterTabs(label, tabs)
+	}
+	@c.Search(search)
 }
 
 // recordView is one student's record (Paper P3-14 · Student record).
@@ -216,7 +203,7 @@ templ requestsView(v web.View, shell c.ShellProps, p requestsPage) {
 		if p.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: requestsToolbar(v, p), Count: count(v.T(plural(len(p.Rows), "web.admin.students.n_request", "web.admin.students.n_requests")), len(p.Rows))}) {
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconUpDown, Title: v.T("web.admin.students.no_requests"), Body: v.T("web.admin.students.queue_empty_body")})
 			} else {
@@ -253,7 +240,7 @@ templ requestsView(v web.View, shell c.ShellProps, p requestsPage) {
 								</td>
 								<td class="x-actions">
 									if row.R.Approve && row.Q.Status == student.RequestSubmitted {
-										<a href={ templ.SafeURL("/admin/students/status-requests?decide=" + row.Q.ID.String()) }>{ v.T("web.admin.window.decide") }</a>
+										<a href={ templ.SafeURL(openOn(p.Table, "decide", row.Q.ID.String())) }>{ v.T("web.admin.window.decide") }</a>
 									}
 									if row.R.Record && row.Q.Status == student.RequestApproved {
 										<form method="post" action={ templ.SafeURL("/admin/students/status-requests/" + row.Q.ID.String() + "/record") } class="x-inline">
@@ -270,13 +257,14 @@ templ requestsView(v web.View, shell c.ShellProps, p requestsPage) {
 			}
 		}
 		if p.Decide != nil {
-			@c.Dialog(c.DialogProps{ID: "decide", CloseURL: "/admin/students/status-requests",
+			@c.Dialog(c.DialogProps{ID: "decide", CloseURL: here(p.Table),
 				Title: strconvReplace(v.T("web.admin.students.decide_title"), "{kind}", v.T("web.admin.students.kind."+string(p.Decide.Row.Q.Kind)), "{name}", studentName(p.Decide.Row.Student)),
 				Body: v.T("web.admin.students.decide_body")}) {
 				<p class="x-quote">{ p.Decide.Row.Q.Reason }</p>
 				<form method="post" action={ templ.SafeURL("/admin/students/status-requests/" + p.Decide.Row.Q.ID.String() + "/decide") } class="x-dialogform">
 					@web.CSRFField(v)
 					<input type="hidden" name="version" value={ strconv.Itoa(p.Decide.Row.Q.Version) }/>
+					<input type="hidden" name="back" value={ here(p.Table) }/>
 					@c.Field(c.FieldProps{ID: "note", Label: v.T("web.admin.students.decide.note"), Hint: v.T("web.admin.students.decide.note_hint"), Error: p.Decide.Errs["note"]}) {
 						@c.Textarea(c.TextareaProps{ID: "note", Name: "note", Value: p.Decide.Note, MaxLength: 1000, Rows: 2, Invalid: p.Decide.Errs["note"] != ""})
 					}
@@ -291,16 +279,6 @@ templ requestsView(v web.View, shell c.ShellProps, p requestsPage) {
 	}
 }
 
-templ requestsToolbar(v web.View, p requestsPage) {
-	@c.FilterTabs(v.T("web.admin.window.filter"), []c.Tab{
-		{Label: v.T("web.admin.students.request_status.submitted"), Href: "/admin/students/status-requests", Active: p.Status == "submitted"},
-		{Label: v.T("web.admin.students.request_status.approved"), Href: "/admin/students/status-requests?status=approved", Active: p.Status == "approved"},
-		{Label: v.T("web.admin.students.request_status.returned"), Href: "/admin/students/status-requests?status=returned", Active: p.Status == "returned"},
-		{Label: v.T("web.admin.students.request_status.recorded"), Href: "/admin/students/status-requests?status=recorded", Active: p.Status == "recorded"},
-		{Label: v.T("web.admin.students.tab.all"), Href: "/admin/students/status-requests?status=all", Active: p.Status == "all"},
-	})
-}
-
 // documentsView is the faculty officer's review queue, oldest first.
 templ documentsView(v web.View, shell c.ShellProps, p documentsPage) {
 	@c.Shell(shell) {
@@ -312,7 +290,7 @@ templ documentsView(v web.View, shell c.ShellProps, p documentsPage) {
 		if p.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
 		}
-		@c.TableCard(c.TableCardProps{Count: count(v.T(plural(len(p.Rows), "web.admin.students.n_document", "web.admin.students.n_documents")), len(p.Rows))}) {
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar("", nil, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.admin.students.documents_empty"), Body: v.T("web.admin.students.documents_empty_body")})
 			} else {
@@ -344,9 +322,10 @@ templ documentsView(v web.View, shell c.ShellProps, p documentsPage) {
 											@web.CSRFField(v)
 											<input type="hidden" name="version" value={ strconv.Itoa(x.Version) }/>
 											<input type="hidden" name="decision" value="accept"/>
+											<input type="hidden" name="back" value={ here(p.Table) }/>
 											@c.Button(c.ButtonProps{Label: v.T("web.admin.students.review.accept"), Size: c.Small})
 										</form>
-										<a class="x-rowlinks__danger" href={ templ.SafeURL("/admin/students/documents?reject=" + x.ID.String()) }>{ v.T("web.admin.students.review.reject") }</a>
+										<a class="x-rowlinks__danger" href={ templ.SafeURL(openOn(p.Table, "reject", x.ID.String())) }>{ v.T("web.admin.students.review.reject") }</a>
 									</span>
 								</td>
 							</tr>
@@ -356,18 +335,19 @@ templ documentsView(v web.View, shell c.ShellProps, p documentsPage) {
 			}
 		}
 		if p.Reject != nil {
-			@c.Dialog(c.DialogProps{ID: "reject", Danger: true, CloseURL: "/admin/students/documents",
+			@c.Dialog(c.DialogProps{ID: "reject", Danger: true, CloseURL: here(p.Table),
 				Title: strconvReplace(v.T("web.admin.students.review.reject_title"), "{document}", requirementName(v, p.Reject.Item), "{name}", p.Reject.Item.Name),
 				Body: v.T("web.admin.students.review.reject_body")}) {
 				<form method="post" action={ templ.SafeURL("/admin/students/documents/" + p.Reject.Item.ID.String() + "/review") } class="x-dialogform">
 					@web.CSRFField(v)
 					<input type="hidden" name="version" value={ strconv.Itoa(p.Reject.Item.Version) }/>
 					<input type="hidden" name="decision" value="reject"/>
+					<input type="hidden" name="back" value={ here(p.Table) }/>
 					@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.admin.window.col.reason"), Error: p.Reject.Errs["reason"]}) {
 						@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Reject.Reason, MaxLength: 500, Rows: 2, Invalid: p.Reject.Errs["reason"] != ""})
 					}
 					<div class="c-dialog__actions">
-						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: "/admin/students/documents", Variant: c.Secondary})
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: here(p.Table), Variant: c.Secondary})
 						@c.Button(c.ButtonProps{Label: v.T("web.admin.students.review.reject"), Variant: c.Destructive})
 					</div>
 				</form>
@@ -384,7 +364,7 @@ templ correctionsView(v web.View, shell c.ShellProps, p correctionsPage) {
 		if p.Notice != "" {
 			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: correctionsToolbar(v, p), Count: count(v.T(plural(len(p.Rows), "web.admin.students.n_request", "web.admin.students.n_requests")), len(p.Rows))}) {
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.admin.students.no_corrections"), Body: v.T("web.admin.students.no_corrections_body")})
 			} else {
@@ -418,7 +398,7 @@ templ correctionsView(v web.View, shell c.ShellProps, p correctionsPage) {
 									<span class="x-rowlinks">
 										<a href={ templ.SafeURL("/admin/students/" + row.C.StudentID.String() + "/files/" + row.C.ProofFileID.String()) } hx-boost="false">{ v.T("web.admin.students.proof") }</a>
 										if p.Decider && row.C.Status == student.CorrectionSubmitted {
-											<a href={ templ.SafeURL("/admin/students/corrections?decide=" + row.C.ID.String()) }>{ v.T("web.admin.window.decide") }</a>
+											<a href={ templ.SafeURL(openOn(p.Table, "decide", row.C.ID.String())) }>{ v.T("web.admin.window.decide") }</a>
 										}
 									</span>
 								</td>
@@ -429,13 +409,14 @@ templ correctionsView(v web.View, shell c.ShellProps, p correctionsPage) {
 			}
 		}
 		if p.Decide != nil {
-			@c.Dialog(c.DialogProps{ID: "decide", CloseURL: "/admin/students/corrections",
+			@c.Dialog(c.DialogProps{ID: "decide", CloseURL: here(p.Table),
 				Title: strconvReplace(v.T("web.admin.students.correction_title"), "{field}", v.T("web.admin.students.field."+p.Decide.Row.C.Field), "{name}", studentName(p.Decide.Row.Student)),
 				Body: or(p.Decide.Row.C.OldValue, "—") + " → " + p.Decide.Row.C.NewValue}) {
 				<p class="x-quote">{ p.Decide.Row.C.Reason }</p>
 				<form method="post" action={ templ.SafeURL("/admin/students/corrections/" + p.Decide.Row.C.ID.String() + "/decide") } class="x-dialogform">
 					@web.CSRFField(v)
 					<input type="hidden" name="version" value={ strconv.Itoa(p.Decide.Row.C.Version) }/>
+					<input type="hidden" name="back" value={ here(p.Table) }/>
 					@c.Field(c.FieldProps{ID: "note", Label: v.T("web.admin.students.decide.note"), Hint: v.T("web.admin.students.decide.note_hint"), Error: p.Decide.Errs["note"]}) {
 						@c.Textarea(c.TextareaProps{ID: "note", Name: "note", Value: p.Decide.Note, MaxLength: 1000, Rows: 2, Invalid: p.Decide.Errs["note"] != ""})
 					}
@@ -448,13 +429,4 @@ templ correctionsView(v web.View, shell c.ShellProps, p correctionsPage) {
 			}
 		}
 	}
-}
-
-templ correctionsToolbar(v web.View, p correctionsPage) {
-	@c.FilterTabs(v.T("web.admin.window.filter"), []c.Tab{
-		{Label: v.T("web.admin.students.correction_status.submitted"), Href: "/admin/students/corrections", Active: p.Status == "submitted"},
-		{Label: v.T("web.admin.students.correction_status.needs_info"), Href: "/admin/students/corrections?status=needs_info", Active: p.Status == "needs_info"},
-		{Label: v.T("web.admin.students.correction_status.approved"), Href: "/admin/students/corrections?status=approved", Active: p.Status == "approved"},
-		{Label: v.T("web.admin.students.correction_status.rejected"), Href: "/admin/students/corrections?status=rejected", Active: p.Status == "rejected"},
-	})
 }

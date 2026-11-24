@@ -32,18 +32,23 @@ import (
 //	                     web POST /profile/contact · web POST /requests/correction/{id}/reply ·
 //	                     web POST /requests/status/{id}/cancel
 //	ReplyCorrection    API POST /v1/me/record-corrections/{id}/reply · web POST /requests/correction/{id}/reply
-//	Corrections        API GET /v1/record-corrections · web GET /admin/students/corrections ·
-//	                     web POST /admin/students/corrections/{id}/decide
+//	Corrections        API GET /v1/record-corrections
+//	ListCorrections    web GET /admin/students/corrections · web POST /admin/students/corrections/{id}/decide
+//	CountCorrections   web GET /admin/students/corrections · web POST /admin/students/corrections/{id}/decide
 //	DecideCorrection   API POST /v1/record-corrections/{id}/decide ·
 //	                     web POST /admin/students/corrections/{id}/decide
 //	RequestMine        API POST /v1/me/status-requests · web POST /requests/status
 //	RequestFor         API POST /v1/students/{id}/status-requests · web POST /admin/students/{id}/status-requests
 //	MyRequests         API GET /v1/me/status-requests · web GET /requests ·
 //	                     web POST /requests/correction/{id}/reply · web POST /requests/status/{id}/cancel
-//	Requests           API GET /v1/status-requests · web GET /admin/students/status-requests ·
-//	                     web GET /admin/students/{id} · web POST /admin/students/status-requests/{id}/decide ·
-//	                     web POST /admin/students/status-requests/{id}/record ·
+//	Requests           API GET /v1/status-requests · web GET /admin/students/{id} ·
 //	                     web POST /admin/students/{id}/status-requests
+//	CountRequests      web GET /admin/students/status-requests ·
+//	                     web POST /admin/students/status-requests/{id}/decide ·
+//	                     web POST /admin/students/status-requests/{id}/record
+//	ListRequests       web GET /admin/students/status-requests ·
+//	                     web POST /admin/students/status-requests/{id}/decide ·
+//	                     web POST /admin/students/status-requests/{id}/record
 //	DecideRequest      API POST /v1/status-requests/{id}/decide ·
 //	                     web POST /admin/students/status-requests/{id}/decide
 //	RecordRequest      API POST /v1/status-requests/{id}/record ·
@@ -60,7 +65,40 @@ import (
 // QueueItem is a document waiting for review.
 type QueueItem struct {
 	Submission
+	ProgrammeID                                      uuid.UUID
 	Matricule, Name, RequirementCode, NameEN, NameFR string
+}
+
+// CorrectionFilter narrows the corrections queue. Empty fields match everything.
+type CorrectionFilter struct {
+	Student *uuid.UUID
+	Status  CorrectionStatus
+	Field   string
+	Query   string // matricule prefix, or part of a name
+	Offset  int
+}
+
+// CorrectionCount is how many corrections have one status and field.
+type CorrectionCount struct {
+	Status CorrectionStatus
+	Field  string
+	N      int
+}
+
+// RequestFilter narrows the status changes queue. Empty fields match everything.
+type RequestFilter struct {
+	Student *uuid.UUID
+	Status  RequestStatus
+	Kind    RequestKind
+	Query   string // matricule prefix, or part of a name
+	Offset  int
+}
+
+// RequestCount is how many status requests have one status and kind.
+type RequestCount struct {
+	Status RequestStatus
+	Kind   RequestKind
+	N      int
 }
 
 // DocumentState is one line of a student's checklist.
@@ -347,7 +385,7 @@ func (s *Service) MyCorrections(ctx context.Context) ([]Correction, error) {
 		if err != nil {
 			return err
 		}
-		out, err = s.d.Store.Corrections(ctx, &id, "", 50)
+		out, err = s.d.Store.Corrections(ctx, CorrectionFilter{Student: &id}, 50)
 		return err
 	})
 	return out, err
@@ -406,13 +444,32 @@ func (s *Service) ReplyCorrection(ctx context.Context, id uuid.UUID, version int
 
 // Corrections is the registry's queue.
 func (s *Service) Corrections(ctx context.Context, student *uuid.UUID, status CorrectionStatus, limit int) ([]Correction, error) {
+	return s.ListCorrections(ctx, CorrectionFilter{Student: student, Status: status}, limit)
+}
+
+// ListCorrections is the registry's queue, filtered and paged.
+func (s *Service) ListCorrections(ctx context.Context, f CorrectionFilter, limit int) ([]Correction, error) {
 	var out []Correction
 	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		if err := access.Require(ctx, s.d.Access, access.StudentCorrectionDecide, access.Resource{Type: "student"}); err != nil {
 			return err
 		}
 		var err error
-		out, err = s.d.Store.Corrections(ctx, student, status, limit)
+		out, err = s.d.Store.Corrections(ctx, f, limit)
+		return err
+	})
+	return out, err
+}
+
+// CountCorrections counts the corrections a search finds, per status and field.
+func (s *Service) CountCorrections(ctx context.Context, query string) ([]CorrectionCount, error) {
+	var out []CorrectionCount
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if err := access.Require(ctx, s.d.Access, access.StudentCorrectionDecide, access.Resource{Type: "student"}); err != nil {
+			return err
+		}
+		var err error
+		out, err = s.d.Store.CountCorrections(ctx, query)
 		return err
 	})
 	return out, err
@@ -594,6 +651,32 @@ func (s *Service) MyRequests(ctx context.Context) ([]StatusRequest, error) {
 
 // Requests lists status requests the caller may read.
 func (s *Service) Requests(ctx context.Context, student *uuid.UUID, status RequestStatus, limit int) ([]StatusRequest, error) {
+	return s.ListRequests(ctx, RequestFilter{Student: student, Status: status}, limit)
+}
+
+// CountRequests counts the status requests a search finds, in the same scope as ListRequests,
+// per status and kind.
+func (s *Service) CountRequests(ctx context.Context, query string) ([]RequestCount, error) {
+	if _, err := userID(ctx); err != nil {
+		return nil, err
+	}
+	var out []RequestCount
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		programmes, err := s.visible(ctx, access.StudentProfileRead)
+		if err != nil {
+			return err
+		}
+		if len(programmes) == 0 {
+			return s.requireAnyReader(ctx)
+		}
+		out, err = s.d.Store.CountRequests(ctx, programmes, query)
+		return err
+	})
+	return out, err
+}
+
+// ListRequests lists the status requests the caller may read, filtered and paged.
+func (s *Service) ListRequests(ctx context.Context, f RequestFilter, limit int) ([]StatusRequest, error) {
 	if _, err := userID(ctx); err != nil {
 		return nil, err
 	}
@@ -606,7 +689,7 @@ func (s *Service) Requests(ctx context.Context, student *uuid.UUID, status Reque
 		if len(programmes) == 0 {
 			return s.requireAnyReader(ctx)
 		}
-		out, err = s.d.Store.Requests(ctx, programmes, student, status, limit)
+		out, err = s.d.Store.Requests(ctx, programmes, f, limit)
 		return err
 	})
 	return out, err

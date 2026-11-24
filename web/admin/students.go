@@ -2,7 +2,10 @@ package admin
 
 import (
 	"context"
+	"maps"
 	"net/http"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,38 +24,188 @@ import (
 // or refused by the Vice-Dean student records, recorded by the Registrar). Rights are the
 // service's, asked per student (student.RightsOn), so a page shows only what would be allowed.
 
-const studentsPageSize = 50
-
 // ---------- the records table ----------
+
+// The records table pages in SQL (a school has thousands of students): CountStudents tallies the
+// search per status, faculty, programme and level, so one query gives the tabs' counts, the
+// "+ Filter" options with their counts and the total, all in the caller's scope.
 
 type studentsPage struct {
 	Rows       []student.Listed
 	Programmes map[uuid.UUID]string // codes
-	Status     string
-	Q          string
-	After      string
-	Next       string
+	Tabs       []c.Tab
+	Search     c.SearchProps
+	FilterBar  c.FilterBarProps
+	Pager      c.PagerProps
 	Notice     string
 }
+
+var studentTabs = []student.Status{student.StatusActive, student.StatusDeferred, student.StatusSuspended, student.StatusWithdrawn, student.StatusGraduated}
 
 func (h *handlers) studentsList(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	v := web.NewView(r, "web.admin.students.title")
-	q := r.URL.Query()
-	p := studentsPage{Status: q.Get("status"), Q: strings.TrimSpace(q.Get("q")), After: q.Get("after"), Programmes: h.programmeCodes(ctx),
-		Notice: noticeText(v, "students", q.Get("done"), "1")}
-	switch student.Status(p.Status) {
-	case student.StatusActive, student.StatusDeferred, student.StatusSuspended, student.StatusWithdrawn, student.StatusGraduated:
-	default:
-		p.Status = ""
+	t := listTable(r, "/admin/students")
+	p := studentsPage{Programmes: h.programmeCodes(ctx), Notice: noticeText(v, "students", r.URL.Query().Get("done"), "1")}
+	f := student.StudentFilter{Query: t.Get("q")}
+	if s := student.Status(t.Get("status")); slices.Contains(studentTabs, s) {
+		f.Status = s
 	}
-	rows, next, err := h.d.Students.ListStudents(ctx, student.StudentFilter{Status: student.Status(p.Status), Query: p.Q, After: p.After}, studentsPageSize)
+	facultyNames := h.facultyNames(ctx, v)
+	if id := idParam(t, "faculty"); id != nil && facultyNames[*id] != "" {
+		f.FacultyID = id
+	}
+	if id := idParam(t, "programme"); id != nil && p.Programmes[*id] != "" {
+		f.ProgrammeID = id
+	}
+	if n, err := strconv.Atoi(t.Get("level")); err == nil && n > 0 {
+		f.Level = &n
+	}
+	counts, err := h.d.Students.CountStudents(ctx, f.Query)
 	if err != nil {
 		h.problem(w, r, err)
 		return
 	}
-	p.Rows, p.Next = rows, next
+	// a count row is in the table when it passes every filter but the one skipped
+	in := func(x student.StudentCount, skip string) bool {
+		return (skip == "status" || f.Status == "" || x.Status == f.Status) &&
+			(skip == "faculty" || f.FacultyID == nil || x.FacultyID == *f.FacultyID) &&
+			(skip == "programme" || f.ProgrammeID == nil || x.ProgrammeID == *f.ProgrammeID) &&
+			(skip == "level" || f.Level == nil || x.Level == *f.Level)
+	}
+	total := 0
+	byStatus, byFaculty, byProgramme, byLevel := map[student.Status]int{}, map[uuid.UUID]int{}, map[uuid.UUID]int{}, map[int]int{}
+	for _, x := range counts {
+		if in(x, "") {
+			total += x.N
+		}
+		if in(x, "status") {
+			byStatus[x.Status] += x.N
+			byStatus[""] += x.N
+		}
+		if in(x, "faculty") {
+			byFaculty[x.FacultyID] += x.N
+		}
+		if in(x, "programme") {
+			byProgramme[x.ProgrammeID] += x.N
+		}
+		if in(x, "level") {
+			byLevel[x.Level] += x.N
+		}
+	}
+	fitPage(&t, total)
+	f.Offset = t.Offset()
+	rows, _, err := h.d.Students.ListStudents(ctx, f, t.Size)
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	p.Rows = rows
+	p.Tabs = []c.Tab{{Label: v.T("web.admin.students.tab.all"), Href: t.Href("status", ""), Count: web.Number(v, byStatus[""]), Active: f.Status == ""}}
+	for _, s := range studentTabs {
+		p.Tabs = append(p.Tabs, c.Tab{Label: v.T("web.admin.students.status." + string(s)), Href: t.Href("status", string(s)),
+			Count: web.Number(v, byStatus[s]), Active: f.Status == s})
+	}
+	p.Search = c.SearchProps{Action: t.Path, Value: f.Query, Placeholder: v.T("web.admin.students.search"), Hidden: t.Keep("q")}
+	faculties := web.Filter{Key: "faculty", Label: v.T("web.admin.students.filter.faculty")}
+	for id, name := range facultyNames {
+		if byFaculty[id] > 0 || (f.FacultyID != nil && *f.FacultyID == id) {
+			faculties.Options = append(faculties.Options, web.FilterValue{Value: id.String(), Label: name, Count: byFaculty[id]})
+		}
+	}
+	programmes := web.Filter{Key: "programme", Label: v.T("web.admin.window.col.programme")}
+	for id, code := range p.Programmes {
+		if byProgramme[id] > 0 || (f.ProgrammeID != nil && *f.ProgrammeID == id) {
+			programmes.Options = append(programmes.Options, web.FilterValue{Value: id.String(), Label: code, Count: byProgramme[id]})
+		}
+	}
+	levels := web.Filter{Key: "level", Label: v.T("web.admin.window.col.level")}
+	if f.Level != nil {
+		if _, ok := byLevel[*f.Level]; !ok {
+			byLevel[*f.Level] = 0 // the applied level keeps its chip when the search finds nobody there
+		}
+	}
+	for _, n := range slices.Sorted(maps.Keys(byLevel)) {
+		levels.Options = append(levels.Options, web.FilterValue{Value: strconv.Itoa(n), Label: strconv.Itoa(n), Count: byLevel[n]})
+	}
+	sortOptions(&faculties)
+	sortOptions(&programmes)
+	p.FilterBar = t.Filters(v, v.T(plural(total, "web.admin.students.match_one", "web.admin.students.match")), total, faculties, programmes, levels)
+	p.Pager = t.Pager(v, total, len(rows))
 	web.Render(w, r, http.StatusOK, v, studentsView(v, h.studentsShell(r, v, "students"), p))
+}
+
+// facultyNames are the faculties and schools by id, in the page's language.
+func (h *handlers) facultyNames(ctx context.Context, v web.View) map[uuid.UUID]string {
+	out := map[uuid.UUID]string{}
+	s, err := h.d.Units.Structure(ctx, true)
+	if err != nil {
+		return out
+	}
+	for _, f := range s.Faculties {
+		out[f.ID] = f.NameEN
+		if v.Locale == "fr" && f.NameFR != "" {
+			out[f.ID] = f.NameFR
+		}
+	}
+	return out
+}
+
+// ---------- list tables ----------
+
+// listTable is a list page's table state. path is the list's own (a POST that renders the list
+// again has another), and the one-off keys (a dialog to open, a notice) are left out of its links.
+func listTable(r *http.Request, path string, oneOff ...string) web.Table {
+	t := web.TableOf(r.URL)
+	t.Path = path
+	for _, k := range oneOff {
+		t.Query.Del(k)
+	}
+	return t
+}
+
+// fitPage goes back to the last page when the filters leave fewer rows than the page asks for.
+func fitPage(t *web.Table, total int) {
+	if last := max((total+t.Size-1)/t.Size, 1); t.Page > last {
+		t.Page = last
+	}
+}
+
+// here is the list page as it is now (filters and page), for a dialog's close link and its form's
+// back field.
+func here(t web.Table) string { return t.Href("page", strconv.Itoa(t.Page)) }
+
+// openOn is the link that opens a row's dialog (key=id) on the list as it is now.
+func openOn(t web.Table, key, id string) string {
+	return t.Href(key, id, "page", strconv.Itoa(t.Page))
+}
+
+// backTo points a failed dialog post at the list it came from (the form's back field: its filters
+// and page) with the dialog open again, and returns that URL for HX-Replace-Url.
+func backTo(r *http.Request, path, key, id string) string {
+	q := url.Values{}
+	if u, err := url.Parse(r.PostFormValue("back")); err == nil && u.Path == path {
+		q = u.Query()
+	}
+	if key != "" {
+		q.Set(key, id)
+	}
+	r.URL.RawQuery = q.Encode()
+	if r.URL.RawQuery == "" {
+		return path
+	}
+	return path + "?" + r.URL.RawQuery
+}
+
+func idParam(t web.Table, key string) *uuid.UUID {
+	if id, err := uuid.Parse(t.Get(key)); err == nil {
+		return &id
+	}
+	return nil
+}
+
+func sortOptions(f *web.Filter) {
+	slices.SortFunc(f.Options, func(a, b web.FilterValue) int { return strings.Compare(a.Label, b.Label) })
 }
 
 // programmeCodes are every programme's code by id, for the tables.
@@ -81,10 +234,6 @@ func studentStatus(v web.View, s student.Status) (string, c.Tone) {
 		tone = c.Info
 	}
 	return v.T("web.admin.students.status." + string(s)), tone
-}
-
-func studentsBack(p studentsPage, more ...string) string {
-	return withQuery("/admin/students", append([]string{"status", p.Status, "q", p.Q}, more...)...)
 }
 
 // ---------- one student ----------
@@ -239,11 +388,16 @@ func (h *handlers) studentFile(w http.ResponseWriter, r *http.Request) {
 // ---------- status changes ----------
 
 type requestsPage struct {
-	Status string // submitted, approved, returned, recorded, "" all
-	Rows   []requestRow
-	Decide *requestDecision
-	Notice string
-	Alert  string
+	Status    string // submitted, approved, returned, recorded, all
+	Rows      []requestRow
+	Decide    *requestDecision
+	Notice    string
+	Alert     string
+	Tabs      []c.Tab
+	Search    c.SearchProps
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
+	Table     web.Table
 }
 
 type requestRow struct {
@@ -266,22 +420,65 @@ func (h *handlers) renderRequests(w http.ResponseWriter, r *http.Request, status
 	ctx := r.Context()
 	v := web.NewView(r, "web.admin.students.requests")
 	q := r.URL.Query()
-	p := requestsPage{Status: q.Get("status"), Notice: noticeText(v, "students", q.Get("done"), "1"), Alert: alert}
+	t := listTable(r, "/admin/students/status-requests", "decide")
+	p := requestsPage{Status: t.Get("status"), Notice: noticeText(v, "students", q.Get("done"), "1"), Alert: alert}
 	switch student.RequestStatus(p.Status) {
 	case student.RequestApproved, student.RequestReturned, student.RequestRecorded, student.RequestRejected, student.RequestCancelled:
 	case "all":
 	default:
 		p.Status = string(student.RequestSubmitted)
 	}
-	filter := student.RequestStatus(p.Status)
+	f := student.RequestFilter{Status: student.RequestStatus(p.Status), Query: t.Get("q")}
 	if p.Status == "all" {
-		filter = ""
+		f.Status = ""
 	}
-	list, err := h.d.Students.Requests(ctx, nil, filter, 100)
+	if k := student.RequestKind(t.Get("kind")); slices.Contains(requestKindList, k) {
+		f.Kind = k
+	}
+	counts, err := h.d.Students.CountRequests(ctx, f.Query)
 	if err != nil {
 		h.problem(w, r, err)
 		return
 	}
+	total, byStatus, byKind := 0, map[student.RequestStatus]int{}, map[student.RequestKind]int{}
+	for _, x := range counts {
+		inStatus, inKind := f.Status == "" || x.Status == f.Status, f.Kind == "" || x.Kind == f.Kind
+		if inStatus && inKind {
+			total += x.N
+		}
+		if inKind {
+			byStatus[x.Status] += x.N
+			byStatus[""] += x.N
+		}
+		if inStatus {
+			byKind[x.Kind] += x.N
+		}
+	}
+	fitPage(&t, total)
+	f.Offset = t.Offset()
+	list, err := h.d.Students.ListRequests(ctx, f, t.Size)
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	p.Table = t
+	tab := func(s student.RequestStatus, label, value string) c.Tab {
+		return c.Tab{Label: label, Href: t.Href("status", value), Count: web.Number(v, byStatus[s]), Active: p.Status == string(s) || (s == "" && p.Status == "all")}
+	}
+	p.Tabs = []c.Tab{tab(student.RequestSubmitted, v.T("web.admin.students.request_status.submitted"), "")}
+	for _, s := range []student.RequestStatus{student.RequestApproved, student.RequestReturned, student.RequestRecorded} {
+		p.Tabs = append(p.Tabs, tab(s, v.T("web.admin.students.request_status."+string(s)), string(s)))
+	}
+	p.Tabs = append(p.Tabs, tab("", v.T("web.admin.students.tab.all"), "all"))
+	p.Search = c.SearchProps{Action: t.Path, Value: f.Query, Placeholder: v.T("web.admin.students.search"), Hidden: t.Keep("q")}
+	kinds := web.Filter{Key: "kind", Label: v.T("web.admin.window.col.request")}
+	for _, k := range requestKindList {
+		if byKind[k] > 0 || f.Kind == k {
+			kinds.Options = append(kinds.Options, web.FilterValue{Value: string(k), Label: v.T("web.admin.students.kind." + string(k)), Count: byKind[k]})
+		}
+	}
+	p.FilterBar = t.Filters(v, v.T(plural(total, "web.admin.students.requests_match_one", "web.admin.students.requests_match")), total, kinds)
+	p.Pager = t.Pager(v, total, len(list))
 	profiles := map[uuid.UUID]*student.Profile{}
 	rights := map[uuid.UUID]student.Rights{}
 	for _, x := range list {
@@ -321,8 +518,7 @@ func (h *handlers) decideStatusRequest(w http.ResponseWriter, r *http.Request) {
 	f := &requestDecision{Row: requestRow{Q: student.StatusRequest{ID: id}}, Note: note, Errs: map[string]string{}}
 	fail := func(msg string) {
 		f.Errs["note"] = msg
-		r.URL.RawQuery = ""
-		w.Header().Set("HX-Replace-Url", "/admin/students/status-requests?decide="+id.String())
+		w.Header().Set("HX-Replace-Url", backTo(r, "/admin/students/status-requests", "decide", id.String()))
 		h.renderRequests(w, r, http.StatusUnprocessableEntity, f, "")
 	}
 	if decision != "approve" && note == "" {
@@ -363,6 +559,9 @@ func (h *handlers) recordStatusRequest(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, "/admin/students/status-requests?status=recorded&done=recorded")
 }
 
+var requestKindList = []student.RequestKind{student.KindDefer, student.KindWithdraw, student.KindReturn, student.KindSuspend,
+	student.KindReinstate, student.KindExclude, student.KindTransfer}
+
 func requestStatus(v web.View, s student.RequestStatus) (string, c.Tone) {
 	tone := c.Neutral
 	switch s {
@@ -397,11 +596,19 @@ func studentMatricule(p *student.Profile) string {
 // ---------- documents to review ----------
 
 type documentsPage struct {
-	Rows   []student.QueueItem
-	Reject *rejectForm
-	Notice string
-	Alert  string
+	Rows      []student.QueueItem
+	Reject    *rejectForm
+	Notice    string
+	Alert     string
+	Search    c.SearchProps
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
+	Table     web.Table
 }
+
+// documentQueueLimit bounds the review queue: only documents waiting for review, in the
+// caller's programmes, so it is loaded whole, then searched, filtered and paged here.
+const documentQueueLimit = 1000
 
 type rejectForm struct {
 	Item   student.QueueItem
@@ -417,13 +624,57 @@ func (h *handlers) renderDocuments(w http.ResponseWriter, r *http.Request, statu
 	ctx := r.Context()
 	v := web.NewView(r, "web.admin.students.documents")
 	q := r.URL.Query()
-	list, err := h.d.Students.ReviewQueue(ctx, 200)
+	t := listTable(r, "/admin/students/documents", "reject")
+	all, err := h.d.Students.ReviewQueue(ctx, documentQueueLimit)
 	if err != nil {
 		h.problem(w, r, err)
 		return
 	}
-	p := documentsPage{Rows: list, Notice: noticeText(v, "students", q.Get("done"), "1"), Alert: alert}
-	for _, x := range list {
+	p := documentsPage{Notice: noticeText(v, "students", q.Get("done"), "1"), Alert: alert}
+	search, prog, doc := strings.ToLower(t.Get("q")), t.Get("programme"), t.Get("document")
+	codes := h.programmeCodes(ctx)
+	if id, err := uuid.Parse(prog); err != nil || codes[id] == "" {
+		prog = ""
+	}
+	byProgramme, byDocument, docNames := map[string]int{}, map[string]int{}, map[string]string{}
+	var list []student.QueueItem
+	for _, x := range all {
+		if search != "" && !strings.HasPrefix(strings.ToLower(x.Matricule), search) && !strings.Contains(strings.ToLower(x.Name), search) {
+			continue
+		}
+		inProg, inDoc := prog == "" || x.ProgrammeID.String() == prog, doc == "" || x.RequirementCode == doc
+		if inDoc {
+			byProgramme[x.ProgrammeID.String()]++
+		}
+		if inProg {
+			byDocument[x.RequirementCode]++
+		}
+		docNames[x.RequirementCode] = requirementName(v, x)
+		if inProg && inDoc {
+			list = append(list, x)
+		}
+	}
+	programmes := web.Filter{Key: "programme", Label: v.T("web.admin.window.col.programme")}
+	for id, code := range codes {
+		if byProgramme[id.String()] > 0 || prog == id.String() {
+			programmes.Options = append(programmes.Options, web.FilterValue{Value: id.String(), Label: code, Count: byProgramme[id.String()]})
+		}
+	}
+	documents := web.Filter{Key: "document", Label: v.T("web.admin.students.col.document")}
+	for code, name := range docNames {
+		documents.Options = append(documents.Options, web.FilterValue{Value: code, Label: name, Count: byDocument[code]})
+	}
+	if _, ok := docNames[doc]; doc != "" && !ok {
+		documents.Options = append(documents.Options, web.FilterValue{Value: doc, Label: doc})
+	}
+	sortOptions(&programmes)
+	sortOptions(&documents)
+	p.Rows = web.Slice(&t, list)
+	p.Table = t
+	p.Search = c.SearchProps{Action: t.Path, Value: t.Get("q"), Placeholder: v.T("web.admin.students.search"), Hidden: t.Keep("q")}
+	p.FilterBar = t.Filters(v, v.T(plural(len(list), "web.admin.students.documents_match_one", "web.admin.students.documents_match")), len(list), programmes, documents)
+	p.Pager = t.Pager(v, len(list), len(p.Rows))
+	for _, x := range p.Rows {
 		if failed != nil && failed.Item.ID == x.ID {
 			failed.Item = x
 			p.Reject = failed
@@ -448,13 +699,13 @@ func (h *handlers) reviewDocument(w http.ResponseWriter, r *http.Request) {
 	reason := strings.TrimSpace(r.PostFormValue("reason"))
 	f := &rejectForm{Item: student.QueueItem{Submission: student.Submission{ID: id}}, Reason: reason, Errs: map[string]string{}}
 	fail := func(msg string) {
-		r.URL.RawQuery = ""
 		if accept {
+			w.Header().Set("HX-Replace-Url", backTo(r, "/admin/students/documents", "", ""))
 			h.renderDocuments(w, r, http.StatusUnprocessableEntity, nil, msg)
 			return
 		}
 		f.Errs["reason"] = msg
-		w.Header().Set("HX-Replace-Url", "/admin/students/documents?reject="+id.String())
+		w.Header().Set("HX-Replace-Url", backTo(r, "/admin/students/documents", "reject", id.String()))
 		h.renderDocuments(w, r, http.StatusUnprocessableEntity, f, "")
 	}
 	if !accept && reason == "" {
@@ -486,12 +737,19 @@ func requirementName(v web.View, x student.QueueItem) string {
 // ---------- corrections ----------
 
 type correctionsPage struct {
-	Status  string
-	Rows    []correctionRow
-	Decide  *correctionDecision
-	Decider bool
-	Notice  string
+	Status    string
+	Rows      []correctionRow
+	Decide    *correctionDecision
+	Decider   bool
+	Notice    string
+	Tabs      []c.Tab
+	Search    c.SearchProps
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
+	Table     web.Table
 }
+
+var correctionTabs = []student.CorrectionStatus{student.CorrectionSubmitted, student.CorrectionNeedsInfo, student.CorrectionApproved, student.CorrectionRejected}
 
 type correctionRow struct {
 	C       student.Correction
@@ -512,17 +770,59 @@ func (h *handlers) renderCorrections(w http.ResponseWriter, r *http.Request, sta
 	ctx := r.Context()
 	v := web.NewView(r, "web.admin.students.corrections")
 	q := r.URL.Query()
-	p := correctionsPage{Status: q.Get("status"), Notice: noticeText(v, "students", q.Get("done"), "1"), Decider: h.d.Students.CanDecideCorrections(ctx)}
-	switch student.CorrectionStatus(p.Status) {
-	case student.CorrectionNeedsInfo, student.CorrectionApproved, student.CorrectionRejected:
-	default:
+	t := listTable(r, "/admin/students/corrections", "decide")
+	p := correctionsPage{Status: t.Get("status"), Notice: noticeText(v, "students", q.Get("done"), "1"), Decider: h.d.Students.CanDecideCorrections(ctx)}
+	if !slices.Contains(correctionTabs, student.CorrectionStatus(p.Status)) {
 		p.Status = string(student.CorrectionSubmitted)
 	}
-	list, err := h.d.Students.Corrections(ctx, nil, student.CorrectionStatus(p.Status), 100)
+	f := student.CorrectionFilter{Status: student.CorrectionStatus(p.Status), Query: t.Get("q")}
+	if slices.Contains(student.CorrectionFields, t.Get("field")) {
+		f.Field = t.Get("field")
+	}
+	counts, err := h.d.Students.CountCorrections(ctx, f.Query)
 	if err != nil {
 		h.problem(w, r, err)
 		return
 	}
+	total, byStatus, byField := 0, map[student.CorrectionStatus]int{}, map[string]int{}
+	for _, x := range counts {
+		inStatus, inField := x.Status == f.Status, f.Field == "" || x.Field == f.Field
+		if inStatus && inField {
+			total += x.N
+		}
+		if inField {
+			byStatus[x.Status] += x.N
+		}
+		if inStatus {
+			byField[x.Field] += x.N
+		}
+	}
+	fitPage(&t, total)
+	f.Offset = t.Offset()
+	list, err := h.d.Students.ListCorrections(ctx, f, t.Size)
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	p.Table = t
+	for i, s := range correctionTabs {
+		value := string(s)
+		if i == 0 {
+			value = "" // the default tab
+		}
+		p.Tabs = append(p.Tabs, c.Tab{Label: v.T("web.admin.students.correction_status." + string(s)), Href: t.Href("status", value),
+			Count: web.Number(v, byStatus[s]), Active: p.Status == string(s)})
+	}
+	p.Search = c.SearchProps{Action: t.Path, Value: f.Query, Placeholder: v.T("web.admin.students.search"), Hidden: t.Keep("q")}
+	fields := web.Filter{Key: "field", Label: v.T("web.admin.students.col.field")}
+	for _, k := range student.CorrectionFields {
+		if byField[k] > 0 || f.Field == k {
+			fields.Options = append(fields.Options, web.FilterValue{Value: k, Label: v.T("web.admin.students.field." + k), Count: byField[k]})
+		}
+	}
+	sortOptions(&fields)
+	p.FilterBar = t.Filters(v, v.T(plural(total, "web.admin.students.corrections_match_one", "web.admin.students.corrections_match")), total, fields)
+	p.Pager = t.Pager(v, total, len(list))
 	profiles := map[uuid.UUID]*student.Profile{}
 	for _, x := range list {
 		if _, ok := profiles[x.StudentID]; !ok {
@@ -559,8 +859,7 @@ func (h *handlers) decideCorrection(w http.ResponseWriter, r *http.Request) {
 	f := &correctionDecision{Row: correctionRow{C: student.Correction{ID: id}}, Note: note, Errs: map[string]string{}}
 	fail := func(msg string) {
 		f.Errs["note"] = msg
-		r.URL.RawQuery = ""
-		w.Header().Set("HX-Replace-Url", "/admin/students/corrections?decide="+id.String())
+		w.Header().Set("HX-Replace-Url", backTo(r, "/admin/students/corrections", "decide", id.String()))
 		h.renderCorrections(w, r, http.StatusUnprocessableEntity, f)
 	}
 	if decision != "approve" && note == "" {
@@ -593,8 +892,7 @@ func correctionStatus(v web.View, s student.CorrectionStatus) (string, c.Tone) {
 
 func requestKinds(v web.View) []c.Option {
 	out := []c.Option{}
-	for _, k := range []student.RequestKind{student.KindDefer, student.KindWithdraw, student.KindReturn, student.KindSuspend,
-		student.KindReinstate, student.KindExclude, student.KindTransfer} {
+	for _, k := range requestKindList {
 		out = append(out, c.Option{Value: string(k), Label: v.T("web.admin.students.kind." + string(k))})
 	}
 	return out

@@ -2271,5 +2271,16 @@
   "web.admin.fees.match": "{n} grilles correspondent",
   "web.admin.fees.match_one": "{n} grille correspond",
   "web.admin.fees.empty_filtered": "Aucune grille ne correspond",
-  "web.admin.fees.empty_filtered_body": "Essayez une autre recherche, ou retirez un filtre."
+  "web.admin.fees.empty_filtered_body": "Essayez une autre recherche, ou retirez un filtre.",
+  "web.admin.students.match_one": "{n} étudiant correspond",
+  "web.admin.students.match": "{n} étudiants correspondent",
+  "web.admin.students.filter.faculty": "Faculté",
+  "web.admin.students.requests_match_one": "{n} demande correspond",
+  "web.admin.students.requests_match": "{n} demandes correspondent",
+  "web.admin.students.documents_match_one": "{n} document correspond",
+  "web.admin.students.documents_match": "{n} documents correspondent",
+  "web.admin.students.corrections_match_one": "{n} correction correspond",
+  "web.admin.students.corrections_match": "{n} corrections correspondent",
+  "web.admin.matriculation.match_one": "{n} personne correspond",
+  "web.admin.matriculation.match": "{n} personnes correspondent"
 }
