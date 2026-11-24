@@ -1,0 +1,34 @@
+package admin
+
+import (
+	"net/http"
+	"strings"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// A page someone can't open (Paper "12 States", as P0-02 · States B): the locked empty state,
+// saying whose page it is and that nothing has changed on their account. One for every staff
+// page, so a 403 never borrows another flow's words.
+
+// noAccess answers 403 with the locked state: set-up's own words in the set-up wizard,
+// a general one elsewhere.
+func noAccess(w http.ResponseWriter, r *http.Request) {
+	title, body := "web.access.no_access.title", "web.access.no_access.body"
+	if r.URL.Path == "/setup" || strings.HasPrefix(r.URL.Path, "/setup/") {
+		title, body = "web.setup.problem.forbidden", "web.setup.problem.forbidden_body"
+	}
+	v := web.NewView(r, title)
+	web.Render(w, r, http.StatusForbidden, v, lockedState(v, v.T(title), v.T(body), true))
+}
+
+templ lockedState(v web.View, title, body string, home bool) {
+	@web.Frame(v) {
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconLock, Title: title, Body: body}) {
+			if home {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.access.locked.home"), Href: "/"})
+			}
+		}
+	}
+}

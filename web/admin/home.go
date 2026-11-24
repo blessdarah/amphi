@@ -78,7 +78,8 @@ func (h *handlers) home(w http.ResponseWriter, r *http.Request) {
 			redirect(w, r, "/")
 			return
 		}
-		web.Render(w, r, http.StatusForbidden, v, problemPage(v, http.StatusForbidden, v.T("web.home.no_home")))
+		v.Title = v.T("web.home.no_home_title")
+		web.Render(w, r, http.StatusForbidden, v, lockedState(v, v.T("web.home.no_home_title"), v.T("web.home.no_home"), false))
 		return
 	}
 	now := dash.Now(ctx, h.d.Clock)

@@ -13,8 +13,8 @@ import (
 
 // Helpers more than one flow uses: errors, redirects and text.
 
-// problem shows an error that stops the page: no right to set up (403), someone else editing,
-// or a failure.
+// problem shows an error that stops the page: someone else editing set-up, no right to open
+// the page (403), or a failure.
 func (h *handlers) problem(w http.ResponseWriter, r *http.Request, err error) {
 	var e *apperr.Error
 	status := http.StatusInternalServerError
@@ -23,6 +23,10 @@ func (h *handlers) problem(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	if e != nil && e.Code == "setup.locked" {
 		redirect(w, r, "/setup/resume")
+		return
+	}
+	if status == http.StatusForbidden {
+		noAccess(w, r)
 		return
 	}
 	v := web.NewView(r, "web.setup.problem.title")

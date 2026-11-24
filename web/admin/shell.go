@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
@@ -25,6 +26,19 @@ func (h *handlers) academicsShell(r *http.Request, v web.View, active string) c.
 	return h.shell(r, v, "academics", active)
 }
 
+// studentsHref is where the Students module opens for the caller, or "" (greyed, like Money)
+// when none of its pages is theirs: the rail offers only the modules a role can use (Admin
+// Flows, navigation map). A system administrator, for one, doesn't read student records.
+func (h *handlers) studentsHref(ctx context.Context) string {
+	switch {
+	case h.d.Students != nil && h.d.Students.CanReadRecords(ctx):
+		return "/admin/students"
+	case h.d.Registration != nil && h.d.Registration.CanFollowWindow(ctx):
+		return "/admin/registration"
+	}
+	return ""
+}
+
 func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.ShellProps {
 	ctx := r.Context()
 	p := c.ShellProps{Brand: v.School}
@@ -45,7 +59,7 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 			{Label: v.T("web.shell.home"), Icon: c.IconHome, Href: "/home", Active: mod == "home"}, {Label: v.T("web.shell.inbox"), Icon: c.IconInbox}}},
 		{Label: v.T("web.shell.modules"), Items: []c.RailItem{
 			{Label: v.T("web.shell.academics"), Icon: c.IconAcademics, Href: "/admin/structure", Active: mod == "academics"},
-			{Label: v.T("web.shell.students"), Icon: c.IconStudents, Href: "/admin/students", Active: mod == "students"},
+			{Label: v.T("web.shell.students"), Icon: c.IconStudents, Href: h.studentsHref(ctx), Active: mod == "students"},
 			{Label: v.T("web.shell.money"), Icon: c.IconMoney, Href: h.moneyHref(ctx), Active: mod == "money"}, {Label: v.T("web.shell.halls"), Icon: c.IconHalls},
 			{Label: v.T("web.shell.staff"), Icon: c.IconStaff}, {Label: v.T("web.shell.reports"), Icon: c.IconReports},
 			{Label: v.T("web.admin.rail.comms"), Icon: c.IconBell, Href: "/admin/announcements", Active: mod == "comms"}}},
