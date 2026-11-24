@@ -50,8 +50,9 @@ import (
 //	             web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
 //	             web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
 //	             web POST /admin/structure/{id}/refuse
-//	Person     web GET /admin/roles/preview · web GET /admin/scopes · web GET /admin/structure ·
-//	             web GET /admin/structure/{id} · web POST /admin/scopes/assign ·
+//	Person     web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/roles/preview ·
+//	             web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/{id} ·
+//	             web POST /admin/admissions/{intake}/{page}/{item}/{verb} · web POST /admin/scopes/assign ·
 //	             web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
 //	             web POST /admin/structure/departments/{id}/archive ·
 //	             web POST /admin/structure/departments/{id}/edit ·

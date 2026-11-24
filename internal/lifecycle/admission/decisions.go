@@ -19,17 +19,26 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Lists                API (registerListsAndOffers)
-//	SendList             API (registerListsAndOffers)
-//	ApproveList          API (registerListsAndOffers)
-//	ReturnList           API (registerListsAndOffers)
-//	CanApproveList       —
-//	SendLetters          API (registerListsAndOffers)
-//	Board                API (registerListsAndOffers)
-//	Offers               API (registerListsAndOffers)
-//	OfferWaitlist        API (registerListsAndOffers)
-//	RecordAcceptanceFee  API (registerListsAndOffers)
-//	CanManageOffers      —
+//	Lists                API (registerListsAndOffers) · web GET /admin/admissions/{intake}/{page} ·
+//	                       web GET /admin/admissions/{intake}/{page}/{item} ·
+//	                       web POST /admin/admissions/{intake}/{page} ·
+//	                       web POST /admin/admissions/{intake}/{page}/{item}/{verb}
+//	SendList             API (registerListsAndOffers) · web POST /admin/admissions/{intake}/{page}/{item}/{verb}
+//	ApproveList          API (registerListsAndOffers) · web POST /admin/admissions/{intake}/{page}/{item}/{verb}
+//	ReturnList           API (registerListsAndOffers) · web POST /admin/admissions/{intake}/{page}/{item}/{verb}
+//	CanApproveList       web GET /admin/admissions/{intake}/{page}/{item} ·
+//	                       web POST /admin/admissions/{intake}/{page}/{item}/{verb}
+//	SendLetters          API (registerListsAndOffers) · web POST /admin/admissions/{intake}/{page}
+//	Board                API (registerListsAndOffers) · web GET /admin/admissions/{intake}/{page} ·
+//	                       web POST /admin/admissions/{intake}/{page} ·
+//	                       web POST /admin/admissions/{intake}/{page}/{item}/{verb}
+//	Offers               API (registerListsAndOffers) · web GET /admin/admissions/{intake}/{page} ·
+//	                       web POST /admin/admissions/{intake}/{page} ·
+//	                       web POST /admin/admissions/{intake}/{page}/{item}/{verb}
+//	OfferWaitlist        API (registerListsAndOffers) · web POST /admin/admissions/{intake}/{page}
+//	RecordAcceptanceFee  API (registerListsAndOffers) · web POST /admin/admissions/{intake}/{page}/{item}/{verb}
+//	CanManageOffers      web GET /admin/admissions/{intake}/{page} · web POST /admin/admissions/{intake}/{page} ·
+//	                       web POST /admin/admissions/{intake}/{page}/{item}/{verb}
 //
 // End of service index.
 

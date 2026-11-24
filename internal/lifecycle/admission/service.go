@@ -22,7 +22,10 @@ import (
 // this package, or not yet.
 //
 //	CreateIntake      API (registerIntakes)
-//	GetIntake         API (registerIntakes)
+//	GetIntake         API (registerIntakes) · web GET /admin/admissions/{intake}/{page} ·
+//	                    web GET /admin/admissions/{intake}/{page}/{item} ·
+//	                    web POST /admin/admissions/{intake}/{page} ·
+//	                    web POST /admin/admissions/{intake}/{page}/{item}/{verb}
 //	ListIntakes       API (registerIntakes)
 //	OpenIntakes       API (registerApplicant)
 //	UpdateIntake      API (registerIntakes)

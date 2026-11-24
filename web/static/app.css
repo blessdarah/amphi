@@ -919,3 +919,29 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
   .x-rules__nav { position: static; }
 }
 .x-rulecard .c-card__title { font-size: 15px; line-height: 20px; }
+
+/* ---- M05 Admissions, part 2: lists, Dean approval, letters, offers, waitlist (Paper P3-12, P3b-27) ---- */
+.x-warn { color: var(--color-warning-text); }
+.x-block { display: block; font: 12px/16px var(--font-sans); }
+.x-unfilled td:first-child { box-shadow: inset 3px 0 0 var(--amber-500); }
+.x-trail { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px 24px; margin: 0; padding: 0; list-style: none; }
+.x-trail__step { display: flex; flex-direction: column; gap: 2px; padding-left: 14px; position: relative; }
+.x-trail__step::before { content: ""; position: absolute; left: 0; top: 6px; width: 8px; height: 8px; border-radius: 999px; background: var(--sand-300); }
+.x-trail__step--success::before { background: var(--leaf-500); }
+.x-trail__step--warning::before { background: var(--amber-500); }
+.x-trail__step--danger::before { background: var(--red-500); }
+.x-trail__title { font: 500 14px/20px var(--font-sans); color: var(--color-text); }
+.x-letters { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 24px; align-items: start; }
+.x-letters__side { display: flex; flex-direction: column; gap: 16px; }
+.x-letters__side .c-card { gap: 16px; }
+.x-letters__preview { background: var(--sand-50); gap: 16px; }
+.x-letters__langs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.x-letter { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg); }
+.x-letter p { margin: 0; font: 14px/21px var(--font-sans); color: var(--color-text); }
+.x-letter__title { margin: 0; font: 600 18px/24px var(--font-sans); letter-spacing: -0.01em; color: var(--color-text); }
+.x-hours { display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; height: 40px; border: 1px solid var(--color-border); border-radius: var(--radius-md); font: 500 14px/18px var(--font-sans); color: var(--color-text); }
+.x-releases { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.x-releases li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--sand-100); }
+@media (max-width: 960px) {
+  .x-letters { grid-template-columns: 1fr; }
+}

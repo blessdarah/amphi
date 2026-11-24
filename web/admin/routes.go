@@ -23,6 +23,7 @@ import (
 	"unisys/internal/foundation/roles"
 	"unisys/internal/foundation/rules"
 	"unisys/internal/foundation/setup"
+	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 	"unisys/internal/platform/clock"
@@ -49,7 +50,8 @@ type Deps struct {
 	Notifications *notification.Service
 	Programmes    *programme.Service
 	Courses       *course.Service
-	Rules         *rules.Service // Academics → Academic rules (A-08)
+	Rules         *rules.Service     // Academics → Academic rules (A-08)
+	Admissions    *admission.Service // Students → Admissions (M05)
 }
 
 type handlers struct{ d Deps }
@@ -198,4 +200,13 @@ func (h *handlers) studentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/students/{id}", web.RequireUser(h.studentRecord))
 	mux.HandleFunc("POST /admin/students/{id}/status-requests", web.RequireUser(h.requestStatusChange))
 	mux.HandleFunc("GET /admin/students/{id}/files/{file}", web.RequireUser(h.studentFile))
+
+	// Students → Admissions, part 2 (M05, Paper P3-12, P3b-27): admission lists and the Dean's
+	// approval (lists, lists/{faculty}), decision letters (letters), the offers board (offers) and
+	// the waitlist (waitlist). The page is a path value (admissionsPage) so that these routes
+	// stay less specific than /admin/admissions/applications/{id} and never clash with it.
+	mux.HandleFunc("GET /admin/admissions/{intake}/{page}", web.RequireUser(h.admissionsPage))
+	mux.HandleFunc("POST /admin/admissions/{intake}/{page}", web.RequireUser(h.admissionsPost))
+	mux.HandleFunc("GET /admin/admissions/{intake}/{page}/{item}", web.RequireUser(h.admissionsItem))
+	mux.HandleFunc("POST /admin/admissions/{intake}/{page}/{item}/{verb}", web.RequireUser(h.admissionsItemPost))
 }

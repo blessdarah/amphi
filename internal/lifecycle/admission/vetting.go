@@ -23,7 +23,10 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Queue           API (registerVetting)
+//	Queue           API (registerVetting) · web GET /admin/admissions/{intake}/{page} ·
+//	                  web GET /admin/admissions/{intake}/{page}/{item} ·
+//	                  web POST /admin/admissions/{intake}/{page} ·
+//	                  web POST /admin/admissions/{intake}/{page}/{item}/{verb}
 //	QueueCounts     API (registerVetting)
 //	GetFile         API (registerVetting)
 //	DocumentURL     API (registerVetting)
@@ -36,7 +39,9 @@ import (
 //	Decide          API (registerVetting)
 //	DecideMany      API (registerVetting)
 //	Reopen          API (registerVetting)
-//	CanVet          —
+//	CanVet          web GET /admin/admissions/{intake}/{page} ·
+//	                  web GET /admin/admissions/{intake}/{page}/{item} ·
+//	                  web POST /admin/admissions/{intake}/{page}/{item}/{verb}
 //	ImportScores    API (registerVetting)
 //
 // End of service index.
