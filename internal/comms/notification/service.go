@@ -33,10 +33,10 @@ import (
 //	                   web GET /apply/{$} · web GET /documents · web GET /fees · web GET /fees/pay ·
 //	                   web GET /fees/payments · web GET /fees/payments/{id} · web GET /fees/receipts/{id} ·
 //	                   web GET /fees/receipts/{id}/pdf · web GET /fees/slips · web GET /fees/slips/new ·
-//	                   web GET /fees/slips/{id} · web GET /inbox · web GET /inbox/announcements/{id} ·
-//	                   web GET /inbox/preferences · web GET /profile · web GET /requests ·
-//	                   web GET /requests/correction · web GET /requests/status · web GET /{$} ·
-//	                   web POST /apply/applications/{id}/choices ·
+//	                   web GET /fees/slips/{id} · web GET /holds · web GET /inbox ·
+//	                   web GET /inbox/announcements/{id} · web GET /inbox/preferences · web GET /profile ·
+//	                   web GET /requests · web GET /requests/correction · web GET /requests/status ·
+//	                   web GET /{$} · web POST /apply/applications/{id}/choices ·
 //	                   web POST /apply/applications/{id}/documents/{key} ·
 //	                   web POST /apply/applications/{id}/documents/{key}/remove ·
 //	                   web POST /apply/applications/{id}/exam · web POST /apply/applications/{id}/personal ·

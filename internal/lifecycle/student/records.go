@@ -45,6 +45,7 @@ import (
 //	MyRequests         API GET /v1/me/status-requests · web GET /requests ·
 //	                     web POST /requests/correction/{id}/reply · web POST /requests/status/{id}/cancel
 //	Requests           API GET /v1/status-requests · web GET /admin/students/{id} ·
+//	                     web POST /admin/students/holds/place · web POST /admin/students/holds/{id}/lift ·
 //	                     web POST /admin/students/{id}/status-requests
 //	CountRequests      web GET /admin/students/status-requests · web POST /admin/students/status-requests/bulk ·
 //	                     web POST /admin/students/status-requests/{id}/decide ·

@@ -159,7 +159,7 @@ func TestWebStudentMoney(t *testing.T) {
 
 	// S-06: the hold first, with what lifts it, then what is due.
 	st, body, _ := stu.get("/fees")
-	if st != 200 || !strings.Contains(body, "Registration hold") || !strings.Contains(body, `href="/fees/pay?seq=1"`) ||
+	if st != 200 || !strings.Contains(body, "Your registration is on hold") || !strings.Contains(body, `href="/fees/pay?seq=1"`) ||
 		!strings.Contains(body, "Pay 150,000 XAF") || !strings.Contains(body, "Left to pay 350,000") || !strings.Contains(body, `href="/fees" aria-current="page"`) {
 		t.Fatalf("fees: %d %s", st, body)
 	}
@@ -237,7 +237,7 @@ func TestWebStudentMoney(t *testing.T) {
 	if rid == nil {
 		t.Fatal("no receipt link")
 	}
-	if st, body, _ := stu.get("/fees"); st != 200 || strings.Contains(body, "Registration hold") || !strings.Contains(body, "Left to pay 200,000") ||
+	if st, body, _ := stu.get("/fees"); st != 200 || strings.Contains(body, "Your registration is on hold") || !strings.Contains(body, "Left to pay 200,000") ||
 		!strings.Contains(body, "RCT-") {
 		t.Fatalf("fees after paying: %d %s", st, body)
 	}

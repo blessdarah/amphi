@@ -1201,3 +1201,29 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
 @media (max-width: 960px) {
   .x-adm-setup { grid-template-columns: 1fr; }
 }
+
+/* ---------- Holds (M17): the Place hold drawer, the record's Holds panel, the student's /holds ---------- */
+.x-holdkinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.x-holdkinds > legend { grid-column: 1 / -1; margin-bottom: 4px; }
+.x-holdkinds > .c-inline, .x-holdkinds > noscript { grid-column: 1 / -1; }
+.x-holdblocks { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
+.x-holdpanel { display: flex; flex-direction: column; gap: 12px; }
+.x-holdpanel__head { display: flex; align-items: center; gap: 8px; }
+.x-holdpanel__head .c-card__title { margin: 0; }
+.x-holdpanel__action { margin-left: auto; }
+.x-holdpanel__hold { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid color-mix(in oklab, var(--red-600) 22%, transparent);
+	border-radius: var(--radius-lg); background: color-mix(in oklab, var(--red-50) 60%, #FFFFFF); }
+.x-holdpanel__top { display: flex; align-items: center; gap: 8px; font: 14px/20px var(--font-sans); color: var(--color-text); }
+.x-holdpanel__lifted summary { cursor: pointer; font: 500 13px/18px var(--font-sans); color: var(--color-text-muted); }
+.x-holdpanel__liftedlist { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.x-holdpanel__liftedlist li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 14px/20px var(--font-sans); }
+.x-hold { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.x-hold__head { display: flex; align-items: center; gap: 12px; }
+.x-hold__title { margin: 0; font: 600 16px/22px var(--font-display); color: var(--color-text); }
+.x-hold__reason { margin: 0; font: 14px/20px var(--font-sans); color: var(--color-text); }
+.x-hold__label { margin: 4px 0 0; font: 600 12px/16px var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
+.x-hold__lifted { padding: 12px 16px; }
+.x-hold__lifted summary { cursor: pointer; font: 500 14px/20px var(--font-sans); color: var(--color-text-muted); }
+.x-hold__lifted ul { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; font: 14px/20px var(--font-sans); }
+.x-hold__lifted li { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 480px) { .x-holdkinds { grid-template-columns: 1fr; } }

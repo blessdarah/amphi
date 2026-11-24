@@ -45,7 +45,8 @@ import (
 //	                       web GET /admin/structure · web GET /admin/structure/import ·
 //	                       web GET /admin/structure/{id} · web GET /admin/students ·
 //	                       web GET /admin/students/corrections · web GET /admin/students/documents ·
-//	                       web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
+//	                       web GET /admin/students/holds · web GET /admin/students/status-requests ·
+//	                       web GET /admin/students/{id} · web GET /home ·
 //	                       web POST /admin/admissions/applications/{id}/documents/{key}/{verb} ·
 //	                       web POST /admin/admissions/applications/{id}/{verb} · web POST /admin/admissions/new ·
 //	                       web POST /admin/admissions/{intake}/{page} ·
@@ -83,7 +84,8 @@ import (
 //	                       web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
 //	                       web POST /admin/structure/{id}/refuse · web POST /admin/students/corrections/bulk ·
 //	                       web POST /admin/students/corrections/{id}/decide · web POST /admin/students/documents/bulk ·
-//	                       web POST /admin/students/documents/{id}/review ·
+//	                       web POST /admin/students/documents/{id}/review · web POST /admin/students/holds/bulk ·
+//	                       web POST /admin/students/holds/place · web POST /admin/students/holds/{id}/lift ·
 //	                       web POST /admin/students/status-requests/bulk ·
 //	                       web POST /admin/students/status-requests/{id}/decide ·
 //	                       web POST /admin/students/status-requests/{id}/record ·
@@ -114,7 +116,8 @@ import (
 //	                       web GET /admin/structure · web GET /admin/structure/import ·
 //	                       web GET /admin/structure/{id} · web GET /admin/students ·
 //	                       web GET /admin/students/corrections · web GET /admin/students/documents ·
-//	                       web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
+//	                       web GET /admin/students/holds · web GET /admin/students/status-requests ·
+//	                       web GET /admin/students/{id} · web GET /home ·
 //	                       web POST /admin/admissions/applications/{id}/documents/{key}/{verb} ·
 //	                       web POST /admin/admissions/applications/{id}/{verb} · web POST /admin/admissions/new ·
 //	                       web POST /admin/admissions/{intake}/{page} ·
@@ -152,7 +155,8 @@ import (
 //	                       web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
 //	                       web POST /admin/structure/{id}/refuse · web POST /admin/students/corrections/bulk ·
 //	                       web POST /admin/students/corrections/{id}/decide · web POST /admin/students/documents/bulk ·
-//	                       web POST /admin/students/documents/{id}/review ·
+//	                       web POST /admin/students/documents/{id}/review · web POST /admin/students/holds/bulk ·
+//	                       web POST /admin/students/holds/place · web POST /admin/students/holds/{id}/lift ·
 //	                       web POST /admin/students/status-requests/bulk ·
 //	                       web POST /admin/students/status-requests/{id}/decide ·
 //	                       web POST /admin/students/status-requests/{id}/record ·

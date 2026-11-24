@@ -37,6 +37,8 @@ func (h *handlers) studentsHref(ctx context.Context) string {
 		return "/admin/registration"
 	case h.readsAdmissions(ctx):
 		return admissionsPath
+	case h.d.Holds != nil && h.d.Holds.CanRead(ctx): // the Bursar and cashiers: Records → Holds
+		return holdsPath
 	}
 	return ""
 }

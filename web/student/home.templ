@@ -106,7 +106,7 @@ templ homeView(v web.View, p homePage) {
 		<div class="x-sh__columns">
 			<div class="x-sh__main">
 				for _, hd := range p.Holds {
-					@c.Alert(c.AlertProps{Tone: c.Danger, Title: hd.Title, Body: hd.Body, Role: "alert"})
+					@c.Alert(c.AlertProps{Tone: c.Danger, Title: hd.Title, Body: hd.Body, Action: hd.Action, Href: hd.Href, Role: "alert"})
 				}
 				if p.Register != nil {
 					<section class="x-sh__section">

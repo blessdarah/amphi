@@ -20,10 +20,10 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Place      API (RegisterHolds)
+//	Place      API (RegisterHolds) · web POST /admin/students/holds/place
 //	PlaceMany  API (RegisterHolds)
-//	Lift       API (RegisterHolds)
-//	LiftMany   API (RegisterHolds)
+//	Lift       API (RegisterHolds) · web POST /admin/students/holds/{id}/lift
+//	LiftMany   API (RegisterHolds) · web POST /admin/students/holds/bulk
 //
 // End of service index.
 

@@ -14,7 +14,7 @@ import (
 //	ListActive    internal/server/adapter
 //	Blocking      —
 //	Blocks        —
-//	ActiveCounts  —
+//	ActiveCounts  adapter holdCounts
 //
 // End of service index.
 

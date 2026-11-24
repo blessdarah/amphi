@@ -29,7 +29,7 @@ func TestWebHome(t *testing.T) {
 		t.Fatalf("student on the staff home: %d %s", st, to)
 	}
 	// A hold shows first (student50 has paid nothing).
-	if st, body, _ := webSession(t, a, slug, "student50").get("/"); st != 200 || !strings.Contains(body, "Registration hold") {
+	if st, body, _ := webSession(t, a, slug, "student50").get("/"); st != 200 || !strings.Contains(body, " on hold") { // the hold banner (M17)
 		t.Fatalf("hold: %d", st)
 	}
 	// The language switch saves the preference, then comes back.

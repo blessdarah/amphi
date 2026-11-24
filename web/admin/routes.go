@@ -7,10 +7,14 @@
 package admin
 
 import (
+	"context"
 	"net/http"
+
+	"github.com/google/uuid"
 
 	"unisys/internal/comms/notification"
 	"unisys/internal/finance/fee"
+	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
@@ -52,6 +56,16 @@ type Deps struct {
 	Courses       *course.Service
 	Rules         *rules.Service     // Academics → Academic rules (A-08)
 	Admissions    *admission.Service // Students → Admissions (M05)
+
+	// Students → Records → Holds (M17, P3-14): the holds list, the drawers, the record's panel
+	Holds      *hold.Service
+	HoldCounts HoldCounter // the All students list's Holds column
+}
+
+// HoldCounter is how many holds in force each student has (hold.Directory.ActiveCounts, in a
+// read transaction of its own).
+type HoldCounter interface {
+	ActiveCounts(ctx context.Context, students []uuid.UUID) (map[uuid.UUID]int, error)
 }
 
 type handlers struct{ d Deps }
@@ -145,6 +159,7 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/close", web.RequireUser(h.closeLine))
 		h.studentRoutes(mux)
 		h.admissionIntakeRoutes(mux)
+		h.holdRoutes(mux)
 	}
 }
 
@@ -210,4 +225,13 @@ func (h *handlers) studentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /admin/admissions/{intake}/{page}", web.RequireUser(h.admissionsPost))
 	mux.HandleFunc("GET /admin/admissions/{intake}/{page}/{item}", web.RequireUser(h.admissionsItem))
 	mux.HandleFunc("POST /admin/admissions/{intake}/{page}/{item}/{verb}", web.RequireUser(h.admissionsItemPost))
+}
+
+// holdRoutes are Students → Records → Holds (M17, Paper P3-14 · Place hold drawer): the list with
+// its tabs, filters and bulk lift, the place and lift drawers' posts (from the list or a record).
+func (h *handlers) holdRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /admin/students/holds", web.RequireUser(h.holdsList))
+	mux.HandleFunc("POST /admin/students/holds/place", web.RequireUser(h.placeHold))
+	mux.HandleFunc("POST /admin/students/holds/bulk", web.RequireUser(h.bulkHolds))
+	mux.HandleFunc("POST /admin/students/holds/{id}/lift", web.RequireUser(h.liftHold))
 }

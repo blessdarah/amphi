@@ -43,7 +43,7 @@ type homePage struct {
 	Unread    int    // the bell's badge
 }
 
-type holdView struct{ Title, Body string }
+type holdView struct{ Title, Body, Action, Href string }
 
 type registerTask struct {
 	Closes   string
@@ -114,11 +114,24 @@ func (h *handlers) home(w http.ResponseWriter, r *http.Request) {
 		p.ProgLine = join(p.ProgLine, strings.ReplaceAll(v.T("web.student.home.level"), "{n}", strconv.Itoa(m.Student.Level)))
 	}
 
-	if fv, err := h.d.Fees.GetMyFees(ctx); err == nil {
+	fv, err := h.d.Fees.GetMyFees(ctx)
+	if err == nil {
 		for _, hd := range fv.Holds {
 			p.Holds = append(p.Holds, holdView{Title: i18n.T(v.Locale, "hold."+hd.Kind), Body: i18n.T(v.Locale, hd.Gate.Reason)})
 		}
 		p.Fee = feeFor(v, fv, today)
+	}
+	if h.d.Holds != nil { // M17: the holds in force, from the hold module (holds.go)
+		var fvp *fee.FeesView
+		if err == nil {
+			fvp = &fv
+		}
+		if hs, err := h.d.Holds.Mine(ctx, false); err == nil {
+			p.Holds = nil
+			for _, a := range holdBanners(v, hs, fvp) {
+				p.Holds = append(p.Holds, holdView(a))
+			}
+		}
 	}
 
 	var faculty *uuid.UUID

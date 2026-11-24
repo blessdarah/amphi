@@ -33,6 +33,7 @@ func (h *handlers) commsShell(r *http.Request, v web.View, active string) c.Shel
 func (h *handlers) studentsPanel(ctx context.Context, v web.View, item func(key, label string, icon c.IconName, href, count string) c.NavItem) []c.NavGroup {
 	intake := h.admissionsItems(ctx, v, item)
 	intake = append(intake, item("matriculation", v.T("web.admin.rail.students_matriculation"), c.IconIDCard, "/admin/matriculation", ""))
+	holdsHref, holdsCount := h.holdsNav(ctx)
 	return []c.NavGroup{
 		{Items: []c.NavItem{item("overview", v.T("web.shell.overview"), c.IconGrid, "", "")}},
 		{Label: v.T("web.admin.rail.students_intake"), Items: intake},
@@ -41,7 +42,7 @@ func (h *handlers) studentsPanel(ctx context.Context, v web.View, item func(key,
 			item("documents", v.T("web.admissions.nav.student_documents"), c.IconList, "/admin/students/documents", ""),
 			item("status", v.T("web.admin.rail.students_status"), c.IconUpDown, "/admin/students/status-requests", ""),
 			item("corrections", v.T("web.admin.rail.students_corrections"), c.IconCheck, "/admin/students/corrections", ""),
-			item("holds", v.T("web.admin.rail.students_holds"), c.IconLock, "", ""),
+			item("holds", v.T("web.admin.rail.students_holds"), c.IconLock, holdsHref, holdsCount),
 		}},
 		{Label: v.T("web.admin.rail.students_semester"), Items: []c.NavItem{
 			item("registration", v.T("web.admin.rail.students_registration"), c.IconCalendar, "/admin/registration", ""),

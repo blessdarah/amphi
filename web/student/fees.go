@@ -80,6 +80,15 @@ func (h *handlers) fees(w http.ResponseWriter, r *http.Request) {
 	default:
 		p = buildFees(v, fv, today, p)
 	}
+	if h.d.Holds != nil { // M17: the holds in force, from the hold module (holds.go)
+		var fvp *fee.FeesView
+		if err == nil {
+			fvp = &fv
+		}
+		if hs, err := h.d.Holds.Mine(ctx, false); err == nil {
+			p.Holds = holdBanners(v, hs, fvp)
+		}
+	}
 	if ps, err := h.d.Payments.ListMine(ctx); err == nil {
 		for _, pv := range ps {
 			if pv.Receipt != nil && len(p.Receipts) < 3 {

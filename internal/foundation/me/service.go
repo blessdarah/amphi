@@ -34,10 +34,10 @@ import (
 //	             web GET /admin/structure · web GET /admin/structure/import ·
 //	             web GET /admin/structure/{id} · web GET /admin/students ·
 //	             web GET /admin/students/corrections · web GET /admin/students/documents ·
-//	             web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /apply ·
-//	             web GET /apply/applications/{id} · web GET /apply/applications/{id}/answers ·
-//	             web GET /apply/applications/{id}/choices · web GET /apply/applications/{id}/decision ·
-//	             web GET /apply/applications/{id}/documents ·
+//	             web GET /admin/students/holds · web GET /admin/students/status-requests ·
+//	             web GET /admin/students/{id} · web GET /apply · web GET /apply/applications/{id} ·
+//	             web GET /apply/applications/{id}/answers · web GET /apply/applications/{id}/choices ·
+//	             web GET /apply/applications/{id}/decision · web GET /apply/applications/{id}/documents ·
 //	             web GET /apply/applications/{id}/documents/{key}/file ·
 //	             web GET /apply/applications/{id}/exam · web GET /apply/applications/{id}/personal ·
 //	             web GET /apply/applications/{id}/review · web GET /apply/contact · web GET /apply/notices ·
@@ -47,7 +47,7 @@ import (
 //	             web GET /documents · web GET /fees · web GET /fees/pay · web GET /fees/payments ·
 //	             web GET /fees/payments/{id} · web GET /fees/receipts/{id} ·
 //	             web GET /fees/receipts/{id}/pdf · web GET /fees/slips · web GET /fees/slips/new ·
-//	             web GET /fees/slips/{id} · web GET /home · web GET /inbox ·
+//	             web GET /fees/slips/{id} · web GET /holds · web GET /home · web GET /inbox ·
 //	             web GET /inbox/announcements/{id} · web GET /inbox/preferences · web GET /profile ·
 //	             web GET /requests · web GET /requests/correction · web GET /requests/status ·
 //	             web GET /{$} · web POST /admin/admissions/applications/{id}/documents/{key}/{verb} ·
@@ -87,7 +87,8 @@ import (
 //	             web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
 //	             web POST /admin/structure/{id}/refuse · web POST /admin/students/corrections/bulk ·
 //	             web POST /admin/students/corrections/{id}/decide · web POST /admin/students/documents/bulk ·
-//	             web POST /admin/students/documents/{id}/review ·
+//	             web POST /admin/students/documents/{id}/review · web POST /admin/students/holds/bulk ·
+//	             web POST /admin/students/holds/place · web POST /admin/students/holds/{id}/lift ·
 //	             web POST /admin/students/status-requests/bulk ·
 //	             web POST /admin/students/status-requests/{id}/decide ·
 //	             web POST /admin/students/status-requests/{id}/record ·

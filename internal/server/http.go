@@ -1,10 +1,13 @@
 package server
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
 
+	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
 	"unisys/internal/identity"
 	"unisys/internal/platform/apperr"
@@ -115,7 +118,8 @@ const docsPage = `<!doctype html>
 // studentDeps are the services the student area of the web app calls.
 func studentDeps(a *App) student.Deps {
 	return student.Deps{Me: a.me, Fees: a.fee, Calendar: a.calendar, Programmes: a.programme, Payments: a.payment,
-		Registration: a.registration, Students: a.student, Files: a.files, Notifications: a.notification, Clock: a.inf.clock}
+		Registration: a.registration, Students: a.student, Files: a.files, Notifications: a.notification, Clock: a.inf.clock,
+		Holds: a.hold}
 }
 
 // adminDeps are the services the admin area of the web app calls.
@@ -124,7 +128,27 @@ func adminDeps(a *App) admin.Deps {
 		Roles: a.roles, Units: a.orgunit, Me: a.me, Calendar: a.calendar, Clock: a.inf.clock,
 		Fees: a.fee, Payments: a.payment,
 		Students: a.student, Registration: a.registration, Notifications: a.notification, Programmes: a.programme, Courses: a.course,
-		Rules: a.rules, Admissions: a.admission}
+		Rules: a.rules, Admissions: a.admission,
+		Holds: a.hold, HoldCounts: holdCounts{db: a.inf.db, d: a.holdDir}}
+}
+
+// holdCounts reads hold.Directory.ActiveCounts in a read transaction of its own, for the All
+// students list's Holds column (the page shows it only to hold readers).
+type holdCounts struct {
+	db interface {
+		ReadTx(ctx context.Context, fn func(context.Context) error) error
+	}
+	d *hold.Directory
+}
+
+func (c holdCounts) ActiveCounts(ctx context.Context, students []uuid.UUID) (map[uuid.UUID]int, error) {
+	var out map[uuid.UUID]int
+	err := c.db.ReadTx(ctx, func(ctx context.Context) error {
+		var err error
+		out, err = c.d.ActiveCounts(ctx, students)
+		return err
+	})
+	return out, err
 }
 
 // applicantDeps are the services the applicant portal (M05, /apply) calls.
