@@ -3,11 +3,15 @@ package outbox
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"unisys/internal/platform/clock"
 )
@@ -50,7 +54,7 @@ func (s *fakeStore) release(_ context.Context, e claimed, _ time.Time) error {
 	s.released = append(s.released, e.ID)
 	return nil
 }
-func (s *fakeStore) lag(context.Context, time.Time) (time.Duration, int, error) { return 0, 0, nil }
+func (s *fakeStore) lag(context.Context, time.Time) (lagStats, error) { return lagStats{}, nil }
 
 type deliverFunc func(context.Context, Envelope) error
 
@@ -59,7 +63,7 @@ func (f deliverFunc) Deliver(ctx context.Context, e Envelope) error { return f(c
 var t0 = time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)
 
 func rig(s *fakeStore, f deliverFunc) *Dispatcher {
-	return &Dispatcher{store: s, deliver: f, o: Options{MaxAttempts: 3, Clock: clock.Fixed{T: t0}}.withDefaults()}
+	return &Dispatcher{store: s, deliver: f, m: newMetrics(nil), o: Options{MaxAttempts: 3, Clock: clock.Fixed{T: t0}}.withDefaults()}
 }
 
 func event(attempts int, lease time.Duration) claimed {
@@ -131,5 +135,45 @@ func TestCallRecoversPanic(t *testing.T) {
 	err := call(context.Background(), func(context.Context, Envelope) error { panic("nope") }, Envelope{})
 	if err == nil || err.Error() != "handler panicked: nope" {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestDeliveryMetrics(t *testing.T) {
+	reg := prometheus.NewRegistry()
+	s := &fakeStore{}
+	d := rig(s, func(_ context.Context, e Envelope) error {
+		if e.Type == "test.Bad.v1" {
+			return errors.New("boom")
+		}
+		return nil
+	})
+	d.m = newMetrics(reg)
+	ev := func(typ string, attempts int) claimed {
+		e := event(attempts, time.Minute)
+		e.Type = typ
+		return e
+	}
+	ctx := context.Background()
+	d.process(ctx, ev("test.Good.v1", 1))
+	d.process(ctx, ev("test.Bad.v1", 1))
+	d.process(ctx, ev("test.Bad.v1", 3))
+	d.process(ctx, ev("test.Good.v1", 1))
+	d.m.backlog(lagStats{oldest: 42 * time.Second, pending: 7, dead: 2})
+
+	rec := httptest.NewRecorder()
+	promhttp.HandlerFor(reg, promhttp.HandlerOpts{}).ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
+	out := rec.Body.String()
+	for _, want := range []string{
+		`outbox_deliveries_total{event_type="test.Good.v1",outcome="delivered"} 2`,
+		`outbox_deliveries_total{event_type="test.Bad.v1",outcome="retried"} 1`,
+		`outbox_deliveries_total{event_type="test.Bad.v1",outcome="dead_lettered"} 1`,
+		`outbox_delivery_duration_seconds_count{event_type="test.Good.v1"} 2`,
+		"outbox_oldest_pending_seconds 42",
+		"outbox_pending_events 7",
+		"outbox_dead_lettered_events 2",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %s\n%s", want, out)
+		}
 	}
 }

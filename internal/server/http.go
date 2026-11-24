@@ -10,6 +10,7 @@ import (
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/config"
 	"unisys/internal/platform/httpx"
+	"unisys/internal/platform/telemetry"
 	"unisys/internal/tenancy"
 	"unisys/web"
 	"unisys/web/admin"
@@ -31,7 +32,7 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 	api.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, apperr.NotFound(apperr.CodeNotFound))
 	})
-	mux.Handle("/v1/", httpx.Chain(api,
+	mux.Handle("/v1/", httpx.Chain(telemetry.Routed(api),
 		tenancy.Middleware(inf.tenants), RateLimit(), Locale(), identity.Middleware(inf.auth, inf.db, identity.Users{}),
 		// TODO: httpx.Idempotent(db) on x-idempotent routes
 	))
@@ -54,7 +55,7 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 
 	return httpx.Chain(mux,
 		httpx.Recover(), httpx.RequestID(), httpx.RealIP(cfg.HTTP.TrustedProxies),
-		// TODO: telemetry.HTTP() — OTel span + route/status/duration metrics
+		a.httpMetrics, // route, status and duration, scraped from the internal /metrics
 		httpx.SecurityHeaders(), httpx.Version(cfg.Version),
 	)
 }

@@ -13,6 +13,9 @@ SQLC          := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1  # needs cgo (
 .PHONY: help dev up down migrate-up migrate-down migrate-status migrate-verify migrate-new seed \
         run-api run-worker gen gen-sql gen-api gen-ts gen-web i18n-check lint test test-int e2e build images clean
 
+# The api's internal metrics listener in local runs, for Prometheus (docker-compose.yml).
+METRICS_ADDR ?= 127.0.0.1:9091
+
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-16s\033[0m %s\n",$$1,$$2}'
 
@@ -20,8 +23,8 @@ help: ## List targets
 dev: up migrate-up seed ## compose up → migrate → seed → api + worker with live reload
 	@trap 'kill 0' EXIT; $(AIR) -c .air.api.toml & $(AIR) -c .air.worker.toml & wait
 
-up: ## Start the compose stack (postgres, s3, idp, mailpit, fake-aggregator)
-	docker compose up -d --wait postgres s3 mailpit fake-aggregator idp
+up: ## Start the compose stack (postgres, s3, idp, mailpit, fake-aggregator, prometheus)
+	docker compose up -d --wait postgres s3 mailpit fake-aggregator idp prometheus
 
 down: ## Stop the compose stack
 	docker compose down

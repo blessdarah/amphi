@@ -64,8 +64,8 @@ type OIDCConfig struct {
 }
 
 type TelemetryConfig struct {
-	OTLPEndpoint string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
-	LogLevel     string `env:"LOG_LEVEL" default:"info" validate:"oneof=debug info warn error"`
+	MetricsAddr string `env:"METRICS_ADDR"` // the api's internal /metrics listener; empty: off. Never publish this port
+	LogLevel    string `env:"LOG_LEVEL" default:"info" validate:"oneof=debug info warn error"`
 }
 
 type WorkerConfig struct {

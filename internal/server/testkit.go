@@ -4,6 +4,7 @@ package server
 
 import (
 	"context"
+	"net/http"
 
 	"unisys/internal/database"
 	"unisys/internal/foundation/campus"
@@ -15,6 +16,7 @@ import (
 	"unisys/internal/foundation/staff"
 	"unisys/internal/gate"
 	"unisys/internal/identity"
+	"unisys/internal/platform/telemetry"
 	"unisys/internal/tenancy"
 )
 
@@ -31,6 +33,9 @@ func (a *App) TenantByHost(ctx context.Context, host string) (tenancy.Tenant, er
 
 // Tenants is the tenant resolver (the outbox dispatcher loads schools through it).
 func (a *App) Tenants() *tenancy.PGResolver { return a.inf.tenants }
+
+// Metrics is what Prometheus would scrape from this app.
+func (a *App) Metrics() http.Handler { return telemetry.MetricsHandler(a.metrics) }
 
 // Services are the services some tests call directly, past HTTP.
 type Services struct {

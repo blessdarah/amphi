@@ -1,0 +1,46 @@
+# Alert rules. Prometheus evaluates them and shows them at /alerts. Sending them to people
+# needs Alertmanager, which isn't part of the stack yet.
+groups:
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"api|worker"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} can't be scraped"
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(http_server_request_duration_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 5% of requests are failing with a 5xx"
+
+      - alert: DatabasePoolNearlyFull
+        expr: |
+          sum by (job, instance, pool) (db_client_connections{state="used"})
+            / sum by (job, instance, pool) (db_client_connections_max) > 0.9
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }}: the {{ $labels.pool }} connection pool is over 90% used"
+
+  - name: outbox
+    rules:
+      # ADR-004: the age of the oldest undelivered event is the proxy for NFR-PERF-04. The
+      # gauges are table-wide, so with several workers take the max.
+      - alert: OutboxLagging
+        expr: max(outbox_oldest_pending_seconds) > 30
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "Oldest undelivered event is {{ $value | humanizeDuration }} old"
+
+      - alert: OutboxDeadLetters
+        expr: max(outbox_dead_lettered_events) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value }} events are dead-lettered and need someone to look at them"

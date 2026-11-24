@@ -80,6 +80,28 @@ Events of one aggregate arrive in order. A dead-lettered event holds back later 
 aggregate until someone resolves it (`outbox_events.dead_lettered`, `last_error`). Events
 published before a subscriber existed are not replayed.
 
+## Metrics
+
+Prometheus metrics (ADR-003 §8), scraped from `GET /metrics` on **internal ports only**: the api
+on `METRICS_ADDR` (off when empty), the worker on `WORKER_HEALTH_ADDR`. Never publish these ports.
+
+`make up` starts a local **Prometheus at <http://localhost:9099>**, which scrapes both every 15 s
+(`make` sets `METRICS_ADDR=127.0.0.1:9091` unless `.env` says otherwise). Check `/targets` for
+what it reaches and `/alerts` for the rules in `tools/prometheus/alerts.yml`: service down, 5xx
+rate, database pool nearly full, outbox lag (ADR-004) and dead letters. Alerts show there only:
+sending them to people needs Alertmanager, which isn't in the stack yet.
+
+| Metric | Labels |
+|---|---|
+| `http_server_request_duration_seconds`, `http_server_active_requests` | `method`, `route`, `status` |
+| `db_client_connections`, `db_client_connections_max`, `db_client_connection_waits_total` | `pool`, `state` |
+| `outbox_deliveries_total`, `outbox_delivery_duration_seconds` | `event_type`, `outcome` |
+| `outbox_oldest_pending_seconds` (ADR-004: alert above 30 s), `outbox_pending_events`, `outbox_dead_lettered_events` | none; with several workers, take the `max` |
+| `unisys_build_info`, Go runtime and process metrics | `service`, `version`, `env` |
+
+Labels must stay low-cardinality and free of personal data: route patterns and event types, never
+URLs, user or student ids, marks or balances.
+
 ## Run locally
 
 ```bash

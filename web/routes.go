@@ -13,6 +13,8 @@ import (
 	"encoding/hex"
 	"io/fs"
 	"net/http"
+
+	"unisys/internal/platform/telemetry"
 )
 
 //go:embed static
@@ -68,7 +70,8 @@ func Routes(d Deps, areas ...Area) http.Handler {
 		add(mux)
 	}
 	mux.HandleFunc("/", NotFound)
+	routed := telemetry.Routed(mux) // the copy below hides the matched route from the outer metrics
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), versionKey{}, assetVersion)))
+		routed.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), versionKey{}, assetVersion)))
 	})
 }

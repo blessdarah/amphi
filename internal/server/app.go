@@ -12,6 +12,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"unisys/internal/database"
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
@@ -34,6 +36,8 @@ import (
 	"unisys/internal/outbox"
 	"unisys/internal/platform/config"
 	"unisys/internal/platform/health"
+	"unisys/internal/platform/httpx"
+	"unisys/internal/platform/telemetry"
 )
 
 type App struct {
@@ -45,6 +49,9 @@ type App struct {
 	gates    *gate.Registry
 	health   *health.Checker
 	closers  []func() error
+
+	metrics     *prometheus.Registry // served on an internal listener only (ADR-003 §8)
+	httpMetrics httpx.Middleware
 
 	// Directories: what each module offers other modules (read-only, in the caller's Tx).
 	// Built first: they depend only on their own store.
@@ -105,8 +112,18 @@ func (a *App) ServeHTTP(ctx context.Context) error {
 		WriteTimeout: h.WriteTimeout, IdleTimeout: h.IdleTimeout,
 		BaseContext: func(net.Listener) context.Context { return context.WithoutCancel(ctx) },
 	}
-	errc := make(chan error, 1)
+	errc := make(chan error, 2)
 	go func() { errc <- srv.ListenAndServe() }()
+	if addr := a.cfg.Telemetry.MetricsAddr; addr != "" {
+		ms := telemetry.MetricsServer(addr, a.metrics)
+		defer func() { _ = ms.Close() }() // last, so a scrape can still see the drain
+		go func() {
+			if err := ms.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+				errc <- err
+			}
+		}()
+		slog.Info("metrics listening", "addr", addr)
+	}
 	a.health.SetReady(true)
 	slog.Info("http listening", "addr", h.Addr)
 

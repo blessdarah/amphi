@@ -25,6 +25,7 @@ import (
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 	"unisys/internal/outbox"
+	"unisys/internal/platform/telemetry"
 )
 
 // eventCatalogue is every event type any package publishes.
@@ -58,11 +59,12 @@ func registerSubscribers(r *outbox.Registry, a *App) {
 // TODO(ADR-003 spike): River for jobs and periodic schedules.
 func (a *App) RunWorker(ctx context.Context) error {
 	w := a.cfg.Worker
-	d := outbox.NewDispatcher(a.db, a.registry, a.inf.tenants, outbox.Options{Batch: w.OutboxBatch, Poll: w.OutboxPoll})
+	d := outbox.NewDispatcher(a.db, a.registry, a.inf.tenants, outbox.Options{Batch: w.OutboxBatch, Poll: w.OutboxPoll, Metrics: a.metrics})
 	a.health.Add("outbox_dispatcher", d.Alive)
 
 	mux := http.NewServeMux()
 	a.health.Register(mux)
+	mux.Handle("GET /metrics", telemetry.MetricsHandler(a.metrics)) // this port is internal
 	srv := &http.Server{Addr: w.HealthAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 
 	g, gctx := errgroup.WithContext(ctx)

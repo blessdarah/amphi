@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"unisys/internal/database"
 	"unisys/internal/platform/clock"
@@ -25,7 +26,8 @@ type Options struct {
 	Concurrency    int           // events delivered at once (4)
 	MaxAttempts    int           // then the event is dead-lettered (10)
 	Clock          clock.Clock
-	Tenant         *uuid.UUID // only this school's events (tests); nil = all
+	Tenant         *uuid.UUID            // only this school's events (tests); nil = all
+	Metrics        prometheus.Registerer // where to register the dispatcher's metrics; nil = nowhere
 }
 
 func (o Options) withDefaults() Options {
@@ -54,7 +56,8 @@ func (o Options) withDefaults() Options {
 }
 
 const (
-	lagEvery     = 30 * time.Second
+	lagEvery     = 15 * time.Second // how often the backlog gauges are refreshed
+	lagLogEvery  = time.Minute
 	lagAlert     = 30 * time.Second // ADR-004: alert when the oldest pending event is older
 	finishWithin = 5 * time.Second  // recording an outcome, even during shutdown
 	maxErrorText = 2000
@@ -75,7 +78,9 @@ type Dispatcher struct {
 	store    store
 	deliver  Deliverer
 	o        Options
+	m        metrics
 	lastLoop atomic.Int64 // unix nanos of the last sign of progress
+	lagLog   time.Time    // last lag warning; only the Run goroutine touches it
 }
 
 // NewDispatcher builds a dispatcher on the platform pool, delivering to r's subscribers.
@@ -85,6 +90,7 @@ func NewDispatcher(db *database.DB, r *Registry, tenants TenantLoader, o Options
 		pool:    db.Platform(),
 		store:   pgStore{db.Platform()},
 		o:       o,
+		m:       newMetrics(o.Metrics),
 		deliver: localDeliverer{db: db, registry: r, tenants: tenants, timeout: o.HandlerTimeout}}
 }
 
@@ -104,6 +110,7 @@ func (d *Dispatcher) Run(ctx context.Context) error {
 	defer poll.Stop()
 	lag := time.NewTicker(lagEvery)
 	defer lag.Stop()
+	d.reportLag(ctx)
 	for {
 		d.drain(ctx)
 		select {
@@ -166,22 +173,28 @@ func (d *Dispatcher) RunOnce(ctx context.Context) (int, error) {
 func (d *Dispatcher) process(ctx context.Context, e claimed) {
 	now := d.o.Clock.Now()
 	if ctx.Err() != nil || now.Add(d.o.HandlerTimeout).After(e.LeaseUntil) {
+		d.m.outcome(e.Type, outcomeReleased)
 		d.finish(ctx, "release", func(ctx context.Context) error { return d.store.release(ctx, e, now) })
 		return
 	}
+	started := time.Now()
 	err := d.deliver.Deliver(ctx, e.Envelope)
+	d.m.took(e.Type, time.Since(started))
 	now = d.o.Clock.Now()
 	switch {
 	case err == nil:
+		d.m.outcome(e.Type, outcomeDelivered)
 		d.finish(ctx, "mark delivered", func(ctx context.Context) error { return d.store.delivered(ctx, e, now) })
 	case ctx.Err() != nil: // shutting down: not the event's fault
+		d.m.outcome(e.Type, outcomeReleased)
 		d.finish(ctx, "release", func(ctx context.Context) error { return d.store.release(ctx, e, now) })
 	default:
 		dead := e.Attempts >= d.o.MaxAttempts
-		log := slog.WarnContext
+		log, outcome := slog.WarnContext, outcomeRetried
 		if dead {
-			log = slog.ErrorContext // the alert: someone has to look at this event
+			log, outcome = slog.ErrorContext, outcomeDeadLettered // someone has to look at this event
 		}
+		d.m.outcome(e.Type, outcome)
 		log(ctx, "outbox delivery failed", "event_id", e.ID, "tenant_id", e.TenantID, "type", e.Type,
 			"attempt", e.Attempts, "dead_lettered", dead, "err", err)
 		msg := err.Error()
@@ -243,17 +256,21 @@ func (d *Dispatcher) listenOnce(ctx context.Context, wake chan<- struct{}) error
 	}
 }
 
-// reportLag logs outbox_oldest_pending_seconds (ADR-004). A metric once telemetry exports them.
+// reportLag refreshes the backlog gauges (outbox_oldest_pending_seconds is the ADR-004 alert)
+// and warns in the log at most once a minute while delivery is behind.
 func (d *Dispatcher) reportLag(ctx context.Context) {
-	oldest, dead, err := d.store.lag(ctx, d.o.Clock.Now())
+	l, err := d.store.lag(ctx, d.o.Clock.Now())
 	if err != nil {
 		if ctx.Err() == nil {
 			slog.ErrorContext(ctx, "outbox: lag check failed", "err", err)
 		}
 		return
 	}
-	if oldest > lagAlert || dead > 0 {
-		slog.WarnContext(ctx, "outbox lag", "outbox_oldest_pending_seconds", int(oldest.Seconds()), "outbox_dead_lettered", dead)
+	d.m.backlog(l)
+	if (l.oldest > lagAlert || l.dead > 0) && time.Since(d.lagLog) >= lagLogEvery {
+		d.lagLog = time.Now()
+		slog.WarnContext(ctx, "outbox lag", "outbox_oldest_pending_seconds", int(l.oldest.Seconds()),
+			"outbox_pending", l.pending, "outbox_dead_lettered", l.dead)
 	}
 }
 

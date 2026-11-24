@@ -24,7 +24,14 @@ type store interface {
 	delivered(ctx context.Context, e claimed, at time.Time) error
 	failed(ctx context.Context, e claimed, retryAt time.Time, dead bool, msg string) error
 	release(ctx context.Context, e claimed, at time.Time) error
-	lag(ctx context.Context, now time.Time) (oldest time.Duration, dead int, err error)
+	lag(ctx context.Context, now time.Time) (lagStats, error)
+}
+
+// lagStats is how far behind delivery is.
+type lagStats struct {
+	oldest  time.Duration // age of the oldest live undelivered event
+	pending int           // live undelivered events
+	dead    int           // dead-lettered events
 }
 
 // pgStore runs on the unisys_platform pool, whose grant covers the delivery columns only
@@ -82,12 +89,14 @@ func (s pgStore) release(ctx context.Context, e claimed, at time.Time) error {
 	return err
 }
 
-func (s pgStore) lag(ctx context.Context, now time.Time) (time.Duration, int, error) {
+func (s pgStore) lag(ctx context.Context, now time.Time) (lagStats, error) {
 	var secs float64
-	var dead int
+	var l lagStats
 	err := s.pool.QueryRow(ctx, `select
 		coalesce(extract(epoch from $1::timestamptz - min(occurred_at) filter (where not dead_lettered)), 0)::float8,
+		count(*) filter (where not dead_lettered)::int,
 		count(*) filter (where dead_lettered)::int
-		from outbox_events where delivered_at is null`, now).Scan(&secs, &dead)
-	return time.Duration(max(secs, 0) * float64(time.Second)), dead, err
+		from outbox_events where delivered_at is null`, now).Scan(&secs, &l.pending, &l.dead)
+	l.oldest = time.Duration(max(secs, 0) * float64(time.Second))
+	return l, err
 }

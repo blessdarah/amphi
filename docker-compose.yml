@@ -45,6 +45,26 @@ services:
       args: { BIN: fakeagg, PKG: ./tools/fakeagg }
     ports: ["9090:9090"]
 
+  # Metrics (ADR-003 §8), at http://localhost:9099. Local only: it has no authentication.
+  # Scrapes the api and worker on the host, or their containers through the same ports.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=256MB
+    ports: ["127.0.0.1:9099:9090"] # 9090 is the fake aggregator
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./tools/prometheus:/etc/prometheus:ro
+      - promdata:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   clamav:
     image: clamav/clamav:stable
     profiles: [scan]
@@ -71,7 +91,8 @@ services:
       DATABASE_URL: postgres://unisys_app:app@postgres:5432/unisys?sslmode=disable
       DATABASE_PLATFORM_URL: postgres://unisys_platform:platform@postgres:5432/unisys?sslmode=disable
       S3_ENDPOINT: http://s3:8333
-    ports: ["8080:8080"]
+      METRICS_ADDR: ":9091"
+    ports: ["8080:8080", "127.0.0.1:9091:9091"] # metrics: this machine only
     healthcheck:
       test: ["CMD", "/app", "healthcheck"]
       interval: 10s
@@ -89,7 +110,7 @@ services:
       DATABASE_PLATFORM_URL: postgres://unisys_platform:platform@postgres:5432/unisys?sslmode=disable
       S3_ENDPOINT: http://s3:8333
       WORKER_HEALTH_ADDR: ":8090"
-    ports: ["8090:8090"]
+    ports: ["127.0.0.1:8090:8090"] # health and metrics: this machine only
     healthcheck:
       test: ["CMD", "/app", "healthcheck"]
       interval: 10s
@@ -101,3 +122,4 @@ services:
 volumes:
   pgdata:
   s3data:
+  promdata:

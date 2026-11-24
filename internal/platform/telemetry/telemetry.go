@@ -1,4 +1,4 @@
-// Package telemetry sets up slog (JSON) and, later, OpenTelemetry traces and metrics.
+// Package telemetry sets up slog (JSON) and Prometheus metrics (ADR-003 §8).
 package telemetry
 
 import (
@@ -18,8 +18,6 @@ type Telemetry struct {
 
 // Init installs the default JSON logger. Every line carries service, version and
 // (when present in ctx) tenant_id, request_id and actor_id.
-//
-// TODO: OTLP traces/metrics when OTEL_EXPORTER_OTLP_ENDPOINT is set (ADR-003 §8).
 func Init(_ context.Context, cfg config.Config, service string, out io.Writer) (*Telemetry, error) {
 	var lvl slog.Level
 	if err := lvl.UnmarshalText([]byte(cfg.Telemetry.LogLevel)); err != nil {
