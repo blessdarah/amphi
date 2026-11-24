@@ -30,6 +30,8 @@ import (
 //	RemoveCandidate   API POST /v1/matriculation/candidates/{id}/remove
 //	ListCandidates    API GET /v1/matriculation/candidates · web GET /admin/matriculation ·
 //	                    web POST /admin/matriculation/batch · web POST /admin/matriculation/preview
+//	CountCandidates   web GET /admin/matriculation · web POST /admin/matriculation/batch ·
+//	                    web POST /admin/matriculation/preview
 //	ImportCandidates  API POST /v1/matriculation/candidates/import · web POST /admin/matriculation/import ·
 //	                    web POST /admin/matriculation/migrate
 //	Preview           API POST /v1/matriculation/preview · web POST /admin/matriculation/preview
@@ -46,7 +48,15 @@ type CandidateFilter struct {
 	Status      CandidateStatus
 	ProgrammeID *uuid.UUID
 	Query       string
-	After       string // the last reference of the previous page
+	After       string // the last reference of the previous page (the API's keyset)
+	Offset      int    // rows to skip: the web table's page
+}
+
+// CandidateCount is how many people on the list have one status and programme.
+type CandidateCount struct {
+	Status      CandidateStatus
+	ProgrammeID uuid.UUID
+	N           int
 }
 
 // Account is what a new student's record needs at sign-in.
@@ -222,6 +232,20 @@ func (s *Service) ListCandidates(ctx context.Context, f CandidateFilter, limit i
 		return nil
 	})
 	return out, next, err
+}
+
+// CountCandidates counts the people a search finds on the list, per status and programme.
+func (s *Service) CountCandidates(ctx context.Context, query string) ([]CandidateCount, error) {
+	var out []CandidateCount
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if err := s.requireRegistry(ctx); err != nil {
+			return err
+		}
+		var err error
+		out, err = s.d.Store.CountCandidates(ctx, query)
+		return err
+	})
+	return out, err
 }
 
 // CandidateColumns are the ready list's spreadsheet columns; the last four are optional.

@@ -171,11 +171,17 @@ func TestStudentPagesRender(t *testing.T) {
 		if loc == "en" {
 			want(t, html, "Brenda Asong", "25SC0001", "New status change", "Suspend", "Misconduct", "Send for approval")
 		}
-		html = renderPage(t, v, requestsView(v, c.ShellProps{}, requestsPage{Status: "submitted",
-			Rows:   []requestRow{{Q: req, Student: &prof, R: student.Rights{Approve: true}}},
-			Decide: &requestDecision{Row: requestRow{Q: req, Student: &prof}, Errs: map[string]string{}}}))
+		tb := tableOn(t, "/admin/students/status-requests?kind=suspend&page=2&decide=x", "/admin/students/status-requests", "decide")
+		html = renderPage(t, v, requestsView(v, c.ShellProps{}, requestsPage{Status: "submitted", Table: tb,
+			Rows:      []requestRow{{Q: req, Student: &prof, R: student.Rights{Approve: true}}},
+			Decide:    &requestDecision{Row: requestRow{Q: req, Student: &prof}, Errs: map[string]string{}},
+			FilterBar: tb.Filters(v, v.T("web.admin.students.requests_match_one"), 1, web.Filter{Key: "kind", Label: v.T("web.admin.window.col.request"), Options: []web.FilterValue{{Value: "suspend", Label: v.T("web.admin.students.kind.suspend")}}}),
+			Pager:     tb.Pager(v, 26, 1)}))
+		// the decide link and the dialog's back field keep the filters and the page
+		want(t, html, `href="/admin/students/status-requests?decide=`+req.ID.String()+`&amp;kind=suspend&amp;page=2"`,
+			`name="back" value="/admin/students/status-requests?kind=suspend&amp;page=2"`, `href="/admin/students/status-requests"`)
 		if loc == "en" {
-			want(t, html, "Decide", `value="return"`, "Misconduct")
+			want(t, html, "Decide", `value="return"`, "Misconduct", "1 request matches", "26–26 of 26")
 		}
 		html = renderPage(t, v, documentsView(v, c.ShellProps{}, documentsPage{Rows: []student.QueueItem{{Submission: student.Submission{ID: uuid.New(), StudentID: sid, FileID: uuid.New(), Version: 1},
 			Matricule: "25SC0001", Name: "Brenda Asong", NameEN: "Birth certificate", NameFR: "Acte de naissance"}}}))

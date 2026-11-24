@@ -235,3 +235,110 @@ func TestWebMatriculationAndRecords(t *testing.T) {
 	_, body, _ = registrar.get("/admin/students?q=OLD24")
 	contains(t, "migrated", body, "Desmond Fon", "OLD24SC0001")
 }
+
+// The Students list tables (Paper "09 Tables"): the ready list and the records table page in
+// SQL with counts per tab and filter, a filter goes back to page 1, and the queues filter by
+// kind and search.
+func TestWebStudentTables(t *testing.T) {
+	a, slug := recordsSchool(t)
+	registrar, officer, vdsr := webSession(t, a, slug, "registrar"), webSession(t, a, slug, "officer"), webSession(t, a, slug, "vdsr")
+	year := fmt.Sprint(time.Now().Year())
+	var csv strings.Builder
+	csv.WriteString("reference,family_name,given_names,date_of_birth,email,programme_code,level,category,entry_year\n")
+	for i := 1; i <= 30; i++ {
+		prog := "BSC-CSC"
+		if i > 20 {
+			prog = "BSC-MAT"
+		}
+		fmt.Fprintf(&csv, "ADM-%02d,Family%02d,Given,2006-03-%02d,s%02d@example.com,%s,100,national,%s\n", i, i, i%28+1, i, prog, year)
+	}
+	st, body, _ := uploadStudents(t, registrar, "/admin/matriculation/import", "ready.csv", csv.String(), "do", "check", "kind", "candidates")
+	mustStatus(t, "check", st, 200, body)
+	data := regexp.MustCompile(`name="data" value="([^"]+)"`).FindStringSubmatch(body)
+	if data == nil {
+		t.Fatal("no file data to import")
+	}
+	if st, _, to := registrar.post("/admin/matriculation/import", url.Values{"do": {"import"}, "kind": {"candidates"}, "name": {"ready.csv"}, "data": {data[1]}}); st != 303 {
+		t.Fatalf("import: %d %s", st, to)
+	}
+
+	// The ready list: 25 a page, the next page, a programme filter that resets the page.
+	_, body, _ = registrar.get("/admin/matriculation")
+	contains(t, "ready list", body, "30 people match", "1–25 of 30", `href="/admin/matriculation?page=2"`, "ADM-01", "+ Filter")
+	if strings.Contains(body, "ADM-26") {
+		t.Fatal("page 1 shows row 26")
+	}
+	mat := regexp.MustCompile(`programme=([0-9a-f-]{36})"[^>]*><span class="c-menu__label">BSC-MAT</span>\s*<span class="c-menu__count">10</span>`).FindStringSubmatch(body)
+	if mat == nil {
+		t.Fatalf("no programme option\n%s", clip(body))
+	}
+	_, body, _ = registrar.get("/admin/matriculation?page=2")
+	contains(t, "ready page 2", body, "26–30 of 30", "ADM-26", "ADM-30", `href="/admin/matriculation"`,
+		`href="/admin/matriculation?programme=`+mat[1]+`"`) // the filter link drops the page
+	_, body, _ = registrar.get("/admin/matriculation?programme=" + mat[1])
+	contains(t, "ready by programme", body, "10 people match", "Programme is", "BSC-MAT", "ADM-21", `href="/admin/matriculation"`)
+	_, body, _ = registrar.get("/admin/matriculation?q=Family0&rows=50")
+	contains(t, "ready search", body, "9 people match", `name="rows" value="50"`)
+
+	// Matriculate everyone (50 rows a page shows them all).
+	_, body, _ = registrar.get("/admin/matriculation?rows=50")
+	ids := regexp.MustCompile(`name="id" value="([0-9a-f-]{36})"`).FindAllStringSubmatch(body, -1)
+	if len(ids) != 30 {
+		t.Fatalf("ids: %d", len(ids))
+	}
+	pick := url.Values{}
+	for _, id := range ids {
+		pick.Add("id", id[1])
+	}
+	st, body, _ = registrar.post("/admin/matriculation/batch", pick)
+	mustStatus(t, "batch", st, 200, body)
+	_, body, _ = registrar.get("/admin/matriculation")
+	contains(t, "after the batch", body, "0 people match")
+	_, body, _ = registrar.get("/admin/matriculation?status=matriculated")
+	contains(t, "matriculated tab", body, "30 people match")
+
+	// The records table: tab counts, pages, filters by programme and level.
+	_, body, _ = officer.get("/admin/students")
+	contains(t, "records", body, "30 students match", "1–25 of 30", `href="/admin/students?page=2"`, `href="/admin/students?status=active"`,
+		`href="/admin/students?level=100"`, "Faculty")
+	_, body, _ = officer.get("/admin/students?page=2&status=active")
+	contains(t, "records page 2", body, "26–30 of 30", `href="/admin/students?programme=`+mat[1]+`&amp;status=active"`)
+	_, body, _ = officer.get("/admin/students?programme=" + mat[1] + "&level=100&status=active")
+	contains(t, "records filtered", body, "10 students match", "Programme is", "Level is", "Clear filters",
+		`href="/admin/students?level=100&amp;status=active"`)
+	_, body, _ = officer.get("/admin/students?status=suspended")
+	contains(t, "records suspended", body, "0 students match", "0–0 of 0")
+	_, body, _ = officer.get("/admin/students?q=Family2&level=100")
+	contains(t, "records search", body, "10 students match", `name="level" value="100"`)
+
+	// The status changes queue: a kind filter and a search.
+	sid := regexp.MustCompile(`href="/admin/students/([0-9a-f-]{36})"`).FindStringSubmatch(body)
+	if sid == nil {
+		t.Fatal("no record link")
+	}
+	if st, _, to := officer.post("/admin/students/"+sid[1]+"/status-requests", url.Values{"kind": {"suspend"}, "reason": {"Misconduct"},
+		"effective": {time.Now().Format(time.DateOnly)}}); st != 303 {
+		t.Fatalf("request: %d %s", st, to)
+	}
+	_, body, _ = vdsr.get("/admin/students/status-requests")
+	contains(t, "requests", body, "1 request matches", `href="/admin/students/status-requests?kind=suspend"`, "Misconduct")
+	_, body, _ = vdsr.get("/admin/students/status-requests?q=nobody")
+	contains(t, "requests search", body, "0 requests match")
+	_, body, _ = vdsr.get("/admin/students/status-requests?kind=suspend&q=Family2")
+	contains(t, "requests filtered", body, "1 request matches", "Request is", "Suspend", `href="/admin/students/status-requests?q=Family2"`)
+	reqID := regexp.MustCompile(`decide=([0-9a-f-]{36})`).FindStringSubmatch(body)
+	if reqID == nil {
+		t.Fatal("no decide link")
+	}
+	// a failed decision comes back to the filtered list with the dialog open
+	back := "/admin/students/status-requests?kind=suspend&q=Family2"
+	st, body, _ = vdsr.post("/admin/students/status-requests/"+reqID[1]+"/decide", url.Values{"version": {"1"}, "decision": {"return"}, "back": {back}})
+	mustStatus(t, "return without note", st, 422, body)
+	contains(t, "return without note", body, "Add a note", "Request is", `name="back" value="/admin/students/status-requests?kind=suspend&amp;q=Family2"`)
+
+	// The other queues show their filter bar and pager even when empty.
+	_, body, _ = registrar.get("/admin/students/corrections")
+	contains(t, "corrections", body, "0 corrections match", `class="c-pager"`, `href="/admin/students/corrections?status=approved"`)
+	_, body, _ = officer.get("/admin/students/documents")
+	contains(t, "documents", body, "0 documents match", `class="c-pager"`)
+}

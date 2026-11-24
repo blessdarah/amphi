@@ -813,5 +813,4 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
   .x-slots__row { grid-template-columns: 1fr 1fr auto 1fr; }
   .x-clip { max-width: 160px; }
 }
-.x-pager { gap: 8px; padding: 12px 16px; border-top: 1px solid var(--color-border); }
 .x-danger { color: var(--color-danger); }

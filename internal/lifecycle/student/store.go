@@ -417,7 +417,8 @@ func (PGStore) ListCandidates(ctx context.Context, f CandidateFilter, limit int)
 	if err != nil {
 		return nil, err
 	}
-	p := db.ListCandidatesParams{TenantID: tid, ProgrammeID: f.ProgrammeID, RowLimit: int32(limit), Q: opt(likeEscape(f.Query)), After: opt(f.After)}
+	p := db.ListCandidatesParams{TenantID: tid, ProgrammeID: f.ProgrammeID, RowLimit: int32(limit), RowOffset: int32(max(f.Offset, 0)),
+		Q: opt(likeEscape(f.Query)), After: opt(f.After)}
 	if f.Status != "" {
 		st := string(f.Status)
 		p.Status = &st
@@ -429,6 +430,22 @@ func (PGStore) ListCandidates(ctx context.Context, f CandidateFilter, limit int)
 	out := make([]Candidate, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, candidateFrom(r))
+	}
+	return out, nil
+}
+
+func (PGStore) CountCandidates(ctx context.Context, query string) ([]CandidateCount, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).CountCandidates(ctx, db.CountCandidatesParams{TenantID: tid, Q: opt(likeEscape(query))})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]CandidateCount, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, CandidateCount{Status: CandidateStatus(r.Status), ProgrammeID: r.ProgrammeID, N: int(r.N)})
 	}
 	return out, nil
 }
@@ -486,7 +503,7 @@ func (PGStore) List(ctx context.Context, programmes []uuid.UUID, f StudentFilter
 		return nil, err
 	}
 	p := db.ListStudentsParams{TenantID: tid, Programmes: programmes, FacultyID: f.FacultyID, ProgrammeID: f.ProgrammeID,
-		Level: int32p(f.Level), Q: opt(likeEscape(f.Query)), After: opt(f.After), RowLimit: int32(limit)}
+		Level: int32p(f.Level), Q: opt(likeEscape(f.Query)), After: opt(f.After), RowLimit: int32(limit), RowOffset: int32(max(f.Offset, 0))}
 	if f.Status != "" {
 		st := string(f.Status)
 		p.Status = &st
@@ -502,6 +519,22 @@ func (PGStore) List(ctx context.Context, programmes []uuid.UUID, f StudentFilter
 			Status: r.Status, Phone: r.Phone, Email: r.Email, Address: r.Address, EmergencyName: r.EmergencyName, EmergencyPhone: r.EmergencyPhone,
 			Version: r.Version, Origin: r.Origin, EntryYear: r.EntryYear, PhoneVerified: r.PhoneVerified})
 		out = append(out, Listed{Student: st, FamilyName: r.FamilyName, GivenNames: r.GivenNames})
+	}
+	return out, nil
+}
+
+func (PGStore) CountStudents(ctx context.Context, programmes []uuid.UUID, query string) ([]StudentCount, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).CountStudents(ctx, db.CountStudentsParams{TenantID: tid, Programmes: programmes, Q: opt(likeEscape(query))})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]StudentCount, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, StudentCount{Status: Status(r.Status), FacultyID: r.FacultyID, ProgrammeID: r.ProgrammeID, Level: int(r.Level), N: int(r.N)})
 	}
 	return out, nil
 }
@@ -660,7 +693,7 @@ func (PGStore) ReviewQueue(ctx context.Context, programmes []uuid.UUID, limit in
 	out := make([]QueueItem, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, QueueItem{Submission: Submission{ID: r.ID, StudentID: r.StudentID, RequirementID: r.RequirementID, FileID: r.FileID,
-			Status: DocumentStatus(r.Status), Version: int(r.Version), UpdatedAt: r.UpdatedAt}, Matricule: r.Matricule,
+			Status: DocumentStatus(r.Status), Version: int(r.Version), UpdatedAt: r.UpdatedAt}, ProgrammeID: r.ProgrammeID, Matricule: r.Matricule,
 			Name: r.GivenNames + " " + r.FamilyName, RequirementCode: r.RequirementCode, NameEN: r.NameEn, NameFR: r.NameFr})
 	}
 	return out, nil
@@ -712,16 +745,13 @@ func (PGStore) UpdateCorrection(ctx context.Context, c Correction) error {
 		Status: string(c.Status), DecidedBy: c.DecidedBy, DecidedAt: c.DecidedAt, Note: c.Note, Version: int32(c.Version), UpdatedAt: c.UpdatedAt}))
 }
 
-func (PGStore) Corrections(ctx context.Context, student *uuid.UUID, status CorrectionStatus, limit int) ([]Correction, error) {
+func (PGStore) Corrections(ctx context.Context, f CorrectionFilter, limit int) ([]Correction, error) {
 	tid, err := database.TenantID(ctx)
 	if err != nil {
 		return nil, err
 	}
-	p := db.ListCorrectionsParams{TenantID: tid, StudentID: student, RowLimit: int32(limit)}
-	if status != "" {
-		st := string(status)
-		p.Status = &st
-	}
+	p := db.ListCorrectionsParams{TenantID: tid, StudentID: f.Student, Status: opt(string(f.Status)), Field: opt(f.Field),
+		Q: opt(likeEscape(f.Query)), RowLimit: int32(limit), RowOffset: int32(max(f.Offset, 0))}
 	rows, err := db.New(database.Conn(ctx)).ListCorrections(ctx, p)
 	if err != nil {
 		return nil, err
@@ -729,6 +759,22 @@ func (PGStore) Corrections(ctx context.Context, student *uuid.UUID, status Corre
 	out := make([]Correction, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, correctionFrom(r))
+	}
+	return out, nil
+}
+
+func (PGStore) CountCorrections(ctx context.Context, query string) ([]CorrectionCount, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).CountCorrections(ctx, db.CountCorrectionsParams{TenantID: tid, Q: opt(likeEscape(query))})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]CorrectionCount, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, CorrectionCount{Status: CorrectionStatus(r.Status), Field: r.Field, N: int(r.N)})
 	}
 	return out, nil
 }
@@ -785,16 +831,13 @@ func (PGStore) UpdateRequest(ctx context.Context, x StatusRequest) error {
 	return stale(n, err)
 }
 
-func (PGStore) Requests(ctx context.Context, programmes []uuid.UUID, student *uuid.UUID, status RequestStatus, limit int) ([]StatusRequest, error) {
+func (PGStore) Requests(ctx context.Context, programmes []uuid.UUID, f RequestFilter, limit int) ([]StatusRequest, error) {
 	tid, err := database.TenantID(ctx)
 	if err != nil {
 		return nil, err
 	}
-	p := db.ListStatusRequestsParams{TenantID: tid, Programmes: programmes, StudentID: student, RowLimit: int32(limit)}
-	if status != "" {
-		st := string(status)
-		p.Status = &st
-	}
+	p := db.ListStatusRequestsParams{TenantID: tid, Programmes: programmes, StudentID: f.Student, Status: opt(string(f.Status)),
+		Kind: opt(string(f.Kind)), Q: opt(likeEscape(f.Query)), RowLimit: int32(limit), RowOffset: int32(max(f.Offset, 0))}
 	rows, err := db.New(database.Conn(ctx)).ListStatusRequests(ctx, p)
 	if err != nil {
 		return nil, err
@@ -802,6 +845,22 @@ func (PGStore) Requests(ctx context.Context, programmes []uuid.UUID, student *uu
 	out := make([]StatusRequest, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, requestFrom(r))
+	}
+	return out, nil
+}
+
+func (PGStore) CountRequests(ctx context.Context, programmes []uuid.UUID, query string) ([]RequestCount, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).CountStatusRequests(ctx, db.CountStatusRequestsParams{TenantID: tid, Programmes: programmes, Q: opt(likeEscape(query))})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RequestCount, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, RequestCount{Status: RequestStatus(r.Status), Kind: RequestKind(r.Kind), N: int(r.N)})
 	}
 	return out, nil
 }

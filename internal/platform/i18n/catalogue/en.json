@@ -2236,5 +2236,16 @@
   "web.table.add_filter": "+ Filter",
   "web.table.clear": "Clear filters",
   "web.table.remove_filter": "Remove filter: {field} {value}",
-  "web.table.is": "{field} is"
+  "web.table.is": "{field} is",
+  "web.admin.students.match_one": "{n} student matches",
+  "web.admin.students.match": "{n} students match",
+  "web.admin.students.filter.faculty": "Faculty",
+  "web.admin.students.requests_match_one": "{n} request matches",
+  "web.admin.students.requests_match": "{n} requests match",
+  "web.admin.students.documents_match_one": "{n} document matches",
+  "web.admin.students.documents_match": "{n} documents match",
+  "web.admin.students.corrections_match_one": "{n} correction matches",
+  "web.admin.students.corrections_match": "{n} corrections match",
+  "web.admin.matriculation.match_one": "{n} person matches",
+  "web.admin.matriculation.match": "{n} people match"
 }
