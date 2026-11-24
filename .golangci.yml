@@ -69,10 +69,21 @@ linters:
           deny:
             - pkg: "unisys/internal/lifecycle/registration"
               desc: "declare a port in student/ports.go; server/adapter implements it"
+            - pkg: "unisys/internal/lifecycle/admission"
+              desc: "read admissions' events (subscribers.go) or declare a port in student/ports.go"
+        admission-no-sibling-imports:
+          files: ["**/internal/lifecycle/admission/*.go", "**/internal/lifecycle/admission/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/lifecycle/student"
+              desc: "M06 hears about admissions through admissions.AdmissionFeeConfirmed.v1"
+            - pkg: "unisys/internal/lifecycle/registration"
+              desc: "declare a port in admission/ports.go; server/adapter implements it"
         registration-no-sibling-imports:
           files: ["**/internal/lifecycle/registration/*.go", "**/internal/lifecycle/registration/**/*.go"]
           deny:
             - pkg: "unisys/internal/lifecycle/student"
+              desc: "declare a port in registration/ports.go; server/adapter implements it"
+            - pkg: "unisys/internal/lifecycle/admission"
               desc: "declare a port in registration/ports.go; server/adapter implements it"
         fee-no-sibling-imports:
           files: ["**/internal/finance/fee/*.go", "**/internal/finance/fee/**/*.go"]

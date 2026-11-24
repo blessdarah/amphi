@@ -71,6 +71,81 @@ type AdmissionCandidate struct {
 	Version             int32
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	PersonID            *uuid.UUID
+}
+
+type AdmissionIntake struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	Code           string
+	NameEn         string
+	NameFr         string
+	AcademicYearID uuid.UUID
+	OpensOn        time.Time
+	ClosesOn       time.Time
+	ListDueOn      time.Time
+	LettersBy      time.Time
+	AcceptBy       time.Time
+	WaitlistHours  int32
+	MaxChoices     int32
+	FormFee        int64
+	AcceptanceFee  int64
+	Documents      []byte
+	Status         string
+	CreatedBy      uuid.UUID
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type AdmissionIntakeProgramme struct {
+	TenantID      uuid.UUID
+	IntakeID      uuid.UUID
+	ProgrammeID   uuid.UUID
+	Places        int32
+	Route         string
+	RequirementEn string
+	RequirementFr string
+	ExamOn        *time.Time
+}
+
+type AdmissionList struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	IntakeID      uuid.UUID
+	FacultyID     uuid.UUID
+	Round         int32
+	Status        string
+	SentBy        uuid.UUID
+	SentAt        time.Time
+	DecidedBy     *uuid.UUID
+	DecidedAt     *time.Time
+	Comment       string
+	LettersSentAt *time.Time
+	Version       int32
+}
+
+type AdmissionNumberSequence struct {
+	TenantID  uuid.UUID
+	Year      int32
+	NextValue int64
+}
+
+type AdmissionOffer struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	ApplicationID uuid.UUID
+	ProgrammeID   uuid.UUID
+	Kind          string
+	Status        string
+	Deadline      time.Time
+	RespondedAt   *time.Time
+	FeeRef        string
+	PaidOn        *time.Time
+	RecordedBy    *uuid.UUID
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type Announcement struct {
@@ -97,6 +172,76 @@ type AnnouncementRead struct {
 	AnnouncementID uuid.UUID
 	PersonID       uuid.UUID
 	ReadAt         time.Time
+}
+
+type Applicant struct {
+	TenantID  uuid.UUID
+	PersonID  uuid.UUID
+	UserID    uuid.UUID
+	Email     string
+	Phone     string
+	Locale    string
+	Version   int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Application struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	IntakeID            uuid.UUID
+	Number              string
+	PersonID            uuid.UUID
+	UserID              uuid.UUID
+	Status              string
+	FamilyName          string
+	GivenNames          string
+	DateOfBirth         *time.Time
+	PlaceOfBirth        string
+	Sex                 string
+	Nationality         string
+	Email               string
+	Phone               string
+	Exam                []byte
+	Route               *string
+	Score               pgtype.Numeric
+	ScoreNote           string
+	Flagged             bool
+	FlagReason          string
+	FeeRef              string
+	FeePaidOn           *time.Time
+	FeeRecordedBy       *uuid.UUID
+	DecisionProgrammeID *uuid.UUID
+	DecisionReason      string
+	DecidedBy           *uuid.UUID
+	DecidedAt           *time.Time
+	InfoDeadline        *time.Time
+	LetterSentAt        *time.Time
+	SubmittedAt         *time.Time
+	WithdrawnAt         *time.Time
+	Version             int32
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+type ApplicationChoice struct {
+	TenantID      uuid.UUID
+	ApplicationID uuid.UUID
+	Rank          int32
+	ProgrammeID   uuid.UUID
+}
+
+type ApplicationDocument struct {
+	TenantID      uuid.UUID
+	ApplicationID uuid.UUID
+	Key           string
+	FileID        uuid.UUID
+	Status        string
+	Reason        string
+	Deadline      *time.Time
+	ReviewedBy    *uuid.UUID
+	ReviewedAt    *time.Time
+	UploadedAt    time.Time
 }
 
 type AuditLog struct {

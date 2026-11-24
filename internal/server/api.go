@@ -50,6 +50,7 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 	financehttp.RegisterPayments(api, a.payment)
 	lifecyclehttp.Register(api, a.registration)
 	lifecyclehttp.RegisterStudents(api, a.student)
+	lifecyclehttp.RegisterAdmissions(api, a.admission)
 	foundationhttp.RegisterFiles(api, a.files)
 	commshttp.Register(api, a.notification)
 	groupTags(api.OpenAPI(), []tagGroup{

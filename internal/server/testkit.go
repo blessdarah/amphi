@@ -17,6 +17,8 @@ import (
 	"unisys/internal/foundation/staff"
 	"unisys/internal/gate"
 	"unisys/internal/identity"
+	"unisys/internal/lifecycle/admission"
+	"unisys/internal/lifecycle/student"
 	"unisys/internal/outbox"
 	"unisys/internal/platform/telemetry"
 	"unisys/internal/tenancy"
@@ -87,5 +89,12 @@ func (a *App) UseIdentityProvider(p staff.IdentityProvider) {
 	a.inf.identityProvider = p
 	a.staff = newStaff(a, a.inf)
 	a.student = newStudent(a, a.inf)
+	a.admission = newAdmission(a, a.inf)
 	a.handler = newRouter(a.cfg, a.inf, a)
 }
+
+// Admissions is the admissions service, for tests that run its jobs directly.
+func (a *App) Admissions() *admission.Service { return a.admission }
+
+// Students is the student service, for tests that run its subscribers directly.
+func (a *App) Students() *student.Service { return a.student }

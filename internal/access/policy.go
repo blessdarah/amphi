@@ -18,6 +18,8 @@ type Role string
 
 const (
 	RoleStudent                 Role = "student"
+	RoleApplicant               Role = "applicant"          // granted at sign-up, scope self (M05)
+	RoleAdmissionsOfficer       Role = "admissions_officer" // appointed in Roles (M05)
 	RoleFacultyOfficer          Role = "faculty_officer"
 	RoleRegistrar               Role = "registrar"
 	RoleBursar                  Role = "bursar"
@@ -60,6 +62,13 @@ var Policy = map[Action][]Grant{
 	CurriculumApproveSenate:     {{RoleDVCTeaching, ScopeInstitution}},
 	AcademicRulesManage:         {{RoleRegistrar, ScopeInstitution}},
 	AcademicRulesApprove:        {{RoleViceChancellor, ScopeInstitution}},
+	AdmissionIntakeManage:       {{RoleAdmissionsOfficer, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}},
+	AdmissionApplicationRead:    {{RoleAdmissionsOfficer, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}, {RoleDean, ScopeFaculty}, {RoleViceDeanRecords, ScopeFaculty}},
+	AdmissionApplicationVet:     {{RoleAdmissionsOfficer, ScopeInstitution}},
+	AdmissionListSend:           {{RoleAdmissionsOfficer, ScopeInstitution}},
+	AdmissionListApprove:        {{RoleDean, ScopeFaculty}},
+	AdmissionOfferManage:        {{RoleAdmissionsOfficer, ScopeInstitution}},
+	AdmissionApply:              {{RoleApplicant, ScopeSelf}},
 	RoleAssign:                  {{RoleSystemAdmin, ScopeInstitution}},
 	RoleRead:                    {{RoleSystemAdmin, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}, {RoleViceChancellor, ScopeInstitution}},
 	HeadPropose:                 {{RoleRegistrar, ScopeInstitution}},

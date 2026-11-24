@@ -45,6 +45,12 @@ func TestRulesCarryOnlySafeParams(t *testing.T) {
 		"lifecycle.StudentRegistered.v1":            `{"studentId":"` + uuid.NewString() + `","reference":"REG-2026S1-000001"}`,
 		"lifecycle.RegistrationChanged.v1":          `{"studentId":"` + uuid.NewString() + `"}`,
 		"lifecycle.RegistrationExceptionDecided.v1": `{"studentId":"` + uuid.NewString() + `","kind":"late","status":"approved"}`,
+		"admissions.ApplicationNeedsInfo.v1":        `{"applicationId":"` + uuid.NewString() + `","personId":"` + uuid.NewString() + `","number":"APP-2026-00001","status":"needs_info","document":"birth_certificate"}`,
+		"admissions.DecisionLetterSent.v1":          `{"applicationId":"` + uuid.NewString() + `","personId":"` + uuid.NewString() + `","number":"APP-2026-00001","status":"admitted"}`,
+		"admissions.OfferMade.v1":                   `{"offerId":"` + uuid.NewString() + `","applicationId":"` + uuid.NewString() + `","personId":"` + uuid.NewString() + `","kind":"waitlist","status":"made"}`,
+		"admissions.OfferLapsed.v1":                 `{"offerId":"` + uuid.NewString() + `","applicationId":"` + uuid.NewString() + `","personId":"` + uuid.NewString() + `","kind":"list","status":"lapsed"}`,
+		"admissions.AdmissionListSent.v1":           `{"listId":"` + uuid.NewString() + `","intakeId":"` + uuid.NewString() + `","facultyId":"` + uuid.NewString() + `","label":"ADM-SC-INT v1","deanPersonId":"` + uuid.NewString() + `"}`,
+		"admissions.AdmissionListReturned.v1":       `{"listId":"` + uuid.NewString() + `","intakeId":"` + uuid.NewString() + `","facultyId":"` + uuid.NewString() + `","label":"ADM-SC-INT v1","senderPersonId":"` + uuid.NewString() + `"}`,
 	}
 	for _, r := range Rules {
 		p, ok := samples[r.Event]

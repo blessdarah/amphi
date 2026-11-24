@@ -588,7 +588,7 @@ func (q *Queries) FindExistingStudent(ctx context.Context, arg FindExistingStude
 }
 
 const getCandidate = `-- name: GetCandidate :one
-select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at from admission_candidates where tenant_id = $1 and id = $2
+select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at, person_id from admission_candidates where tenant_id = $1 and id = $2
 `
 
 type GetCandidateParams struct {
@@ -624,12 +624,13 @@ func (q *Queries) GetCandidate(ctx context.Context, arg GetCandidateParams) (Adm
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PersonID,
 	)
 	return i, err
 }
 
 const getCandidateForUpdate = `-- name: GetCandidateForUpdate :one
-select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at from admission_candidates where tenant_id = $1 and id = $2 for update
+select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at, person_id from admission_candidates where tenant_id = $1 and id = $2 for update
 `
 
 type GetCandidateForUpdateParams struct {
@@ -665,6 +666,7 @@ func (q *Queries) GetCandidateForUpdate(ctx context.Context, arg GetCandidateFor
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PersonID,
 	)
 	return i, err
 }
@@ -1058,8 +1060,8 @@ func (q *Queries) GrantStudentRole(ctx context.Context, arg GrantStudentRolePara
 const insertCandidate = `-- name: InsertCandidate :exec
 insert into admission_candidates (id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex,
   nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, created_by,
-  version, created_at, updated_at)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $20)
+  version, created_at, updated_at, person_id)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $20, $21)
 `
 
 type InsertCandidateParams struct {
@@ -1083,6 +1085,7 @@ type InsertCandidateParams struct {
 	CreatedBy           uuid.UUID
 	Version             int32
 	CreatedAt           time.Time
+	PersonID            *uuid.UUID
 }
 
 func (q *Queries) InsertCandidate(ctx context.Context, arg InsertCandidateParams) error {
@@ -1107,6 +1110,7 @@ func (q *Queries) InsertCandidate(ctx context.Context, arg InsertCandidateParams
 		arg.CreatedBy,
 		arg.Version,
 		arg.CreatedAt,
+		arg.PersonID,
 	)
 	return err
 }
@@ -1424,7 +1428,7 @@ func (q *Queries) IsEnrolledFor(ctx context.Context, arg IsEnrolledForParams) (b
 }
 
 const listCandidates = `-- name: ListCandidates :many
-select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at from admission_candidates
+select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at, person_id from admission_candidates
 where tenant_id = $1
   and ($2::text is null or status = $2)
   and ($3::uuid is null or programme_id = $3)
@@ -1487,6 +1491,7 @@ func (q *Queries) ListCandidates(ctx context.Context, arg ListCandidatesParams) 
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PersonID,
 		); err != nil {
 			return nil, err
 		}

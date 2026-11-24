@@ -33,18 +33,20 @@ type Link struct {
 
 // Screens a notification can open (the clients map each to a route).
 const (
-	ScreenProfile      = "profile"
-	ScreenDocuments    = "documents"
-	ScreenFees         = "fees"
-	ScreenReceipt      = "receipt"
-	ScreenPayment      = "payment"
-	ScreenBankSlip     = "bank_slip"
-	ScreenRegistration = "registration"
-	ScreenAnnouncement = "announcement"
+	ScreenProfile       = "profile"
+	ScreenDocuments     = "documents"
+	ScreenFees          = "fees"
+	ScreenReceipt       = "receipt"
+	ScreenPayment       = "payment"
+	ScreenBankSlip      = "bank_slip"
+	ScreenRegistration  = "registration"
+	ScreenAnnouncement  = "announcement"
+	ScreenApplication   = "application"    // an applicant's application (M05): params applicationId
+	ScreenAdmissionList = "admission_list" // a faculty's admission list (M05): params intakeId, facultyId
 )
 
 var Screens = []string{ScreenProfile, ScreenDocuments, ScreenFees, ScreenReceipt, ScreenPayment, ScreenBankSlip,
-	ScreenRegistration, ScreenAnnouncement}
+	ScreenRegistration, ScreenAnnouncement, ScreenApplication, ScreenAdmissionList}
 
 var placeholder = regexp.MustCompile(`\{([a-z]+)\}`)
 

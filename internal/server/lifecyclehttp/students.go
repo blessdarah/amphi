@@ -38,6 +38,7 @@ type Candidate struct {
 	Status              string  `json:"status" enum:"ready,matriculated,removed"`
 	Matricule           string  `json:"matricule,omitempty"`
 	StudentID           *string `json:"studentId,omitempty" format:"uuid"`
+	PersonID            *string `json:"personId,omitempty" format:"uuid" doc:"Set when admissions sent them: matriculation reuses their account"`
 	LastError           string  `json:"lastError,omitempty" doc:"The error code of the last failed attempt"`
 	Version             int     `json:"version"`
 }
@@ -355,7 +356,7 @@ func toCandidate(c student.Candidate) Candidate {
 	return Candidate{ID: c.ID.String(), Reference: c.Reference, FamilyName: c.FamilyName, GivenNames: c.GivenNames, DateOfBirth: c.DateOfBirth.Format(time.DateOnly),
 		PlaceOfBirth: c.PlaceOfBirth, Sex: c.Sex, Nationality: c.Nationality, Email: c.Email, Phone: c.Phone, ProgrammeID: c.ProgrammeID.String(),
 		CurriculumVersionID: idStr(c.CurriculumVersionID), Level: c.Level, Category: c.Category, EntryYear: c.EntryYear, Status: string(c.Status),
-		Matricule: c.Matricule, StudentID: idStr(c.StudentID), LastError: c.LastError, Version: c.Version}
+		Matricule: c.Matricule, StudentID: idStr(c.StudentID), PersonID: idStr(c.PersonID), LastError: c.LastError, Version: c.Version}
 }
 
 func toRecord(p student.Profile) StudentRecord {

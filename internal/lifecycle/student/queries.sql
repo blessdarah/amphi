@@ -171,8 +171,8 @@ select * from student_programme_history where tenant_id = $1 and student_id = $2
 -- name: InsertCandidate :exec
 insert into admission_candidates (id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex,
   nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, created_by,
-  version, created_at, updated_at)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $20);
+  version, created_at, updated_at, person_id)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $20, $21);
 
 -- name: GetCandidate :one
 select * from admission_candidates where tenant_id = $1 and id = $2;

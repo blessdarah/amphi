@@ -25,6 +25,7 @@ import (
 	"unisys/internal/foundation/rules"
 	"unisys/internal/foundation/setup"
 	"unisys/internal/foundation/staff"
+	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 	"unisys/internal/platform/apperr"
@@ -108,6 +109,7 @@ func i18nKeys(a *App) []string {
 	keys = append(keys, institution.ErrorCodes...)
 	keys = append(keys, setup.ErrorCodes...)
 	keys = append(keys, student.ErrorCodes...)
+	keys = append(keys, admission.ErrorCodes...)
 	keys = append(keys, files.ErrorCodes...)
 	return append(keys, a.gates.ReasonKeys()...)
 }

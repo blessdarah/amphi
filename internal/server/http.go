@@ -11,6 +11,7 @@ import (
 	"unisys/internal/platform/config"
 	"unisys/internal/platform/httpx"
 	"unisys/internal/platform/telemetry"
+	"unisys/internal/server/lifecyclehttp"
 	"unisys/internal/tenancy"
 	"unisys/web"
 	"unisys/web/admin"
@@ -36,6 +37,11 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 		tenancy.Middleware(inf.tenants), RateLimit(), Locale(), identity.Middleware(inf.auth, inf.db, identity.Users{}),
 		// TODO: httpx.Idempotent(db) on x-idempotent routes
 	))
+
+	// M05's sign-up and open intakes: a school's host, no login (the operations are marked public)
+	for _, pattern := range lifecyclehttp.PublicAdmissionPaths {
+		mux.Handle(pattern, httpx.Chain(telemetry.Routed(api), tenancy.Middleware(inf.tenants), RateLimit(), Locale()))
+	}
 
 	// API contract and browsable docs, only outside staging and production.
 	if cfg.Env == "local" || cfg.Env == "test" {

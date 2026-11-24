@@ -44,6 +44,13 @@ const (
 	CurriculumApproveSenate     Action = "curriculum.approve_senate"       // approve or return for senate (M02)
 	AcademicRulesManage         Action = "academic_rules.manage"           // draft, submit, withdraw, discard a change to the academic rules (A-08)
 	AcademicRulesApprove        Action = "academic_rules.approve"          // approve or reject one (A-08)
+	AdmissionIntakeManage       Action = "admission.intake.manage"         // set up, open, close, archive intakes (M05)
+	AdmissionApplicationRead    Action = "admission.application.read"      // the review queue and applicant files (M05)
+	AdmissionApplicationVet     Action = "admission.application.vet"       // fees, documents, scores, flags, decisions (M05)
+	AdmissionListSend           Action = "admission.list.send"             // send a faculty's admission list to its Dean (M05)
+	AdmissionListApprove        Action = "admission.list.approve"          // approve or return it (M05)
+	AdmissionOfferManage        Action = "admission.offer.manage"          // letters, waitlist offers, acceptance fees (M05)
+	AdmissionApply              Action = "admission.apply"                 // an applicant's own application and offer (M05)
 	RoleAssign                  Action = "role.assign"                     // grant, change, revoke any role (M04): system administrator only
 	RoleRead                    Action = "role.read"                       // see everyone's role assignments and the people list
 	HeadPropose                 Action = "role.head.propose"               // propose a Dean or head of department once the school is live (A-03)

@@ -19,6 +19,7 @@ import (
 	"unisys/internal/foundation/rules"
 	"unisys/internal/foundation/setup"
 	"unisys/internal/foundation/staff"
+	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 	"unisys/internal/platform/objectstore"
@@ -97,6 +98,7 @@ func buildModules(a *App, inf *infra) {
 		TrustUploads: a.cfg.Env == "local" || a.cfg.Env == "test"})
 	a.filesDir = files.NewDirectory(filesStore, a.files)
 	a.student = newStudent(a, inf)
+	a.admission = newAdmission(a, inf)
 
 	a.hold = hold.NewService(hold.Deps{Tx: inf.db, Store: hold.NewStore(), Clock: inf.clock})
 
@@ -145,6 +147,16 @@ func newStudent(a *App, inf *infra) *student.Service {
 		Programmes: adapter.StudentProgrammes(a.programmeDir, a.orgunitDir), Curricula: adapter.StudentCurricula(a.curriculaDir),
 		Institution: adapter.StudentInstitution(institution.NewStore()), Identity: adapter.StudentIdentity(inf.identityProvider),
 		Files: a.filesDir, Access: inf.access, Clock: inf.clock,
+	})
+}
+
+// newAdmission builds the admissions service around the identity provider in inf (integration
+// tests swap in a fake one, testkit.go).
+func newAdmission(a *App, inf *infra) *admission.Service {
+	return admission.NewService(admission.Deps{
+		Tx: inf.db, Store: admission.NewStore(), Programmes: adapter.AdmissionProgrammes(a.programmeDir, a.orgunitDir),
+		Calendar: adapter.AdmissionCalendar(a.calendarDir), Identity: adapter.AdmissionIdentity(inf.identityProvider), Files: a.filesDir,
+		Deans: adapter.AdmissionDeans(a.rolesDir), Tenants: moduleTenants{db: inf.db, tenants: inf.tenants}, Access: inf.access, Clock: inf.clock,
 	})
 }
 

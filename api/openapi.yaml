@@ -299,6 +299,169 @@ components:
         - startsOn
         - endsOn
       type: object
+    AdmBoardOutputBody:
+      additionalProperties: false
+      properties:
+        board:
+          items:
+            $ref: "#/components/schemas/OfferBoardWire"
+          type: array
+        offers:
+          items:
+            $ref: "#/components/schemas/OfferWire"
+          type: array
+      required:
+        - board
+        - offers
+      type: object
+    AdmBulkItem:
+      additionalProperties: false
+      properties:
+        application:
+          $ref: "#/components/schemas/ApplicationWire"
+        id:
+          format: uuid
+          type: string
+        message:
+          type: string
+        problem:
+          type: string
+      required:
+        - id
+      type: object
+    AdmFeeBody:
+      additionalProperties: false
+      properties:
+        paidOn:
+          format: date
+          type: string
+        reference:
+          description: Receipt or transaction reference
+          maxLength: 60
+          minLength: 1
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - reference
+        - paidOn
+      type: object
+    AdmLettersOutputBody:
+      additionalProperties: false
+      properties:
+        notAdmitted:
+          format: int64
+          type: integer
+        offers:
+          items:
+            $ref: "#/components/schemas/OfferWire"
+          type: array
+        waitlisted:
+          format: int64
+          type: integer
+      required:
+        - offers
+        - waitlisted
+        - notAdmitted
+      type: object
+    AdmListInputBody:
+      additionalProperties: false
+      properties:
+        comment:
+          description: Required to return
+          maxLength: 1000
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    AdmVersion:
+      additionalProperties: false
+      properties:
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    AdmissionListWire:
+      additionalProperties: false
+      properties:
+        admit:
+          format: int64
+          type: integer
+        comment:
+          type: string
+        decidedAt:
+          format: date-time
+          type: string
+        facultyId:
+          format: uuid
+          type: string
+        lettersSentAt:
+          format: date-time
+          type: string
+        listId:
+          description: Absent until first sent
+          format: uuid
+          type: string
+        lowestAdmitted:
+          format: double
+          type: number
+        notAdmitted:
+          format: int64
+          type: integer
+        open:
+          description: "Still waiting on a decision: sending needs 0"
+          format: int64
+          type: integer
+        places:
+          format: int64
+          type: integer
+        programmes:
+          items:
+            $ref: "#/components/schemas/ProgrammeLineWire"
+          type: array
+        round:
+          format: int64
+          type: integer
+        sentAt:
+          format: date-time
+          type: string
+        status:
+          enum:
+            - draft
+            - pending
+            - returned
+            - approved
+          type: string
+        unfilled:
+          format: int64
+          type: integer
+        version:
+          format: int64
+          type: integer
+        waitlist:
+          format: int64
+          type: integer
+      required:
+        - facultyId
+        - status
+        - places
+        - admit
+        - waitlist
+        - notAdmitted
+        - open
+        - unfilled
+        - programmes
+      type: object
     AnnouncementWire:
       additionalProperties: false
       properties:
@@ -359,6 +522,267 @@ components:
           type: array
       required:
         - items
+      type: object
+    AppDocumentWire:
+      additionalProperties: false
+      properties:
+        deadline:
+          description: A clearer copy is due by then
+          format: date-time
+          type: string
+        fileId:
+          format: uuid
+          type: string
+        key:
+          type: string
+        reason:
+          description: Why it was rejected
+          type: string
+        reviewedAt:
+          format: date-time
+          type: string
+        status:
+          enum:
+            - uploaded
+            - verified
+            - rejected
+          type: string
+        uploadedAt:
+          format: date-time
+          type: string
+      required:
+        - key
+        - fileId
+        - status
+        - uploadedAt
+      type: object
+    ApplicantWire:
+      additionalProperties: false
+      properties:
+        dateOfBirth:
+          format: date
+          type: string
+        email:
+          type: string
+        familyName:
+          type: string
+        givenNames:
+          type: string
+        locale:
+          type: string
+        personId:
+          format: uuid
+          type: string
+        phone:
+          type: string
+        userId:
+          format: uuid
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - personId
+        - userId
+        - familyName
+        - givenNames
+        - email
+        - locale
+        - version
+      type: object
+    ApplicationFileWire:
+      additionalProperties: false
+      properties:
+        choices:
+          description: Programme ids, 1st choice first
+          items:
+            type: string
+          type: array
+        decidedAt:
+          format: date-time
+          type: string
+        decisionProgrammeId:
+          format: uuid
+          type: string
+        decisionReason:
+          type: string
+        documents:
+          items:
+            $ref: "#/components/schemas/AppDocumentWire"
+          type: array
+        exam:
+          $ref: "#/components/schemas/ExamWire"
+        feePaidOn:
+          format: date
+          type: string
+        feeRef:
+          type: string
+        flagReason:
+          type: string
+        flagged:
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        infoDeadline:
+          format: date-time
+          type: string
+        intake:
+          $ref: "#/components/schemas/IntakeWire"
+        intakeId:
+          format: uuid
+          type: string
+        letterSentAt:
+          format: date-time
+          type: string
+        number:
+          examples:
+            - APP-2026-04187
+          type: string
+        offers:
+          items:
+            $ref: "#/components/schemas/OfferWire"
+          type: array
+        personId:
+          format: uuid
+          type: string
+        personal:
+          $ref: "#/components/schemas/PersonalWire"
+        route:
+          type: string
+        score:
+          format: double
+          type: number
+        scoreNote:
+          type: string
+        status:
+          enum:
+            - draft
+            - submitted
+            - in_vetting
+            - needs_info
+            - shortlisted
+            - waitlisted
+            - not_admitted
+            - admitted
+            - withdrawn
+          type: string
+        submittedAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - intake
+        - offers
+        - id
+        - intakeId
+        - number
+        - personId
+        - status
+        - personal
+        - choices
+        - documents
+        - flagged
+        - version
+        - updatedAt
+      type: object
+    ApplicationWire:
+      additionalProperties: false
+      properties:
+        choices:
+          description: Programme ids, 1st choice first
+          items:
+            type: string
+          type: array
+        decidedAt:
+          format: date-time
+          type: string
+        decisionProgrammeId:
+          format: uuid
+          type: string
+        decisionReason:
+          type: string
+        documents:
+          items:
+            $ref: "#/components/schemas/AppDocumentWire"
+          type: array
+        exam:
+          $ref: "#/components/schemas/ExamWire"
+        feePaidOn:
+          format: date
+          type: string
+        feeRef:
+          type: string
+        flagReason:
+          type: string
+        flagged:
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        infoDeadline:
+          format: date-time
+          type: string
+        intakeId:
+          format: uuid
+          type: string
+        letterSentAt:
+          format: date-time
+          type: string
+        number:
+          examples:
+            - APP-2026-04187
+          type: string
+        personId:
+          format: uuid
+          type: string
+        personal:
+          $ref: "#/components/schemas/PersonalWire"
+        route:
+          type: string
+        score:
+          format: double
+          type: number
+        scoreNote:
+          type: string
+        status:
+          enum:
+            - draft
+            - submitted
+            - in_vetting
+            - needs_info
+            - shortlisted
+            - waitlisted
+            - not_admitted
+            - admitted
+            - withdrawn
+          type: string
+        submittedAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - intakeId
+        - number
+        - personId
+        - status
+        - personal
+        - choices
+        - documents
+        - flagged
+        - version
+        - updatedAt
       type: object
     AppointmentIDInputBody:
       additionalProperties: false
@@ -858,6 +1282,10 @@ components:
         matricule:
           type: string
         nationality:
+          type: string
+        personId:
+          description: "Set when admissions sent them: matriculation reuses their account"
+          format: uuid
           type: string
         phone:
           type: string
@@ -2401,6 +2829,18 @@ components:
       required:
         - version
       type: object
+    DecideApplicationsRequest:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Item"
+          maxItems: 200
+          minItems: 1
+          type: array
+      required:
+        - items
+      type: object
     DecideExceptionInputBody:
       additionalProperties: false
       properties:
@@ -2437,6 +2877,31 @@ components:
       required:
         - departmentId
         - approve
+      type: object
+    DecisionBody:
+      additionalProperties: false
+      properties:
+        outcome:
+          enum:
+            - shortlist
+            - waitlist
+            - not_admit
+          type: string
+        programmeId:
+          description: "Shortlist or waitlist: one of the choices (default the 1st)"
+          format: uuid
+          type: string
+        reason:
+          description: Required to not admit
+          maxLength: 500
+          type: string
+        version:
+          description: "Single decision: the version read"
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - outcome
       type: object
     DecisionInputBody:
       additionalProperties: false
@@ -2584,6 +3049,30 @@ components:
         - status
         - version
         - updatedAt
+      type: object
+    DocumentSpecWire:
+      additionalProperties: false
+      properties:
+        key:
+          examples:
+            - birth_certificate
+          pattern: ^[a-z][a-z0-9_]{0,39}$
+          type: string
+        labelEn:
+          maxLength: 120
+          minLength: 1
+          type: string
+        labelFr:
+          maxLength: 120
+          minLength: 1
+          type: string
+        required:
+          type: boolean
+      required:
+        - key
+        - labelEn
+        - labelFr
+        - required
       type: object
     EditCampusInputBody:
       additionalProperties: false
@@ -2788,6 +3277,38 @@ components:
       required:
         - allowed
         - blocked
+      type: object
+    ExamWire:
+      additionalProperties: false
+      properties:
+        average:
+          format: double
+          maximum: 100
+          minimum: 0
+          type: number
+        centre:
+          maxLength: 100
+          type: string
+        kind:
+          enum:
+            - gce
+            - bac
+            - other
+          type: string
+        series:
+          maxLength: 40
+          type: string
+        session:
+          maxLength: 20
+          type: string
+        subjects:
+          items:
+            $ref: "#/components/schemas/SubjectWire"
+          maxItems: 20
+          type: array
+      required:
+        - kind
+        - subjects
       type: object
     ExceptionWire:
       additionalProperties: false
@@ -3294,6 +3815,23 @@ components:
       required:
         - url
         - expiresAt
+      type: object
+    FlagApplicationRequest:
+      additionalProperties: false
+      properties:
+        flagged:
+          type: boolean
+        reason:
+          description: Required to flag
+          maxLength: 500
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - flagged
       type: object
     Gate:
       additionalProperties: false
@@ -3937,6 +4475,195 @@ components:
         - enabled
         - needs
       type: object
+    IntakeBody:
+      additionalProperties: false
+      properties:
+        academicYearId:
+          format: uuid
+          type: string
+        acceptBy:
+          format: date
+          type: string
+        acceptanceFee:
+          description: XAF
+          format: int64
+          minimum: 0
+          type: integer
+        closesOn:
+          format: date
+          type: string
+        code:
+          pattern: ^[A-Za-z0-9][A-Za-z0-9-]{1,39}$
+          type: string
+        formFee:
+          description: "XAF; 0: no form fee"
+          format: int64
+          minimum: 0
+          type: integer
+        lettersBy:
+          format: date
+          type: string
+        listDueOn:
+          format: date
+          type: string
+        maxChoices:
+          description: Default 3
+          format: int64
+          maximum: 3
+          minimum: 0
+          type: integer
+        nameEn:
+          maxLength: 120
+          minLength: 1
+          type: string
+        nameFr:
+          maxLength: 120
+          minLength: 1
+          type: string
+        opensOn:
+          format: date
+          type: string
+        waitlistHours:
+          description: Default 72
+          format: int64
+          maximum: 720
+          minimum: 0
+          type: integer
+      required:
+        - code
+        - nameEn
+        - nameFr
+        - academicYearId
+        - opensOn
+        - closesOn
+        - listDueOn
+        - lettersBy
+        - acceptBy
+        - formFee
+        - acceptanceFee
+      type: object
+    IntakeProgrammeWire:
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        examOn:
+          format: date
+          type: string
+        facultyId:
+          format: uuid
+          type: string
+        name:
+          description: In the caller's language
+          type: string
+        places:
+          format: int64
+          minimum: 1
+          type: integer
+        programmeId:
+          format: uuid
+          type: string
+        requirementEn:
+          maxLength: 500
+          type: string
+        requirementFr:
+          maxLength: 500
+          type: string
+        route:
+          enum:
+            - on_file
+            - concours
+            - on_file_interview
+          type: string
+      required:
+        - programmeId
+        - places
+        - route
+      type: object
+    IntakeWire:
+      additionalProperties: false
+      properties:
+        academicYearId:
+          format: uuid
+          type: string
+        acceptBy:
+          format: date
+          type: string
+        acceptanceFee:
+          description: XAF
+          format: int64
+          type: integer
+        closesOn:
+          format: date
+          type: string
+        code:
+          examples:
+            - INT-2627-MAIN
+          type: string
+        documents:
+          items:
+            $ref: "#/components/schemas/DocumentSpecWire"
+          type: array
+        formFee:
+          description: XAF
+          format: int64
+          type: integer
+        id:
+          format: uuid
+          type: string
+        lettersBy:
+          format: date
+          type: string
+        listDueOn:
+          format: date
+          type: string
+        maxChoices:
+          format: int64
+          type: integer
+        nameEn:
+          type: string
+        nameFr:
+          type: string
+        opensOn:
+          format: date
+          type: string
+        programmes:
+          items:
+            $ref: "#/components/schemas/IntakeProgrammeWire"
+          type: array
+        status:
+          enum:
+            - draft
+            - open
+            - closed
+            - archived
+          type: string
+        version:
+          format: int64
+          type: integer
+        waitlistHours:
+          format: int64
+          type: integer
+      required:
+        - id
+        - code
+        - nameEn
+        - nameFr
+        - academicYearId
+        - opensOn
+        - closesOn
+        - listDueOn
+        - lettersBy
+        - acceptBy
+        - waitlistHours
+        - maxChoices
+        - formFee
+        - acceptanceFee
+        - status
+        - programmes
+        - documents
+        - version
+      type: object
     InviteStaffInputBody:
       additionalProperties: false
       properties:
@@ -4069,6 +4796,20 @@ components:
         - version
         - createdAt
       type: object
+    Item:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - version
+      type: object
     ItemWire:
       additionalProperties: false
       properties:
@@ -4117,6 +4858,45 @@ components:
         - critical
         - at
       type: object
+    ItemsAdmBulkItemBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/AdmBulkItem"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsAdmissionListWireBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/AdmissionListWire"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsApplicationWireBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ApplicationWire"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
     ItemsBatchItemBody:
       additionalProperties: false
       properties:
@@ -4162,6 +4942,45 @@ components:
         items:
           items:
             $ref: "#/components/schemas/Correction"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsIntakeWireBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/IntakeWire"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsMyApplicationWireBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/MyApplicationWire"
+          type: array
+        next:
+          description: Pass as after for the next page
+          type: string
+      required:
+        - items
+      type: object
+    ItemsOfferWireBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/OfferWire"
           type: array
         next:
           description: Pass as after for the next page
@@ -4388,6 +5207,43 @@ components:
           type: array
       required:
         - items
+      type: object
+    ListDecisionWire:
+      additionalProperties: false
+      properties:
+        comment:
+          type: string
+        decidedAt:
+          format: date-time
+          type: string
+        facultyId:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        round:
+          format: int64
+          type: integer
+        sentAt:
+          format: date-time
+          type: string
+        status:
+          enum:
+            - pending
+            - returned
+            - approved
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - facultyId
+        - round
+        - status
+        - sentAt
+        - version
       type: object
     ListFeeStructuresOutputBody:
       additionalProperties: false
@@ -4680,6 +5536,113 @@ components:
         - version
         - facultyId
       type: object
+    MyApplicationWire:
+      additionalProperties: false
+      properties:
+        choices:
+          description: Programme ids, 1st choice first
+          items:
+            type: string
+          type: array
+        decidedAt:
+          format: date-time
+          type: string
+        decisionProgrammeId:
+          format: uuid
+          type: string
+        decisionReason:
+          type: string
+        documents:
+          items:
+            $ref: "#/components/schemas/AppDocumentWire"
+          type: array
+        exam:
+          $ref: "#/components/schemas/ExamWire"
+        feePaidOn:
+          format: date
+          type: string
+        feeRef:
+          type: string
+        flagReason:
+          type: string
+        flagged:
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        infoDeadline:
+          format: date-time
+          type: string
+        intake:
+          $ref: "#/components/schemas/IntakeWire"
+        intakeId:
+          format: uuid
+          type: string
+        letterSentAt:
+          format: date-time
+          type: string
+        missing:
+          description: "What still stops a draft being submitted: personal, choices, exam, document:<key>"
+          items:
+            type: string
+          type: array
+        number:
+          examples:
+            - APP-2026-04187
+          type: string
+        offers:
+          items:
+            $ref: "#/components/schemas/OfferWire"
+          type: array
+        personId:
+          format: uuid
+          type: string
+        personal:
+          $ref: "#/components/schemas/PersonalWire"
+        route:
+          type: string
+        score:
+          format: double
+          type: number
+        scoreNote:
+          type: string
+        status:
+          enum:
+            - draft
+            - submitted
+            - in_vetting
+            - needs_info
+            - shortlisted
+            - waitlisted
+            - not_admitted
+            - admitted
+            - withdrawn
+          type: string
+        submittedAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - intake
+        - offers
+        - missing
+        - id
+        - intakeId
+        - number
+        - personId
+        - status
+        - personal
+        - choices
+        - documents
+        - flagged
+        - version
+        - updatedAt
+      type: object
     MyRegistrationWire:
       additionalProperties: false
       properties:
@@ -4792,6 +5755,110 @@ components:
         - matricule
         - name
         - level
+      type: object
+    OfferBoardWire:
+      additionalProperties: false
+      properties:
+        accepted:
+          format: int64
+          type: integer
+        declined:
+          format: int64
+          type: integer
+        free:
+          format: int64
+          type: integer
+        lapsed:
+          format: int64
+          type: integer
+        offered:
+          format: int64
+          type: integer
+        paid:
+          format: int64
+          type: integer
+        places:
+          format: int64
+          type: integer
+        programmeId:
+          format: uuid
+          type: string
+        waitlisted:
+          format: int64
+          type: integer
+      required:
+        - programmeId
+        - places
+        - offered
+        - accepted
+        - paid
+        - declined
+        - lapsed
+        - free
+        - waitlisted
+      type: object
+    OfferWaitlistRequest:
+      additionalProperties: false
+      properties:
+        count:
+          description: "0: every free place"
+          format: int64
+          maximum: 500
+          minimum: 0
+          type: integer
+        programmeId:
+          format: uuid
+          type: string
+      required:
+        - programmeId
+      type: object
+    OfferWire:
+      additionalProperties: false
+      properties:
+        applicationId:
+          format: uuid
+          type: string
+        deadline:
+          format: date-time
+          type: string
+        feeRef:
+          type: string
+        id:
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - list
+            - waitlist
+          type: string
+        paidOn:
+          format: date
+          type: string
+        programmeId:
+          format: uuid
+          type: string
+        respondedAt:
+          format: date-time
+          type: string
+        status:
+          enum:
+            - made
+            - accepted
+            - declined
+            - lapsed
+            - paid
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - applicationId
+        - programmeId
+        - kind
+        - status
+        - deadline
+        - version
       type: object
     OfferingWire:
       additionalProperties: false
@@ -4997,6 +6064,40 @@ components:
         - givenNames
         - familyName
         - active
+      type: object
+    PersonalWire:
+      additionalProperties: false
+      properties:
+        dateOfBirth:
+          format: date
+          type: string
+        email:
+          maxLength: 254
+          type: string
+        familyName:
+          maxLength: 100
+          type: string
+        givenNames:
+          maxLength: 100
+          type: string
+        nationality:
+          maxLength: 60
+          type: string
+        phone:
+          maxLength: 20
+          type: string
+        placeOfBirth:
+          maxLength: 100
+          type: string
+        sex:
+          enum:
+            - female
+            - male
+            - ""
+          type: string
+      required:
+        - familyName
+        - givenNames
       type: object
     PreferencesWire:
       additionalProperties: false
@@ -5225,6 +6326,30 @@ components:
         - version
         - createdAt
         - updatedAt
+      type: object
+    ProgrammeLineWire:
+      additionalProperties: false
+      properties:
+        admit:
+          format: int64
+          type: integer
+        lowestAdmitted:
+          format: double
+          type: number
+        places:
+          format: int64
+          type: integer
+        programmeId:
+          format: uuid
+          type: string
+        waitlist:
+          format: int64
+          type: integer
+      required:
+        - programmeId
+        - places
+        - admit
+        - waitlist
       type: object
     ProgrammeOption:
       additionalProperties: false
@@ -5563,6 +6688,25 @@ components:
         - creditMin
         - creditMax
         - version
+      type: object
+    RejectApplicationDocumentRequest:
+      additionalProperties: false
+      properties:
+        deadline:
+          format: date-time
+          type: string
+        reason:
+          maxLength: 500
+          minLength: 1
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - reason
+        - deadline
       type: object
     RejectSlipInputBody:
       additionalProperties: false
@@ -6321,6 +7465,25 @@ components:
         - version
         - rules
       type: object
+    SetApplicationScoreRequest:
+      additionalProperties: false
+      properties:
+        note:
+          maxLength: 500
+          type: string
+        score:
+          format: double
+          maximum: 100
+          minimum: 0
+          type: number
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - score
+      type: object
     SetCurriculumContentsInputBody:
       additionalProperties: false
       properties:
@@ -6343,6 +7506,38 @@ components:
         - groups
         - entries
       type: object
+    SetIntakeDocumentsRequest:
+      additionalProperties: false
+      properties:
+        documents:
+          items:
+            $ref: "#/components/schemas/DocumentSpecWire"
+          maxItems: 20
+          type: array
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - documents
+      type: object
+    SetIntakeProgrammesRequest:
+      additionalProperties: false
+      properties:
+        programmes:
+          items:
+            $ref: "#/components/schemas/IntakeProgrammeWire"
+          maxItems: 200
+          type: array
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - programmes
+      type: object
     SetUnitCampusesInputBody:
       additionalProperties: false
       properties:
@@ -6354,6 +7549,50 @@ components:
           type: array
       required:
         - campusIds
+      type: object
+    SignUpRequest:
+      additionalProperties: false
+      properties:
+        dateOfBirth:
+          format: date
+          type: string
+        email:
+          format: email
+          maxLength: 254
+          type: string
+        familyName:
+          maxLength: 100
+          minLength: 1
+          type: string
+        givenNames:
+          maxLength: 100
+          minLength: 1
+          type: string
+        locale:
+          enum:
+            - en
+            - fr
+            - ""
+          type: string
+        phone:
+          maxLength: 20
+          type: string
+      required:
+        - familyName
+        - givenNames
+        - email
+      type: object
+    SignUpResponse:
+      additionalProperties: false
+      properties:
+        applicant:
+          $ref: "#/components/schemas/ApplicantWire"
+        inviteSent:
+          description: "False: the account exists but the email didn't go; ask the school to resend it"
+          type: boolean
+      required:
+        - applicant
+        - inviteSent
       type: object
     SlipBody:
       additionalProperties: false
@@ -6759,6 +7998,15 @@ components:
           type: integer
       required:
         - version
+      type: object
+    StartApplicationRequest:
+      additionalProperties: false
+      properties:
+        intakeId:
+          format: uuid
+          type: string
+      required:
+        - intakeId
       type: object
     StatementRow:
       additionalProperties: false
@@ -7218,6 +8466,20 @@ components:
         - name
         - level
       type: object
+    SubjectWire:
+      additionalProperties: false
+      properties:
+        grade:
+          maxLength: 10
+          type: string
+        name:
+          maxLength: 80
+          minLength: 1
+          type: string
+      required:
+        - name
+        - grade
+      type: object
     SubmitAcademicRulesInputBody:
       additionalProperties: false
       properties:
@@ -7492,6 +8754,78 @@ components:
       required:
         - version
       type: object
+    UpdateIntakeRequest:
+      additionalProperties: false
+      properties:
+        academicYearId:
+          format: uuid
+          type: string
+        acceptBy:
+          format: date
+          type: string
+        acceptanceFee:
+          description: XAF
+          format: int64
+          minimum: 0
+          type: integer
+        closesOn:
+          format: date
+          type: string
+        code:
+          pattern: ^[A-Za-z0-9][A-Za-z0-9-]{1,39}$
+          type: string
+        formFee:
+          description: "XAF; 0: no form fee"
+          format: int64
+          minimum: 0
+          type: integer
+        lettersBy:
+          format: date
+          type: string
+        listDueOn:
+          format: date
+          type: string
+        maxChoices:
+          description: Default 3
+          format: int64
+          maximum: 3
+          minimum: 0
+          type: integer
+        nameEn:
+          maxLength: 120
+          minLength: 1
+          type: string
+        nameFr:
+          maxLength: 120
+          minLength: 1
+          type: string
+        opensOn:
+          format: date
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+        waitlistHours:
+          description: Default 72
+          format: int64
+          maximum: 720
+          minimum: 0
+          type: integer
+      required:
+        - version
+        - code
+        - nameEn
+        - nameFr
+        - academicYearId
+        - opensOn
+        - closesOn
+        - listDueOn
+        - lettersBy
+        - acceptBy
+        - formFee
+        - acceptanceFee
+      type: object
     UpdateMeInputBody:
       additionalProperties: false
       properties:
@@ -7505,6 +8839,40 @@ components:
             - "null"
       required:
         - locale
+      type: object
+    UpdateMyApplicantRequest:
+      additionalProperties: false
+      properties:
+        phone:
+          maxLength: 20
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - phone
+      type: object
+    UpdateMyApplicationRequest:
+      additionalProperties: false
+      properties:
+        choices:
+          description: Programme ids, 1st choice first; all of one route family
+          items:
+            type: string
+          maxItems: 3
+          type: array
+        exam:
+          $ref: "#/components/schemas/ExamWire"
+        personal:
+          $ref: "#/components/schemas/PersonalWire"
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
       type: object
     UpdateMyContactRequest:
       additionalProperties: false
@@ -7689,6 +9057,20 @@ components:
           type: integer
       required:
         - version
+      type: object
+    UploadMyDocumentRequest:
+      additionalProperties: false
+      properties:
+        fileId:
+          format: uuid
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - fileId
       type: object
     VersionInputBody:
       additionalProperties: false
@@ -9469,6 +10851,2096 @@ paths:
       summary: Move a window's dates; extending one that has opened needs a reason (BR-FND-006)
       tags:
         - Academic calendar
+  /v1/admissions/applications/{id}:
+    get:
+      operationId: getApplication
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationFileWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "One application's record: overview, documents, payments and offers"
+      tags:
+        - Applications
+  /v1/admissions/applications/{id}/decision:
+    post:
+      operationId: decideApplication
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Shortlist or waitlist for a programme, or don't admit (with a reason)
+      tags:
+        - Applications
+  /v1/admissions/applications/{id}/documents/{key}/reject:
+    post:
+      operationId: rejectApplicationDocument
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: key
+          required: true
+          schema:
+            maxLength: 40
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectApplicationDocumentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Ask for a clearer copy by a deadline: the application needs info"
+      tags:
+        - Applications
+  /v1/admissions/applications/{id}/documents/{key}/url:
+    get:
+      operationId: applicationDocumentURL
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: key
+          required: true
+          schema:
+            maxLength: 40
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileURL"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: A short-lived link to one of an application's documents
+      tags:
+        - Applications
+  /v1/admissions/applications/{id}/documents/{key}/verify:
+    post:
+      operationId: verifyApplicationDocument
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: key
+          required: true
+          schema:
+            maxLength: 40
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmVersion"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Accept an uploaded document
+      tags:
+        - Applications
+  /v1/admissions/applications/{id}/fee:
+    post:
+      operationId: recordFormFee
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmFeeBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Record the form fee as paid: a submitted application goes to vetting"
+      tags:
+        - Applications
+  /v1/admissions/applications/{id}/flag:
+    post:
+      operationId: flagApplication
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FlagApplicationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Flag an application for a second look, or clear the flag
+      tags:
+        - Applications
+  /v1/admissions/applications/{id}/reopen:
+    post:
+      operationId: reopenApplication
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmVersion"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Undo a decision before the faculty's list is sent
+      tags:
+        - Applications
+  /v1/admissions/applications/{id}/score:
+    post:
+      operationId: setApplicationScore
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetApplicationScoreRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Record the selection score (0 to 100)
+      tags:
+        - Applications
+  /v1/admissions/decisions:
+    post:
+      operationId: decideApplications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecideApplicationsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsAdmBulkItemBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One decision for many applications; each is decided on its own
+      tags:
+        - Applications
+  /v1/admissions/intakes:
+    get:
+      operationId: listIntakes
+      parameters:
+        - explode: false
+          in: query
+          name: status
+          schema:
+            enum:
+              - draft
+              - open
+              - closed
+              - archived
+              - ""
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsIntakeWireBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Intakes, newest first
+      tags:
+        - Admission intakes
+    post:
+      operationId: createIntake
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntakeBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeWire"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Start a draft intake
+      tags:
+        - Admission intakes
+  /v1/admissions/intakes/{id}:
+    delete:
+      operationId: deleteIntake
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - explode: false
+          in: query
+          name: version
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Discard a draft intake
+      tags:
+        - Admission intakes
+    get:
+      operationId: getIntake
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One intake
+      tags:
+        - Admission intakes
+    patch:
+      operationId: updateIntake
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIntakeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Change an intake: everything while draft, only later dates once open"
+      tags:
+        - Admission intakes
+  /v1/admissions/intakes/{id}/applications:
+    get:
+      operationId: applicationQueue
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: Any of submitted, in_vetting, needs_info, shortlisted, waitlisted, not_admitted, admitted, withdrawn
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: Any of submitted, in_vetting, needs_info, shortlisted, waitlisted, not_admitted, admitted, withdrawn
+            items:
+              type: string
+            type: array
+        - explode: false
+          in: query
+          name: programmeId
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: route
+          schema:
+            enum:
+              - on_file
+              - concours
+              - on_file_interview
+              - ""
+            type: string
+        - description: Score at least this
+          explode: false
+          in: query
+          name: minScore
+          schema:
+            description: Score at least this
+            pattern: ^[0-9]{1,3}(\.[0-9]{1,2})?$
+            type: string
+        - explode: false
+          in: query
+          name: feePaid
+          schema:
+            enum:
+              - "true"
+              - "false"
+              - ""
+            type: string
+        - explode: false
+          in: query
+          name: flagged
+          schema:
+            enum:
+              - "true"
+              - "false"
+              - ""
+            type: string
+        - description: Application number prefix, or part of the name
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Application number prefix, or part of the name
+            maxLength: 100
+            type: string
+        - explode: false
+          in: query
+          name: after
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsApplicationWireBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "The review queue: an intake's applications past draft, as far as the caller reads them"
+      tags:
+        - Applications
+  /v1/admissions/intakes/{id}/applications/counts:
+    get:
+      operationId: applicationCounts
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  format: int64
+                  type: integer
+                type: object
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: How many applications the caller reads, per status (the queue's tabs)
+      tags:
+        - Applications
+  /v1/admissions/intakes/{id}/archive:
+    post:
+      operationId: archiveIntake
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmVersion"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "End a closed intake: whoever is still waitlisted is not admitted"
+      tags:
+        - Admission intakes
+  /v1/admissions/intakes/{id}/close:
+    post:
+      operationId: closeIntake
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmVersion"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Stop taking applications (the job does it the day after the closing day)
+      tags:
+        - Admission intakes
+  /v1/admissions/intakes/{id}/documents:
+    put:
+      operationId: setIntakeDocuments
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetIntakeDocumentsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Replace the documents a draft asks applicants for
+      tags:
+        - Admission intakes
+  /v1/admissions/intakes/{id}/letters:
+    post:
+      operationId: sendLetters
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdmLettersOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Send the letters of every approved list: offers for the admitted, letters for the waitlisted and those not admitted"
+      tags:
+        - Offers
+  /v1/admissions/intakes/{id}/lists:
+    get:
+      operationId: admissionLists
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsAdmissionListWireBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Each faculty's list: places, admitted, waitlist, not admitted, lowest admitted score, unfilled"
+      tags:
+        - Admission lists
+  /v1/admissions/intakes/{id}/lists/{facultyId}/approve:
+    post:
+      operationId: approveAdmissionList
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: facultyId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmListInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListDecisionWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The Dean of the faculty approves its list (never whoever sent it)
+      tags:
+        - Admission lists
+  /v1/admissions/intakes/{id}/lists/{facultyId}/return:
+    post:
+      operationId: returnAdmissionList
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: facultyId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmListInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListDecisionWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The Dean sends the list back with a comment; the faculty's decisions reopen
+      tags:
+        - Admission lists
+  /v1/admissions/intakes/{id}/lists/{facultyId}/send:
+    post:
+      operationId: sendAdmissionList
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: facultyId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListDecisionWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Send a faculty's list to its Dean: every application with a choice in it must be decided"
+      tags:
+        - Admission lists
+  /v1/admissions/intakes/{id}/offers:
+    get:
+      operationId: offerBoard
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdmBoardOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Offers per programme (offered, accepted, paid, declined, lapsed, free places) and every offer
+      tags:
+        - Offers
+  /v1/admissions/intakes/{id}/open:
+    post:
+      operationId: openIntake
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmVersion"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Start taking applications: needs a programme, dates in order and fees set"
+      tags:
+        - Admission intakes
+  /v1/admissions/intakes/{id}/programmes:
+    put:
+      operationId: setIntakeProgrammes
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetIntakeProgrammesRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Replace a draft's programmes, places and routes
+      tags:
+        - Admission intakes
+  /v1/admissions/intakes/{id}/scores/import:
+    post:
+      operationId: importScores
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: Check every row and report, without saving anything
+          explode: false
+          in: query
+          name: dryRun
+          schema:
+            default: false
+            description: Check every row and report, without saving anything
+            type: boolean
+      requestBody:
+        content:
+          multipart/form-data:
+            encoding:
+              file:
+                contentType: text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream
+            schema:
+              properties:
+                file:
+                  contentEncoding: binary
+                  contentMediaType: application/octet-stream
+                  format: binary
+                  type: string
+              required:
+                - file
+              type: object
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Set scores from a spreadsheet (application_number, score, note): all rows or none"
+      tags:
+        - Applications
+  /v1/admissions/intakes/{id}/scores/import/template:
+    get:
+      operationId: scoresTemplate
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                contentEncoding: base64
+                type: string
+          description: OK
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The score file's CSV template
+      tags:
+        - Applications
+  /v1/admissions/intakes/{id}/waitlist-offers:
+    post:
+      operationId: offerWaitlist
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfferWaitlistRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsOfferWireBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Offer a programme's free places to its waitlist, best ranked first
+      tags:
+        - Offers
+  /v1/admissions/offers/{id}/acceptance-fee:
+    post:
+      operationId: recordAcceptanceFee
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmFeeBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfferWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Record the acceptance fee of an accepted offer: the person goes to the matriculation ready list"
+      tags:
+        - Offers
+  /v1/admissions/open:
+    get:
+      operationId: openIntakes
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsIntakeWireBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      security: []
+      summary: "Intakes taking applications today: programmes, places, fees, dates and documents (no sign-in needed)"
+      tags:
+        - Applicants
   /v1/announcements:
     get:
       operationId: listMyAnnouncements
@@ -9691,6 +13163,68 @@ paths:
       summary: Take an announcement sent in error out of every inbox
       tags:
         - Announcements
+  /v1/applicants:
+    post:
+      operationId: signUp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignUpRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignUpResponse"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Gateway
+      security: []
+      summary: "Sign up to apply: an account and an invite email to set a password (no sign-in needed)"
+      tags:
+        - Applicants
   /v1/bank-slips:
     get:
       operationId: listBankSlips
@@ -15138,6 +18672,651 @@ paths:
       summary: Set my preferred language (anyone signed in)
       tags:
         - Me
+  /v1/me/applicant:
+    get:
+      operationId: myApplicant
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicantWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: My applicant account
+      tags:
+        - Applicants
+    patch:
+      operationId: updateMyApplicant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMyApplicantRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicantWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Change my phone (the email is my sign-in)
+      tags:
+        - Applicants
+  /v1/me/applications:
+    get:
+      operationId: myApplications
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsMyApplicationWireBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "My applications: status, letters and offers"
+      tags:
+        - Applicants
+    post:
+      operationId: startApplication
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartApplicationRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyApplicationWire"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Start an application to an intake taking applications (one per intake)
+      tags:
+        - Applicants
+  /v1/me/applications/{id}:
+    get:
+      operationId: myApplication
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One of my applications
+      tags:
+        - Applicants
+    patch:
+      operationId: updateMyApplication
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMyApplicationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Change my draft: personal details, programme choices, exam results (absent: unchanged)"
+      tags:
+        - Applicants
+  /v1/me/applications/{id}/documents/{key}:
+    delete:
+      operationId: removeMyDocument
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: key
+          required: true
+          schema:
+            maxLength: 40
+            type: string
+        - explode: false
+          in: query
+          name: version
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Take a document off my draft
+      tags:
+        - Applicants
+    put:
+      operationId: uploadMyDocument
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: key
+          required: true
+          schema:
+            maxLength: 40
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadMyDocumentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Attach a file I uploaded (POST /v1/files, then confirm) as one of the intake's documents
+      tags:
+        - Applicants
+  /v1/me/applications/{id}/documents/{key}/url:
+    get:
+      operationId: myDocumentURL
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: key
+          required: true
+          schema:
+            maxLength: 40
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileURL"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: A short-lived link to one of my documents
+      tags:
+        - Applicants
+  /v1/me/applications/{id}/submit:
+    post:
+      operationId: submitMyApplication
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmVersion"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Submit my complete draft while the intake takes applications
+      tags:
+        - Applicants
+  /v1/me/applications/{id}/withdraw:
+    post:
+      operationId: withdrawMyApplication
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmVersion"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyApplicationWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Withdraw my application, before any decision
+      tags:
+        - Applicants
   /v1/me/bank-slips:
     get:
       operationId: listMyBankSlips
@@ -15912,6 +20091,130 @@ paths:
       summary: Mute announcement sources. The language is the one on /v1/me
       tags:
         - Inbox
+  /v1/me/offers/{id}/accept:
+    post:
+      operationId: acceptMyOffer
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmVersion"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfferWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Accept my offer before its deadline
+      tags:
+        - Applicants
+  /v1/me/offers/{id}/decline:
+    post:
+      operationId: declineMyOffer
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmVersion"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfferWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Decline my offer: the place goes to the waitlist"
+      tags:
+        - Applicants
   /v1/me/payments:
     get:
       operationId: listMyPayments
@@ -20611,6 +24914,16 @@ tags:
     name: Course registration
   - description: "Following the window: progress, who hasn't registered, late and over-credit requests (A-17)."
     name: Registration window
+  - description: "Admission campaigns: programmes, places, fees, dates and documents; open, close, archive (A-12)."
+    name: Admission intakes
+  - description: "The review queue and vetting: form fee, documents, scores, flags and decisions (A-25)."
+    name: Applications
+  - description: "Each faculty's admission list: the officer sends it, the Dean of the faculty approves or returns it."
+    name: Admission lists
+  - description: Letters, offers, the waitlist and acceptance fees (A-27); paid offers go to the ready list (S-01).
+    name: Offers
+  - description: Signing up, applying, uploading, submitting and answering the offer (applicant P0-P3).
+    name: Applicants
   - description: My notifications and the announcements that reach me, in one inbox (S-26).
     name: Inbox
   - description: Announcements from an office to students in its scope, with delivery reports (US-M28-06, 08).
@@ -20651,6 +24964,11 @@ x-tagGroups:
       - Course offerings
       - Course registration
       - Registration window
+      - Admission intakes
+      - Applications
+      - Admission lists
+      - Offers
+      - Applicants
   - name: Communications
     tags:
       - Inbox

@@ -347,7 +347,7 @@ func candidateFrom(r db.AdmissionCandidate) Candidate {
 	return Candidate{ID: r.ID, CandidateInput: CandidateInput{Reference: r.Reference, FamilyName: r.FamilyName, GivenNames: r.GivenNames,
 		DateOfBirth: r.DateOfBirth, PlaceOfBirth: r.PlaceOfBirth, Sex: r.Sex, Nationality: r.Nationality, Email: r.Email, Phone: r.Phone,
 		ProgrammeID: r.ProgrammeID, CurriculumVersionID: &cv, Level: int(r.Level), Category: r.Category, EntryYear: int(r.EntryYear)},
-		Status: CandidateStatus(r.Status), Matricule: str(r.Matricule), StudentID: r.StudentID, LastError: r.LastError, CreatedBy: r.CreatedBy,
+		Status: CandidateStatus(r.Status), PersonID: r.PersonID, Matricule: str(r.Matricule), StudentID: r.StudentID, LastError: r.LastError, CreatedBy: r.CreatedBy,
 		Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
@@ -375,7 +375,7 @@ func (PGStore) InsertCandidate(ctx context.Context, c Candidate) error {
 		FamilyName: c.FamilyName, GivenNames: c.GivenNames, DateOfBirth: c.DateOfBirth, PlaceOfBirth: c.PlaceOfBirth, Sex: c.Sex,
 		Nationality: c.Nationality, Email: c.Email, Phone: c.Phone, ProgrammeID: c.ProgrammeID, CurriculumVersionID: *c.CurriculumVersionID,
 		Level: int32(c.Level), Category: c.Category, EntryYear: int32(c.EntryYear), Status: string(c.Status), CreatedBy: c.CreatedBy,
-		Version: int32(c.Version), CreatedAt: c.CreatedAt}))
+		Version: int32(c.Version), CreatedAt: c.CreatedAt, PersonID: c.PersonID}))
 }
 
 func (PGStore) GetCandidate(ctx context.Context, id uuid.UUID, lock bool) (Candidate, error) {
