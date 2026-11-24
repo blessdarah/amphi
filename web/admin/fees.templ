@@ -289,7 +289,7 @@ templ feeStructureView(v web.View, shell c.ShellProps, p feeStructurePage) {
 				{Label: v.T("web.admin.fees.title"), Href: "/admin/fees/structures?year=" + p.S.YearID.String()}, {Label: structureTitle(v, p.S)}}}) {
 			if p.Editable {
 				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admin.fees.delete"), Href: structureHref(p, "?delete=1"), Variant: c.Ghost})
-				@c.Button(c.ButtonProps{Label: v.T("web.admin.fees.save"), Variant: c.Secondary, Attrs: templ.Attributes{"form": "structure-form"}})
+				@c.Button(c.ButtonProps{Label: v.T("web.admin.fees.save"), Variant: c.Secondary, Attrs: templ.Attributes{"form": saveFormID(p)}})
 				<form method="post" action={ templ.SafeURL(structureHref(p, "/publish")) } class="x-inline">
 					@web.CSRFField(v)
 					<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
@@ -324,28 +324,35 @@ templ feeStructureView(v web.View, shell c.ShellProps, p feeStructurePage) {
 		} else if p.S.Status == fee.StructurePublished {
 			@c.Note(v.T("web.admin.fees.published_note"))
 		}
-		<div class="x-feegrid">
-			<div class="x-feemain">
-				if p.Editable {
-					<form id="structure-form" method="post" action={ templ.SafeURL(structureHref(p, "")) } class="x-feeform">
-						@web.CSRFField(v)
-						<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
-						@itemsCard(v, p)
-						@instalmentsCard(v, p)
-						<div class="x-actionsrow">
-							@c.Button(c.ButtonProps{Label: v.T("web.admin.fees.save")})
-						</div>
-					</form>
-				} else {
-					@itemsCard(v, p)
-					@instalmentsCard(v, p)
-				}
-			</div>
-			<aside class="x-feeside">
-				@previewCard(v, p)
-				@checksCard(v, p)
-			</aside>
-		</div>
+		@c.UnderlineTabs(v.T("web.fees.rules.tabs"), structureTabsOf(v, p))
+		switch p.Tab {
+			case "penalties":
+				@penaltiesTab(v, p)
+			case "holds":
+				@holdsTab(v, p)
+			default:
+				<div class="x-feegrid">
+					<div class="x-feemain">
+						if p.Editable {
+							<form id="structure-form" method="post" action={ templ.SafeURL(structureHref(p, "")) } class="x-feeform">
+								@web.CSRFField(v)
+								<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
+								@itemsCard(v, p)
+								@hiddenInstalments(p)
+								<div class="x-actionsrow">
+									@c.Button(c.ButtonProps{Label: v.T("web.admin.fees.save")})
+								</div>
+							</form>
+						} else {
+							@itemsCard(v, p)
+						}
+					</div>
+					<aside class="x-feeside">
+						@previewCard(v, p)
+						@checksCard(v, p)
+					</aside>
+				</div>
+		}
 		if p.Delete {
 			@c.Dialog(c.DialogProps{ID: "delete", Danger: true, CloseURL: structureHref(p, ""),
 				Title: strconvReplace(v.T("web.admin.fees.delete.title"), "{name}", structureTitle(v, p.S)), Body: v.T("web.admin.fees.delete.body")}) {

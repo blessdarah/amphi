@@ -1287,3 +1287,34 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
   .x-schol-grid, .x-schol-presets, .x-schol-pair { grid-template-columns: 1fr; }
   .x-schol-cond { grid-template-columns: 1fr 1fr; }
 }
+
+/* Money → invoices, a student's fees, waivers, a structure's penalty and hold tabs (M17 second slice) */
+.x-good { color: var(--color-success-text); }
+.x-push { margin-left: auto; }
+.x-bigamount { margin: 0; font: 600 28px/34px var(--font-sans); letter-spacing: -0.01em; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.x-invoice--foot { padding: 8px 20px 16px; }
+.x-invoice .x-invoice__balance { margin-top: 8px; padding: 12px 14px; border-radius: 10px; background: var(--sand-50); font-size: 16px; }
+.x-lines td .c-tag { margin-left: 8px; }
+.x-lines__discount td { background: var(--leaf-50); }
+.x-instlist { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.x-instlist li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.x-instlist__tags { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.x-fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
+.x-checkrow .x-muted { margin-left: auto; font-variant-numeric: tabular-nums; }
+.x-fieldgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.x-rulesform { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.x-rulesnote { margin: 0; font: 13px/18px var(--font-sans); color: var(--color-text); }
+.x-ruleshead { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.x-ruleshead__icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 8px; }
+.x-ruleshead__icon--sun { background: var(--sun-100); color: var(--sun-700); }
+.x-ruleshead__icon--rose { background: var(--red-50); color: var(--red-700); }
+.x-blocklist { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.x-blocklist li + li { border-top: 1px solid var(--sand-100); }
+.x-blocklist__row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; cursor: pointer; }
+.x-blocklist__row input { width: 18px; height: 18px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--cobalt-600); }
+.x-blocklist__row .c-cell__title { font: 500 14px/18px var(--font-sans); }
+.x-waivers .c-num, .x-invoices .c-num { white-space: nowrap; }
+.x-waivers .x-actions .x-muted { display: inline-block; max-width: 180px; white-space: normal; text-align: left; }
+@media (max-width: 720px) {
+  .x-fieldgrid { grid-template-columns: minmax(0, 1fr); }
+}

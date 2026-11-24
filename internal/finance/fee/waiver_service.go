@@ -18,11 +18,84 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	RequestWaiver   API (RegisterRelief)
-//	ApproveWaiver   API (RegisterRelief)
-//	RejectWaiver    API (RegisterRelief)
-//	ListWaivers     API (RegisterRelief)
-//	PendingWaivers  API (RegisterRelief)
+//	RequestWaiver   API (RegisterRelief) · web POST /admin/fees/students/{id}/waivers
+//	ApproveWaiver   API (RegisterRelief) · web POST /admin/fees/waivers/bulk ·
+//	                  web POST /admin/fees/waivers/{id}/approve
+//	RejectWaiver    API (RegisterRelief) · web POST /admin/fees/waivers/bulk ·
+//	                  web POST /admin/fees/waivers/{id}/reject
+//	ListWaivers     API (RegisterRelief) · web GET /admin/fees/waivers · web POST /admin/fees/waivers/bulk ·
+//	                  web POST /admin/fees/waivers/{id}/approve · web POST /admin/fees/waivers/{id}/reject
+//	PendingWaivers  API (RegisterRelief) · web GET /admin/admissions ·
+//	                  web GET /admin/admissions/applications/{id} · web GET /admin/admissions/new ·
+//	                  web GET /admin/admissions/{intake} · web GET /admin/admissions/{intake}/{page} ·
+//	                  web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/announcements ·
+//	                  web GET /admin/announcements/new · web GET /admin/fees/invoices ·
+//	                  web GET /admin/fees/invoices/missing · web GET /admin/fees/scholarships ·
+//	                  web GET /admin/fees/scholarships/new · web GET /admin/fees/scholarships/nominations ·
+//	                  web GET /admin/fees/scholarships/{id} · web GET /admin/fees/scholarships/{id}/{page} ·
+//	                  web GET /admin/fees/structures · web GET /admin/fees/structures/{id} ·
+//	                  web GET /admin/fees/students/{id} · web GET /admin/fees/waivers ·
+//	                  web GET /admin/matriculation · web GET /admin/matriculation/import ·
+//	                  web GET /admin/matriculation/migrate · web GET /admin/offerings ·
+//	                  web GET /admin/offerings/{id}/class-list · web GET /admin/reconciliation ·
+//	                  web GET /admin/registration · web GET /admin/registration/exceptions ·
+//	                  web GET /admin/registration/not-registered · web GET /admin/roles ·
+//	                  web GET /admin/roles/duties · web GET /admin/roles/history · web GET /admin/roles/preview ·
+//	                  web GET /admin/roles/{key} · web GET /admin/rules · web GET /admin/rules/history ·
+//	                  web GET /admin/rules/{id} · web GET /admin/rules/{id}/sections/{section} ·
+//	                  web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/import ·
+//	                  web GET /admin/structure/{id} · web GET /admin/students ·
+//	                  web GET /admin/students/corrections · web GET /admin/students/documents ·
+//	                  web GET /admin/students/holds · web GET /admin/students/status-requests ·
+//	                  web GET /admin/students/{id} · web GET /home ·
+//	                  web POST /admin/admissions/applications/{id}/documents/{key}/{verb} ·
+//	                  web POST /admin/admissions/applications/{id}/{verb} · web POST /admin/admissions/new ·
+//	                  web POST /admin/admissions/{intake}/{page} ·
+//	                  web POST /admin/admissions/{intake}/{page}/{item} ·
+//	                  web POST /admin/admissions/{intake}/{page}/{item}/{verb} · web POST /admin/announcements ·
+//	                  web POST /admin/announcements/bulk · web POST /admin/announcements/{id}/retract ·
+//	                  web POST /admin/fees/invoices/missing/bulk · web POST /admin/fees/invoices/missing/issue ·
+//	                  web POST /admin/fees/invoices/missing/issue-all · web POST /admin/fees/scholarships ·
+//	                  web POST /admin/fees/scholarships/{id}/{verb} · web POST /admin/fees/structures ·
+//	                  web POST /admin/fees/structures/bulk · web POST /admin/fees/structures/copy ·
+//	                  web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
+//	                  web POST /admin/fees/structures/{id}/new-version ·
+//	                  web POST /admin/fees/structures/{id}/publish · web POST /admin/fees/structures/{id}/rules ·
+//	                  web POST /admin/fees/students/{id}/issue · web POST /admin/fees/students/{id}/waivers ·
+//	                  web POST /admin/fees/waivers/bulk · web POST /admin/fees/waivers/{id}/approve ·
+//	                  web POST /admin/fees/waivers/{id}/reject · web POST /admin/matriculation/batch ·
+//	                  web POST /admin/matriculation/import · web POST /admin/matriculation/migrate ·
+//	                  web POST /admin/matriculation/preview · web POST /admin/offerings/bulk ·
+//	                  web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	                  web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	                  web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
+//	                  web POST /admin/reconciliation/bulk · web POST /admin/reconciliation/import ·
+//	                  web POST /admin/reconciliation/lines/{id}/assign ·
+//	                  web POST /admin/reconciliation/lines/{id}/close ·
+//	                  web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                  web POST /admin/reconciliation/slips/{id}/reject ·
+//	                  web POST /admin/registration/exceptions/bulk ·
+//	                  web POST /admin/registration/exceptions/{id}/decide ·
+//	                  web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
+//	                  web POST /admin/roles/{key}/bulk · web POST /admin/rules ·
+//	                  web POST /admin/rules/{id}/approve · web POST /admin/rules/{id}/delete ·
+//	                  web POST /admin/rules/{id}/reject · web POST /admin/rules/{id}/sections/{section} ·
+//	                  web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw ·
+//	                  web POST /admin/scopes/assign · web POST /admin/structure/appointments/{id}/{verb} ·
+//	                  web POST /admin/structure/bulk · web POST /admin/structure/departments/{id}/archive ·
+//	                  web POST /admin/structure/departments/{id}/edit ·
+//	                  web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	                  web POST /admin/structure/heads · web POST /admin/structure/import ·
+//	                  web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
+//	                  web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
+//	                  web POST /admin/structure/{id}/refuse · web POST /admin/students/corrections/bulk ·
+//	                  web POST /admin/students/corrections/{id}/decide · web POST /admin/students/documents/bulk ·
+//	                  web POST /admin/students/documents/{id}/review · web POST /admin/students/holds/bulk ·
+//	                  web POST /admin/students/holds/place · web POST /admin/students/holds/{id}/lift ·
+//	                  web POST /admin/students/status-requests/bulk ·
+//	                  web POST /admin/students/status-requests/{id}/decide ·
+//	                  web POST /admin/students/status-requests/{id}/record ·
+//	                  web POST /admin/students/{id}/status-requests
 //
 // End of service index.
 
@@ -209,9 +282,21 @@ func (s *Service) waiverItems(ctx context.Context, ws []Waiver) ([]WaiverItem, e
 	canApprove := s.can(ctx, access.FeeWaiverApprove)
 	a, _ := actor.From(ctx)
 	out := make([]WaiverItem, 0, len(ws))
+	invoices := map[uuid.UUID]*Invoice{}
 	for _, w := range ws {
-		out = append(out, WaiverItem{Waiver: w, Student: profiles[w.StudentID],
-			CanDecide: canApprove && w.Status == WaiverRequested && w.RequestedBy != a.UserID})
+		it := WaiverItem{Waiver: w, Student: profiles[w.StudentID],
+			CanDecide: canApprove && w.Status == WaiverRequested && w.RequestedBy != a.UserID}
+		if w.Status == WaiverRequested { // what it could be now, for whoever decides
+			inv, ok := invoices[w.InvoiceID]
+			if !ok {
+				if inv, err = s.d.Invoices.Invoice(ctx, w.InvoiceID); err != nil {
+					return nil, err
+				}
+				invoices[w.InvoiceID] = inv
+			}
+			it.Limit = inv.WaiverLimit(w.Lines)
+		}
+		out = append(out, it)
 	}
 	return out, nil
 }

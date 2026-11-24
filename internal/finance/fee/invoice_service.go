@@ -25,9 +25,12 @@ import (
 // this package, or not yet.
 //
 //	OnStudentEnrolled     server
-//	ListMissingInvoices   API (RegisterInvoices)
-//	IssueInvoiceNow       API (RegisterInvoices)
-//	IssueMissingInvoices  API (RegisterInvoices)
+//	ListMissingInvoices   API (RegisterInvoices) · web GET /admin/fees/invoices/missing ·
+//	                        web POST /admin/fees/invoices/missing/bulk · web POST /admin/fees/invoices/missing/issue ·
+//	                        web POST /admin/fees/invoices/missing/issue-all
+//	IssueInvoiceNow       API (RegisterInvoices) · web POST /admin/fees/invoices/missing/bulk ·
+//	                        web POST /admin/fees/invoices/missing/issue · web POST /admin/fees/students/{id}/issue
+//	IssueMissingInvoices  API (RegisterInvoices) · web POST /admin/fees/invoices/missing/issue-all
 //	OnPaymentConfirmed    server
 //
 // End of service index.

@@ -438,6 +438,8 @@ type feeStructurePage struct {
 	Delete   bool
 	Flash    string
 	Alert    string
+	Tab      string    // items, penalties, holds
+	Rules    rulesForm // the penalty and hold settings (as posted back when a save failed)
 }
 
 // structureForm is the draft's items and instalments as typed.
@@ -467,6 +469,12 @@ func (h *handlers) structureID(w http.ResponseWriter, r *http.Request) (uuid.UUI
 
 // renderStructurePage draws a structure; form is what was posted back when a save failed.
 func (h *handlers) renderStructurePage(w http.ResponseWriter, r *http.Request, status int, form *structureForm, alert string) {
+	h.renderFeeStructure(w, r, status, form, nil, alert)
+}
+
+// renderFeeStructure draws a structure on its tab (?tab=, or the posted tab); rules is the penalty
+// or hold settings posted back when their save failed.
+func (h *handlers) renderFeeStructure(w http.ResponseWriter, r *http.Request, status int, form *structureForm, rules *rulesForm, alert string) {
 	ctx := r.Context()
 	id, ok := h.structureID(w, r)
 	if !ok {
@@ -483,6 +491,19 @@ func (h *handlers) renderStructurePage(w http.ResponseWriter, r *http.Request, s
 		return
 	}
 	p := feeStructurePage{Manage: h.d.Fees.CanManageStructures(ctx), S: prev.Structure, P: prev, Alert: alert}
+	p.Tab = r.URL.Query().Get("tab")
+	if p.Tab == "" && r.Method == http.MethodPost {
+		p.Tab = r.PostFormValue("tab")
+	}
+	p.Tab = structureTab(p.Tab)
+	if rules != nil {
+		p.Rules = *rules
+		if p.Alert == "" {
+			p.Alert = rules.Alert
+		}
+	} else {
+		p.Rules = rulesFormOf(p.S.Rules)
+	}
 	p.Editable = p.Manage && p.S.Status == fee.StructureDraft
 	p.Delete = p.Editable && r.URL.Query().Get("delete") == "1"
 	switch r.URL.Query().Get("done") {
@@ -495,6 +516,7 @@ func (h *handlers) renderStructurePage(w http.ResponseWriter, r *http.Request, s
 	}
 	if form != nil {
 		p.Form = *form
+		p.Tab = tabWithErrors(p.Tab, form.Errs)
 	} else {
 		p.Form = formOf(p.S.Structure)
 	}
@@ -596,7 +618,11 @@ func (h *handlers) saveStructure(w http.ResponseWriter, r *http.Request) {
 	if len(f.Errs) == 0 {
 		_, err := h.d.Fees.UpdateStructure(r.Context(), id, formVersion(r), items, inst)
 		if err == nil {
-			redirect(w, r, "/admin/fees/structures/"+id.String()+"?done=saved")
+			to := "/admin/fees/structures/" + id.String() + "?done=saved"
+			if tab := structureTab(r.PostForm.Get("tab")); tab != "items" {
+				to = "/admin/fees/structures/" + id.String() + "?tab=" + tab + "&done=saved"
+			}
+			redirect(w, r, to)
 			return
 		}
 		if denied(err) {
@@ -614,7 +640,11 @@ func (h *handlers) saveStructure(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) failStructurePage(w http.ResponseWriter, r *http.Request, f *structureForm, alert string) {
-	w.Header().Set("HX-Replace-Url", "/admin/fees/structures/"+r.PathValue("id"))
+	to := "/admin/fees/structures/" + r.PathValue("id")
+	if tab := structureTab(r.PostFormValue("tab")); tab != "items" {
+		to += "?tab=" + tab
+	}
+	w.Header().Set("HX-Replace-Url", to)
 	h.renderStructurePage(w, r, http.StatusUnprocessableEntity, f, alert)
 }
 
@@ -785,3 +815,22 @@ func structureTitle(v web.View, s fee.StructureView) string {
 func itemLabel(v web.View, code string) string { return v.T("fee.item." + code) }
 
 func parseDate(s string) (time.Time, error) { return time.Parse(time.DateOnly, s) }
+
+// tabWithErrors is the tab to show a form that came back with errors: the one they are on.
+func tabWithErrors(tab string, errs map[string]string) string {
+	inst, items := false, false
+	for k := range errs {
+		if strings.HasPrefix(k, "inst") {
+			inst = true
+		} else if strings.HasPrefix(k, "item") {
+			items = true
+		}
+	}
+	switch {
+	case tab == "items" && inst && !items:
+		return "penalties"
+	case tab != "items" && items && !inst:
+		return "items"
+	}
+	return tab
+}

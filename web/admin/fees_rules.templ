@@ -1,0 +1,254 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/finance/fee"
+	"unisys/web"
+	c "unisys/web/components"
+	"unisys/web/dash"
+)
+
+// ---------- P2-09 · Instalments and penalties, Fee holds ----------
+
+// saveFormID is the form the header's Save draft submits on the shown tab.
+func saveFormID(p feeStructurePage) string {
+	if p.Tab == "holds" {
+		return "rules-form"
+	}
+	return "structure-form"
+}
+
+// hiddenItems carries the items through the instalments form (a save replaces both).
+templ hiddenItems(p feeStructurePage) {
+	for _, code := range fee.ItemCodes {
+		if p.Form.Items[code] != "" {
+			<input type="hidden" name={ "item." + code } value={ p.Form.Items[code] }/>
+		}
+	}
+}
+
+// hiddenInstalments carries the instalments through the items form.
+templ hiddenInstalments(p feeStructurePage) {
+	for i, in := range p.Form.Inst {
+		if in.Percent != "" || in.Due != "" {
+			<input type="hidden" name={ "inst" + strconv.Itoa(i) + ".percent" } value={ in.Percent }/>
+			<input type="hidden" name={ "inst" + strconv.Itoa(i) + ".due" } value={ in.Due }/>
+			if in.Blocks {
+				<input type="hidden" name={ "inst" + strconv.Itoa(i) + ".blocks" } value="1"/>
+			}
+		}
+	}
+}
+
+templ rulesSnapshotNote(v web.View, p feeStructurePage) {
+	if !p.Editable && p.S.Status != fee.StructureDraft {
+		@c.Note(v.T("web.fees.rules.snapshot_note"))
+	}
+}
+
+templ penaltiesTab(v web.View, p feeStructurePage) {
+	@rulesSnapshotNote(v, p)
+	<div class="x-feegrid">
+		<div class="x-feemain">
+			if p.Editable {
+				<form id="structure-form" method="post" action={ templ.SafeURL(structureHref(p, "")) } class="x-feeform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
+					<input type="hidden" name="tab" value="penalties"/>
+					@hiddenItems(p)
+					@instalmentsCard(v, p)
+					<div class="x-actionsrow">
+						@c.Button(c.ButtonProps{Label: v.T("web.fees.rules.save_plan")})
+					</div>
+				</form>
+			} else {
+				@instalmentsCard(v, p)
+			}
+		</div>
+		<aside class="x-feeside">
+			@penaltyCard(v, p)
+			@previewCard(v, p)
+		</aside>
+	</div>
+}
+
+func fieldID(key string) string { return "f-" + key }
+
+templ penaltyCard(v web.View, p feeStructurePage) {
+	@c.Card(c.CardProps{Title: v.T("web.fees.rules.penalty")}) {
+		<p class="x-muted">{ v.T("web.fees.rules.penalty_sub") }</p>
+		if p.Editable {
+			<form id="penalty-form" method="post" action={ templ.SafeURL(structureHref(p, "/rules")) } class="x-rulesform">
+				@web.CSRFField(v)
+				<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
+				<input type="hidden" name="part" value="penalty"/>
+				@penaltyFields(v, p)
+				<div class="x-actionsrow">
+					@c.Button(c.ButtonProps{Label: v.T("web.fees.rules.save_penalty"), Variant: c.Secondary})
+				</div>
+			</form>
+		} else {
+			@penaltyFields(v, p)
+		}
+	}
+}
+
+templ penaltyFields(v web.View, p feeStructurePage) {
+	{{ f := p.Rules }}
+	<label class="c-check">
+		<input type="checkbox" name="penalty.on" value="1" checked?={ f.PenaltyOn } disabled?={ !p.Editable }/>
+		<span>{ v.T("web.fees.rules.penalty_on") }</span>
+	</label>
+	<div class="x-fieldgrid">
+		@c.Field(c.FieldProps{ID: fieldID("penalty-amount"), Label: v.T("web.fees.rules.penalty_amount"), Hint: v.T("web.fees.rules.penalty_amount_hint"), Error: f.Errs["penalty.amount"]}) {
+			@c.TextInput(c.InputProps{ID: fieldID("penalty-amount"), Name: "penalty.amount", Value: f.Amount, Mono: true, Disabled: !p.Editable,
+				Invalid: f.Errs["penalty.amount"] != "", Attrs: templ.Attributes{"inputmode": "decimal"}})
+		}
+		@c.Field(c.FieldProps{ID: fieldID("penalty-type"), Label: v.T("web.fees.rules.penalty_type"), Error: f.Errs["penalty.type"]}) {
+			@c.Select(c.SelectProps{ID: fieldID("penalty-type"), Name: "penalty.type", Options: penaltyTypes(v), Selected: f.Type, Disabled: !p.Editable})
+		}
+		@c.Field(c.FieldProps{ID: fieldID("penalty-after"), Label: v.T("web.fees.rules.penalty_after"), Hint: v.T("web.fees.rules.days_late"), Error: f.Errs["penalty.afterDays"]}) {
+			@c.TextInput(c.InputProps{ID: fieldID("penalty-after"), Name: "penalty.after", Value: f.After, Mono: true, Disabled: !p.Editable,
+				Invalid: f.Errs["penalty.afterDays"] != "", Attrs: templ.Attributes{"inputmode": "numeric"}})
+		}
+		@c.Field(c.FieldProps{ID: fieldID("penalty-mode"), Label: v.T("web.fees.rules.penalty_mode"), Error: f.Errs["penalty.mode"]}) {
+			@c.Select(c.SelectProps{ID: fieldID("penalty-mode"), Name: "penalty.mode", Options: penaltyModes(v), Selected: f.Mode, Disabled: !p.Editable})
+		}
+	</div>
+	@c.Field(c.FieldProps{ID: fieldID("penalty-cap"), Label: v.T("web.fees.rules.penalty_cap"), Optional: v.T("web.optional"), Hint: v.T("web.fees.rules.penalty_cap_hint"), Error: f.Errs["penalty.cap"]}) {
+		@c.TextInput(c.InputProps{ID: fieldID("penalty-cap"), Name: "penalty.cap", Value: f.Cap, Mono: true, Disabled: !p.Editable,
+			Invalid: f.Errs["penalty.cap"] != "", Attrs: templ.Attributes{"inputmode": "numeric"}})
+	}
+	if p.S.Rules.Penalty != nil && len(p.P.Instalments) > 0 {
+		<p class="x-rulesnote">{ strconvReplace(v.T("web.fees.rules.penalty_most"), "{amount}", xaf(v, penaltyMost(p.S.Rules.Penalty, p.P.Instalments))) }</p>
+	} else if p.S.Rules.Penalty == nil {
+		<p class="x-rulesnote">{ v.T("web.fees.rules.no_penalty") }</p>
+	}
+}
+
+templ holdsTab(v web.View, p feeStructurePage) {
+	@rulesSnapshotNote(v, p)
+	if p.Editable {
+		<form id="rules-form" method="post" action={ templ.SafeURL(structureHref(p, "/rules")) } class="x-feeform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
+			<input type="hidden" name="part" value="holds"/>
+			@holdsGrid(v, p)
+		</form>
+	} else {
+		@holdsGrid(v, p)
+	}
+}
+
+templ holdsGrid(v web.View, p feeStructurePage) {
+	{{ f := p.Rules }}
+	<div class="x-feegrid">
+		<div class="x-feemain">
+			@c.Card(c.CardProps{}) {
+				@rulesHead(c.IconClock, "sun", v.T("web.fees.rules.starts"), v.T("web.fees.rules.starts_sub"), "")
+				<div class="x-fieldgrid">
+					@c.Field(c.FieldProps{ID: fieldID("holds-grace"), Label: v.T("web.fees.rules.grace"), Hint: v.T("web.fees.rules.grace_hint"), Error: f.Errs["holds.graceDays"]}) {
+						@c.TextInput(c.InputProps{ID: fieldID("holds-grace"), Name: "holds.grace", Value: f.Grace, Mono: true, Disabled: !p.Editable,
+							Invalid: f.Errs["holds.graceDays"] != "", Attrs: templ.Attributes{"inputmode": "numeric"}})
+					}
+					@c.Field(c.FieldProps{ID: fieldID("holds-ignore"), Label: v.T("web.fees.rules.ignore"), Hint: v.T("web.fees.rules.ignore_hint"), Error: f.Errs["holds.ignoreBelow"]}) {
+						@c.TextInput(c.InputProps{ID: fieldID("holds-ignore"), Name: "holds.ignore", Value: f.Ignore, Mono: true, Disabled: !p.Editable,
+							Invalid: f.Errs["holds.ignoreBelow"] != "", Attrs: templ.Attributes{"inputmode": "numeric"}})
+					}
+				</div>
+			}
+			@c.Card(c.CardProps{}) {
+				@rulesHead(c.IconLock, "rose", v.T("web.fees.rules.blocks"), v.T("web.fees.rules.blocks_sub"),
+					strconvReplace(v.T("web.fees.rules.n_blocked"), "{n}", strconv.Itoa(blockedCount(f.Blocks)), "{of}", strconv.Itoa(len(fee.HoldBlocks))))
+				if e := f.Errs["holds.blocks"]; e != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+				}
+				<ul class="x-blocklist">
+					for _, b := range fee.HoldBlocks {
+						<li>
+							<label class="x-blocklist__row">
+								<input type="checkbox" name="holds.block" value={ b } checked?={ f.Blocks[b] } disabled?={ !p.Editable }/>
+								<span class="c-cell__text">
+									<span class="c-cell__title">{ v.T("hold.block." + b) }</span>
+									<span class="c-cell__sub">{ v.T("web.fees.rules.block_desc." + b) }</span>
+								</span>
+							</label>
+						</li>
+					}
+				</ul>
+			}
+			if p.Editable {
+				<div class="x-actionsrow">
+					@c.Button(c.ButtonProps{Label: v.T("web.fees.rules.save_holds")})
+				</div>
+			}
+		</div>
+		<aside class="x-feeside">
+			@c.Card(c.CardProps{Title: v.T("web.fees.rules.lift")}) {
+				<p class="x-muted">{ v.T("web.fees.rules.lift_sub") }</p>
+				if e := f.Errs["holds.liftRoles"]; e != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+				}
+				<ul class="x-blocklist">
+					for _, k := range liftRoles {
+						<li>
+							<label class="x-blocklist__row">
+								if k == fee.RoleBursar {
+									<input type="checkbox" checked disabled/>
+								} else {
+									<input type="checkbox" name="holds.lift" value={ k } checked?={ f.Lift[k] } disabled?={ !p.Editable }/>
+								}
+								<span class="c-cell__title">{ v.T("role.name." + k) }</span>
+								if k == fee.RoleBursar {
+									<span class="x-muted x-push">{ v.T("web.fees.rules.always") }</span>
+								}
+							</label>
+						</li>
+					}
+				</ul>
+				@c.Field(c.FieldProps{ID: fieldID("holds-reasons"), Label: v.T("web.fees.rules.reasons"), Hint: v.T("web.fees.rules.reasons_hint"), Error: f.Errs["holds.reasons"]}) {
+					if p.Editable {
+						@c.Textarea(c.TextareaProps{ID: fieldID("holds-reasons"), Name: "holds.reasons", Value: f.Reasons, Rows: 4, Invalid: f.Errs["holds.reasons"] != ""})
+					} else if len(p.S.Rules.Holds.Reasons) == 0 {
+						<span class="x-muted">—</span>
+					} else {
+						<div class="x-tags">
+							for _, reason := range p.S.Rules.Holds.Reasons {
+								@c.Tag(reason, "")
+							}
+						</div>
+					}
+				}
+			}
+			@c.Card(c.CardProps{Title: v.T("web.fees.rules.student_sees")}) {
+				@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.fees.rules.preview_title"), Body: holdPreview(v, p)})
+			}
+		</aside>
+	</div>
+}
+
+templ rulesHead(icon c.IconName, tint, title, sub, aside string) {
+	<div class="x-ruleshead">
+		<span class={ "x-ruleshead__icon", "x-ruleshead__icon--" + tint } aria-hidden="true">
+			@c.Icon(icon, 16)
+		</span>
+		<div class="x-cardhead">
+			<h2 class="c-card__title">{ title }</h2>
+			<p class="x-muted">{ sub }</p>
+		</div>
+		if aside != "" {
+			<span class="x-muted x-push">{ aside }</span>
+		}
+	</div>
+}
+
+// holdPreview is what a student on hold reads on the portal, with the sample invoice's last
+// instalment.
+func holdPreview(v web.View, p feeStructurePage) string {
+	blocked := blockedList(v, p.Rules.Blocks)
+	if in, ok := sampleDue(p); ok {
+		return strconvReplace(v.T("web.fees.rules.preview_body"), "{amount}", xaf(v, in.Amount), "{date}", dash.ShortDate(v, in.DueOn), "{blocked}", blocked)
+	}
+	return strconvReplace(v.T("web.fees.rules.preview_body_plain"), "{blocked}", blocked)
+}
