@@ -554,6 +554,7 @@ a.x-orgcard:hover { border-color: var(--sand-400); }
   .x-mf__actions .c-btn { flex: 1; justify-content: center; }
   .x-mf__pair { grid-template-columns: minmax(0, 1fr); }
   .x-mf__aside { font-size: 12px; }
+}
 
 /* ---- S-10, S-11 student registration ---- */
 .x-reg { display: flex; flex-direction: column; gap: 20px; }
@@ -629,6 +630,7 @@ a.x-orgcard:hover { border-color: var(--sand-400); }
   .x-reg__head { flex-direction: column; align-items: stretch; }
   .x-reg__table th:nth-child(3), .x-reg__table td:nth-child(3), .x-reg__table th:nth-child(4), .x-reg__table td:nth-child(4) { display: none; }
   .x-reg__done { padding: 20px; }
+}
 
 /* ---- S-01 to S-05, S-26 student records and inbox ---- */
 /* the frame: the bell with its badge, the avatar as the way to the profile */
@@ -742,6 +744,7 @@ a.x-st__me:hover { border-color: var(--sand-300); background: var(--sand-50); }
   .x-rec__upload { flex-wrap: wrap; }
   .x-rec__actions { flex-wrap: wrap; }
   .x-rec__lockedrow { padding: 8px 16px; }
+}
 
 /* ---- A-09, A-10 money ---- */
 .x-moneymeta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: -8px; }
