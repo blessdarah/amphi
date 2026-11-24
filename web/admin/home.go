@@ -132,6 +132,7 @@ func (h *handlers) home(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p.Tasks = h.tasks(ctx, v, st, today)
+	h.moneyWidgets(ctx, v, &p, now)
 	p.TasksSub = v.T("web.home.waiting.none_sub")
 	if n := len(p.Tasks); n > 0 {
 		p.TasksSub = count(v.T(plural(n, "web.home.waiting.sub_one", "web.home.waiting.sub")), n)

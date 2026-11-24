@@ -138,6 +138,21 @@ func (PGStore) Holder(ctx context.Context, id uuid.UUID) (Holder, error) {
 	return Holder{Name: r.GivenNames + " " + r.FamilyName, Matricule: r.Matricule}, nil
 }
 
+func (PGStore) HolderByMatricule(ctx context.Context, matricule string) (uuid.UUID, Holder, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return uuid.Nil, Holder{}, err
+	}
+	r, err := db.New(database.Conn(ctx)).GetHolderByMatricule(ctx, db.GetHolderByMatriculeParams{TenantID: tid, Matricule: matricule})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, Holder{}, ErrNotFound
+	}
+	if err != nil {
+		return uuid.Nil, Holder{}, err
+	}
+	return r.ID, Holder{Name: r.GivenNames + " " + r.FamilyName, Matricule: r.Matricule}, nil
+}
+
 // ---------- M06 records ----------
 
 func fromRow(r db.Student) Student {

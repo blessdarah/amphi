@@ -24,11 +24,21 @@ import (
 //
 //	Create           API POST /v1/campuses · web POST /setup/campuses/add
 //	Get              API GET /v1/campuses/{campusId}
-//	List             API GET /v1/campuses · web GET /admin/roles · web GET /admin/roles/duties ·
-//	                   web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
-//	                   web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/import ·
+//	List             API GET /v1/campuses · web GET /admin/fees/structures ·
+//	                   web GET /admin/fees/structures/{id} · web GET /admin/reconciliation ·
+//	                   web GET /admin/roles · web GET /admin/roles/duties · web GET /admin/roles/history ·
+//	                   web GET /admin/roles/preview · web GET /admin/roles/{key} · web GET /admin/scopes ·
+//	                   web GET /admin/structure · web GET /admin/structure/import ·
 //	                   web GET /admin/structure/{id} · web GET /home · web GET /setup/done ·
-//	                   web GET /setup/resume · web GET /setup/{slug} ·
+//	                   web GET /setup/resume · web GET /setup/{slug} · web POST /admin/fees/structures ·
+//	                   web POST /admin/fees/structures/copy · web POST /admin/fees/structures/{id} ·
+//	                   web POST /admin/fees/structures/{id}/delete ·
+//	                   web POST /admin/fees/structures/{id}/new-version ·
+//	                   web POST /admin/fees/structures/{id}/publish · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	                   web POST /admin/reconciliation/lines/{id}/close ·
+//	                   web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                   web POST /admin/reconciliation/slips/{id}/reject ·
 //	                   web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
 //	                   web POST /admin/structure/appointments/{id}/{verb} ·
 //	                   web POST /admin/structure/departments/{id}/archive ·

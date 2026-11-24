@@ -737,4 +737,44 @@ a.x-st__me:hover { border-color: var(--sand-300); background: var(--sand-50); }
   .x-rec__upload { flex-wrap: wrap; }
   .x-rec__actions { flex-wrap: wrap; }
   .x-rec__lockedrow { padding: 8px 16px; }
+
+/* ---- A-09, A-10 money ---- */
+.x-moneymeta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: -8px; }
+.x-coverage th.c-num, .x-coverage td.c-num { min-width: 150px; }
+.x-feecell { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; color: var(--color-text); text-decoration: none; }
+.x-feecell strong { font: 600 14px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
+a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline; }
+.x-feecell--none { flex-direction: row; align-items: center; gap: 8px; }
+.x-feecell__draft { display: block; margin-top: 4px; font: 500 12px/16px var(--font-sans); color: var(--cobalt-600); text-decoration: none; }
+.x-feecell__draft:hover { text-decoration: underline; }
+.x-feegrid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.x-feemain, .x-feeside, .x-feeform { display: flex; flex-direction: column; gap: 16px; margin: 0; }
+.x-cardhead { display: flex; flex-direction: column; gap: 2px; }
+.x-amount { display: inline-flex; align-items: center; gap: 8px; }
+.x-amount .c-input { width: 140px; }
+.x-amount .c-input__control { text-align: right; }
+.x-totalrow td { font-weight: 600; background: var(--sand-50); }
+.x-invoice { display: flex; flex-direction: column; margin: 0; }
+.x-invoice div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--sand-100); font: 14px/18px var(--font-sans); }
+.x-invoice dt { color: var(--color-text-muted); }
+.x-invoice dd { margin: 0; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.x-invoice .x-invoice__total { border-bottom: 0; font-weight: 600; }
+.x-invoice .x-invoice__total dt { color: var(--color-text); }
+.x-invoice__plan { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px 0 0; list-style: none; border-top: 1px solid var(--color-border); }
+.x-invoice__plan li { display: flex; align-items: center; gap: 8px; font: 14px/18px var(--font-sans); color: var(--color-text-muted); }
+.x-invoice__plan strong { margin-left: auto; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.x-checks { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.x-checks__item { display: flex; align-items: flex-start; gap: 8px; font: 14px/18px var(--font-sans); color: var(--red-700); }
+.x-checks__item .c-icon { flex-shrink: 0; margin-top: 2px; }
+.x-checks__item--ok { color: var(--color-text); }
+.x-checks__item--ok .c-icon { color: var(--leaf-700); }
+.x-rowlink { margin-left: 12px; font: 600 13px/16px var(--font-sans); color: var(--cobalt-600); text-decoration: none; }
+.x-rowlink:hover { text-decoration: underline; }
+.x-rowlink--danger { color: var(--red-700); }
+.x-approveform { margin: 0; }
+.x-approveform td > .c-cell__sub, .x-done td > .c-cell__sub { display: block; }
+.x-pick { width: 18px; height: 18px; margin: 0; accent-color: var(--cobalt-600); }
+.x-batchbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--color-border); }
+@media (max-width: 1000px) {
+  .x-feegrid { grid-template-columns: minmax(0, 1fr); }
 }

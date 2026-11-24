@@ -110,5 +110,6 @@ func studentDeps(a *App) student.Deps {
 // adminDeps are the services the admin area of the web app calls.
 func adminDeps(a *App) admin.Deps {
 	return admin.Deps{Institution: a.institution, Campuses: a.campus, Modules: a.modules, Setup: a.setup,
-		Roles: a.roles, Units: a.orgunit, Me: a.me, Calendar: a.calendar, Clock: a.inf.clock}
+		Roles: a.roles, Units: a.orgunit, Me: a.me, Calendar: a.calendar, Clock: a.inf.clock,
+		Fees: a.fee, Payments: a.payment}
 }

@@ -28,17 +28,83 @@ import (
 //	ResubmitSlip     API (RegisterPayments) · web POST /fees/slips · web POST /fees/slips/{id}
 //	ListMySlips      API (RegisterPayments) · web GET /fees · web GET /fees/slips · web GET /fees/slips/{id} ·
 //	                   web POST /fees/slips · web POST /fees/slips/{id}
-//	ListSlips        API (RegisterPayments)
-//	SlipFileURL      API (RegisterPayments)
-//	ConfirmSlip      API (RegisterPayments)
-//	RejectSlip       API (RegisterPayments)
-//	ApproveSlip      API (RegisterPayments)
-//	ApproveSlips     API (RegisterPayments)
-//	ImportStatement  API (RegisterPayments)
-//	ListLines        API (RegisterPayments)
-//	AssignLine       API (RegisterPayments)
-//	CloseLine        API (RegisterPayments)
-//	Reconciliation   API (RegisterPayments)
+//	ListSlips        API (RegisterPayments) · web GET /admin/reconciliation ·
+//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
+//	                   web POST /admin/reconciliation/lines/{id}/close ·
+//	                   web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                   web POST /admin/reconciliation/slips/{id}/reject
+//	SlipFileURL      API (RegisterPayments) · web GET /admin/reconciliation/slips/{id}/file
+//	ConfirmSlip      API (RegisterPayments) · web POST /admin/reconciliation/slips/{id}/confirm
+//	RejectSlip       API (RegisterPayments) · web POST /admin/reconciliation/slips/{id}/reject
+//	ApproveSlip      API (RegisterPayments) · web POST /admin/reconciliation/approve
+//	ApproveSlips     API (RegisterPayments) · web POST /admin/reconciliation/approve
+//	ImportStatement  API (RegisterPayments) · web POST /admin/reconciliation/import
+//	ListLines        API (RegisterPayments) · web GET /admin/reconciliation ·
+//	                   web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
+//	                   web POST /admin/reconciliation/lines/{id}/close ·
+//	                   web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                   web POST /admin/reconciliation/slips/{id}/reject
+//	AssignLine       API (RegisterPayments) · web POST /admin/reconciliation/lines/{id}/assign
+//	CloseLine        API (RegisterPayments) · web POST /admin/reconciliation/lines/{id}/close
+//	Reconciliation   API (RegisterPayments) · web GET /admin/fees/structures ·
+//	                   web GET /admin/fees/structures/{id} · web GET /admin/reconciliation ·
+//	                   web GET /admin/roles · web GET /admin/roles/duties · web GET /admin/roles/history ·
+//	                   web GET /admin/roles/preview · web GET /admin/roles/{key} · web GET /admin/scopes ·
+//	                   web GET /admin/structure · web GET /admin/structure/import ·
+//	                   web GET /admin/structure/{id} · web GET /home · web POST /admin/fees/structures ·
+//	                   web POST /admin/fees/structures/copy · web POST /admin/fees/structures/{id} ·
+//	                   web POST /admin/fees/structures/{id}/delete ·
+//	                   web POST /admin/fees/structures/{id}/new-version ·
+//	                   web POST /admin/fees/structures/{id}/publish · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	                   web POST /admin/reconciliation/lines/{id}/close ·
+//	                   web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                   web POST /admin/reconciliation/slips/{id}/reject ·
+//	                   web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
+//	                   web POST /admin/structure/appointments/{id}/{verb} ·
+//	                   web POST /admin/structure/departments/{id}/archive ·
+//	                   web POST /admin/structure/departments/{id}/edit ·
+//	                   web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	                   web POST /admin/structure/heads · web POST /admin/structure/import ·
+//	                   web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
+//	                   web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
+//	CanRead          web GET /admin/fees/structures · web GET /admin/fees/structures/{id} ·
+//	                   web GET /admin/reconciliation · web GET /admin/roles · web GET /admin/roles/duties ·
+//	                   web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
+//	                   web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/import ·
+//	                   web GET /admin/structure/{id} · web GET /home · web POST /admin/fees/structures ·
+//	                   web POST /admin/fees/structures/copy · web POST /admin/fees/structures/{id} ·
+//	                   web POST /admin/fees/structures/{id}/delete ·
+//	                   web POST /admin/fees/structures/{id}/new-version ·
+//	                   web POST /admin/fees/structures/{id}/publish · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	                   web POST /admin/reconciliation/lines/{id}/close ·
+//	                   web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                   web POST /admin/reconciliation/slips/{id}/reject ·
+//	                   web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
+//	                   web POST /admin/structure/appointments/{id}/{verb} ·
+//	                   web POST /admin/structure/departments/{id}/archive ·
+//	                   web POST /admin/structure/departments/{id}/edit ·
+//	                   web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
+//	                   web POST /admin/structure/heads · web POST /admin/structure/import ·
+//	                   web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
+//	                   web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
+//	CanConfirm       web GET /admin/reconciliation · web GET /home · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	                   web POST /admin/reconciliation/lines/{id}/close ·
+//	                   web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                   web POST /admin/reconciliation/slips/{id}/reject
+//	CanApprove       web GET /admin/reconciliation · web GET /home · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	                   web POST /admin/reconciliation/lines/{id}/close ·
+//	                   web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                   web POST /admin/reconciliation/slips/{id}/reject
+//	Holders          web GET /admin/reconciliation · web POST /admin/reconciliation/import ·
+//	                   web POST /admin/reconciliation/lines/{id}/assign ·
+//	                   web POST /admin/reconciliation/lines/{id}/close ·
+//	                   web POST /admin/reconciliation/slips/{id}/confirm ·
+//	                   web POST /admin/reconciliation/slips/{id}/reject
+//	FindStudent      web POST /admin/reconciliation/lines/{id}/assign
 //
 // End of service index.
 
@@ -594,4 +660,73 @@ func (s *Service) Reconciliation(ctx context.Context) (Reconciliation, error) {
 		return err
 	})
 	return out, err
+}
+
+// ---------- for the staff pages (A-10) ----------
+
+// can says whether the caller may do act on bank slips, so the pages show only what the
+// service would allow.
+func (s *Service) can(ctx context.Context, act access.Action) bool {
+	return s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		_, err := s.staff(ctx, act)
+		return err
+	}) == nil
+}
+
+// CanRead says whether the caller sees the reconciliation queues (cashier, Bursar).
+func (s *Service) CanRead(ctx context.Context) bool { return s.can(ctx, access.PaymentRead) }
+
+// CanConfirm says whether the caller confirms or rejects slips and works statement lines (cashier).
+func (s *Service) CanConfirm(ctx context.Context) bool { return s.can(ctx, access.PaymentSlipConfirm) }
+
+// CanApprove says whether the caller approves confirmed slips (Bursar).
+func (s *Service) CanApprove(ctx context.Context) bool { return s.can(ctx, access.PaymentApprove) }
+
+// Holders names the students of the slips on a queue page. A student who can't be found is left out.
+func (s *Service) Holders(ctx context.Context, students []uuid.UUID) (map[uuid.UUID]Holder, error) {
+	out := make(map[uuid.UUID]Holder, len(students))
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if _, err := s.staff(ctx, access.PaymentRead); err != nil {
+			return err
+		}
+		for _, id := range students {
+			if _, done := out[id]; done {
+				continue
+			}
+			h, err := s.d.Students.Holder(ctx, id)
+			if isNotFound(err) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			out[id] = h
+		}
+		return nil
+	})
+	return out, err
+}
+
+// FindStudent finds the student a cashier assigns a statement line to, by matricule.
+func (s *Service) FindStudent(ctx context.Context, matricule string) (uuid.UUID, Holder, error) {
+	matricule = strings.TrimSpace(matricule)
+	if matricule == "" {
+		return uuid.Nil, Holder{}, invalid("matricule", "required")
+	}
+	var id uuid.UUID
+	var h Holder
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if _, err := s.staff(ctx, access.PaymentSlipConfirm); err != nil {
+			return err
+		}
+		var err error
+		id, h, err = s.d.Students.ByMatricule(ctx, matricule)
+		return err
+	})
+	return id, h, err
+}
+
+func isNotFound(err error) bool {
+	var e *apperr.Error
+	return errors.As(err, &e) && e.Status == 404
 }

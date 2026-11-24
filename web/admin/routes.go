@@ -9,6 +9,8 @@ package admin
 import (
 	"net/http"
 
+	"unisys/internal/finance/fee"
+	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/institution"
@@ -32,6 +34,8 @@ type Deps struct {
 	Me          *me.Service
 	Calendar    *calendar.Service
 	Clock       clock.Clock
+	Fees        *fee.Service     // Money → Fee structures (A-09)
+	Payments    *payment.Service // Money → Reconciliation (A-10)
 }
 
 type handlers struct{ d Deps }
@@ -86,5 +90,23 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/structure/{id}/refuse", web.RequireUser(h.refuseFaculty))
 		mux.HandleFunc("POST /admin/structure/{id}/archive", web.RequireUser(h.archiveFaculty))
 		mux.HandleFunc("POST /admin/structure/{id}/departments", web.RequireUser(h.addDepartment))
+
+		// Money → Fee structures (A-09, Paper P2-09) and Reconciliation (A-10, Paper P2-10)
+		mux.HandleFunc("GET /admin/fees/structures", web.RequireUser(h.feesList))
+		mux.HandleFunc("POST /admin/fees/structures", web.RequireUser(h.createStructure))
+		mux.HandleFunc("POST /admin/fees/structures/copy", web.RequireUser(h.copyStructures))
+		mux.HandleFunc("GET /admin/fees/structures/{id}", web.RequireUser(h.feeStructure))
+		mux.HandleFunc("POST /admin/fees/structures/{id}", web.RequireUser(h.saveStructure))
+		mux.HandleFunc("POST /admin/fees/structures/{id}/publish", web.RequireUser(h.publishStructure))
+		mux.HandleFunc("POST /admin/fees/structures/{id}/new-version", web.RequireUser(h.newStructureVersion))
+		mux.HandleFunc("POST /admin/fees/structures/{id}/delete", web.RequireUser(h.deleteStructure))
+		mux.HandleFunc("GET /admin/reconciliation", web.RequireUser(h.reconciliation))
+		mux.HandleFunc("GET /admin/reconciliation/slips/{id}/file", web.RequireUser(h.slipFile))
+		mux.HandleFunc("POST /admin/reconciliation/slips/{id}/confirm", web.RequireUser(h.confirmSlip))
+		mux.HandleFunc("POST /admin/reconciliation/slips/{id}/reject", web.RequireUser(h.rejectSlip))
+		mux.HandleFunc("POST /admin/reconciliation/approve", web.RequireUser(h.approveSlips))
+		mux.HandleFunc("POST /admin/reconciliation/import", web.RequireUser(h.importStatement))
+		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/assign", web.RequireUser(h.assignLine))
+		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/close", web.RequireUser(h.closeLine))
 	}
 }

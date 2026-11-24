@@ -45,6 +45,11 @@ func (a paymentStudents) Holder(ctx context.Context, id uuid.UUID) (payment.Hold
 	return payment.Holder{Name: h.Name, Matricule: h.Matricule}, err
 }
 
+func (a paymentStudents) ByMatricule(ctx context.Context, matricule string) (uuid.UUID, payment.Holder, error) {
+	id, h, err := a.d.HolderByMatricule(ctx, matricule)
+	return id, payment.Holder{Name: h.Name, Matricule: h.Matricule}, err
+}
+
 // PaymentCalendar adapts calendar.Directory → payment.Calendar.
 func PaymentCalendar(d *calendar.Directory) payment.Calendar { return paymentCalendar{d} }
 

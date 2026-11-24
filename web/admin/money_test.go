@@ -1,0 +1,182 @@
+package admin
+
+import (
+	"context"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
+
+	"unisys/internal/finance/fee"
+	"unisys/internal/finance/payment"
+	"unisys/internal/foundation/calendar"
+	"unisys/internal/platform/money"
+	c "unisys/web/components"
+)
+
+func render(t *testing.T, comp templ.Component) string {
+	t.Helper()
+	var b strings.Builder
+	if err := comp.Render(context.Background(), &b); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+
+func contains(t *testing.T, body string, want ...string) {
+	t.Helper()
+	for _, w := range want {
+		if !strings.Contains(body, w) {
+			t.Errorf("missing %q", w)
+		}
+	}
+}
+
+func TestPickYear(t *testing.T) {
+	d := func(s string) time.Time { x, _ := time.Parse(time.DateOnly, s); return x }
+	now, next, old := uuid.New(), uuid.New(), uuid.New()
+	years := []calendar.Year{
+		{ID: next, StartsOn: d("2027-09-01"), EndsOn: d("2028-07-31")},
+		{ID: now, StartsOn: d("2026-09-01"), EndsOn: d("2027-07-31")},
+		{ID: old, StartsOn: d("2025-09-01"), EndsOn: d("2026-07-31")},
+	}
+	if got, _ := pickYear(years, "", d("2026-11-24")); got != now {
+		t.Fatal("today's year")
+	}
+	if got, _ := pickYear(years, "", d("2026-08-15")); got != now {
+		t.Fatal("between years: the next to start")
+	}
+	if got, _ := pickYear(years, old.String(), d("2026-11-24")); got != old {
+		t.Fatal("the year asked for")
+	}
+	if _, ok := pickYear(nil, "", d("2026-11-24")); ok {
+		t.Fatal("no year")
+	}
+	tabs, others, prev := yearTabs(years, feeYear{ID: now, Code: "2026/27"}, "matrix")
+	if len(tabs) != 3 || !tabs[1].Active || len(others) != 2 || prev != old.String() {
+		t.Fatalf("tabs %+v others %+v prev %s", tabs, others, prev)
+	}
+}
+
+func TestReadStructureForm(t *testing.T) {
+	v := testView(t, "en")
+	f, items, inst := readStructureForm(v, url.Values{
+		"item.tuition": {"150 000"}, "item.registration": {"50,000"}, "item.lab": {""},
+		"inst0.percent": {"33.33"}, "inst0.due": {"2026-10-15"}, "inst0.blocks": {"1"},
+		"inst1.percent": {"66,67"}, "inst1.due": {"2027-02-15"},
+		"inst2.percent": {""}, "inst2.due": {""},
+	})
+	if len(f.Errs) != 0 || len(items) != 2 || items[0].Code != "registration" || items[1].Amount != 150000 {
+		t.Fatalf("items %+v errs %v", items, f.Errs)
+	}
+	if len(inst) != 2 || inst[0].BasisPoints != 3333 || !inst[0].BlocksRegistration || inst[1].BasisPoints != 6667 || inst[1].BlocksRegistration {
+		t.Fatalf("instalments %+v", inst)
+	}
+	f, _, _ = readStructureForm(v, url.Values{"item.tuition": {"lots"}, "inst0.percent": {"33.333"}, "inst0.due": {"soon"}})
+	if f.Errs["item.tuition"] == "" || f.Errs["inst0.percent"] == "" || f.Errs["inst0.due"] == "" || f.Items["tuition"] != "lots" {
+		t.Fatalf("errors %v", f.Errs)
+	}
+	if percentText(4050) != "40.5" || percentText(6000) != "60" {
+		t.Fatal("percent text")
+	}
+}
+
+func TestStatementLines(t *testing.T) {
+	lines, bad := statementLines("Reference;Amount;Date\nREF-1, 150000, 2026-11-20\r\n\nREF-2\t5 000\t2026-11-21\n")
+	if bad != 0 || len(lines) != 2 || lines[1].Amount != 5000 || lines[0].Reference != "REF-1" {
+		t.Fatalf("%+v %d", lines, bad)
+	}
+	if _, bad := statementLines("REF-1, 150000, 2026-11-20\nREF-2, x, 2026-11-21"); bad != 2 {
+		t.Fatalf("bad row %d", bad)
+	}
+}
+
+func TestFeesPageRenders(t *testing.T) {
+	v := testView(t, "fr")
+	csc, pub, draft := uuid.New(), uuid.New(), uuid.New()
+	cov := fee.Coverage{Year: fee.StructureYear{Code: "2027/28"}, Categories: []string{"evening", "regular"}, Missing: 3, Cells: []fee.CoverageCell{
+		{ProgrammeID: csc, ProgrammeCode: "BSC-CSC", Level: 100, Category: "evening"},
+		{ProgrammeID: csc, ProgrammeCode: "BSC-CSC", Level: 100, Category: "regular", Published: &pub, Draft: &draft, Total: 350000},
+		{ProgrammeID: csc, ProgrammeCode: "BSC-CSC", Level: 200, Category: "evening"},
+		{ProgrammeID: csc, ProgrammeCode: "BSC-CSC", Level: 200, Category: "regular"},
+	}}
+	p := feesPage{Manage: true, Year: feeYear{ID: uuid.New(), Code: "2027/28"}, View: "matrix", Cov: cov, Rows: coverageRows(cov),
+		Counts: map[string]int{"published": 1, "drafts": 1}, Others: []c.Option{{Value: "x", Label: "2026/27"}}}
+	p.New = &newStructureForm{Errs: map[string]string{"category": "Utilisez 2 à 40 minuscules"}}
+	p.New.Programmes, p.New.Levels = structureOptions(v, cov)
+	body := render(t, feesPageView(v, c.ShellProps{Brand: "UBA"}, p))
+	contains(t, body, "Grilles de frais", "Niveau 200", "350\u202f000 XAF", "En vigueur", "Nouvelle version en brouillon", "Aucuns frais",
+		`action="/admin/fees/structures"`, "Copier d", "3 non couvertes", `name="_csrf"`, "Utilisez 2 à 40 minuscules", ">BSC-CSC</option>")
+	if len(p.Rows) != 2 || len(p.Rows[0].Cells) != 2 {
+		t.Fatalf("rows %+v", p.Rows)
+	}
+
+	p.Manage, p.New = false, nil
+	body = render(t, feesPageView(v, c.ShellProps{Brand: "UBA"}, p))
+	if strings.Contains(body, `action="/admin/fees/structures"`) || strings.Contains(body, "Nouvelle grille") {
+		t.Error("a reader can't start or copy")
+	}
+}
+
+func TestStructurePageRenders(t *testing.T) {
+	v := testView(t, "en")
+	d := func(s string) time.Time { x, _ := time.Parse(time.DateOnly, s); return x }
+	s := fee.StructureView{Structure: fee.Structure{ID: uuid.New(), YearID: uuid.New(), Level: 200, Category: "regular", Number: 2, Status: fee.StructureDraft, Version: 3,
+		Items:       []fee.StructureItem{{Code: "tuition", Amount: 300000}, {Code: "registration", Amount: 50000}},
+		Instalments: []fee.StructureInstalment{{Seq: 1, BasisPoints: 6000, DueOn: d("2027-10-15"), BlocksRegistration: true}}},
+		Phase: fee.PhaseDraft, YearCode: "2027/28", ProgrammeCode: "BSC-CSC", Total: 350000}
+	prev := fee.StructurePreview{Structure: s, Total: 350000, Lines: []fee.PreviewLine{{Code: "tuition", Label: "Tuition", Amount: 300000}},
+		Instalments: []fee.SampleInstalment{{Seq: 1, Amount: 210000, DueOn: d("2027-10-15"), BlocksRegistration: true}},
+		Checks:      []fee.Check{{Code: "total_positive", OK: true}, {Code: "instalments_total_100", OK: false}}}
+	p := feeStructurePage{Manage: true, S: s, P: prev, Editable: true, Form: formOf(s.Structure)}
+	p.Form.Inst = append(p.Form.Inst, instalmentRow{})
+	body := render(t, feeStructureView(v, c.ShellProps{}, p))
+	contains(t, body, "BSC-CSC · Level 200 · regular", "v2", `name="item.tuition" type="text" value="300000"`, `name="inst0.percent" type="text" value="60"`,
+		`name="inst1.due"`, `name="version" value="3"`, "Save draft", "Instalments add up to exactly 100 %", "Not ready to publish yet",
+		"350,000 XAF", "210,000 XAF", "x-checks__item--ok")
+	if !strings.Contains(body, "disabled") {
+		t.Error("publish is off until every check passes")
+	}
+
+	s.Status, s.Phase = fee.StructurePublished, fee.PhaseActive
+	p = feeStructurePage{Manage: true, S: s, P: prev, Form: formOf(s.Structure)}
+	body = render(t, feeStructureView(v, c.ShellProps{}, p))
+	contains(t, body, "New version", "In force", "300,000 XAF")
+	if strings.Contains(body, `name="item.tuition"`) || strings.Contains(body, "Delete draft") {
+		t.Error("a published structure isn't edited")
+	}
+}
+
+func TestReconciliationRenders(t *testing.T) {
+	v := testView(t, "en")
+	me, other, stu := uuid.New(), uuid.New(), uuid.New()
+	now := time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)
+	ref := "REF-1"
+	confirmed := money.XAF(149000)
+	mine := payment.BankSlip{ID: uuid.New(), StudentID: stu, BankCode: "AFRILAND", Reference: "REF-1", Amount: 150000, Status: payment.SlipConfirmed,
+		ConfirmedBy: &me, StatementRef: &ref, ConfirmedAmount: &confirmed, Version: 2, CreatedAt: now.AddDate(0, 0, -3), PaidOn: now}
+	theirs := mine
+	theirs.ID, theirs.ConfirmedBy, theirs.Reference = uuid.New(), &other, "REF-2"
+	p := reconPage{R: payRights{Approve: true, Me: me}, Now: now, Tab: "approve", Slips: []payment.BankSlip{mine, theirs},
+		Holders: map[uuid.UUID]payment.Holder{stu: {Name: "Brenda Ngwa", Matricule: "26SC0001"}},
+		Rec:     payment.Reconciliation{SlipsToApprove: 2, ConfirmedToday: 3, ConfirmedTodayAmount: 450000, OldestSlip: now.AddDate(0, 0, -3)}}
+	body := render(t, reconciliationView(v, c.ShellProps{}, p))
+	contains(t, body, "Brenda Ngwa", "26SC0001", "149,000 XAF", "typed 150,000 XAF", "You confirmed this", "Approve selected",
+		`value="`+theirs.ID.String()+`:2"`, "450,000", "Oldest waiting: 3 days", `action="/admin/reconciliation/approve"`)
+	if strings.Contains(body, `value="`+mine.ID.String()+`:2"`) || strings.Contains(body, "Import bank statement") {
+		t.Error("the Bursar can't approve their own confirmation, nor import")
+	}
+
+	pending := theirs
+	pending.Status, pending.ConfirmedBy = payment.SlipPending, nil
+	fk := "slips/x.jpg"
+	pending.FileKey = &fk
+	p = reconPage{R: payRights{Confirm: true}, Now: now, Tab: "check", Slips: []payment.BankSlip{pending}, Holders: map[uuid.UUID]payment.Holder{}}
+	p.Confirm = &slipForm{Slip: pending, StatementRef: pending.Reference, Errs: map[string]string{"amount": "Enter an amount"}}
+	body = render(t, reconciliationView(v, c.ShellProps{}, p))
+	contains(t, body, "Import bank statement", "/admin/reconciliation/slips/"+pending.ID.String()+"/file", "?tab=check&amp;confirm=",
+		"Check slip against the statement", `value="REF-2"`, "Enter an amount")
+}
