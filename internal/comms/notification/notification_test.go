@@ -42,6 +42,7 @@ func TestRulesCarryOnlySafeParams(t *testing.T) {
 		"finance.PaymentFailed.v1":                  `{"studentId":"` + uuid.NewString() + `","paymentId":"` + uuid.NewString() + `","failureCode":"declined"}`,
 		"finance.BankSlipRejected.v1":               `{"studentId":"` + uuid.NewString() + `","slipId":"` + uuid.NewString() + `","reason":"amount 150 000 doesn't match"}`,
 		"finance.HoldLifted.v1":                     `{"studentId":"` + uuid.NewString() + `","holdId":"` + uuid.NewString() + `","kind":"registration"}`,
+		"finance.HoldPlaced.v1":                     `{"studentId":"` + uuid.NewString() + `","holdId":"` + uuid.NewString() + `","kind":"documents","blocks":["transcripts"],"reason":"missing_document"}`,
 		"lifecycle.StudentRegistered.v1":            `{"studentId":"` + uuid.NewString() + `","reference":"REG-2026S1-000001"}`,
 		"lifecycle.RegistrationChanged.v1":          `{"studentId":"` + uuid.NewString() + `"}`,
 		"lifecycle.RegistrationExceptionDecided.v1": `{"studentId":"` + uuid.NewString() + `","kind":"late","status":"approved"}`,

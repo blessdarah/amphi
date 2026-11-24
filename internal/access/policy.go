@@ -109,4 +109,9 @@ var Policy = map[Action][]Grant{
 	OfferingManage:              {{RoleHOD, ScopeDepartment}},
 	OfferingApprove:             {{RoleDean, ScopeFaculty}},
 	AnnouncementSend:            {{RoleRegistrar, ScopeInstitution}, {RoleViceChancellor, ScopeInstitution}, {RoleDirectorStudentAffairs, ScopeInstitution}, {RoleDean, ScopeFaculty}, {RoleHOD, ScopeDepartment}},
+
+	// finance/hold (M17 second slice): the domain narrows place and lift to the hold's kind and lifters.
+	HoldRead:  {{RoleStudent, ScopeSelf}, {RoleBursar, ScopeInstitution}, {RoleCashier, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}, {RoleDirectorStudentAffairs, ScopeInstitution}},
+	HoldPlace: {{RoleBursar, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}, {RoleDirectorStudentAffairs, ScopeInstitution}},
+	HoldLift:  {{RoleBursar, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}, {RoleDirectorStudentAffairs, ScopeInstitution}},
 }

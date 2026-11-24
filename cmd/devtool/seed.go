@@ -51,6 +51,8 @@ var tenants = []tenantSeed{
 			{"student01", "paid instalment 1, no hold"},
 			{"student40", "part-paid instalment 1, registration hold"},
 			{"student50", "nothing paid, registration hold"},
+			{"student05", "documents hold (transcripts) placed by the registrar"},
+			{"student07", "discipline hold (exams, results) placed by dsa"},
 			{"bursar", "bursar (institution)"},
 			{"hod_csc", "HOD, Computer Science: manages CSC courses"},
 			{"hod_mat", "HOD, Mathematics: manages MAT courses"},
@@ -61,6 +63,7 @@ var tenants = []tenantSeed{
 			{"sysadmin", "system administrator: time zone, currency and default language of the institution"},
 			{"daa", "Director of Academic Affairs: the academic calendar (years, semesters, windows, closures)"},
 			{"dvc_teaching", "DVC teaching: approves curriculum versions for senate"},
+			{"dsa", "Director of Student Affairs: places and lifts discipline holds"},
 			{"superadmin", "super administrator: every permission at every scope, for manual testing (never in production)"},
 			{"admissions", "admissions officer (M05): intakes, vetting, lists and offers; dean_sc approves the Science list"},
 			{"applicant01", "applicant (M05) with a draft application to INT-2627-MAIN"},
@@ -292,10 +295,12 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		grant(daa, "director_academic_affairs", "institution", nil)
 		dvc := user("dvc_teaching", person("dvc_teaching", "Victor", "Ngwa", d(1965, 10, 8)))
 		grant(dvc, "dvc_teaching", "institution", nil)
+		dsa := user("dsa", person("dsa", "Julius", "Akem", d(1971, 3, 25)))
+		grant(dsa, "director_student_affairs", "institution", nil)
 		// One account that can do everything (access.RoleSuperAdmin): for testing every flow by hand.
 		superadmin := user("superadmin", person("superadmin", "Sandra", "Fombe", d(1984, 4, 11)))
 		grant(superadmin, "superadmin", "institution", nil)
-		for _, key := range []string{"bursar", "cashier", "officer", "hod_csc", "hod_mat", "registrar", "vc", "dean_sc", "vdp_sc", "sysadmin", "daa", "dvc_teaching", "superadmin"} {
+		for _, key := range []string{"bursar", "cashier", "officer", "hod_csc", "hod_mat", "registrar", "vc", "dean_sc", "vdp_sc", "sysadmin", "daa", "dvc_teaching", "dsa", "superadmin"} {
 			staffMember(key)
 		}
 		grant(sysadmin, "system_admin", "institution", nil)
@@ -432,10 +437,13 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 				   values ($1,$2,$3,1,$4,'2026-10-01') on conflict do nothing`, t.ID, inv, id(s, "payment:"+key), paid)
 			}
 			if paidOnFirst(n, t.Students) < 150000 {
-				q(`insert into holds (id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at)
-				   values ($1,$2,$3,'registration','invoice_instalment',$4,'active','2026-10-16T00:05:00Z') on conflict do nothing`,
+				q(`insert into holds (id, tenant_id, student_id, kind, blocks, lift_roles, reason, source_type, source_ref, status, placed_at)
+				   values ($1,$2,$3,'fee', '{registration}', '{bursar}', 'unpaid_instalment', 'invoice_instalment',$4,'active','2026-10-16T00:05:00Z') on conflict do nothing`,
 					id(s, "hold:"+key), t.ID, sid, inv.String()+":1")
 			}
+		}
+		if s == "uba" {
+			seedManualHolds(q, s, t.ID)
 		}
 		if slices.Contains(t.Enabled, "M05") {
 			seedAdmissions(q, s, t.ID, mat, programme, year, user, person, grant, staffMember)
@@ -587,4 +595,36 @@ func invoiceStatus(n, total int) string {
 		return "partially_paid"
 	}
 	return "issued"
+}
+
+// seedManualHolds is the M17 second slice: holds staff placed by hand, besides the fee holds the
+// students loop places. student05 has a documents hold, student07 a discipline hold, and student08
+// a library hold the registrar lifted.
+func seedManualHolds(q func(string, ...any), s string, tid uuid.UUID) {
+	registrar, dsa := id(s, "user:registrar"), id(s, "user:dsa")
+	for _, h := range []struct {
+		key, student, kind, blocks, reason, note, liftRoles string
+		by                                                  uuid.UUID
+		placed                                              string
+		liftedAt, liftReason                                string
+	}{
+		{"documents:student05", "student05", "documents", "{transcripts}", "missing_document",
+			"Medical certificate not submitted at matriculation. Reminder sent by SMS.", "{registrar}", registrar, "2026-11-02T09:00:00Z", "", ""},
+		{"discipline:student07", "student07", "discipline", "{exams,results}", "disciplinary_case",
+			"Case DSA/2026/014 before the disciplinary council.", "{director_student_affairs}", dsa, "2026-11-10T14:30:00Z", "", ""},
+		{"library:student08", "student08", "library", "{transcripts}", "unreturned_books",
+			"Three books overdue since June.", "{registrar,director_student_affairs}", registrar, "2026-10-20T10:00:00Z",
+			"2026-11-05T11:00:00Z", "Books returned on 5 November."},
+	} {
+		hid := id(s, "hold:"+h.key)
+		status, liftedAt, liftedBy, version := "active", (*string)(nil), (*uuid.UUID)(nil), 1
+		if h.liftedAt != "" {
+			status, liftedAt, liftedBy, version = "lifted", &h.liftedAt, &h.by, 2
+		}
+		q(`insert into holds (id, tenant_id, student_id, kind, blocks, source_type, source_ref, reason, note, placed_by, lift_roles,
+		     status, placed_at, lifted_at, lifted_by, lift_reason, version)
+		   values ($1,$2,$3,$4,$5,'manual',$16,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) on conflict do nothing`,
+			hid, tid, id(s, "student:"+h.student), h.kind, h.blocks, h.reason, h.note, h.by, h.liftRoles,
+			status, h.placed, liftedAt, liftedBy, h.liftReason, version, hid.String())
+	}
 }

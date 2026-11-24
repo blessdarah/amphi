@@ -12,28 +12,276 @@ import (
 	"github.com/google/uuid"
 )
 
-const liftHold = `-- name: LiftHold :execrows
-update holds set status = 'lifted', lifted_at = $3
-where tenant_id = $1 and id = $2 and status = 'active'
+const activeHoldFromSource = `-- name: ActiveHoldFromSource :one
+select id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at, blocks, reason, note, placed_by, lift_roles, lifted_by, lift_reason, until, version from holds
+where tenant_id = $1 and student_id = $2 and kind = $3 and source_type = $4 and source_ref = $5 and status = 'active'
+for update
 `
 
-type LiftHoldParams struct {
-	TenantID uuid.UUID
-	ID       uuid.UUID
-	LiftedAt *time.Time
+type ActiveHoldFromSourceParams struct {
+	TenantID   uuid.UUID
+	StudentID  uuid.UUID
+	Kind       string
+	SourceType string
+	SourceRef  string
 }
 
-func (q *Queries) LiftHold(ctx context.Context, arg LiftHoldParams) (int64, error) {
-	result, err := q.db.Exec(ctx, liftHold, arg.TenantID, arg.ID, arg.LiftedAt)
+func (q *Queries) ActiveHoldFromSource(ctx context.Context, arg ActiveHoldFromSourceParams) (Hold, error) {
+	row := q.db.QueryRow(ctx, activeHoldFromSource,
+		arg.TenantID,
+		arg.StudentID,
+		arg.Kind,
+		arg.SourceType,
+		arg.SourceRef,
+	)
+	var i Hold
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.StudentID,
+		&i.Kind,
+		&i.SourceType,
+		&i.SourceRef,
+		&i.Status,
+		&i.PlacedAt,
+		&i.LiftedAt,
+		&i.Blocks,
+		&i.Reason,
+		&i.Note,
+		&i.PlacedBy,
+		&i.LiftRoles,
+		&i.LiftedBy,
+		&i.LiftReason,
+		&i.Until,
+		&i.Version,
+	)
+	return i, err
+}
+
+const expiredHolds = `-- name: ExpiredHolds :many
+select id from holds
+where tenant_id = $1 and status = 'active' and until is not null and until < $2::date
+order by until, id
+`
+
+type ExpiredHoldsParams struct {
+	TenantID uuid.UUID
+	Today    time.Time
+}
+
+func (q *Queries) ExpiredHolds(ctx context.Context, arg ExpiredHoldsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, expiredHolds, arg.TenantID, arg.Today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getHold = `-- name: GetHold :one
+select id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at, blocks, reason, note, placed_by, lift_roles, lifted_by, lift_reason, until, version from holds where tenant_id = $1 and id = $2
+`
+
+type GetHoldParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetHold(ctx context.Context, arg GetHoldParams) (Hold, error) {
+	row := q.db.QueryRow(ctx, getHold, arg.TenantID, arg.ID)
+	var i Hold
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.StudentID,
+		&i.Kind,
+		&i.SourceType,
+		&i.SourceRef,
+		&i.Status,
+		&i.PlacedAt,
+		&i.LiftedAt,
+		&i.Blocks,
+		&i.Reason,
+		&i.Note,
+		&i.PlacedBy,
+		&i.LiftRoles,
+		&i.LiftedBy,
+		&i.LiftReason,
+		&i.Until,
+		&i.Version,
+	)
+	return i, err
+}
+
+const getHoldForUpdate = `-- name: GetHoldForUpdate :one
+select id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at, blocks, reason, note, placed_by, lift_roles, lifted_by, lift_reason, until, version from holds where tenant_id = $1 and id = $2 for update
+`
+
+type GetHoldForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetHoldForUpdate(ctx context.Context, arg GetHoldForUpdateParams) (Hold, error) {
+	row := q.db.QueryRow(ctx, getHoldForUpdate, arg.TenantID, arg.ID)
+	var i Hold
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.StudentID,
+		&i.Kind,
+		&i.SourceType,
+		&i.SourceRef,
+		&i.Status,
+		&i.PlacedAt,
+		&i.LiftedAt,
+		&i.Blocks,
+		&i.Reason,
+		&i.Note,
+		&i.PlacedBy,
+		&i.LiftRoles,
+		&i.LiftedBy,
+		&i.LiftReason,
+		&i.Until,
+		&i.Version,
+	)
+	return i, err
+}
+
+const insertHold = `-- name: InsertHold :execrows
+insert into holds (id, tenant_id, student_id, kind, blocks, source_type, source_ref, reason, note, placed_by,
+  lift_roles, status, placed_at, until, version)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'active', $12, $13, 1)
+on conflict (tenant_id, student_id, kind, source_type, source_ref) where status = 'active' do nothing
+`
+
+type InsertHoldParams struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	StudentID  uuid.UUID
+	Kind       string
+	Blocks     []string
+	SourceType string
+	SourceRef  string
+	Reason     string
+	Note       string
+	PlacedBy   *uuid.UUID
+	LiftRoles  []string
+	PlacedAt   time.Time
+	Until      *time.Time
+}
+
+// 0 rows: the same (student, kind, source) already has an active hold (idempotent place).
+func (q *Queries) InsertHold(ctx context.Context, arg InsertHoldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertHold,
+		arg.ID,
+		arg.TenantID,
+		arg.StudentID,
+		arg.Kind,
+		arg.Blocks,
+		arg.SourceType,
+		arg.SourceRef,
+		arg.Reason,
+		arg.Note,
+		arg.PlacedBy,
+		arg.LiftRoles,
+		arg.PlacedAt,
+		arg.Until,
+	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
 }
 
+const liftHoldVersioned = `-- name: LiftHoldVersioned :execrows
+update holds set status = 'lifted', lifted_at = $3, lifted_by = $4, lift_reason = $5, version = $6::int + 1
+where tenant_id = $1 and id = $2 and status = 'active' and version = $6::int
+`
+
+type LiftHoldVersionedParams struct {
+	TenantID   uuid.UUID
+	ID         uuid.UUID
+	LiftedAt   *time.Time
+	LiftedBy   *uuid.UUID
+	LiftReason string
+	Version    int32
+}
+
+func (q *Queries) LiftHoldVersioned(ctx context.Context, arg LiftHoldVersionedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, liftHoldVersioned,
+		arg.TenantID,
+		arg.ID,
+		arg.LiftedAt,
+		arg.LiftedBy,
+		arg.LiftReason,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const listActiveFeeHolds = `-- name: ListActiveFeeHolds :many
+select id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at, blocks, reason, note, placed_by, lift_roles, lifted_by, lift_reason, until, version from holds
+where tenant_id = $1 and status = 'active' and kind = 'fee' and source_type = 'invoice_instalment'
+order by placed_at, id
+`
+
+// Every active system fee hold, for the reconcile job.
+func (q *Queries) ListActiveFeeHolds(ctx context.Context, tenantID uuid.UUID) ([]Hold, error) {
+	rows, err := q.db.Query(ctx, listActiveFeeHolds, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Hold
+	for rows.Next() {
+		var i Hold
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.Kind,
+			&i.SourceType,
+			&i.SourceRef,
+			&i.Status,
+			&i.PlacedAt,
+			&i.LiftedAt,
+			&i.Blocks,
+			&i.Reason,
+			&i.Note,
+			&i.PlacedBy,
+			&i.LiftRoles,
+			&i.LiftedBy,
+			&i.LiftReason,
+			&i.Until,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActiveFromSource = `-- name: ListActiveFromSource :many
-select id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at
-from holds
+select id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at, blocks, reason, note, placed_by, lift_roles, lifted_by, lift_reason, until, version from holds
 where tenant_id = $1 and student_id = $2 and status = 'active' and source_type = 'invoice_instalment'
   and source_ref like $3::text || ':%'
 for update
@@ -45,28 +293,18 @@ type ListActiveFromSourceParams struct {
 	SourcePrefix string
 }
 
-type ListActiveFromSourceRow struct {
-	ID         uuid.UUID
-	StudentID  uuid.UUID
-	Kind       string
-	SourceType string
-	SourceRef  string
-	Status     string
-	PlacedAt   time.Time
-	LiftedAt   *time.Time
-}
-
-func (q *Queries) ListActiveFromSource(ctx context.Context, arg ListActiveFromSourceParams) ([]ListActiveFromSourceRow, error) {
+func (q *Queries) ListActiveFromSource(ctx context.Context, arg ListActiveFromSourceParams) ([]Hold, error) {
 	rows, err := q.db.Query(ctx, listActiveFromSource, arg.TenantID, arg.StudentID, arg.SourcePrefix)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListActiveFromSourceRow
+	var items []Hold
 	for rows.Next() {
-		var i ListActiveFromSourceRow
+		var i Hold
 		if err := rows.Scan(
 			&i.ID,
+			&i.TenantID,
 			&i.StudentID,
 			&i.Kind,
 			&i.SourceType,
@@ -74,6 +312,15 @@ func (q *Queries) ListActiveFromSource(ctx context.Context, arg ListActiveFromSo
 			&i.Status,
 			&i.PlacedAt,
 			&i.LiftedAt,
+			&i.Blocks,
+			&i.Reason,
+			&i.Note,
+			&i.PlacedBy,
+			&i.LiftRoles,
+			&i.LiftedBy,
+			&i.LiftReason,
+			&i.Until,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -86,10 +333,9 @@ func (q *Queries) ListActiveFromSource(ctx context.Context, arg ListActiveFromSo
 }
 
 const listActiveHolds = `-- name: ListActiveHolds :many
-select id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at
-from holds
+select id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at, blocks, reason, note, placed_by, lift_roles, lifted_by, lift_reason, until, version from holds
 where tenant_id = $1 and student_id = $2 and status = 'active'
-order by placed_at
+order by placed_at, id
 `
 
 type ListActiveHoldsParams struct {
@@ -97,28 +343,18 @@ type ListActiveHoldsParams struct {
 	StudentID uuid.UUID
 }
 
-type ListActiveHoldsRow struct {
-	ID         uuid.UUID
-	StudentID  uuid.UUID
-	Kind       string
-	SourceType string
-	SourceRef  string
-	Status     string
-	PlacedAt   time.Time
-	LiftedAt   *time.Time
-}
-
-func (q *Queries) ListActiveHolds(ctx context.Context, arg ListActiveHoldsParams) ([]ListActiveHoldsRow, error) {
+func (q *Queries) ListActiveHolds(ctx context.Context, arg ListActiveHoldsParams) ([]Hold, error) {
 	rows, err := q.db.Query(ctx, listActiveHolds, arg.TenantID, arg.StudentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListActiveHoldsRow
+	var items []Hold
 	for rows.Next() {
-		var i ListActiveHoldsRow
+		var i Hold
 		if err := rows.Scan(
 			&i.ID,
+			&i.TenantID,
 			&i.StudentID,
 			&i.Kind,
 			&i.SourceType,
@@ -126,6 +362,133 @@ func (q *Queries) ListActiveHolds(ctx context.Context, arg ListActiveHoldsParams
 			&i.Status,
 			&i.PlacedAt,
 			&i.LiftedAt,
+			&i.Blocks,
+			&i.Reason,
+			&i.Note,
+			&i.PlacedBy,
+			&i.LiftRoles,
+			&i.LiftedBy,
+			&i.LiftReason,
+			&i.Until,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHolds = `-- name: ListHolds :many
+select id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at, blocks, reason, note, placed_by, lift_roles, lifted_by, lift_reason, until, version from holds
+where tenant_id = $1
+  and ($2::text is null or kind = $2::text)
+  and ($3::text is null or $3::text = any(blocks))
+  and ($4::bool is null or (placed_by is null) = $4::bool)
+  and ($5::uuid[] is null or student_id = any($5::uuid[]))
+order by status = 'lifted', coalesce(lifted_at, placed_at) desc, id
+limit $6
+`
+
+type ListHoldsParams struct {
+	TenantID   uuid.UUID
+	Kind       *string
+	Block      *string
+	BySystem   *bool
+	StudentIds []uuid.UUID
+	RowLimit   int32
+}
+
+// The staff list, before the student filters (faculty, programme, search) the service applies.
+func (q *Queries) ListHolds(ctx context.Context, arg ListHoldsParams) ([]Hold, error) {
+	rows, err := q.db.Query(ctx, listHolds,
+		arg.TenantID,
+		arg.Kind,
+		arg.Block,
+		arg.BySystem,
+		arg.StudentIds,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Hold
+	for rows.Next() {
+		var i Hold
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.Kind,
+			&i.SourceType,
+			&i.SourceRef,
+			&i.Status,
+			&i.PlacedAt,
+			&i.LiftedAt,
+			&i.Blocks,
+			&i.Reason,
+			&i.Note,
+			&i.PlacedBy,
+			&i.LiftRoles,
+			&i.LiftedBy,
+			&i.LiftReason,
+			&i.Until,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStudentHolds = `-- name: ListStudentHolds :many
+select id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at, lifted_at, blocks, reason, note, placed_by, lift_roles, lifted_by, lift_reason, until, version from holds
+where tenant_id = $1 and student_id = $2
+order by status = 'lifted', coalesce(lifted_at, placed_at) desc, id
+`
+
+type ListStudentHoldsParams struct {
+	TenantID  uuid.UUID
+	StudentID uuid.UUID
+}
+
+// A student's holds, active first, then lifted ones newest first.
+func (q *Queries) ListStudentHolds(ctx context.Context, arg ListStudentHoldsParams) ([]Hold, error) {
+	rows, err := q.db.Query(ctx, listStudentHolds, arg.TenantID, arg.StudentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Hold
+	for rows.Next() {
+		var i Hold
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.Kind,
+			&i.SourceType,
+			&i.SourceRef,
+			&i.Status,
+			&i.PlacedAt,
+			&i.LiftedAt,
+			&i.Blocks,
+			&i.Reason,
+			&i.Note,
+			&i.PlacedBy,
+			&i.LiftRoles,
+			&i.LiftedBy,
+			&i.LiftReason,
+			&i.Until,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}

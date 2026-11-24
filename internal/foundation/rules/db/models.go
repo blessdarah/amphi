@@ -525,6 +525,15 @@ type Hold struct {
 	Status     string
 	PlacedAt   time.Time
 	LiftedAt   *time.Time
+	Blocks     []string
+	Reason     string
+	Note       string
+	PlacedBy   *uuid.UUID
+	LiftRoles  []string
+	LiftedBy   *uuid.UUID
+	LiftReason string
+	Until      *time.Time
+	Version    int32
 }
 
 type IdempotencyKey struct {

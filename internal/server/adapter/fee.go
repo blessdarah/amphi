@@ -25,9 +25,22 @@ func (a feeHolds) ListActive(ctx context.Context, studentID uuid.UUID) ([]fee.Ac
 	}
 	out := make([]fee.ActiveHold, 0, len(hs))
 	for _, h := range hs {
-		out = append(out, fee.ActiveHold{Kind: string(h.Kind), SourceType: h.SourceType, SourceRef: h.SourceRef, Since: h.PlacedAt})
+		out = append(out, fee.ActiveHold{Kind: feeHoldKind(h), SourceType: h.SourceType, SourceRef: h.SourceRef, Since: h.PlacedAt})
 	}
 	return out, nil
+}
+
+// feeHoldKind is the S-06 hold kind (registration, documents or results: what the hold stops),
+// from the second slice's blocks: a hold's kind is now where it comes from (finance/hold).
+func feeHoldKind(h hold.Hold) string {
+	switch {
+	case h.Stops(hold.BlockRegistration):
+		return "registration"
+	case h.Stops(hold.BlockResults):
+		return "results"
+	default:
+		return "documents"
+	}
 }
 
 // FeeCalendar adapts calendar.Directory → fee.CalendarReader.

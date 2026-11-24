@@ -50,8 +50,7 @@ func link(screen string, kv ...string) Link {
 }
 
 // Rules is the Wave 1 minimum (S-26): every event that exists today and affects a student.
-// Not yet: registration window reminders, hold placed (nothing places holds yet), results,
-// timetable and exam changes, requests (M27).
+// Not yet: registration window reminders, results, timetable and exam changes, requests (M27).
 var Rules = []Rule{
 	{Event: "lifecycle.StudentEnrolled.v1", Subscriber: "comms.notification.matricule_issued", Kinds: []string{"matricule_issued"},
 		Build: func(p []byte) (Draft, error) {
@@ -121,6 +120,14 @@ var Rules = []Rule{
 				StudentID uuid.UUID `json:"studentId"`
 			}](p)
 			return forStudent(e.StudentID, "bank_slip_rejected", nil, link(ScreenBankSlip, "slipId", e.SlipID.String())), err
+		}},
+	{Event: "finance.HoldPlaced.v1", Subscriber: "comms.notification.hold_placed", Kinds: []string{"hold_placed"},
+		Build: func(p []byte) (Draft, error) {
+			e, err := decode[struct {
+				StudentID uuid.UUID `json:"studentId"`
+				Kind      string    `json:"kind"`
+			}](p)
+			return forStudent(e.StudentID, "hold_placed", map[string]string{"hold": e.Kind}, link(ScreenFees)), err
 		}},
 	{Event: "finance.HoldLifted.v1", Subscriber: "comms.notification.hold_lifted", Kinds: []string{"hold_lifted"},
 		Build: func(p []byte) (Draft, error) {

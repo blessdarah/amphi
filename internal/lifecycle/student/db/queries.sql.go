@@ -2124,7 +2124,7 @@ func (q *Queries) ProgrammesWithStudents(ctx context.Context, tenantID uuid.UUID
 }
 
 const studentRows = `-- name: StudentRows :many
-select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
+select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names, s.faculty_id
 from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
 where s.tenant_id = $1 and s.id = any($2::uuid[])
 `
@@ -2141,6 +2141,7 @@ type StudentRowsRow struct {
 	Level       int32
 	FamilyName  string
 	GivenNames  string
+	FacultyID   uuid.UUID
 }
 
 func (q *Queries) StudentRows(ctx context.Context, arg StudentRowsParams) ([]StudentRowsRow, error) {
@@ -2159,6 +2160,7 @@ func (q *Queries) StudentRows(ctx context.Context, arg StudentRowsParams) ([]Stu
 			&i.Level,
 			&i.FamilyName,
 			&i.GivenNames,
+			&i.FacultyID,
 		); err != nil {
 			return nil, err
 		}

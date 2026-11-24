@@ -984,7 +984,8 @@ func (PGStore) Rows(ctx context.Context, ids []uuid.UUID) ([]Row, error) {
 	}
 	out := make([]Row, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Row{ID: r.ID, Matricule: r.Matricule, Name: r.GivenNames + " " + r.FamilyName, ProgrammeID: r.ProgrammeID, Level: int(r.Level)})
+		out = append(out, Row{ID: r.ID, Matricule: r.Matricule, Name: r.GivenNames + " " + r.FamilyName, ProgrammeID: r.ProgrammeID,
+			Level: int(r.Level), FacultyID: r.FacultyID})
 	}
 	return out, nil
 }

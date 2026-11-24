@@ -98,7 +98,7 @@ where s.tenant_id = sqlc.arg(tenant_id) and e.academic_year_id = sqlc.arg(academ
 group by s.level, 2;
 
 -- name: StudentRows :many
-select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
+select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names, s.faculty_id
 from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
 where s.tenant_id = $1 and s.id = any(sqlc.arg(ids)::uuid[]);
 

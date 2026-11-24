@@ -11,6 +11,7 @@ import (
 	"unisys/internal/comms/notification"
 	"unisys/internal/database"
 	"unisys/internal/finance/fee"
+	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
@@ -111,5 +112,8 @@ func i18nKeys(a *App) []string {
 	keys = append(keys, student.ErrorCodes...)
 	keys = append(keys, admission.ErrorCodes...)
 	keys = append(keys, files.ErrorCodes...)
+	keys = append(keys, hold.ErrorCodes...) // finance/hold (M17 second slice)
+	keys = append(keys, hold.ReasonKeys()...)
+	keys = append(keys, hold.HowKeys()...)
 	return append(keys, a.gates.ReasonKeys()...)
 }

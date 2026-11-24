@@ -10,6 +10,7 @@ const (
 	tagPayments       = "Payments"
 	tagBankSlips      = "Bank slips"
 	tagReconciliation = "Reconciliation"
+	tagHolds          = "Holds"
 )
 
 // Tags lists this module's resources, in the order the docs show them.
@@ -20,5 +21,6 @@ func Tags() []*huma.Tag {
 		{Name: tagPayments, Description: "Paying by mobile money, payment history and receipts (M18, S-07, S-09)."},
 		{Name: tagBankSlips, Description: "A student's bank slips (M18, S-08)."},
 		{Name: tagReconciliation, Description: "Checking slips and bank statements (M18, A-10)."},
+		{Name: tagHolds, Description: "Holds: what blocks a student, placed by the system for overdue fees or by staff, and lifted with a reason (M17)."},
 	}
 }

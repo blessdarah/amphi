@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"unisys/internal/database"
+	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/institution"
@@ -62,6 +63,9 @@ func (a *App) UsePaymentFakes(g payment.Gateway, f payment.Files) {
 	a.payment = newPayment(a, a.inf, g, f)
 	a.handler = newRouter(a.cfg, a.inf, a)
 }
+
+// Holds is the holds service, for tests that run its jobs directly.
+func (a *App) Holds() *hold.Service { return a.hold }
 
 // Payments is the payment service, for tests that run its jobs and subscribers directly.
 func (a *App) Payments() *payment.Service { return a.payment }
