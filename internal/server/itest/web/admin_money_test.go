@@ -4,9 +4,11 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -339,5 +341,207 @@ func TestWebMoney(t *testing.T) {
 	if st != 200 || strings.Contains(body, `href="`+page+`"`) ||
 		!strings.Contains(body, "No fee structure matches") || !strings.Contains(body, `aria-label="Remove filter: Status is Draft"`) {
 		t.Fatalf("versions, drafts: %d", st)
+	}
+}
+
+// Bulk actions on Money's tables (Paper "09 Tables"): a cashier rejects slips and closes lines,
+// the Bursar approves slips and publishes or deletes fee drafts, many at once. Each row runs
+// its own service call: a stale version and a slip the Bursar confirmed themselves are named
+// in the report and left as they were; a reason is required where one is; who lacks the right
+// gets no bar, and posting anyway changes nothing.
+func TestWebMoneyBulk(t *testing.T) {
+	a := integrationApp(t)
+	slug, year, programme, start := moneySchool(t, a)
+	addPeople(t, a, slug, map[string]string{"vc": "vice_chancellor"})
+	bursar, cashier, vc := webSession(t, a, slug, "bursar"), webSession(t, a, slug, "cashier"), webSession(t, a, slug, "vc")
+	today := time.Now().UTC().Format(time.DateOnly)
+	box := func(id string, version int) string { return id + ":" + strconv.Itoa(version) }
+	status := func(table, id string) string {
+		var s string
+		owner(t, a, slug, func(ctx context.Context, tx pgx.Tx, tid uuid.UUID) error {
+			err := tx.QueryRow(ctx, `select status from `+table+` where tenant_id = $1 and id = $2`, tid, id).Scan(&s)
+			if errors.Is(err, pgx.ErrNoRows) {
+				s, err = "gone", nil
+			}
+			return err
+		})
+		return s
+	}
+	has := func(what, body string, want ...string) {
+		t.Helper()
+		for _, w := range want {
+			if !strings.Contains(body, w) {
+				t.Fatalf("%s: missing %q", what, w)
+			}
+		}
+	}
+	slip := func(stu, ref string) string {
+		s := servertest.As(t, a, slug, stu)
+		st, up := s.Do("POST", "/v1/me/bank-slips/upload-url", map[string]any{"contentType": "image/jpeg"})
+		if st != 200 {
+			t.Fatalf("upload url: %d %v", st, up)
+		}
+		st, b := s.Do("POST", "/v1/me/bank-slips", map[string]any{"bankCode": "AFRILAND", "reference": ref, "amount": 150000, "paidOn": today, "fileKey": up["fileKey"]})
+		if st != 201 {
+			t.Fatalf("slip %s: %d %v", ref, st, b)
+		}
+		return b["id"].(string)
+	}
+	p1, p2, p3, p4 := slip("stu1", "CHK-001"), slip("stu2", "CHK-002"), slip("stu1", "CHK-003"), slip("stu2", "CHK-004")
+	check := "/admin/reconciliation?tab=check"
+
+	// Slips to check: the cashier's bar rejects (confirming needs each slip's statement); the Bursar has none.
+	if st, body, _ := bursar.get(check); st != 200 || strings.Contains(body, `id="recon-bulk"`) || strings.Contains(body, "c-bulk__check") {
+		t.Fatalf("bursar's check tab: %d", st)
+	}
+	st, body, _ := cashier.get(check)
+	if st != 200 {
+		t.Fatalf("cashier's check tab: %d", st)
+	}
+	has("cashier's check tab", body, `<form class="c-bulk" id="recon-bulk" method="post" action="/admin/reconciliation/bulk"`,
+		`value="`+box(p1, 1)+`" form="recon-bulk"`, `name="do" value="reject"`, `name="back" value="/admin/reconciliation?tab=check"`)
+	if strings.Contains(body, `name="do" value="approve"`) {
+		t.Fatal("a cashier approves in bulk")
+	}
+	// no reason: nothing rejected
+	if _, body, _ := cashier.post("/admin/reconciliation/bulk", url.Values{"do": {"reject"}, "back": {check}, "id": {box(p1, 1)}}); !strings.Contains(body, "Give a reason.") ||
+		status("bank_slips", p1) != "pending" {
+		t.Fatal("rejected without a reason")
+	}
+	// the Bursar can't reject
+	if st, body, _ := bursar.post("/admin/reconciliation/bulk", url.Values{"do": {"reject"}, "reason": {"No"}, "back": {check}, "id": {box(p1, 1)}}); st != 200 ||
+		!strings.Contains(body, "1 couldn&#39;t be done") || status("bank_slips", p1) != "pending" {
+		t.Fatalf("bursar rejects: %d", st)
+	}
+	// one rejected, one stale
+	st, body, _ = cashier.post("/admin/reconciliation/bulk", url.Values{"do": {"reject"}, "reason": {"Blurry photo"}, "back": {check}, "id": {box(p1, 1), box(p2, 5)}})
+	if st != 200 {
+		t.Fatalf("bulk reject: %d", st)
+	}
+	has("bulk reject", body, "1 slip rejected", "1 couldn&#39;t be done", "CHK-002 · 26SC0002", "It changed since you loaded the page")
+	if status("bank_slips", p1) != "rejected" || status("bank_slips", p2) != "pending" {
+		t.Fatalf("after bulk reject: %s %s", status("bank_slips", p1), status("bank_slips", p2))
+	}
+
+	// Slips to approve: the cashier confirms three; one is marked as confirmed by the Bursar.
+	for _, id := range []string{p2, p3, p4} {
+		if st, _, _ := cashier.post("/admin/reconciliation/slips/"+id+"/confirm", url.Values{"version": {"1"}, "statementRef": {"STM-" + id[:8]}}); st != 303 {
+			t.Fatalf("confirm %s: %d", id, st)
+		}
+	}
+	owner(t, a, slug, func(ctx context.Context, tx pgx.Tx, tid uuid.UUID) error {
+		_, err := tx.Exec(ctx, `update bank_slips set confirmed_by = $3 where tenant_id = $1 and id = $2`, tid, p3, seedID(slug, "user:bursar"))
+		return err
+	})
+	approve := "/admin/reconciliation?tab=approve"
+	st, body, _ = bursar.get(approve)
+	if st != 200 {
+		t.Fatalf("bursar's approve tab: %d", st)
+	}
+	has("bursar's approve tab", body, `id="recon-bulk"`, `value="`+box(p2, 2)+`" form="recon-bulk"`, `name="do" value="approve"`, "Approve selected")
+	if strings.Contains(body, `value="`+box(p3, 2)+`" form="recon-bulk"`) || strings.Contains(body, `name="do" value="reject"`) {
+		t.Fatal("the Bursar ticks a slip they confirmed, or rejects")
+	}
+	st, body, _ = cashier.get(approve)
+	if st != 200 {
+		t.Fatalf("cashier's approve tab: %d", st)
+	}
+	has("cashier's approve tab", body, `value="`+box(p3, 2)+`" form="recon-bulk"`, `name="do" value="reject"`)
+	if strings.Contains(body, `name="do" value="approve"`) {
+		t.Fatal("a cashier approves in bulk")
+	}
+	if _, body, _ := cashier.post("/admin/reconciliation/bulk", url.Values{"do": {"approve"}, "back": {approve}, "id": {box(p2, 2)}}); !strings.Contains(body, "1 couldn&#39;t be done") ||
+		status("bank_slips", p2) != "confirmed_by_cashier" {
+		t.Fatal("a cashier approved")
+	}
+	// one approved; one the Bursar confirmed; one stale
+	st, body, _ = bursar.post("/admin/reconciliation/bulk", url.Values{"do": {"approve"}, "back": {approve}, "id": {box(p2, 2), box(p3, 2), box(p4, 9)}})
+	if st != 200 {
+		t.Fatalf("bulk approve: %d", st)
+	}
+	has("bulk approve", body, "1 slip approved", "2 couldn&#39;t be done", "CHK-003 · 26SC0001", "You confirmed this, so someone else must approve it",
+		"CHK-004 · 26SC0002", "It changed since you loaded the page")
+	if status("bank_slips", p2) != "approved" || status("bank_slips", p3) != "confirmed_by_cashier" || status("bank_slips", p4) != "confirmed_by_cashier" {
+		t.Fatalf("after bulk approve: %s %s %s", status("bank_slips", p2), status("bank_slips", p3), status("bank_slips", p4))
+	}
+
+	// Unmatched lines: the cashier closes them with one outcome and reason (assigning needs a student each).
+	if st, _, back := cashier.post("/admin/reconciliation/import", url.Values{"bank": {"UBA"}, "lines": {"LIN-001, 1000, " + today + "\nLIN-002, 2000, " + today + "\nLIN-003, 3000, " + today}}); st != 303 ||
+		!strings.Contains(back, "unmatched=3") {
+		t.Fatalf("import: %d %s", st, back)
+	}
+	lineID := func(ref string) string {
+		var id uuid.UUID
+		owner(t, a, slug, func(ctx context.Context, tx pgx.Tx, tid uuid.UUID) error {
+			return tx.QueryRow(ctx, `select id from bank_statement_lines where tenant_id = $1 and reference = $2`, tid, ref).Scan(&id)
+		})
+		return id.String()
+	}
+	l1, l2, l3 := lineID("LIN-001"), lineID("LIN-002"), lineID("LIN-003")
+	lines := "/admin/reconciliation?tab=lines"
+	if _, body, _ := bursar.get(lines); strings.Contains(body, `id="recon-bulk"`) {
+		t.Fatal("the Bursar closes lines in bulk")
+	}
+	_, body, _ = cashier.get(lines)
+	has("cashier's lines", body, `value="`+box(l1, 1)+`" form="recon-bulk"`, `name="do" value="external"`, `name="do" value="refund"`)
+	if _, body, _ := cashier.post("/admin/reconciliation/bulk", url.Values{"do": {"external"}, "back": {lines}, "id": {box(l1, 1)}}); !strings.Contains(body, "Give a reason.") ||
+		status("bank_statement_lines", l1) != "unmatched" {
+		t.Fatal("closed without a reason")
+	}
+	st, body, _ = cashier.post("/admin/reconciliation/bulk", url.Values{"do": {"refund"}, "reason": {"Paid twice"}, "back": {lines}, "id": {box(l1, 1), box(l2, 4)}})
+	if st != 200 {
+		t.Fatalf("bulk close: %d", st)
+	}
+	has("bulk close", body, "1 line closed", "1 couldn&#39;t be done", "LIN-002 · UBA", "It changed since you loaded the page")
+	if status("bank_statement_lines", l1) != "refund_requested" || status("bank_statement_lines", l2) != "unmatched" {
+		t.Fatalf("after bulk close: %s %s", status("bank_statement_lines", l1), status("bank_statement_lines", l2))
+	}
+	if _, body, _ := bursar.post("/admin/reconciliation/bulk", url.Values{"do": {"external"}, "reason": {"x"}, "back": {lines}, "id": {box(l3, 1)}}); !strings.Contains(body, "1 couldn&#39;t be done") ||
+		status("bank_statement_lines", l3) != "unmatched" {
+		t.Fatal("the Bursar closed a line")
+	}
+
+	// All versions: the Bursar publishes and deletes drafts in bulk; the VC reads, with no bar.
+	draft := func(level string) string {
+		st, _, to := bursar.post("/admin/fees/structures", url.Values{"year": {year.String()}, "programme": {programme.String()}, "level": {level}, "category": {"regular"}})
+		if st != 303 || !strings.HasPrefix(to, "/admin/fees/structures/") {
+			t.Fatalf("draft %s: %d %s", level, st, to)
+		}
+		return strings.TrimPrefix(to, "/admin/fees/structures/")
+	}
+	d1, d2, d3 := draft("100"), draft("200"), draft("300")
+	_, body, _ = bursar.get("/admin/fees/structures/" + d1)
+	day := func(n int) string { return start.AddDate(0, 0, n).Format(time.DateOnly) }
+	if st, _, _ := bursar.post("/admin/fees/structures/"+d1, url.Values{"version": {versionIn(t, body)}, "item.tuition": {"300000"}, "item.registration": {"50000"},
+		"inst0.percent": {"100"}, "inst0.due": {day(30)}}); st != 303 {
+		t.Fatalf("price d1: %d", st)
+	}
+	versions := "/admin/fees/structures?view=versions&year=" + year.String()
+	st, body, _ = bursar.get(versions)
+	if st != 200 {
+		t.Fatalf("bursar's versions: %d", st)
+	}
+	has("bursar's versions", body, `<form class="c-bulk" id="versions-bulk" method="post" action="/admin/fees/structures/bulk"`,
+		`value="`+box(d1, 2)+`" form="versions-bulk"`, `value="`+box(d2, 1)+`" form="versions-bulk"`, `name="do" value="publish"`, `name="do" value="delete"`)
+	if st, body, _ := vc.get(versions); st != 200 || !strings.Contains(body, "BSC-CSC") || strings.Contains(body, `id="versions-bulk"`) || strings.Contains(body, "c-bulk__check") {
+		t.Fatalf("vc's versions: %d", st)
+	}
+	if st, body, _ := vc.post("/admin/fees/structures/bulk", url.Values{"do": {"delete"}, "back": {versions}, "id": {box(d3, 1)}}); st != 200 ||
+		!strings.Contains(body, "1 couldn&#39;t be done") || status("fee_structures", d3) != "draft" {
+		t.Fatalf("vc deletes: %d", st)
+	}
+	// one published; one not ready; one stale
+	st, body, _ = bursar.post("/admin/fees/structures/bulk", url.Values{"do": {"publish"}, "back": {versions}, "id": {box(d1, 2), box(d2, 1), box(d3, 7)}})
+	if st != 200 {
+		t.Fatalf("bulk publish: %d", st)
+	}
+	has("bulk publish", body, "1 structure published", "2 couldn&#39;t be done", "BSC-CSC · Level 200 · regular · v1", "The fee structure isn&#39;t ready to publish",
+		"BSC-CSC · Level 300 · regular · v1", "It changed since you loaded the page", `class="c-pager"`)
+	if status("fee_structures", d1) != "published" || status("fee_structures", d2) != "draft" || status("fee_structures", d3) != "draft" {
+		t.Fatalf("after bulk publish: %s %s %s", status("fee_structures", d1), status("fee_structures", d2), status("fee_structures", d3))
+	}
+	st, body, _ = bursar.post("/admin/fees/structures/bulk", url.Values{"do": {"delete"}, "back": {versions}, "id": {box(d2, 1), box(d3, 1)}})
+	if st != 200 || !strings.Contains(body, "2 drafts deleted") || status("fee_structures", d2) != "gone" || status("fee_structures", d3) != "gone" {
+		t.Fatalf("bulk delete: %d", st)
 	}
 }

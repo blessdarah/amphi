@@ -167,7 +167,15 @@ func TestReconciliationRenders(t *testing.T) {
 	// page 2 of 27 slips from one bank: the notice and the page don't follow the links
 	p.T = reconTable(httptest.NewRequest("GET", "/admin/reconciliation?tab=approve&bank=AFRILAND&page=2&done=approved&approved=1", nil), "approve")
 	reconTableProps(v, &p, 27, map[string]int{"AFRILAND": 20, "UBA": 7}, nil)
+	p.Bulk = reconBulk(v, p)
 	body := render(t, reconciliationView(v, c.ShellProps{}, p))
+	// the Bursar's bulk bar: approve only, a tick box on the slips theirs to approve
+	contains(t, body, `<form class="c-bulk" id="recon-bulk" method="post" action="/admin/reconciliation/bulk"`,
+		`value="`+theirs.ID.String()+`:2" form="recon-bulk"`, `class="c-bulk__box c-bulk__all" type="checkbox" form="recon-bulk"`,
+		`name="back" value="/admin/reconciliation?bank=AFRILAND&amp;page=2&amp;tab=approve"`, `name="do" value="approve"`)
+	if strings.Contains(body, `name="do" value="reject"`) {
+		t.Error("the Bursar doesn't reject")
+	}
 	contains(t, body, "Brenda Ngwa", "26SC0001", "149,000 XAF", "typed 150,000 XAF", "You confirmed this", "Approve selected",
 		`value="`+theirs.ID.String()+`:2"`, "450,000", "Oldest waiting: 3 days", `action="/admin/reconciliation/approve"`,
 		// the records table: chip, match count, pager, tabs and search that keep the filter
@@ -189,11 +197,32 @@ func TestReconciliationRenders(t *testing.T) {
 	p = reconPage{R: payRights{Confirm: true}, Now: now, Tab: "check", Slips: []payment.BankSlip{pending}, Holders: map[uuid.UUID]payment.Holder{}}
 	p.T = reconTable(httptest.NewRequest("GET", "/admin/reconciliation?tab=check&confirm="+pending.ID.String(), nil), "check")
 	reconTableProps(v, &p, 1, map[string]int{"AFRILAND": 1}, nil)
+	p.Bulk = reconBulk(v, p)
 	p.Confirm = &slipForm{Slip: pending, StatementRef: pending.Reference, Errs: map[string]string{"amount": "Enter an amount"}}
 	body = render(t, reconciliationView(v, c.ShellProps{}, p))
 	contains(t, body, "Import bank statement", "/admin/reconciliation/slips/"+pending.ID.String()+"/file", "?confirm="+pending.ID.String()+"&amp;tab=check",
 		"Check slip against the statement", `value="REF-2"`, "Enter an amount",
 		"+ Filter", `href="/admin/reconciliation?bank=AFRILAND&amp;tab=check"`, "1 slip matches", "1–1 of 1")
+	// the cashier's bar on Slips to check: reject with a reason; confirming stays one at a time
+	contains(t, body, `id="recon-bulk"`, `value="`+pending.ID.String()+`:2" form="recon-bulk"`, `name="do" value="reject"`, `name="reason"`, "Reject selected")
+	if strings.Contains(body, `name="do" value="approve"`) || strings.Contains(body, `name="do" value="confirm"`) {
+		t.Error("a cashier neither approves nor confirms in bulk")
+	}
+
+	// Unmatched lines: the cashier closes them in bulk, one outcome and reason; the Bursar can't
+	line := payment.StatementLine{ID: uuid.New(), BankCode: "UBA", Reference: "UBA-7", Amount: 5000, Version: 3, PaidOn: now, ImportedAt: now}
+	p = reconPage{R: payRights{Confirm: true}, Now: now, Tab: "lines", Lines: []payment.StatementLine{line}}
+	p.T = reconTable(httptest.NewRequest("GET", "/admin/reconciliation?tab=lines", nil), "lines")
+	reconTableProps(v, &p, 1, map[string]int{"UBA": 1}, nil)
+	p.Bulk = reconBulk(v, p)
+	p.Report = &c.BulkReportProps{Done: "1 line closed", Failed: "1 couldn't be done", Reasons: []c.BulkFailure{{Name: "UBA-8 · UBA", Why: "It changed"}}}
+	body = render(t, reconciliationView(v, c.ShellProps{}, p))
+	contains(t, body, `value="`+line.ID.String()+`:3" form="recon-bulk"`, `name="do" value="external"`, `name="do" value="refund"`, "Close as not ours",
+		"Close for refund", "UBA-8 · UBA", "1 couldn&#39;t be done")
+	p.R = payRights{Approve: true}
+	if p.Bulk = reconBulk(v, p); p.Bulk != nil {
+		t.Error("the Bursar doesn't close lines")
+	}
 
 	// Done: approved and rejected, filtered by status
 	p = reconPage{R: payRights{Approve: true}, Now: now, Tab: "done", Holders: map[uuid.UUID]payment.Holder{}}
@@ -209,10 +238,10 @@ func TestFeeVersionsTable(t *testing.T) {
 	csc, law := uuid.New(), uuid.New()
 	var all []fee.StructureView
 	for i := range 30 {
-		s := fee.StructureView{Structure: fee.Structure{ID: uuid.New(), ProgrammeID: csc, Level: 100 + 100*(i%3), Category: "regular", Number: 1},
+		s := fee.StructureView{Structure: fee.Structure{ID: uuid.New(), ProgrammeID: csc, Level: 100 + 100*(i%3), Category: "regular", Number: 1, Status: fee.StructurePublished, Version: 4},
 			Phase: fee.PhaseActive, ProgrammeCode: "BSC-CSC", Total: 350000}
 		if i%5 == 0 {
-			s.ProgrammeID, s.ProgrammeCode, s.Phase, s.Category = law, "LLB", fee.PhaseDraft, "evening"
+			s.ProgrammeID, s.ProgrammeCode, s.Phase, s.Status, s.Category = law, "LLB", fee.PhaseDraft, fee.StructureDraft, "evening"
 		}
 		all = append(all, s)
 	}
@@ -240,4 +269,24 @@ func TestFeeVersionsTable(t *testing.T) {
 	body := render(t, feesPageView(v, c.ShellProps{}, p))
 	contains(t, body, `class="c-filterbar"`, `class="c-pager"`, "6 structures match", `value="evening"`, "Draft",
 		`href="/admin/fees/structures?category=evening&amp;q=evening&amp;view=versions&amp;year=`+y+`"`)
+	if p.Bulk = versionsBulk(v, p); p.Bulk != nil || strings.Contains(body, "c-bulk") {
+		t.Error("a reader gets no bulk bar")
+	}
+
+	// who manages: publish or delete the drafts ticked; only drafts get a box
+	p = at("/admin/fees/structures?view=versions")
+	p.Manage = true
+	p.Bulk = versionsBulk(v, p)
+	body = render(t, feesPageView(v, c.ShellProps{}, p))
+	contains(t, body, `<form class="c-bulk" id="versions-bulk" method="post" action="/admin/fees/structures/bulk"`,
+		`value="`+all[0].ID.String()+`:4" form="versions-bulk"`, `name="do" value="publish"`, `name="do" value="delete"`, "Delete selected",
+		`name="back" value="/admin/fees/structures?view=versions&amp;year=`+y+`"`)
+	if strings.Contains(body, `value="`+all[1].ID.String()+`:4"`) {
+		t.Error("a published structure has no tick box")
+	}
+	p = at("/admin/fees/structures?view=versions&status=active")
+	p.Manage = true
+	if versionsBulk(v, p) != nil {
+		t.Error("no draft on the page, no bar")
+	}
 }
