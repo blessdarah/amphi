@@ -1,0 +1,127 @@
+package student
+
+import (
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// payFormView is S-07's Pay sheet (Paper S04-02): which instalment, which provider, which phone.
+templ payFormView(v web.View, f payForm) {
+	@studentFrame(v, f.Frame) {
+		@backLink("/fees", v.T("web.student.fees.title"))
+		@moneyHead(v.T("web.student.fees.kicker"), v.T("web.student.pay.title"), v.T("web.student.pay.sub"))
+		<div class="x-mf__narrow x-mf__stack">
+			if f.Alert != "" {
+				@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.student.pay.error"), Body: f.Alert, Role: "alert"})
+			}
+			if f.Nothing {
+				<div class="x-sh__dashed">
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.student.fees.paid_up.title"), Body: v.T("web.student.fees.paid_up.body")})
+				</div>
+			} else {
+				<form method="post" action="/fees/pay" class="x-mf__form">
+					@web.CSRFField(v)
+					<input type="hidden" name="key" value={ f.Key }/>
+					<fieldset class="x-mf__fieldset">
+						<legend class="x-mf__legend">{ v.T("web.student.pay.how_much") }</legend>
+						for _, o := range f.Options {
+							<label class={ "x-mf__option", templ.KV("x-mf__option--late", o.Overdue) }>
+								<input type="radio" name="seq" value={ o.Seq } checked?={ o.Seq == f.Seq } required/>
+								<span class="x-mf__optiontext">
+									<span class="x-mf__optiontitle">{ o.Title }</span>
+									<span class="x-mf__sub">{ o.Sub }</span>
+								</span>
+								<span class="x-mf__optionamount">{ o.Amount }</span>
+							</label>
+						}
+					</fieldset>
+					@c.Field(c.FieldProps{ID: "channel", Label: v.T("web.student.pay.with"), Optional: v.T("web.student.pay.with_optional"),
+						Hint: v.T("web.student.pay.with_hint"), Error: f.Errors["channel"]}) {
+						@c.Segmented(c.SegmentedProps{ID: "channel", Name: "channel", Label: v.T("web.student.pay.with"), Selected: f.Channel,
+							Options: []c.Option{{Value: "mtn_momo", Label: v.T("web.student.fees.money.channel.mtn_momo")},
+								{Value: "orange_money", Label: v.T("web.student.fees.money.channel.orange_money")}}})
+					}
+					@c.Field(c.FieldProps{ID: "payerMsisdn", Label: v.T("web.student.pay.number"), Hint: v.T("web.student.pay.number_hint"),
+						Error: f.Errors["payerMsisdn"]}) {
+						@c.TextInput(c.InputProps{ID: "payerMsisdn", Name: "payerMsisdn", Type: "tel", Prefix: "+237", Value: f.Msisdn,
+							Placeholder: "6 77 41 22 90", Required: true, MaxLength: 20, Invalid: f.Errors["payerMsisdn"] != "",
+							Attrs: templ.Attributes{"autocomplete": "tel-national", "inputmode": "tel"}})
+					}
+					<div class="x-mf__actions">
+						@c.Button(c.ButtonProps{Label: v.T("web.student.pay.submit"), Size: c.Large})
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.fees.upload_slip"), Href: "/fees/slips/new", Variant: c.Ghost, Size: c.Large})
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// paymentView is the payment's own page: waiting (S04-03), paid (S04-04) or failed (S04-05).
+templ paymentView(v web.View, frame homePage, s paymentState) {
+	@studentFrame(v, frame) {
+		@backLink("/fees", v.T("web.student.fees.title"))
+		<div class="x-mf__narrow">
+			@paymentStatusBlock(v, s)
+		</div>
+	}
+}
+
+// paymentStatusBlock polls itself every 3 s while the provider hasn't answered; htmx swaps the
+// answer in place. Without JavaScript, "Check again" reloads the page.
+templ paymentStatusBlock(v web.View, s paymentState) {
+	<section
+		id="pay-status"
+		class={ "x-mf__status", "x-mf__status--" + s.State }
+		if s.Poll {
+			hx-get={ "/fees/payments/" + s.ID + "/status" }
+			hx-trigger="every 3s"
+			hx-swap="outerHTML"
+			aria-live="polite"
+		}
+	>
+		<span class="x-mf__halo" aria-hidden="true">
+			switch s.State {
+				case "paid":
+					@c.Icon(c.IconCheck, 28)
+				case "failed":
+					@c.Icon(c.IconCross, 28)
+				default:
+					@c.Icon(c.IconClock, 28)
+			}
+		</span>
+		<h1 class="x-mf__statustitle">{ s.Title }</h1>
+		<p class="x-mf__statusbody">{ s.Body }</p>
+		switch s.State {
+			case "paid":
+				@c.Status(v.T("web.student.receipts.state.confirmed"), c.Success)
+			case "failed":
+				@c.Status(v.T("web.student.receipts.state.failed"), c.Danger)
+			default:
+				@c.Status(v.T("web.student.pay.waiting.pill"), c.Info)
+		}
+		<div class="x-mf__fill">
+			@c.Summary(s.Rows)
+		</div>
+		switch s.State {
+			case "paid":
+				<p class="x-mf__text">{ v.T("web.student.receipts.verify_note") }</p>
+				<div class="x-mf__actions x-mf__actions--stack">
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.receipts.download"), Href: s.PDF, Size: c.Large,
+						Attrs: templ.Attributes{"hx-boost": "false", "download": true}})
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.receipts.view"), Href: s.Receipt, Variant: c.Secondary, Size: c.Large})
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.receipts.back"), Href: "/fees", Variant: c.Ghost})
+				</div>
+			case "failed":
+				<div class="x-mf__actions x-mf__actions--stack">
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.pay.retry"), Href: s.Retry, Size: c.Large})
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.fees.upload_slip"), Href: "/fees/slips/new", Variant: c.Secondary, Size: c.Large})
+				</div>
+			default:
+				<p class="x-mf__text">{ v.T("web.student.pay.waiting.note") }</p>
+				<div class="x-mf__actions x-mf__actions--stack">
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.pay.check"), Href: "/fees/payments/" + s.ID, Variant: c.Secondary, Size: c.Large})
+				</div>
+		}
+	</section>
+}

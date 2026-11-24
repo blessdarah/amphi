@@ -473,3 +473,80 @@ a.x-orgcard:hover { border-color: var(--sand-400); }
 .x-rowlinks a { font: 500 13px/16px var(--font-sans); color: var(--color-text-muted); text-decoration: none; }
 .x-rowlinks a:hover { color: var(--color-text); text-decoration: underline; }
 .x-rowlinks .x-rowlinks__danger:hover { color: var(--red-700); }
+
+/* ---- S-06 to S-09 student money ---- */
+/* Fees (Paper S04-01, S04-W01), Pay (S04-02 to S04-05), bank slips (S04-06), receipts: in the student frame */
+.x-mf__head { display: flex; flex-direction: column; gap: 6px; }
+.x-mf__back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; font: 500 13px/16px var(--font-sans); color: var(--color-text-muted); text-decoration: none; }
+.x-mf__back:hover { color: var(--color-text); }
+.x-mf__backicon { display: flex; transform: rotate(180deg); }
+.x-mf__narrow { width: 100%; max-width: 640px; }
+.x-mf__stack { display: flex; flex-direction: column; gap: 16px; }
+.x-mf__pad { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; }
+.x-mf__text { margin: 0; font: 14px/20px var(--font-sans); color: var(--color-text-muted); }
+.x-mf__sub { font: 12px/16px var(--font-sans); color: var(--color-text-muted); }
+.x-mf__aside { font: 400 13px/16px var(--font-sans); color: var(--color-text-muted); letter-spacing: 0; text-transform: none; }
+.x-mf__rows .c-task { min-height: 60px; }
+.x-mf__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.x-mf__actions--stack { flex-direction: column; align-items: stretch; width: 100%; }
+.x-mf__actions--stack .c-btn { justify-content: center; }
+
+/* what is due now: one number and one action */
+.x-mf__due { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+.x-mf__duehead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.x-mf__duehead p { margin: 0; }
+.x-mf__label { font: 13px/16px var(--font-sans); color: var(--color-text-muted); }
+.x-mf__big { font: 600 40px/44px var(--font-display); letter-spacing: -0.025em; color: var(--color-text); }
+.x-mf__big--late { color: var(--red-700); }
+.x-mf__unit { font: 500 15px/20px var(--font-sans); letter-spacing: 0; color: var(--color-text-muted); }
+.x-mf__when { margin-top: 4px; font: 13px/18px var(--font-sans); color: var(--color-text-muted); }
+.x-mf__methods { margin: 0; font: 12px/16px var(--font-sans); color: var(--color-text-muted); text-align: center; }
+.x-mf__due .c-listempty { padding: 0; }
+.x-mf__waiver { color: var(--cat-lilac-text); }
+.x-sh__dates .x-mf__total { background: var(--sand-50); }
+.x-sh__dates .x-mf__total dt { font-weight: 600; color: var(--color-text); }
+
+/* receipts on the side */
+.x-mf__receipt { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--sand-100); }
+.x-mf__receipt:last-child { border-bottom: 0; }
+.x-mf__receipttext { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; color: var(--color-text); text-decoration: none; font: 500 14px/18px var(--font-sans); }
+.x-mf__receipttext:hover .c-mono { text-decoration: underline; }
+
+/* the Pay sheet */
+.x-mf__form { display: flex; flex-direction: column; gap: 20px; }
+.x-mf__fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.x-mf__legend { margin-bottom: 8px; padding: 0; font: 600 14px/18px var(--font-sans); color: var(--color-text); }
+.x-mf__option {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: #FFFFFF; border: 1px solid var(--color-border);
+  border-radius: 14px; cursor: pointer;
+}
+.x-mf__option input { flex-shrink: 0; width: 18px; height: 18px; margin: 0; accent-color: var(--cobalt-600); }
+.x-mf__option:has(input:checked) { border-color: var(--cobalt-400); background: var(--cobalt-50); box-shadow: 0 0 0 3px var(--cobalt-50); }
+.x-mf__option:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.x-mf__optiontext { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.x-mf__optiontitle { font: 600 15px/20px var(--font-sans); color: var(--color-text); }
+.x-mf__option--late .x-mf__sub { color: var(--red-700); }
+.x-mf__optionamount { flex-shrink: 0; font: 600 16px/20px var(--font-sans); color: var(--color-text); }
+.x-mf__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+/* a payment's own page: waiting, paid or failed */
+.x-mf__status { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0; text-align: center; }
+.x-mf__halo {
+  display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; margin-bottom: 8px; border-radius: 20px;
+  background: linear-gradient(180deg, #4462E0 0%, #3451D1 100%); color: #FFFFFF; box-shadow: 0 0 0 14px var(--cobalt-50), 0 0 0 28px #EEF2FE80;
+}
+.x-mf__status--paid .x-mf__halo { background: linear-gradient(180deg, #3BA866 0%, #1F6F40 100%); box-shadow: 0 0 0 14px var(--leaf-50), 0 0 0 28px #E9F5EC80; }
+.x-mf__status--failed .x-mf__halo { background: linear-gradient(180deg, #D93636 0%, #9B2222 100%); box-shadow: 0 0 0 14px var(--red-50), 0 0 0 28px #FDECEC80; }
+.x-mf__status--waiting .x-mf__halo, .x-mf__status--issuing .x-mf__halo { animation: x-mf-pulse 2s ease-in-out infinite; }
+@keyframes x-mf-pulse { 50% { box-shadow: 0 0 0 18px var(--cobalt-50), 0 0 0 34px #EEF2FE40; } }
+@media (prefers-reduced-motion: reduce) { .x-mf__status--waiting .x-mf__halo, .x-mf__status--issuing .x-mf__halo { animation: none; } }
+.x-mf__statustitle { margin: 16px 0 0; font: 600 28px/32px var(--font-display); letter-spacing: -0.025em; color: var(--color-text); }
+.x-mf__statusbody { max-width: 460px; margin: 0; font: 15px/22px var(--font-sans); color: var(--color-text-muted); }
+.x-mf__fill { width: 100%; text-align: left; }
+
+@media (max-width: 1000px) {
+  .x-mf__big { font-size: 34px; line-height: 38px; }
+  .x-mf__actions .c-btn { flex: 1; justify-content: center; }
+  .x-mf__pair { grid-template-columns: minmax(0, 1fr); }
+  .x-mf__aside { font-size: 12px; }
+}

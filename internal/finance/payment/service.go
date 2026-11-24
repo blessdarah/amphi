@@ -26,9 +26,9 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Initiate        API (RegisterPayments)
-//	Get             API (RegisterPayments)
-//	ListMine        API (RegisterPayments)
+//	Initiate        API (RegisterPayments) · web POST /fees/pay
+//	Get             API (RegisterPayments) · web GET /fees/payments/{id} · web GET /fees/payments/{id}/status
+//	ListMine        API (RegisterPayments) · web GET /fees · web GET /fees/payments
 //	VerifyCallback  —
 //	HandleCallback  —
 //	CheckDue        adapter App

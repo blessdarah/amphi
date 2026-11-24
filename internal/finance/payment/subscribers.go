@@ -21,8 +21,8 @@ import (
 // this package, or not yet.
 //
 //	OnBalanceChanged  server
-//	MyReceipt         —
-//	MyReceiptPDF      API (RegisterPayments)
+//	MyReceipt         web GET /fees/receipts/{id}
+//	MyReceiptPDF      API (RegisterPayments) · web GET /fees/receipts/{id}/pdf
 //	VerifyReceipt     —
 //
 // End of service index.

@@ -1,0 +1,209 @@
+package student
+
+import (
+	"strconv"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// moneyHead is the title block of a money page: where it sits, the title and one line.
+templ moneyHead(kicker, title, sub string) {
+	<header class="x-mf__head">
+		<p class="x-home__date">{ kicker }</p>
+		<h1 class="x-home__title">{ title }</h1>
+		if sub != "" {
+			<p class="x-home__sub">{ sub }</p>
+		}
+	</header>
+}
+
+// backLink goes back up to Fees (or another money page).
+templ backLink(href, label string) {
+	<a class="x-mf__back" href={ templ.SafeURL(href) }>
+		<span class="x-mf__backicon" aria-hidden="true">
+			@c.Icon(c.IconChevronRight, 14)
+		</span>
+		{ label }
+	</a>
+}
+
+// feesView is S-06 (Paper S04-01 phone, S04-W01 desktop).
+templ feesView(v web.View, p feesPage) {
+	@studentFrame(v, p.Frame) {
+		@moneyHead(join(v.T("web.student.fees.kicker"), p.Year), v.T("web.student.fees.title"), p.Summary)
+		for _, hd := range p.Holds {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: hd.Title, Body: hd.Body, Action: hd.Action, Href: hd.Href, Role: "alert"})
+		}
+		if p.Review {
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.student.fees.review.title"), Body: v.T("web.student.fees.review.body"),
+				Action: v.T("web.student.fees.review.action"), Href: "/fees/slips"})
+		}
+		if p.NoFees {
+			<div class="x-sh__dashed">
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconMoney, Title: v.T("web.student.fees.none.title"), Body: v.T("web.student.fees.none.body")})
+			</div>
+		} else {
+			<div class="x-sh__columns">
+				<div class="x-sh__main">
+					<section class="x-sh__card x-mf__due">
+						if p.Due != nil {
+							<div class="x-mf__duehead">
+								<div>
+									<p class="x-mf__label">{ p.Due.Label }</p>
+									<p class={ "x-mf__big", templ.KV("x-mf__big--late", p.Due.Overdue) }>
+										{ p.Due.Amount } <span class="x-mf__unit">XAF</span>
+									</p>
+									<p class="x-mf__when">{ p.Due.When }</p>
+								</div>
+								if p.Due.Overdue {
+									@c.DuePill(v.T("web.student.fees.overdue"), c.Danger)
+								}
+							</div>
+							<span class="x-sh__track" aria-hidden="true">
+								<span class={ "x-sh__fill", "c-figure__bar--" + strconv.Itoa(roundPct(p.Due.Percent)) }></span>
+							</span>
+							<p class="x-sh__feepaid">
+								<span>{ p.Due.Paid }</span>
+								<span>{ p.Due.Year }</span>
+							</p>
+							<div class="x-mf__actions">
+								@c.LinkButton(c.LinkButtonProps{Label: p.Due.Pay, Href: p.Due.Href, Size: c.Large})
+								@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.fees.upload_slip"), Href: "/fees/slips/new", Variant: c.Secondary, Size: c.Large})
+							</div>
+							<p class="x-mf__methods">{ v.T("web.student.fees.methods") }</p>
+						} else {
+							@c.ListEmpty(c.IconCheck, v.T("web.student.fees.paid_up.title"), v.T("web.student.fees.paid_up.body"))
+						}
+					</section>
+					<section class="x-sh__section">
+						<h2 class="x-sh__heading">
+							{ v.T("web.student.fees.instalments") }
+							<span class="x-mf__aside">{ p.Left }</span>
+						</h2>
+						<div class="x-sh__card x-mf__rows">
+							for _, row := range p.Rows {
+								@c.TaskRow(row)
+							}
+						</div>
+					</section>
+					<section class="x-sh__section">
+						<h2 class="x-sh__heading">{ v.T("web.student.fees.breakdown") }</h2>
+						<dl class="x-sh__card x-sh__dates">
+							for _, l := range p.Lines {
+								<div class="x-sh__date">
+									<dt>{ l.Label }</dt>
+									<dd>{ l.Amount }</dd>
+								</div>
+							}
+							for _, wv := range p.Waivers {
+								<div class="x-sh__date">
+									<dt>{ v.T("web.student.fees.waiver") } · { wv.Label }</dt>
+									<dd class="x-mf__waiver">{ wv.Amount }</dd>
+								</div>
+							}
+							<div class="x-sh__date x-mf__total">
+								<dt>{ v.T("web.student.fees.total") }</dt>
+								<dd>{ p.Total }</dd>
+							</div>
+						</dl>
+					</section>
+				</div>
+				<aside class="x-sh__side">
+					@receiptsCard(v, p.Receipts)
+					<section class="x-sh__section">
+						<h2 class="x-sh__heading">
+							{ v.T("web.student.slips.title") }
+							<a class="c-listcard__action" href="/fees/slips">{ v.T("web.student.fees.see_all") }</a>
+						</h2>
+						<div class="x-sh__card x-mf__pad">
+							<p class="x-mf__text">
+								if p.Slips != "" {
+									{ p.Slips }
+								} else {
+									{ v.T("web.student.slips.none") }
+								}
+							</p>
+							@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.slips.add"), Href: "/fees/slips/new", Variant: c.Secondary, Size: c.Small})
+						</div>
+					</section>
+				</aside>
+			</div>
+		}
+	}
+}
+
+templ receiptsCard(v web.View, rows []receiptRow) {
+	<section class="x-sh__section">
+		<h2 class="x-sh__heading">
+			{ v.T("web.student.receipts.title_many") }
+			<a class="c-listcard__action" href="/fees/payments">{ v.T("web.student.fees.see_all") }</a>
+		</h2>
+		<div class="x-sh__card">
+			if len(rows) == 0 {
+				@c.ListEmpty(c.IconList, v.T("web.student.receipts.none"), v.T("web.student.receipts.none_body"))
+			}
+			for _, rc := range rows {
+				<div class="x-mf__receipt">
+					<a class="x-mf__receipttext" href={ templ.SafeURL(rc.Href) }>
+						<span class="c-mono">{ rc.Number }</span>
+						<span class="x-mf__sub">{ rc.Sub }</span>
+					</a>
+					<a class="c-listcard__action" href={ templ.SafeURL(rc.PDF) } hx-boost="false" download>PDF</a>
+				</div>
+			}
+		</div>
+	</section>
+}
+
+// historyView is S-09's payment history.
+templ historyView(v web.View, p historyPage) {
+	@studentFrame(v, p.Frame) {
+		@backLink("/fees", v.T("web.student.fees.title"))
+		@moneyHead(v.T("web.student.fees.kicker"), v.T("web.student.receipts.history_title"), v.T("web.student.receipts.history_sub"))
+		<div class="x-sh__card x-mf__rows x-mf__narrow">
+			if len(p.Rows) == 0 {
+				@c.ListEmpty(c.IconMoney, v.T("web.student.receipts.none"), v.T("web.student.receipts.none_body"))
+			}
+			for _, row := range p.Rows {
+				@c.TaskRow(row)
+			}
+		</div>
+		<p class="x-mf__narrow x-mf__text">
+			{ v.T("web.student.receipts.bank_note") }
+			<a class="c-listcard__action" href="/fees/slips">{ v.T("web.student.slips.title") }</a>
+		</p>
+	}
+}
+
+// receiptView is one receipt (S-09): what it paid off, the balance after, the PDF.
+templ receiptView(v web.View, p receiptPage) {
+	@studentFrame(v, p.Frame) {
+		@backLink("/fees/payments", v.T("web.student.receipts.history_title"))
+		@moneyHead(v.T("web.student.receipts.title"), p.Amount, p.Number)
+		<div class="x-mf__narrow x-mf__stack">
+			if p.Revoked {
+				@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.student.receipts.revoked.title"), Body: v.T("web.student.receipts.revoked.body"), Role: "alert"})
+			}
+			<div>
+				@c.Summary(p.Rows)
+			</div>
+			@c.Note(v.T("web.student.receipts.verify_note"))
+			<div class="x-mf__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.receipts.download"), Href: p.PDF, Size: c.Large,
+					Attrs: templ.Attributes{"hx-boost": "false", "download": true}})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.receipts.back"), Href: "/fees", Variant: c.Secondary, Size: c.Large})
+			</div>
+		</div>
+	}
+}
+
+// moneyProblem is an error that stops a money page.
+templ moneyProblem(v web.View, frame homePage, msg string) {
+	@studentFrame(v, frame) {
+		@backLink("/fees", v.T("web.student.fees.title"))
+		<div class="x-mf__narrow">
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.student.fees.money.problem"), Body: msg, Role: "alert"})
+		</div>
+	}
+}

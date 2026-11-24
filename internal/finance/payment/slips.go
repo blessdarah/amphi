@@ -23,10 +23,11 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	SlipUploadURL    API (RegisterPayments)
-//	SubmitSlip       API (RegisterPayments)
-//	ResubmitSlip     API (RegisterPayments)
-//	ListMySlips      API (RegisterPayments)
+//	SlipUploadURL    API (RegisterPayments) · web POST /fees/slips · web POST /fees/slips/{id}
+//	SubmitSlip       API (RegisterPayments) · web POST /fees/slips · web POST /fees/slips/{id}
+//	ResubmitSlip     API (RegisterPayments) · web POST /fees/slips · web POST /fees/slips/{id}
+//	ListMySlips      API (RegisterPayments) · web GET /fees · web GET /fees/slips · web GET /fees/slips/{id} ·
+//	                   web POST /fees/slips · web POST /fees/slips/{id}
 //	ListSlips        API (RegisterPayments)
 //	SlipFileURL      API (RegisterPayments)
 //	ConfirmSlip      API (RegisterPayments)
