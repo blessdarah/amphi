@@ -12,10 +12,24 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Structure  API GET /v1/structure · web GET /admin/roles · web GET /admin/roles/duties ·
-//	             web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
-//	             web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/import ·
-//	             web GET /admin/structure/{id} · web GET /home ·
+//	Structure  API GET /v1/structure · web GET /admin/announcements · web GET /admin/announcements/new ·
+//	             web GET /admin/matriculation · web GET /admin/matriculation/import ·
+//	             web GET /admin/matriculation/migrate · web GET /admin/offerings ·
+//	             web GET /admin/offerings/{id}/class-list · web GET /admin/registration ·
+//	             web GET /admin/registration/exceptions · web GET /admin/registration/not-registered ·
+//	             web GET /admin/roles · web GET /admin/roles/duties · web GET /admin/roles/history ·
+//	             web GET /admin/roles/preview · web GET /admin/roles/{key} · web GET /admin/scopes ·
+//	             web GET /admin/structure · web GET /admin/structure/import ·
+//	             web GET /admin/structure/{id} · web GET /admin/students ·
+//	             web GET /admin/students/corrections · web GET /admin/students/documents ·
+//	             web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
+//	             web POST /admin/announcements · web POST /admin/announcements/{id}/retract ·
+//	             web POST /admin/matriculation/batch · web POST /admin/matriculation/import ·
+//	             web POST /admin/matriculation/migrate · web POST /admin/matriculation/preview ·
+//	             web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	             web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	             web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
+//	             web POST /admin/registration/exceptions/{id}/decide ·
 //	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
 //	             web POST /admin/structure/appointments/{id}/{verb} ·
 //	             web POST /admin/structure/departments/{id}/archive ·
@@ -23,7 +37,12 @@ import (
 //	             web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	             web POST /admin/structure/heads · web POST /admin/structure/import ·
 //	             web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
-//	             web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
+//	             web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse ·
+//	             web POST /admin/students/corrections/{id}/decide ·
+//	             web POST /admin/students/documents/{id}/review ·
+//	             web POST /admin/students/status-requests/{id}/decide ·
+//	             web POST /admin/students/status-requests/{id}/record ·
+//	             web POST /admin/students/{id}/status-requests
 //
 // End of service index.
 

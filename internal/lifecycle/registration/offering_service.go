@@ -19,16 +19,19 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	CreateOffering       API (RegisterOfferings)
-//	StartFromCurriculum  API (RegisterOfferings)
-//	ListOfferings        API (RegisterOfferings)
-//	GetOffering          API (RegisterOfferings)
-//	UpdateOffering       API (RegisterOfferings)
-//	WithdrawOffering     API (RegisterOfferings)
-//	DeleteOffering       API (RegisterOfferings)
-//	SubmitOfferings      API (RegisterOfferings)
-//	DecideOfferings      API (RegisterOfferings)
-//	ClassList            API (RegisterOfferings)
+//	CreateOffering       API (RegisterOfferings) · web POST /admin/offerings/save
+//	StartFromCurriculum  API (RegisterOfferings) · web POST /admin/offerings/start
+//	ListOfferings        API (RegisterOfferings) · web GET /admin/offerings · web POST /admin/offerings/decision ·
+//	                       web POST /admin/offerings/save · web POST /admin/offerings/start ·
+//	                       web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
+//	                       web POST /admin/offerings/{id}/withdraw
+//	GetOffering          API (RegisterOfferings) · web GET /admin/offerings/{id}/class-list
+//	UpdateOffering       API (RegisterOfferings) · web POST /admin/offerings/save
+//	WithdrawOffering     API (RegisterOfferings) · web POST /admin/offerings/{id}/withdraw
+//	DeleteOffering       API (RegisterOfferings) · web POST /admin/offerings/{id}/delete
+//	SubmitOfferings      API (RegisterOfferings) · web POST /admin/offerings/submit
+//	DecideOfferings      API (RegisterOfferings) · web POST /admin/offerings/decision
+//	ClassList            API (RegisterOfferings) · web GET /admin/offerings/{id}/class-list
 //
 // End of service index.
 

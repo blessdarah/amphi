@@ -9,14 +9,19 @@ package admin
 import (
 	"net/http"
 
+	"unisys/internal/comms/notification"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
+	"unisys/internal/foundation/course"
 	"unisys/internal/foundation/institution"
 	"unisys/internal/foundation/me"
 	"unisys/internal/foundation/module"
 	"unisys/internal/foundation/orgunit"
+	"unisys/internal/foundation/programme"
 	"unisys/internal/foundation/roles"
 	"unisys/internal/foundation/setup"
+	"unisys/internal/lifecycle/registration"
+	"unisys/internal/lifecycle/student"
 	"unisys/internal/platform/clock"
 	"unisys/web"
 )
@@ -32,6 +37,13 @@ type Deps struct {
 	Me          *me.Service
 	Calendar    *calendar.Service
 	Clock       clock.Clock
+
+	// Students, Academics → offerings, the registration window, Communications (A-13 to A-17, M28)
+	Students      *student.Service
+	Registration  *registration.Service
+	Notifications *notification.Service
+	Programmes    *programme.Service
+	Courses       *course.Service
 }
 
 type handlers struct{ d Deps }
@@ -86,5 +98,56 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/structure/{id}/refuse", web.RequireUser(h.refuseFaculty))
 		mux.HandleFunc("POST /admin/structure/{id}/archive", web.RequireUser(h.archiveFaculty))
 		mux.HandleFunc("POST /admin/structure/{id}/departments", web.RequireUser(h.addDepartment))
+
+		h.studentRoutes(mux)
 	}
+}
+
+// studentRoutes are Students (A-13, A-14), Academics → Course offerings (A-15), the registration
+// window (A-17) and Communications → Announcements (M28).
+func (h *handlers) studentRoutes(mux *http.ServeMux) {
+	// Academics → Teaching → Course offerings (A-15, Paper P4-15)
+	mux.HandleFunc("GET /admin/offerings", web.RequireUser(h.offerings))
+	mux.HandleFunc("POST /admin/offerings/start", web.RequireUser(h.startOfferings))
+	mux.HandleFunc("POST /admin/offerings/submit", web.RequireUser(h.submitOfferings))
+	mux.HandleFunc("POST /admin/offerings/decision", web.RequireUser(h.decideOfferings))
+	mux.HandleFunc("POST /admin/offerings/save", web.RequireUser(h.saveOffering))
+	mux.HandleFunc("POST /admin/offerings/{id}/withdraw", web.RequireUser(h.withdrawOffering))
+	mux.HandleFunc("POST /admin/offerings/{id}/delete", web.RequireUser(h.deleteOffering))
+	mux.HandleFunc("GET /admin/offerings/{id}/class-list", web.RequireUser(h.classList))
+
+	// Students → Semester → Registration (A-17, Paper P4-17)
+	mux.HandleFunc("GET /admin/registration", web.RequireUser(h.windowBoard))
+	mux.HandleFunc("GET /admin/registration/not-registered", web.RequireUser(h.notRegistered))
+	mux.HandleFunc("GET /admin/registration/exceptions", web.RequireUser(h.exceptions))
+	mux.HandleFunc("POST /admin/registration/exceptions/{id}/decide", web.RequireUser(h.decideExceptionPost))
+
+	// Communications → Announcements (US-M28-06, 08)
+	mux.HandleFunc("GET /admin/announcements", web.RequireUser(h.announcements))
+	mux.HandleFunc("POST /admin/announcements", web.RequireUser(h.sendAnnouncement))
+	mux.HandleFunc("GET /admin/announcements/new", web.RequireUser(h.composeAnnouncement))
+	mux.HandleFunc("POST /admin/announcements/{id}/retract", web.RequireUser(h.retractAnnouncement))
+
+	// Students → Intake → Matriculation (A-13, Paper P3-13)
+	mux.HandleFunc("GET /admin/matriculation", web.RequireUser(h.matriculation))
+	mux.HandleFunc("POST /admin/matriculation/preview", web.RequireUser(h.previewMatricules))
+	mux.HandleFunc("POST /admin/matriculation/batch", web.RequireUser(h.matriculateBatch))
+	mux.HandleFunc("GET /admin/matriculation/import", web.RequireUser(h.studentImportPage))
+	mux.HandleFunc("POST /admin/matriculation/import", web.RequireUser(h.studentImportUpload))
+	mux.HandleFunc("GET /admin/matriculation/import/template", web.RequireUser(h.studentImportTemplate))
+	mux.HandleFunc("GET /admin/matriculation/migrate", web.RequireUser(h.studentImportPage))
+	mux.HandleFunc("POST /admin/matriculation/migrate", web.RequireUser(h.studentImportUpload))
+
+	// Students → Records (A-14, Paper P3-14)
+	mux.HandleFunc("GET /admin/students", web.RequireUser(h.studentsList))
+	mux.HandleFunc("GET /admin/students/documents", web.RequireUser(h.documentQueue))
+	mux.HandleFunc("POST /admin/students/documents/{id}/review", web.RequireUser(h.reviewDocument))
+	mux.HandleFunc("GET /admin/students/corrections", web.RequireUser(h.corrections))
+	mux.HandleFunc("POST /admin/students/corrections/{id}/decide", web.RequireUser(h.decideCorrection))
+	mux.HandleFunc("GET /admin/students/status-requests", web.RequireUser(h.statusRequests))
+	mux.HandleFunc("POST /admin/students/status-requests/{id}/decide", web.RequireUser(h.decideStatusRequest))
+	mux.HandleFunc("POST /admin/students/status-requests/{id}/record", web.RequireUser(h.recordStatusRequest))
+	mux.HandleFunc("GET /admin/students/{id}", web.RequireUser(h.studentRecord))
+	mux.HandleFunc("POST /admin/students/{id}/status-requests", web.RequireUser(h.requestStatusChange))
+	mux.HandleFunc("GET /admin/students/{id}/files/{file}", web.RequireUser(h.studentFile))
 }

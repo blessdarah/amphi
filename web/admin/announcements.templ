@@ -1,0 +1,146 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/comms/notification"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- Announcements (US-M28-06, 08) ----------
+
+templ announcementsView(v web.View, shell c.ShellProps, p announcementsPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBell, Title: v.T("web.admin.announcements.title"), Sub: v.T("web.admin.announcements.sub"),
+			Crumbs: []c.Crumb{{Label: v.T("web.admin.rail.comms"), Href: "/admin/announcements"}, {Label: v.T("web.admin.announcements.title")}}}) {
+			@c.LinkButton(c.LinkButtonProps{Label: "+ " + v.T("web.admin.announcements.new"), Href: "/admin/announcements/new"})
+		}
+		if p.Notice != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		@c.TableCard(c.TableCardProps{Count: count(v.T(plural(len(p.Sent), "web.admin.announcements.n_sent", "web.admin.announcements.n_sents")), len(p.Sent)),
+			Footer: v.T("web.admin.announcements.footer")}) {
+			if len(p.Sent) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconBell, Title: v.T("web.admin.announcements.empty"), Body: v.T("web.admin.announcements.empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.admin.announcements.col.title") }</th>
+							<th>{ v.T("web.admin.announcements.col.audience") }</th>
+							<th>{ v.T("web.admin.announcements.col.sent") }</th>
+							<th class="c-num">{ v.T("web.admin.announcements.col.reach") }</th>
+							<th class="c-num">{ v.T("web.admin.announcements.col.reads") }</th>
+							<th>{ v.T("web.admin.announcements.col.status") }</th>
+							<th><span class="x-sr">{ v.T("web.structure.col.actions") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, s := range p.Sent {
+							<tr>
+								<td>
+									<div class="c-cell__text">
+										<span class="c-cell__title">{ sentTitle(v, s) }</span>
+										if s.Critical {
+											<span class="c-cell__sub">{ v.T("web.admin.announcements.critical") }</span>
+										}
+									</div>
+								</td>
+								<td>{ audienceText(v, p.Labels, s.Audience) }</td>
+								<td class="x-muted">{ shortDate(v, s.PublishedAt) }</td>
+								<td class="c-num">{ strconv.Itoa(s.Reach) }</td>
+								<td class="c-num">{ strconv.Itoa(s.Reads) }</td>
+								<td>
+									if s.Status == notification.AnnouncementRetracted {
+										@c.Status(v.T("web.admin.announcements.status.retracted"), c.Neutral)
+									} else {
+										@c.Status(v.T("web.admin.announcements.status.published"), c.Success)
+									}
+								</td>
+								<td class="x-actions">
+									if s.Status == notification.AnnouncementPublished {
+										<a class="x-rowlinks__danger" href={ templ.SafeURL("/admin/announcements?retract=" + s.ID.String()) }
+											aria-label={ v.T("web.admin.announcements.retract") + " · " + sentTitle(v, s) }>{ v.T("web.admin.announcements.retract") }</a>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Retract != nil {
+			@c.Dialog(c.DialogProps{ID: "retract", Danger: true, CloseURL: "/admin/announcements",
+				Title: strconvReplace(v.T("web.admin.announcements.retract_title"), "{title}", sentTitle(v, *p.Retract)),
+				Body: count(v.T("web.admin.announcements.retract_body"), p.Retract.Reach)}) {
+				<form method="post" action={ templ.SafeURL("/admin/announcements/" + p.Retract.ID.String() + "/retract") } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.Retract.Version) }/>
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: "/admin/announcements", Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.admin.announcements.retract"), Variant: c.Destructive})
+					</div>
+				</form>
+			}
+		}
+	}
+}
+
+templ composeView(v web.View, shell c.ShellProps, p composePage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBell, Title: v.T("web.admin.announcements.new"),
+			Crumbs: []c.Crumb{{Label: v.T("web.admin.rail.comms"), Href: "/admin/announcements"}, {Label: v.T("web.admin.announcements.new")}}})
+		if p.Form.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Form.Alert, Role: "alert"})
+		}
+		if len(p.Options) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconLock, Title: v.T("web.admin.announcements.no_audience"), Body: v.T("web.admin.announcements.no_audience_body")})
+		} else {
+			<form method="post" action="/admin/announcements" class="x-compose">
+				@web.CSRFField(v)
+				<div class="wizard__row">
+					@c.Field(c.FieldProps{ID: "audience", Label: v.T("web.admin.announcements.audience"), Error: p.Form.Errs["audience"], Hint: v.T("web.admin.announcements.audience_hint"), Class: "wizard__grow"}) {
+						@c.Select(c.SelectProps{ID: "audience", Name: "audience", Options: p.Options, Selected: p.Form.Audience, Invalid: p.Form.Errs["audience"] != ""})
+					}
+					@c.Field(c.FieldProps{ID: "level", Label: v.T("web.admin.announcements.level"), Optional: v.T("web.optional"), Error: p.Form.Errs["level"]}) {
+						@c.Select(c.SelectProps{ID: "level", Name: "level", Options: p.Levels, Selected: p.Form.Level})
+					}
+				</div>
+				<fieldset class="c-field x-langblock">
+					<legend class="c-field__label">{ v.T("web.admin.announcements.english") }</legend>
+					@c.TextInput(c.InputProps{ID: "titleEn", Name: "titleEn", Value: p.Form.TitleEN, MaxLength: 120, Placeholder: v.T("web.admin.announcements.title_placeholder"),
+						Invalid: p.Form.Errs["body"] != "", Attrs: templ.Attributes{"aria-label": v.T("web.admin.announcements.title_en")}})
+					@c.Textarea(c.TextareaProps{ID: "bodyEn", Name: "bodyEn", Value: p.Form.BodyEN, MaxLength: 4000, Rows: 5, Placeholder: v.T("web.admin.announcements.body_placeholder"),
+						Invalid: p.Form.Errs["body"] != "", Attrs: templ.Attributes{"aria-label": v.T("web.admin.announcements.body_en")}})
+				</fieldset>
+				<fieldset class="c-field x-langblock">
+					<legend class="c-field__label">{ v.T("web.admin.announcements.french") }</legend>
+					@c.TextInput(c.InputProps{ID: "titleFr", Name: "titleFr", Value: p.Form.TitleFR, MaxLength: 120, Placeholder: v.T("web.admin.announcements.title_placeholder"),
+						Invalid: p.Form.Errs["body"] != "", Attrs: templ.Attributes{"aria-label": v.T("web.admin.announcements.title_fr")}})
+					@c.Textarea(c.TextareaProps{ID: "bodyFr", Name: "bodyFr", Value: p.Form.BodyFR, MaxLength: 4000, Rows: 5, Placeholder: v.T("web.admin.announcements.body_placeholder"),
+						Invalid: p.Form.Errs["body"] != "", Attrs: templ.Attributes{"aria-label": v.T("web.admin.announcements.body_fr")}})
+				</fieldset>
+				if p.Form.Errs["body"] != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: p.Form.Errs["body"]})
+				} else {
+					<p class="c-field__hint">{ v.T("web.admin.announcements.languages_hint") }</p>
+				}
+				<label class="x-checkline">
+					@c.Toggle(c.ToggleProps{ID: "critical", Name: "critical", Checked: p.Form.Critical, Label: v.T("web.admin.announcements.critical_label")})
+					<span>
+						<strong>{ v.T("web.admin.announcements.critical_label") }</strong>
+						<span class="x-muted">{ v.T("web.admin.announcements.critical_hint") }</span>
+					</span>
+				</label>
+				<div class="x-actionsrow">
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: "/admin/announcements", Variant: c.Secondary})
+					@c.Button(c.ButtonProps{Label: v.T("web.admin.announcements.send")})
+				</div>
+			</form>
+		}
+	}
+}

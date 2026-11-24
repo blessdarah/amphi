@@ -473,3 +473,40 @@ a.x-orgcard:hover { border-color: var(--sand-400); }
 .x-rowlinks a { font: 500 13px/16px var(--font-sans); color: var(--color-text-muted); text-decoration: none; }
 .x-rowlinks a:hover { color: var(--color-text); text-decoration: underline; }
 .x-rowlinks .x-rowlinks__danger:hover { color: var(--red-700); }
+
+/* ---- A-13 to A-17, announcements ---- */
+/* the semester (and department) picker: a GET form, so it works without JavaScript */
+.x-picker { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin: 0; }
+.x-picker__field { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
+.x-picker__label { font: 600 12px/16px var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
+.x-person input[type="checkbox"] { margin: 0; accent-color: var(--cobalt-600); }
+/* an offering's weekly slots: day, start – end */
+.x-slots { display: flex; flex-direction: column; gap: 8px; }
+.x-slots__row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(96px, 120px) auto minmax(96px, 120px); align-items: center; gap: 8px; }
+/* a progress cell on the registration board: the glance's bar classes, then the percentage */
+.x-progress { display: flex; align-items: center; gap: 10px; min-width: 140px; }
+.x-progress .c-figure__track { flex: 1; }
+.x-progress__value { font: 500 13px/16px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--color-text-muted); min-width: 36px; text-align: right; }
+.x-tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.x-clip { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-quote { margin: 0; padding: 10px 12px; border-left: 3px solid var(--sand-300); background: var(--color-surface); font: 14px/20px var(--font-sans); color: var(--color-text); white-space: pre-line; }
+.c-table tfoot th, .c-table tfoot td { border-top: 1px solid var(--color-border); font-weight: 600; }
+/* compose an announcement */
+.x-compose { display: flex; flex-direction: column; gap: 20px; max-width: var(--container-form, 640px); margin: 0; }
+.x-langblock { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
+.x-checkline { display: flex; align-items: flex-start; gap: 12px; }
+.x-checkline > span { display: flex; flex-direction: column; gap: 2px; font: 14px/20px var(--font-sans); }
+/* a student's record: the facts in two columns */
+.x-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 24px; margin: 0; }
+.x-facts div { display: flex; flex-direction: column; gap: 2px; }
+.x-facts dt { font: 600 12px/16px var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
+.x-facts dd { margin: 0; font: 14px/20px var(--font-sans); color: var(--color-text); }
+.x-check { margin: 0; accent-color: var(--cobalt-600); }
+.x-outcome--failed td { background: var(--color-danger-tint); }
+@media (max-width: 767px) {
+  .x-picker__field { min-width: 0; flex: 1 1 100%; }
+  .x-slots__row { grid-template-columns: 1fr 1fr auto 1fr; }
+  .x-clip { max-width: 160px; }
+}
+.x-pager { gap: 8px; padding: 12px 16px; border-top: 1px solid var(--color-border); }
+.x-danger { color: var(--color-danger); }

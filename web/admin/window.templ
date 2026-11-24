@@ -1,0 +1,292 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/lifecycle/registration"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- Registration window (A-17, Paper P4-17) ----------
+
+templ windowTabs(v web.View, sem semesterPick, active string, pending int) {
+	@c.UnderlineTabs(v.T("web.admin.window.title"), []c.Tab{
+		{Label: v.T("web.admin.window.tab.board"), Href: boardBack(sem), Active: active == "board"},
+		{Label: v.T("web.admin.window.tab.exceptions"), Href: withQuery("/admin/registration/exceptions", "semester", sem.ID()),
+			Count: countIf(pending), Tone: c.Warning, Active: active == "exceptions"},
+	})
+}
+
+func countIf(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return strconv.Itoa(n)
+}
+
+func windowCrumbs(v web.View, sem semesterPick, last string) []c.Crumb {
+	cr := []c.Crumb{{Label: v.T("web.shell.students"), Href: "/admin/students"}}
+	if sem.Sel != nil {
+		cr = append(cr, c.Crumb{Label: sem.Name(v.Locale), Href: boardBack(sem)})
+	}
+	return append(cr, c.Crumb{Label: last})
+}
+
+templ windowView(v web.View, shell c.ShellProps, p windowPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admin.window.title"), Crumbs: windowCrumbs(v, p.Sem, v.T("web.admin.window.title"))})
+		if p.Sem.Sel != nil {
+			<div class="x-facultymeta">
+				@c.Status(phaseText(v, p.Board.Phase))
+				if p.Board.Semester.Registration != nil {
+					<span class="x-muted">{ v.T("web.admin.window.window") } · { shortDate(v, p.Board.Semester.Registration.StartsOn) } – { shortDate(v, p.Board.Semester.Registration.EndsOn) }</span>
+				}
+				if p.Board.Semester.AddDrop != nil {
+					<span class="x-muted">· { v.T("web.admin.window.add_drop") } · { shortDate(v, p.Board.Semester.AddDrop.StartsOn) } – { shortDate(v, p.Board.Semester.AddDrop.EndsOn) }</span>
+				}
+			</div>
+		}
+		@pickerForm(v, "/admin/registration", p.Sem, nil, "")
+		if p.Sem.Sel == nil {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.admin.offerings.no_semester"), Body: v.T("web.admin.offerings.no_semester_body")})
+		} else {
+			if p.Board.Totals.NotStarted > 0 && p.Board.Phase == registration.PhaseRegistration {
+				@c.Alert(c.AlertProps{Tone: c.Warning, Role: "status", Title: count(v.T("web.admin.window.banner_not_started"), p.Board.Totals.NotStarted)})
+			}
+			@c.Glance(c.GlanceProps{Title: v.T("web.admin.window.glance"), Meta: p.Sem.Name(v.Locale), Hide: v.T("web.home.glance.hide"), Show: v.T("web.home.glance.show"),
+				Figures: windowFigures(v, p)})
+			@windowTabs(v, p.Sem, "board", p.Pending)
+			@boardTable(v, p)
+		}
+	}
+}
+
+templ boardTable(v web.View, p windowPage) {
+	@c.TableCard(c.TableCardProps{Count: count(v.T(plural(len(p.Board.Rows), "web.admin.window.n_row", "web.admin.window.n_rows")), len(p.Board.Rows))}) {
+		if len(p.Board.Rows) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconStudents, Title: v.T("web.admin.window.board_empty"), Body: v.T("web.admin.window.board_empty_body")})
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.admin.window.col.programme") }</th>
+						<th>{ v.T("web.admin.window.col.level") }</th>
+						<th class="c-num">{ v.T("web.admin.window.col.enrolled") }</th>
+						<th class="c-num">{ v.T("web.admin.window.col.registered") }</th>
+						<th class="c-num">{ v.T("web.admin.window.col.draft") }</th>
+						<th class="c-num">{ v.T("web.admin.window.col.not_started") }</th>
+						<th>{ v.T("web.admin.window.col.progress") }</th>
+						<th><span class="x-sr">{ v.T("web.structure.col.actions") }</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, row := range p.Board.Rows {
+						<tr>
+							<td>
+								<div class="c-cell">
+									@c.Tag(p.Faculties[row.FacultyID], "")
+									<span class="c-cell__title c-mono">{ row.ProgrammeCode }</span>
+								</div>
+							</td>
+							<td>{ levelText(v, row.Level) }</td>
+							<td class="c-num">{ strconv.Itoa(row.Enrolled) }</td>
+							<td class="c-num">{ strconv.Itoa(row.Registered) }</td>
+							<td class="c-num">{ strconv.Itoa(row.Draft) }</td>
+							<td class="c-num">{ strconv.Itoa(row.NotStarted) }</td>
+							<td>
+								<span class="x-progress">
+									<span class="c-figure__track" aria-hidden="true">
+										<span class={ "c-figure__bar", "c-figure__bar--" + strconv.Itoa(roundPct(pct(row.Registered, row.Enrolled))) }></span>
+									</span>
+									<span class="x-progress__value">{ strconv.Itoa(pct(row.Registered, row.Enrolled)) }%</span>
+								</span>
+							</td>
+							<td class="x-actions">
+								if row.Enrolled > row.Registered {
+									<a href={ templ.SafeURL(withQuery("/admin/registration/not-registered", "semester", p.Sem.ID(), "programme", row.ProgrammeID.String(), "level", strconv.Itoa(row.Level))) }
+										aria-label={ v.T("web.admin.window.who") + " · " + row.ProgrammeCode + " " + strconv.Itoa(row.Level) }>{ v.T("web.admin.window.who") }</a>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+				<tfoot>
+					<tr>
+						<th colspan="2">{ v.T("web.admin.window.total") }</th>
+						<td class="c-num">{ strconv.Itoa(p.Board.Totals.Enrolled) }</td>
+						<td class="c-num">{ strconv.Itoa(p.Board.Totals.Registered) }</td>
+						<td class="c-num">{ strconv.Itoa(p.Board.Totals.Draft) }</td>
+						<td class="c-num">{ strconv.Itoa(p.Board.Totals.NotStarted) }</td>
+						<td>{ strconv.Itoa(pct(p.Board.Totals.Registered, p.Board.Totals.Enrolled)) }%</td>
+						<td></td>
+					</tr>
+				</tfoot>
+			</table>
+		}
+	}
+}
+
+// roundPct is a percentage on the bar's 5% steps (the CSP allows no inline widths).
+func roundPct(p int) int {
+	return min(max((p+2)/5*5, 0), 100)
+}
+
+templ notRegisteredView(v web.View, shell c.ShellProps, p notRegisteredPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admin.window.not_registered"),
+			Sub: join(" · ", p.Code, levelIf(v, p.Level)), Crumbs: windowCrumbs(v, p.Sem, v.T("web.admin.window.not_registered"))})
+		@c.TableCard(c.TableCardProps{Count: count(v.T(plural(len(p.Rows), "web.admin.window.n_student", "web.admin.window.n_students")), len(p.Rows))}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.admin.window.all_registered"), Body: v.T("web.admin.window.all_registered_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.admin.window.col.matricule") }</th>
+							<th>{ v.T("web.admin.window.col.student") }</th>
+							<th class="c-num">{ v.T("web.admin.window.col.level") }</th>
+							<th>{ v.T("web.admin.window.col.state") }</th>
+							<th>{ v.T("web.admin.window.col.blocked") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, s := range p.Rows {
+							<tr>
+								<td class="c-mono">{ s.Matricule }</td>
+								<td>{ s.Name }</td>
+								<td class="c-num">{ strconv.Itoa(s.Level) }</td>
+								<td>
+									if s.Started {
+										@c.Status(v.T("web.admin.window.state.draft"), c.Info)
+									} else {
+										@c.Status(v.T("web.admin.window.state.not_started"), c.Neutral)
+									}
+								</td>
+								<td>
+									if len(s.Blocked) == 0 {
+										<span class="x-muted">{ v.T("web.admin.window.nothing_blocks") }</span>
+									} else {
+										<span class="x-tags">
+											for _, g := range s.Blocked {
+												@c.Status(gateText(v, g.Reason), c.Danger)
+											}
+										</span>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+func levelIf(v web.View, level int) string {
+	if level == 0 {
+		return ""
+	}
+	return levelText(v, level)
+}
+
+templ exceptionsView(v web.View, shell c.ShellProps, p exceptionsPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admin.window.exceptions"), Crumbs: windowCrumbs(v, p.Sem, v.T("web.admin.window.exceptions"))})
+		@pickerForm(v, "/admin/registration/exceptions", p.Sem, nil, "")
+		if p.Notice != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
+		}
+		@windowTabs(v, p.Sem, "exceptions", 0)
+		@c.TableCard(c.TableCardProps{Toolbar: exceptionsToolbar(v, p),
+			Count: count(v.T(plural(len(p.Rows), "web.admin.window.n_request", "web.admin.window.n_requests")), len(p.Rows))}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconInbox, Title: v.T("web.admin.window.no_requests"), Body: v.T("web.admin.window.no_requests_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.admin.window.col.student") }</th>
+							<th>{ v.T("web.admin.window.col.request") }</th>
+							<th>{ v.T("web.admin.window.col.reason") }</th>
+							<th>{ v.T("web.admin.window.col.asked") }</th>
+							<th>{ v.T("web.admin.window.col.status") }</th>
+							<th><span class="x-sr">{ v.T("web.structure.col.actions") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range p.Rows {
+							<tr>
+								<td>
+									<div class="c-cell__text">
+										<span class="c-cell__title">{ row.E.Student.Name }</span>
+										<span class="c-cell__sub c-mono">{ row.E.Student.Matricule }</span>
+									</div>
+								</td>
+								<td>{ exceptionKindText(v, row.E.Exception) }</td>
+								<td class="x-clip">{ row.E.Reason }</td>
+								<td class="x-muted">{ shortDate(v, row.E.RequestedAt) }</td>
+								<td>
+									@c.Status(exceptionStatus(v, row.E.Exception))
+									if row.E.UntilOn != nil {
+										<span class="x-muted">{ " " + strconvReplace(v.T("web.admin.window.until"), "{date}", shortDate(v, *row.E.UntilOn)) }</span>
+									}
+								</td>
+								<td class="x-actions">
+									if row.Decide {
+										<a href={ templ.SafeURL(exceptionsBack(p, "decide", row.E.ID.String())) } aria-label={ v.T("web.admin.window.decide") + " · " + row.E.Student.Name }>{ v.T("web.admin.window.decide") }</a>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Decide != nil {
+			@decideDialog(v, p, p.Decide)
+		}
+	}
+}
+
+templ exceptionsToolbar(v web.View, p exceptionsPage) {
+	@c.FilterTabs(v.T("web.admin.window.filter"), []c.Tab{
+		{Label: v.T("web.admin.window.status.pending"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "kind", p.Kind), Active: p.Status == "pending"},
+		{Label: v.T("web.admin.window.status.approved"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "kind", p.Kind, "status", "approved"), Active: p.Status == "approved"},
+		{Label: v.T("web.admin.window.status.refused"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "kind", p.Kind, "status", "refused"), Active: p.Status == "refused"},
+	})
+	@c.FilterTabs(v.T("web.admin.window.kind_filter"), []c.Tab{
+		{Label: v.T("web.admin.window.kind.all"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "status", showParamPending(p.Status)), Active: p.Kind == ""},
+		{Label: v.T("web.admin.window.kind.late"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "status", showParamPending(p.Status), "kind", "late"), Active: p.Kind == "late"},
+		{Label: v.T("web.admin.window.kind.over_credit"), Href: withQuery("/admin/registration/exceptions", "semester", p.Sem.ID(), "status", showParamPending(p.Status), "kind", "over_credit"), Active: p.Kind == "over_credit"},
+	})
+}
+
+// decideDialog approves a request (a late registration with its last day) or refuses it with a
+// note the student reads.
+templ decideDialog(v web.View, p exceptionsPage, f *decideForm) {
+	@c.Dialog(c.DialogProps{ID: "decide", CloseURL: exceptionsBack(p),
+		Title: strconvReplace(v.T("web.admin.window.decide_title"), "{name}", f.E.Student.Name), Body: exceptionKindText(v, f.E.Exception)}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		<p class="x-quote">{ f.E.Reason }</p>
+		<form method="post" action={ templ.SafeURL("/admin/registration/exceptions/" + f.E.ID.String() + "/decide") } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="semester" value={ p.Sem.ID() }/>
+			<input type="hidden" name="version" value={ strconv.Itoa(f.E.Version) }/>
+			if f.E.Kind == registration.ExceptionLate {
+				@c.Field(c.FieldProps{ID: "until", Label: v.T("web.admin.window.decide.until"), Hint: v.T("web.admin.window.decide.until_hint"), Error: f.Errs["untilOn"]}) {
+					@c.TextInput(c.InputProps{ID: "until", Name: "until", Type: "date", Value: f.Until, Invalid: f.Errs["untilOn"] != ""})
+				}
+			}
+			@c.Field(c.FieldProps{ID: "note", Label: v.T("web.admin.window.decide.note"), Hint: v.T("web.admin.window.decide.note_hint"), Error: f.Errs["note"]}) {
+				@c.Textarea(c.TextareaProps{ID: "note", Name: "note", Value: f.Note, MaxLength: 1000, Rows: 2, Invalid: f.Errs["note"] != ""})
+			}
+			<div class="c-dialog__actions">
+				@c.Button(c.ButtonProps{Label: v.T("web.admin.window.decide.refuse"), Variant: c.Secondary, Name: "decision", Value: "refuse"})
+				@c.Button(c.ButtonProps{Label: v.T("web.admin.window.decide.approve"), Name: "decision", Value: "approve"})
+			</div>
+		</form>
+	}
+}

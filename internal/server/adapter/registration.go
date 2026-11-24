@@ -3,6 +3,7 @@ package adapter
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -254,4 +255,22 @@ func (a registrationCourses) ByIDs(ctx context.Context, ids []uuid.UUID) ([]regi
 }
 
 // RegistrationStaff adapts staff.Directory → registration.Staff.
-func RegistrationStaff(d *staff.Directory) registration.Staff { return d }
+func RegistrationStaff(d *staff.Directory) registration.Staff { return registrationStaff{d} }
+
+type registrationStaff struct{ d *staff.Directory }
+
+func (a registrationStaff) Names(ctx context.Context, people []uuid.UUID) (map[uuid.UUID]string, error) {
+	return a.d.Names(ctx, people)
+}
+
+func (a registrationStaff) Search(ctx context.Context, query string, limit int) ([]registration.Lecturer, error) {
+	ms, err := a.d.Search(ctx, query, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]registration.Lecturer, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, registration.Lecturer{PersonID: m.PersonID, Name: strings.TrimSpace(m.GivenNames + " " + m.FamilyName)})
+	}
+	return out, nil
+}

@@ -21,12 +21,17 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	GetProfile       API GET /v1/students/{id}
+//	GetProfile       API GET /v1/students/{id} · web GET /admin/students/corrections ·
+//	                   web GET /admin/students/status-requests · web GET /admin/students/{id} ·
+//	                   web POST /admin/students/corrections/{id}/decide ·
+//	                   web POST /admin/students/status-requests/{id}/decide ·
+//	                   web POST /admin/students/status-requests/{id}/record ·
+//	                   web POST /admin/students/{id}/status-requests
 //	MyProfile        API GET /v1/me/student · API PATCH /v1/me/student/contact
-//	ListStudents     API GET /v1/students
+//	ListStudents     API GET /v1/students · web GET /admin/students
 //	UpdateMyContact  API PATCH /v1/me/student/contact
 //	SendInvite       API POST /v1/students/{id}/invite
-//	FileURL          API GET /v1/students/{id}/files/{fileId}/url
+//	FileURL          API GET /v1/students/{id}/files/{fileId}/url · web GET /admin/students/{id}/files/{file}
 //
 // End of service index.
 

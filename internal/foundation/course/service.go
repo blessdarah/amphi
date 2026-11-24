@@ -21,7 +21,10 @@ import (
 //
 //	Create  API POST /v1/courses
 //	Get     API GET /v1/courses/{courseId}
-//	List    API GET /v1/courses
+//	List    API GET /v1/courses · web GET /admin/offerings · web POST /admin/offerings/decision ·
+//	          web POST /admin/offerings/save · web POST /admin/offerings/start ·
+//	          web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
+//	          web POST /admin/offerings/{id}/withdraw
 //	Update  API PATCH /v1/courses/{courseId}
 //	Retire  API POST /v1/courses/{courseId}/retire
 //	Delete  API DELETE /v1/courses/{courseId}

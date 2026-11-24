@@ -45,9 +45,10 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 			{Label: v.T("web.shell.home"), Icon: c.IconHome, Href: "/home", Active: mod == "home"}, {Label: v.T("web.shell.inbox"), Icon: c.IconInbox}}},
 		{Label: v.T("web.shell.modules"), Items: []c.RailItem{
 			{Label: v.T("web.shell.academics"), Icon: c.IconAcademics, Href: "/admin/structure", Active: mod == "academics"},
-			{Label: v.T("web.shell.students"), Icon: c.IconStudents},
+			{Label: v.T("web.shell.students"), Icon: c.IconStudents, Href: "/admin/students", Active: mod == "students"},
 			{Label: v.T("web.shell.money"), Icon: c.IconMoney}, {Label: v.T("web.shell.halls"), Icon: c.IconHalls},
-			{Label: v.T("web.shell.staff"), Icon: c.IconStaff}, {Label: v.T("web.shell.reports"), Icon: c.IconReports}}},
+			{Label: v.T("web.shell.staff"), Icon: c.IconStaff}, {Label: v.T("web.shell.reports"), Icon: c.IconReports},
+			{Label: v.T("web.admin.rail.comms"), Icon: c.IconBell, Href: "/admin/announcements", Active: mod == "comms"}}},
 		{Label: v.T("web.shell.admin_zone"), Items: []c.RailItem{
 			{Label: v.T("web.shell.setup"), Icon: c.IconSetup, Href: "/admin/roles", Active: mod == "setup"}}},
 	}
@@ -76,12 +77,18 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 				item("courses", v.T("web.shell.course_bank"), c.IconBook, "", ""),
 			}},
 			{Label: v.T("web.shell.teaching"), Items: []c.NavItem{
-				item("offerings", v.T("web.shell.offerings"), c.IconList, "", ""),
+				item("offerings", v.T("web.shell.offerings"), c.IconList, "/admin/offerings", ""),
 				item("timetable", v.T("web.shell.timetable"), c.IconCalendar, "", ""),
 				item("results", v.T("web.shell.results"), c.IconCheck, "", ""),
 			}},
 		}
 		p.Footnote = v.T("web.shell.academics_note")
+	case "students":
+		p.Title, p.Tag, p.Footnote = v.T("web.shell.students"), "", v.T("web.admin.rail.students_note")
+		p.Groups = studentsPanel(v, item)
+	case "comms":
+		p.Title, p.Tag, p.Footnote = v.T("web.admin.rail.comms"), "", v.T("web.admin.rail.comms_note")
+		p.Groups = commsPanel(v, item)
 	default:
 		p.Title, p.Tag, p.Footnote = v.T("web.shell.setup"), v.T("web.shell.admin"), v.T("web.shell.setup_note")
 		campuses := ""

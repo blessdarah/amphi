@@ -24,10 +24,11 @@ import (
 //	RequestLate        API (RegisterRegistration)
 //	RequestOverCredit  API (RegisterRegistration)
 //	MyExceptions       API (RegisterRegistration)
-//	ListExceptions     API (RegisterRegistration)
-//	DecideException    API (RegisterRegistration)
-//	Progress           API (RegisterRegistration)
-//	NotRegistered      API (RegisterRegistration)
+//	ListExceptions     API (RegisterRegistration) · web GET /admin/registration/exceptions ·
+//	                     web POST /admin/registration/exceptions/{id}/decide
+//	DecideException    API (RegisterRegistration) · web POST /admin/registration/exceptions/{id}/decide
+//	Progress           API (RegisterRegistration) · web GET /admin/registration
+//	NotRegistered      API (RegisterRegistration) · web GET /admin/registration/not-registered
 //
 // End of service index.
 

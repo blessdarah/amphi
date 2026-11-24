@@ -28,10 +28,11 @@ import (
 //	MarkAllRead      API (Register)
 //	MyPreferences    API (Register)
 //	SetPreferences   API (Register)
-//	Announce         API (Register)
-//	SentByMe         API (Register)
+//	Announce         API (Register) · web POST /admin/announcements
+//	SentByMe         API (Register) · web GET /admin/announcements ·
+//	                   web POST /admin/announcements/{id}/retract
 //	GetAnnouncement  API (Register)
-//	Retract          API (Register)
+//	Retract          API (Register) · web POST /admin/announcements/{id}/retract
 //	Handle           server
 //
 // End of service index.
