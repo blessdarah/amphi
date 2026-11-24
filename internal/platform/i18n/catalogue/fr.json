@@ -2236,5 +2236,11 @@
   "web.table.add_filter": "+ Filtre",
   "web.table.clear": "Effacer les filtres",
   "web.table.remove_filter": "Retirer le filtre : {field} {value}",
-  "web.table.is": "{field} :"
+  "web.table.is": "{field} :",
+  "web.student.list.all": "Tout",
+  "web.student.list.none_here": "Rien ici",
+  "web.student.list.none_here_body": "Rien ne correspond à ce filtre. Choisissez Tout pour tout voir.",
+  "web.student.receipts.filter": "Filtrer les paiements par état",
+  "web.student.slips.filter": "Filtrer les bordereaux par état",
+  "web.student.inbox.range": "{from}–{to}"
 }

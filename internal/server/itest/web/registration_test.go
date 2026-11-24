@@ -273,6 +273,10 @@ func TestWebCourseRegistration(t *testing.T) {
 	if !strings.Contains(body, "Your changes are registered.") || !strings.Contains(body, "+ CSC201 G2") || !strings.Contains(body, "− CSC201 G1") {
 		t.Fatalf("history: %s", body)
 	}
+	// the history pages in memory: one page has no pager; a page past the end shows the last
+	if _, body, _ := stu.get("/courses/registration?page=3"); !strings.Contains(body, "+ CSC201 G2") || strings.Contains(body, `class="c-pager"`) {
+		t.Fatalf("history page: %s", body)
+	}
 	// dropping MAT201 (required) can't even be ticked; forcing it shows the reason next to it
 	_, body, _ = stu.get("/courses/registration/change/review?drop=" + s.offering["MAT201 G1"].String())
 	bad := url.Values{"registration": {reg}, "version": {hidden(t, body, "version")}, "key": {hidden(t, body, "key")},

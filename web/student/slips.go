@@ -32,6 +32,7 @@ import (
 type slipsPage struct {
 	Frame homePage
 	Sent  bool
+	List  listCardProps
 	Rows  []c.TaskRowProps
 }
 
@@ -62,11 +63,40 @@ func (h *handlers) slips(w http.ResponseWriter, r *http.Request) {
 		h.problem(w, r, v, frame, err)
 		return
 	}
-	p := slipsPage{Frame: frame, Sent: r.URL.Query().Get("sent") == "1"}
+	p := slipsOf(v, listOf(r, "/fees/slips", "", "state"), bs)
+	p.Frame, p.Sent = frame, r.URL.Query().Get("sent") == "1"
+	web.Render(w, r, http.StatusOK, v, slipsView(v, p))
+}
+
+// slipStates are the slips' filter tabs after All (payment.BankSlip.StudentState).
+var slipStates = []string{"pending", "confirmed", "rejected"}
+
+// slipsOf is the slips list: filter tabs by state with counts, the page of rows, the pager.
+// Pure, for the render tests.
+func slipsOf(v web.View, l list, bs []payment.BankSlip) slipsPage {
+	state := filterOf(l, "state", slipStates)
+	counts := map[string]int{}
+	var shown []payment.BankSlip
 	for _, b := range bs {
+		s := b.StudentState()
+		counts[s]++
+		if state == "" || s == state {
+			shown = append(shown, b)
+		}
+	}
+	page := web.Slice(&l.Table, shown)
+	var p slipsPage
+	if len(bs) > 0 {
+		p.List = listCardProps{Label: v.T("web.student.slips.filter"), Tabs: stateTabs(v, l, "state", "web.student.slips.state.", slipStates, counts, len(bs))}
+	}
+	if len(shown) > 0 {
+		pg := l.pager(v, len(shown), len(page))
+		p.List.Pager = &pg
+	}
+	for _, b := range page {
 		p.Rows = append(p.Rows, slipRow(v, b))
 	}
-	web.Render(w, r, http.StatusOK, v, slipsView(v, p))
+	return p
 }
 
 // slipRow is one slip in the list. Pure, for the render tests.

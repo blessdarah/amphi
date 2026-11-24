@@ -106,9 +106,11 @@ func TestRecordPagesRender(t *testing.T) {
 func TestInboxPagesRender(t *testing.T) {
 	for _, locale := range []string{"en", "fr"} {
 		v := view(locale)
-		tabs, read := inboxTabs(v, "personal", true, 3)
+		l := listAt(t, "/inbox?source=personal&unread=1", "/inbox", "", "source", "unread")
+		tabs, read := inboxTabs(v, l, "personal", true, 3)
+		pg := l.pager(v, 26, 25)
 		p := inboxPage{Frame: homePage{Name: "Melvis Achu", Initials: "MA", Unread: 3, Section: sectionInbox}, Source: "personal", Unread: true, Count: 3,
-			Tabs: tabs, Read: read, More: "/inbox?before=x",
+			Tabs: tabs, Read: read, Here: l.href(), Pager: &pg,
 			New: []inboxRow{{Type: "personal", ID: "n1", Title: "Payment confirmed", Body: "Receipt RCT-1 is ready.", When: "Today, 06:45", Icon: c.IconMoney, Tint: "sage",
 				Critical: true, Unread: true, Href: "/fees/receipts/r1"}},
 			Earlier: []inboxRow{{Type: "announcement", ID: "a1", Title: "Library opens", Meta: "Announcement · Librarian", When: "Mon 12 Oct, 09:30", Icon: c.IconInbox, Tint: "lilac",
@@ -116,7 +118,7 @@ func TestInboxPagesRender(t *testing.T) {
 		got := renderString(t, inboxView(v, p))
 		noRawKeys(t, "inbox "+locale, got)
 		for _, want := range []string{`action="/inbox/read-all"`, `action="/inbox/personal/n1/open"`, `name="to" value="/fees/receipts/r1"`,
-			`action="/inbox/announcement/a1/open"`, "x-inbox__item--unread", `href="/inbox?before=x"`, `href="/inbox/preferences"`,
+			`action="/inbox/announcement/a1/open"`, "x-inbox__item--unread", `href="/inbox?page=2&amp;source=personal&amp;unread=1"`, `href="/inbox/preferences"`,
 			`href="/inbox?unread=1"`, `href="/inbox?source=faculty&amp;unread=1"`, "x-inbox__bell--on"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("inbox %s: missing %q", locale, want)

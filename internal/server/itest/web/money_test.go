@@ -246,6 +246,18 @@ func TestWebStudentMoney(t *testing.T) {
 	if st, body, _ := stu.get("/fees/payments"); st != 200 || !strings.Contains(body, "/fees/receipts/"+rid[1]) || !strings.Contains(body, "Confirmed") {
 		t.Fatalf("history: %d %s", st, body)
 	}
+	// the list's filter tabs and pager (Paper "09 Tables"): links in the query string
+	if _, body, _ := stu.get("/fees/payments"); !strings.Contains(body, `href="/fees/payments?state=confirmed"`) ||
+		!strings.Contains(body, `href="/fees/payments" aria-current="page"`) || !strings.Contains(body, `class="c-pager"`) {
+		t.Fatalf("history list: %s", body)
+	}
+	if _, body, _ := stu.get("/fees/payments?state=failed&page=4"); strings.Contains(body, "/fees/receipts/"+rid[1]) ||
+		!strings.Contains(body, `href="/fees/payments?state=failed" aria-current="page"`) {
+		t.Fatalf("history filtered: %s", body)
+	}
+	if _, body, _ := stu.get("/fees/payments?state=confirmed&page=4"); !strings.Contains(body, "/fees/receipts/"+rid[1]) {
+		t.Fatalf("a page past the end shows the last: %s", body)
+	}
 	if st, body, _ := stu.get("/fees/receipts/" + rid[1]); st != 200 || !strings.Contains(body, "Balance after") || !strings.Contains(body, "200,000 XAF") {
 		t.Fatalf("receipt: %d %s", st, body)
 	}
@@ -312,6 +324,13 @@ func TestWebStudentMoney(t *testing.T) {
 	}
 	if st, body, _ := stu.get("/fees/slips"); st != 200 || !strings.Contains(body, "Unreadable photo") || !strings.Contains(body, `href="/fees/slips/`+slipID+`"`) {
 		t.Fatalf("rejected: %d %s", st, body)
+	}
+	if _, body, _ := stu.get("/fees/slips?state=rejected"); !strings.Contains(body, "Unreadable photo") ||
+		!strings.Contains(body, `href="/fees/slips?state=rejected" aria-current="page"`) || !strings.Contains(body, "1–1 of 1") {
+		t.Fatalf("rejected tab: %s", body)
+	}
+	if _, body, _ := stu.get("/fees/slips?state=confirmed"); strings.Contains(body, "Unreadable photo") || !strings.Contains(body, "Nothing here") {
+		t.Fatalf("confirmed tab: %s", body)
 	}
 	st, body, _ = stu.get("/fees/slips/" + slipID)
 	version := regexp.MustCompile(`name="version" value="(\d+)"`).FindStringSubmatch(body)

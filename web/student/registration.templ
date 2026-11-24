@@ -331,6 +331,9 @@ templ historyCard(v web.View, p regPage) {
 						</li>
 					}
 				</ol>
+				if p.ChangesPager != nil {
+					@listFoot(*p.ChangesPager)
+				}
 			}
 		</div>
 	</section>
@@ -621,6 +624,9 @@ templ requestsView(v web.View, p requestsPage) {
 									</li>
 								}
 							</ul>
+							if p.Pager != nil {
+								@listFoot(*p.Pager)
+							}
 						}
 					</div>
 				</section>

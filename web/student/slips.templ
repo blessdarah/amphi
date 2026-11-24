@@ -14,14 +14,16 @@ templ slipsView(v web.View, p slipsPage) {
 			if p.Sent {
 				@c.Alert(c.AlertProps{Tone: c.Success, Title: v.T("web.student.slips.sent.title"), Body: v.T("web.student.slips.sent.body")})
 			}
-			<div class="x-sh__card x-mf__rows">
-				if len(p.Rows) == 0 {
+			@listCard(p.List) {
+				if len(p.Rows) == 0 && len(p.List.Tabs) == 0 {
 					@c.ListEmpty(c.IconInstitution, v.T("web.student.slips.none"), v.T("web.student.slips.none_body"))
+				} else if len(p.Rows) == 0 {
+					@c.ListEmpty(c.IconInstitution, v.T("web.student.list.none_here"), v.T("web.student.list.none_here_body"))
 				}
 				for _, row := range p.Rows {
 					@c.TaskRow(row)
 				}
-			</div>
+			}
 			@c.Note(v.T("web.student.slips.next"))
 			<div class="x-mf__actions">
 				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.slips.add"), Href: "/fees/slips/new", Size: c.Large})

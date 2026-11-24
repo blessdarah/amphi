@@ -35,6 +35,8 @@ type hubPage struct {
 	Corrections []correctionRow
 	Requests    []requestRow
 	Error       string // a cancel or reply that failed
+
+	RequestsPager, CorrectionsPager *c.PagerProps // nil: the list fits on one page
 }
 
 // checkStep is one step of the first-days checklist (S-01): profile, documents, fees.
@@ -107,14 +109,32 @@ func (h *handlers) renderHub(w http.ResponseWriter, r *http.Request, status int,
 		}
 	}
 	p.Kinds = askable(pr.Student.Status, rs)
-	now := dash.Now(ctx, h.d.Clock)
-	for _, x := range cs {
-		p.Corrections = append(p.Corrections, correctionRowOf(v, now, x))
-	}
-	for _, x := range rs {
+	hubLists(v, r, &p, dash.Now(ctx, h.d.Clock), rs, cs)
+	web.Render(w, r, status, v, hubView(v, p))
+}
+
+// The Requests tab has two lists, each with its own page keys, and each keeps the other's place.
+var hubKeys = []string{"req_page", "req_rows", "cor_page", "cor_rows"}
+
+// hubLists pages the status requests and the corrections (each capped per student by the
+// service) in memory; the pager shows only when a list runs past one page.
+func hubLists(v web.View, r *http.Request, p *hubPage, now time.Time, rs []records.StatusRequest, cs []records.Correction) {
+	lr := listOf(r, "/requests", "req_", hubKeys...)
+	for _, x := range web.Slice(&lr.Table, rs) {
 		p.Requests = append(p.Requests, requestRowOf(v, now, x))
 	}
-	web.Render(w, r, status, v, hubView(v, p))
+	if lr.pages(len(rs)) {
+		pg := lr.pager(v, len(rs), len(p.Requests))
+		p.RequestsPager = &pg
+	}
+	lc := listOf(r, "/requests", "cor_", hubKeys...)
+	for _, x := range web.Slice(&lc.Table, cs) {
+		p.Corrections = append(p.Corrections, correctionRowOf(v, now, x))
+	}
+	if lc.pages(len(cs)) {
+		pg := lc.pager(v, len(cs), len(p.Corrections))
+		p.CorrectionsPager = &pg
+	}
 }
 
 // docsLeft counts required documents still to upload, or to upload again after a rejection.

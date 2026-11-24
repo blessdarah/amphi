@@ -104,6 +104,9 @@ templ hubView(v web.View, p hubPage) {
 							</div>
 						</article>
 					}
+					if p.RequestsPager != nil {
+						@listFoot(*p.RequestsPager)
+					}
 				}
 				@c.ListCard(c.ListCardProps{Title: v.T("web.student.requests.corrections"), Action: v.T("web.student.requests.correction.new"), Href: "/requests/correction"}) {
 					if len(p.Corrections) == 0 {
@@ -139,6 +142,9 @@ templ hubView(v web.View, p hubPage) {
 								</form>
 							}
 						</article>
+					}
+					if p.CorrectionsPager != nil {
+						@listFoot(*p.CorrectionsPager)
 					}
 				}
 			</div>

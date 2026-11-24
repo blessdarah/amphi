@@ -20,6 +20,7 @@ import (
 
 type historyPage struct {
 	Frame homePage
+	List  listCardProps
 	Rows  []c.TaskRowProps
 }
 
@@ -43,12 +44,50 @@ func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
 		h.problem(w, r, v, frame, err)
 		return
 	}
-	loc := dash.Now(r.Context(), h.d.Clock).Location()
-	p := historyPage{Frame: frame}
+	p := historyOf(v, listOf(r, "/fees/payments", "", "state"), ps, dash.Now(r.Context(), h.d.Clock).Location())
+	p.Frame = frame
+	web.Render(w, r, http.StatusOK, v, historyView(v, p))
+}
+
+// payStates are the history's filter tabs after All, in the student's words.
+var payStates = []string{"confirmed", "pending", "failed"}
+
+func payState(pv payment.View) string {
+	switch {
+	case pv.Status == payment.StatusConfirmed:
+		return "confirmed"
+	case pv.Open():
+		return "pending"
+	}
+	return "failed"
+}
+
+// historyOf is the history page: filter tabs by state with counts, the page of rows, the pager.
+// Pure, for the render tests.
+func historyOf(v web.View, l list, ps []payment.View, loc *time.Location) historyPage {
+	state := filterOf(l, "state", payStates)
+	counts := map[string]int{}
+	var shown []payment.View
 	for _, pv := range ps {
+		s := payState(pv)
+		counts[s]++
+		if state == "" || s == state {
+			shown = append(shown, pv)
+		}
+	}
+	page := web.Slice(&l.Table, shown)
+	var p historyPage
+	if len(ps) > 0 {
+		p.List = listCardProps{Label: v.T("web.student.receipts.filter"), Tabs: stateTabs(v, l, "state", "web.student.receipts.state.", payStates, counts, len(ps))}
+	}
+	if len(shown) > 0 {
+		pg := l.pager(v, len(shown), len(page))
+		p.List.Pager = &pg
+	}
+	for _, pv := range page {
 		p.Rows = append(p.Rows, historyRow(v, pv, loc))
 	}
-	web.Render(w, r, http.StatusOK, v, historyView(v, p))
+	return p
 }
 
 // historyRow is one payment in the history. Pure, for the render tests.

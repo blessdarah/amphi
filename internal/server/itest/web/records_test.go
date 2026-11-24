@@ -104,6 +104,9 @@ func TestStudentRecordsAndInbox(t *testing.T) {
 	st, body, _ := stu.get("/requests")
 	must(t, "requests", st == 200 && strings.Contains(body, "Set up your student account") && strings.Contains(body, "1 required document to upload.") &&
 		strings.Contains(body, `href="/requests/status?kind=defer"`) && strings.Contains(body, `href="/requests" aria-current="page"`), body)
+	// a list that fits on one page has no pager; a page past the end shows the last
+	st, body, _ = stu.get("/requests?req_page=4&cor_page=2")
+	must(t, "requests paged", st == 200 && !strings.Contains(body, `class="c-pager"`), body)
 
 	// S-02: contacts. A bad phone comes back with the field's message; a new phone is saved unverified.
 	st, body, _ = stu.get("/profile")
@@ -187,6 +190,13 @@ func TestStudentRecordsAndInbox(t *testing.T) {
 		strings.Contains(body, "Campus closed Friday") && strings.Contains(body, `name="to" value="/fees/receipts/`+receipt.String()+`"`), body)
 	if _, body, _ := stu.get("/inbox?source=institution"); strings.Contains(body, "Payment confirmed") || !strings.Contains(body, "Campus closed Friday") {
 		t.Fatalf("source filter: %s", body)
+	}
+	// the pager: offset pages over the service's cursor; the filters keep the page size and go to page 1
+	must(t, "inbox pager", strings.Contains(body, `class="c-pager"`) && strings.Contains(body, " of ") &&
+		strings.Contains(body, `class="c-pager__step c-pager__step--off" aria-disabled="true" aria-label="Next page"`), body)
+	if _, body, _ := stu.get("/inbox?rows=50&page=2"); !strings.Contains(body, `href="/inbox?rows=50&amp;source=institution"`) ||
+		!strings.Contains(body, "Payment confirmed") { // past the end: the last page
+		t.Fatalf("inbox rows: %s", body)
 	}
 	docItem := ""
 	for _, m := range regexp.MustCompile(`(?s)action="(/inbox/personal/[0-9a-f-]+/open)".*?name="to" value="([^"]*)"`).FindAllStringSubmatch(body, -1) {

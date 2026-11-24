@@ -2236,5 +2236,11 @@
   "web.table.add_filter": "+ Filter",
   "web.table.clear": "Clear filters",
   "web.table.remove_filter": "Remove filter: {field} {value}",
-  "web.table.is": "{field} is"
+  "web.table.is": "{field} is",
+  "web.student.list.all": "All",
+  "web.student.list.none_here": "Nothing here",
+  "web.student.list.none_here_body": "Nothing matches this filter. Choose All to see everything.",
+  "web.student.receipts.filter": "Filter payments by state",
+  "web.student.slips.filter": "Filter bank slips by state",
+  "web.student.inbox.range": "{from}–{to}"
 }
