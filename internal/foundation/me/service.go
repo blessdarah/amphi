@@ -20,7 +20,10 @@ import (
 //	Get        API GET /v1/me · web GET /admin/roles · web GET /admin/roles/duties ·
 //	             web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
 //	             web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/import ·
-//	             web GET /admin/structure/{id} · web GET /home · web GET /{$} ·
+//	             web GET /admin/structure/{id} · web GET /courses/registration ·
+//	             web GET /courses/registration/change · web GET /courses/registration/change/review ·
+//	             web GET /courses/registration/done · web GET /courses/registration/requests ·
+//	             web GET /courses/registration/review · web GET /home · web GET /{$} ·
 //	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
 //	             web POST /admin/structure/appointments/{id}/{verb} ·
 //	             web POST /admin/structure/departments/{id}/archive ·
@@ -28,7 +31,10 @@ import (
 //	             web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	             web POST /admin/structure/heads · web POST /admin/structure/import ·
 //	             web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/departments ·
-//	             web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse
+//	             web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse ·
+//	             web POST /courses/registration/change · web POST /courses/registration/lines ·
+//	             web POST /courses/registration/lines/remove · web POST /courses/registration/requests ·
+//	             web POST /courses/registration/submit
 //
 // End of service index.
 

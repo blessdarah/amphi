@@ -9,7 +9,7 @@ import (
 
 // The student app's frame (Paper "ST-00 · Student shell"): a top bar with the school, the five
 // sections, the language and the student; on a phone the sections move to a tab bar at the
-// bottom. Only Home is built; the other sections show greyed out.
+// bottom. Home and Courses (registration) are built; the other sections show greyed out.
 templ studentFrame(v web.View, p homePage) {
 	<div class="x-st">
 		<header class="x-st__bar">
@@ -21,7 +21,7 @@ templ studentFrame(v web.View, p homePage) {
 				</span>
 			</a>
 			<nav class="x-st__nav" aria-label={ v.T("web.student.shell.sections") }>
-				@navItems(v)
+				@navItems(v, p.Section)
 			</nav>
 			<span class="x-st__spacer"></span>
 			<form class="x-st__lang" method="post" action="/me/language">
@@ -49,25 +49,37 @@ templ studentFrame(v web.View, p homePage) {
 			{ children... }
 		</main>
 		<nav class="x-st__tabs" aria-label={ v.T("web.student.shell.sections") }>
-			@navItems(v)
+			@navItems(v, p.Section)
 		</nav>
 	</div>
 }
 
-templ navItems(v web.View) {
-	<a class="x-st__item x-st__item--on" href="/" aria-current="page">
-		@c.Icon(c.IconHome, 20)
-		<span>{ v.T("web.shell.home") }</span>
-	</a>
+templ navItems(v web.View, section string) {
+	@navLink(v.T("web.shell.home"), "/", c.IconHome, section == "")
+	@navLink(v.T("web.student.shell.courses"), "/courses/registration", c.IconBook, section == "courses")
 	for _, s := range []struct {
 		key  string
 		icon c.IconName
-	}{{"courses", c.IconBook}, {"fees", c.IconMoney}, {"results", c.IconAcademics}, {"requests", c.IconList}} {
+	}{{"fees", c.IconMoney}, {"results", c.IconAcademics}, {"requests", c.IconList}} {
 		<span class="x-st__item x-st__item--soon" aria-disabled="true">
 			@c.Icon(s.icon, 20)
 			<span>{ v.T("web.student.shell." + s.key) }</span>
 		</span>
 	}
+}
+
+// navLink is one built section; the one on shows lifted and is the current page.
+templ navLink(label, href string, icon c.IconName, on bool) {
+	<a
+		class={ "x-st__item", templ.KV("x-st__item--on", on) }
+		href={ templ.SafeURL(href) }
+		if on {
+			aria-current="page"
+		}
+	>
+		@c.Icon(icon, 20)
+		<span>{ label }</span>
+	</a>
 }
 
 // homeView is S02: greeting, then the day on the left and what's coming on the right.

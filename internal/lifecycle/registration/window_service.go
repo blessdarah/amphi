@@ -21,9 +21,10 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	RequestLate        API (RegisterRegistration)
-//	RequestOverCredit  API (RegisterRegistration)
-//	MyExceptions       API (RegisterRegistration)
+//	RequestLate        API (RegisterRegistration) · web POST /courses/registration/requests
+//	RequestOverCredit  API (RegisterRegistration) · web POST /courses/registration/requests
+//	MyExceptions       API (RegisterRegistration) · web GET /courses/registration/requests ·
+//	                     web POST /courses/registration/requests
 //	ListExceptions     API (RegisterRegistration)
 //	DecideException    API (RegisterRegistration)
 //	Progress           API (RegisterRegistration)

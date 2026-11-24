@@ -39,6 +39,7 @@ type homePage struct {
 	Fee       *feeView
 	Dates     []dateRow
 	DatesFor  string // "First semester dates"
+	Section   string // the top bar's section that is on: "" Home, "courses"
 }
 
 type holdView struct{ Title, Body string }

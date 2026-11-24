@@ -28,12 +28,20 @@ import (
 // this package, or not yet.
 //
 //	MyEligibility   API GET /v1/me/eligibility
-//	MyRegistration  API (RegisterRegistration)
-//	MySnapshot      API (RegisterRegistration)
-//	AddLine         API (RegisterRegistration)
-//	RemoveLine      API (RegisterRegistration)
-//	Submit          API (RegisterRegistration)
-//	AddDrop         API (RegisterRegistration)
+//	MyRegistration  API (RegisterRegistration) · web GET /courses/registration ·
+//	                  web GET /courses/registration/change · web GET /courses/registration/change/review ·
+//	                  web GET /courses/registration/done · web GET /courses/registration/review ·
+//	                  web POST /courses/registration/change · web POST /courses/registration/lines ·
+//	                  web POST /courses/registration/lines/remove · web POST /courses/registration/submit
+//	MySnapshot      API (RegisterRegistration) · web GET /courses/registration ·
+//	                  web GET /courses/registration/change · web GET /courses/registration/change/review ·
+//	                  web GET /courses/registration/done · web GET /courses/registration/review ·
+//	                  web POST /courses/registration/change · web POST /courses/registration/lines ·
+//	                  web POST /courses/registration/lines/remove · web POST /courses/registration/submit
+//	AddLine         API (RegisterRegistration) · web POST /courses/registration/lines
+//	RemoveLine      API (RegisterRegistration) · web POST /courses/registration/lines/remove
+//	Submit          API (RegisterRegistration) · web POST /courses/registration/submit
+//	AddDrop         API (RegisterRegistration) · web POST /courses/registration/change
 //
 // End of service index.
 
