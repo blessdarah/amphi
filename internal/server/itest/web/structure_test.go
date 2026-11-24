@@ -260,6 +260,133 @@ func TestWebStructureBulkDecisions(t *testing.T) {
 	}
 }
 
+// Heads in bulk: the registrar proposes three Deans; on the faculties table (Dean pending) the
+// VC confirms or declines many at once and the registrar withdraws; then two heads of
+// department, which the faculty's Dean confirms from the faculty's page. The tick box is the
+// appointment's; a stale one is named in the report, not applied; the bursar gets no bar and
+// can't apply one.
+func TestWebStructureBulkHeads(t *testing.T) {
+	a := integrationApp(t)
+	slug := throwawaySchool(t)
+	addPeople(t, a, slug, map[string]string{"vc": "vice_chancellor", "tanyi": "", "asong": "", "ewane": "", "mbah": "", "ngum": ""})
+	owner(t, a, slug, func(ctx context.Context, tx pgx.Tx, tid uuid.UUID) error {
+		_, err := tx.Exec(ctx, `update tenants set status = 'active' where id = $1`, tid)
+		return err
+	})
+	registrar, vc, bursar := webSession(t, a, slug, "registrar"), webSession(t, a, slug, "vc"), webSession(t, a, slug, "bursar")
+	user := func(login string) string { return seedID(slug, "user:"+login).String() }
+	ids := map[string]uuid.UUID{}
+	for _, code := range []string{"LW", "MD", "AG"} {
+		_, _, to := registrar.post("/admin/structure/faculties", url.Values{"nameEn": {"Faculty " + code}, "nameFr": {"Faculté " + code}, "code": {code}, "type": {"faculty"}})
+		ids[code] = uuid.MustParse(strings.TrimPrefix(to, "/admin/structure/"))
+		if st, _, _ := vc.post("/admin/structure/"+ids[code].String()+"/approve", url.Values{"version": {"1"}}); st != 303 {
+			t.Fatalf("approve %s: %d", code, st)
+		}
+	}
+	for code, who := range map[string]string{"LW": "tanyi", "MD": "asong", "AG": "ewane"} {
+		if st, _, _ := registrar.post("/admin/structure/heads", url.Values{"unit": {ids[code].String()}, "head": {user(who)}}); st != 303 {
+			t.Fatalf("propose %s: %d", code, st)
+		}
+	}
+	pending := func(unit uuid.UUID) *orgunit.Head {
+		for _, f := range mustStructure(t, a, slug).Faculties {
+			for _, n := range append([]orgunit.Node{f}, f.Departments...) {
+				if n.ID == unit {
+					return n.Pending
+				}
+			}
+		}
+		return nil
+	}
+	ap := map[string]string{}
+	for code, id := range ids {
+		ap[code] = pending(id).AppointmentID.String()
+	}
+	box := func(code string, version int) string { return ap[code] + ":" + strconv.Itoa(version) }
+
+	// who proposed withdraws, the VC decides, the bursar has neither
+	if st, body, _ := registrar.get("/admin/structure?dean=pending"); st != 200 || !strings.Contains(body, `id="faculties-bulk"`) ||
+		!strings.Contains(body, `value="withdraw"`) || strings.Contains(body, `value="confirm"`) || !strings.Contains(body, `value="`+box("LW", 1)+`" form="faculties-bulk"`) {
+		t.Fatalf("registrar: %d", st)
+	}
+	st, body, _ := vc.get("/admin/structure?dean=pending")
+	if st != 200 || !strings.Contains(body, `<form class="c-bulk" id="faculties-bulk" method="post" action="/admin/structure/bulk"`) ||
+		!strings.Contains(body, `value="confirm"`) || !strings.Contains(body, "Decline selected") || !strings.Contains(body, `value="`+box("MD", 1)+`" form="faculties-bulk"`) ||
+		!strings.Contains(body, `name="back" value="/admin/structure?dean=pending"`) || strings.Contains(body, ids["LW"].String()+":") {
+		t.Fatalf("vc: %d", st)
+	}
+	if st, body, _ := bursar.get("/admin/structure?dean=pending"); st != 200 || strings.Contains(body, `id="faculties-bulk"`) || strings.Contains(body, "c-bulk__check") {
+		t.Fatalf("bursar sees the bar: %d", st)
+	}
+	if st, body, _ := bursar.post("/admin/structure/bulk", url.Values{"do": {"confirm"}, "id": {box("AG", 1)}}); st != 200 || !strings.Contains(body, "1 couldn&#39;t be done") {
+		t.Fatalf("bursar bulk: %d", st)
+	}
+	if pending(ids["AG"]) == nil {
+		t.Fatal("the bursar confirmed one")
+	}
+
+	// confirm LW and MD; MD's version is stale
+	st, body, _ = vc.post("/admin/structure/bulk", url.Values{"do": {"confirm"}, "back": {"/admin/structure?dean=pending"}, "id": {box("LW", 1), box("MD", 9)}})
+	if st != 200 || !strings.Contains(body, "1 confirmed") || !strings.Contains(body, "1 couldn&#39;t be done") ||
+		!strings.Contains(body, "MD · asong Test") || !strings.Contains(body, "It changed since you loaded the page") {
+		t.Fatalf("bulk confirm: %d\n%s", st, body)
+	}
+	s := mustStructure(t, a, slug)
+	if f, _ := s.Find(ids["LW"]); f.Head == nil || f.Head.Name != "tanyi Test" {
+		t.Fatalf("LW dean: %+v", f.Head)
+	}
+	if pending(ids["MD"]) == nil {
+		t.Fatal("MD confirmed with a stale version")
+	}
+	// decline needs a reason
+	if _, body, _ := vc.post("/admin/structure/bulk", url.Values{"do": {"decline"}, "id": {box("MD", 1)}}); !strings.Contains(body, "Give a reason.") || pending(ids["MD"]) == nil {
+		t.Fatal("declined without a reason")
+	}
+	if st, body, _ := vc.post("/admin/structure/bulk", url.Values{"do": {"decline"}, "reason": {"Not on the senate list"}, "id": {box("MD", 1)}}); st != 200 || !strings.Contains(body, "1 declined") || pending(ids["MD"]) != nil {
+		t.Fatalf("bulk decline: %d", st)
+	}
+	if st, body, _ := registrar.post("/admin/structure/bulk", url.Values{"do": {"withdraw"}, "id": {box("AG", 1)}}); st != 200 || !strings.Contains(body, "1 withdrawn") || pending(ids["AG"]) != nil {
+		t.Fatalf("bulk withdraw: %d", st)
+	}
+
+	// heads of department: the Dean of LW confirms from the faculty's page
+	lw := "/admin/structure/" + ids["LW"].String()
+	for code, who := range map[string]string{"CS": "mbah", "EE": "ngum"} {
+		if st, _, _ := registrar.post(lw+"/departments", url.Values{"nameEn": {"Dept " + code}, "nameFr": {"Dépt " + code}, "code": {code}}); st != 303 {
+			t.Fatalf("department %s: %d", code, st)
+		}
+		f, _ := mustStructure(t, a, slug).Find(ids["LW"])
+		for _, d := range f.Departments {
+			if d.Code == code {
+				ids[code] = d.ID
+			}
+		}
+		if st, _, _ := registrar.post("/admin/structure/heads", url.Values{"unit": {ids[code].String()}, "head": {user(who)}}); st != 303 {
+			t.Fatalf("propose %s: %d", code, st)
+		}
+		ap[code] = pending(ids[code]).AppointmentID.String()
+	}
+	if st, body, _ := registrar.get("/admin/structure?tab=departments&head=pending"); st != 200 || !strings.Contains(body, `id="departments-bulk"`) ||
+		!strings.Contains(body, `value="`+box("CS", 1)+`" form="departments-bulk"`) || !strings.Contains(body, `value="withdraw"`) {
+		t.Fatalf("departments tab: %d", st)
+	}
+	dean := webSession(t, a, slug, "tanyi")
+	if st, body, _ := dean.get(lw + "?head=pending"); st != 200 || !strings.Contains(body, `action="`+lw+`/bulk"`) ||
+		!strings.Contains(body, `value="`+box("EE", 1)+`" form="depts-bulk"`) || !strings.Contains(body, `value="confirm"`) {
+		t.Fatalf("dean: %d", st)
+	}
+	if st, body, _ := bursar.get(lw + "?head=pending"); st != 200 || strings.Contains(body, `id="depts-bulk"`) {
+		t.Fatalf("bursar on the faculty: %d", st)
+	}
+	st, body, _ = dean.post(lw+"/bulk", url.Values{"do": {"confirm"}, "back": {lw + "?head=pending"}, "id": {box("CS", 1), box("EE", 4)}})
+	if st != 200 || !strings.Contains(body, "1 confirmed") || !strings.Contains(body, "EE · ngum Test") || pending(ids["CS"]) != nil || pending(ids["EE"]) == nil {
+		t.Fatalf("dean bulk confirm: %d\n%s", st, body)
+	}
+	if st, body, _ := registrar.post(lw+"/bulk", url.Values{"do": {"withdraw"}, "id": {box("EE", 1)}}); st != 200 || !strings.Contains(body, "1 withdrawn") || pending(ids["EE"]) != nil {
+		t.Fatalf("withdraw on the faculty: %d", st)
+	}
+}
+
 func mustStructure(t *testing.T, a *App, slug string) orgunit.Structure {
 	t.Helper()
 	st, err := a.Services().Orgunit.Structure(sessionCtx(t, a, slug), true)

@@ -291,6 +291,9 @@ type rolePage struct {
 	Table     web.Table
 	FilterBar c.FilterBarProps
 	Pager     c.PagerProps
+	Bulk      *c.BulkProps       // the People and History tabs, for who may assign: end many at once
+	Report    *c.BulkReportProps // what a bulk action just did
+	Me        uuid.UUID          // the caller (their own assignments get no tick box)
 }
 
 // maxHolders is how many assignments a list loads: every one a school has, in practice.
@@ -393,7 +396,10 @@ func (h *handlers) renderRole(w http.ResponseWriter, r *http.Request, status int
 		rows, pv.FilterBar = holderFilters(v, pv.Table, all, false)
 		pv.Total, pv.Holders = len(rows), web.Slice(&pv.Table, rows)
 		pv.Pager = pv.Table.Pager(v, len(rows), len(pv.Holders))
+		pv.Me = callerID(ctx)
+		pv.Bulk = endBulk(v, pv.Table, "holders-bulk", "/admin/roles/"+key+"/bulk", pv.CanAssign, pv.Me, pv.Holders)
 	}
+	pv.Report = web.BulkReportOf(r)
 	web.Render(w, r, status, v, roleDetailPage(v, h.shellFor(r, v, "roles"), pv))
 }
 
@@ -483,6 +489,8 @@ func (h *handlers) roleHistory(w http.ResponseWriter, r *http.Request) {
 	rows, p.FilterBar = holderFilters(v, p.Table, hs, true)
 	p.Total, p.Rows = len(rows), web.Slice(&p.Table, rows)
 	p.Pager = p.Table.Pager(v, len(rows), len(p.Rows))
+	p.Me, p.Report = callerID(ctx), web.BulkReportOf(r)
+	p.Bulk = endBulk(v, p.Table, "history-bulk", "/admin/roles/history/bulk", p.CanAssign, p.Me, p.Rows)
 	web.Render(w, r, http.StatusOK, v, historyPage(v, h.shellFor(r, v, "roles"), p))
 }
 
@@ -494,6 +502,9 @@ type historyView struct {
 	Table     web.Table
 	FilterBar c.FilterBarProps
 	Pager     c.PagerProps
+	Bulk      *c.BulkProps       // for who may assign: end the current ones many at once
+	Report    *c.BulkReportProps // what a bulk action just did
+	Me        uuid.UUID
 }
 
 // ---------- scopes: who holds which role where, and assigning one ----------

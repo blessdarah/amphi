@@ -129,3 +129,74 @@ func TestWebRolesAndAccess(t *testing.T) {
 		t.Fatalf("preview: %d", st)
 	}
 }
+
+// Ending roles in bulk: three Deans; the system administrator ticks them on the role's People
+// tab and the change history and ends them with one reason. A stale row is named, not ended;
+// the registrar (who reads but doesn't assign) gets no bar and can't end any.
+func TestWebRolesBulkEnd(t *testing.T) {
+	a := integrationApp(t)
+	slug := throwawaySchool(t)
+	addPeople(t, a, slug, map[string]string{"ada": "", "bea": "", "cho": ""})
+	sa, registrar := webSession(t, a, slug, "sysadmin"), webSession(t, a, slug, "registrar")
+	for _, who := range []string{"ada", "bea", "cho"} {
+		st, fac := as(t, a, slug, "registrar").Do("POST", "/v1/faculties", map[string]any{"code": "F" + strings.ToUpper(who), "nameEn": "Faculty " + who, "nameFr": "Faculté " + who})
+		if st != 201 {
+			t.Fatalf("faculty: %d %v", st, fac)
+		}
+		if st, _, _ := sa.post("/admin/scopes/assign", url.Values{"user": {seedID(slug, "user:"+who).String()}, "role": {"dean"}, "unit": {fac["id"].(string)}}); st != 303 {
+			t.Fatalf("assign %s: %d", who, st)
+		}
+	}
+	hs, err := a.Services().Roles.Holders(sessionCtx(t, a, slug), roles.Filter{Role: "dean", State: "current"}, 10)
+	if err != nil || len(hs) != 3 {
+		t.Fatalf("holders: %v %v", hs, err)
+	}
+	box, by := map[string]string{}, map[string]roles.Holder{}
+	for _, x := range hs {
+		box[x.GivenNames], by[x.GivenNames] = x.ID.String()+":"+strconv.Itoa(x.Version), x
+	}
+	current := func(who string) bool {
+		hs, _ := a.Services().Roles.Holders(sessionCtx(t, a, slug), roles.Filter{Role: "dean", State: "current"}, 10)
+		for _, x := range hs {
+			if x.GivenNames == who {
+				return true
+			}
+		}
+		return false
+	}
+
+	st, body, _ := sa.get("/admin/roles/dean?tab=people")
+	if st != 200 || !strings.Contains(body, `<form class="c-bulk" id="holders-bulk" method="post" action="/admin/roles/dean/bulk"`) ||
+		!strings.Contains(body, `value="`+box["ada"]+`" form="holders-bulk"`) || !strings.Contains(body, "End selected") ||
+		!strings.Contains(body, `name="back" value="/admin/roles/dean?tab=people"`) {
+		t.Fatalf("people tab: %d", st)
+	}
+	if st, body, _ := registrar.get("/admin/roles/dean?tab=people"); st != 200 || strings.Contains(body, `id="holders-bulk"`) || strings.Contains(body, "c-bulk__check") {
+		t.Fatalf("registrar sees the bar: %d", st)
+	}
+	if st, body, _ := registrar.post("/admin/roles/dean/bulk", url.Values{"do": {"revoke"}, "id": {box["ada"]}}); st != 200 || !strings.Contains(body, "1 couldn&#39;t be ended") || !current("ada") {
+		t.Fatalf("registrar bulk: %d", st)
+	}
+
+	// ada and bea; bea's version is stale
+	stale := by["bea"].ID.String() + ":" + strconv.Itoa(by["bea"].Version+5)
+	st, body, _ = sa.post("/admin/roles/dean/bulk", url.Values{"do": {"revoke"}, "reason": {"Term ended"}, "back": {"/admin/roles/dean?tab=people"}, "id": {box["ada"], stale}})
+	if st != 200 || !strings.Contains(body, "1 ended") || !strings.Contains(body, "1 couldn&#39;t be ended") ||
+		!strings.Contains(body, "bea Test · Dean · Faculty bea") || !strings.Contains(body, "It changed since you loaded the page") {
+		t.Fatalf("bulk end: %d\n%s", st, body)
+	}
+	if current("ada") || !current("bea") {
+		t.Fatal("ended the wrong ones")
+	}
+
+	// the change history: ended rows have no tick box; end bea and cho there
+	st, body, _ = sa.get("/admin/roles/history?role=dean")
+	if st != 200 || !strings.Contains(body, `action="/admin/roles/history/bulk"`) || !strings.Contains(body, `value="`+box["cho"]+`" form="history-bulk"`) ||
+		strings.Contains(body, by["ada"].ID.String()+":") || !strings.Contains(body, "Term ended") {
+		t.Fatalf("history: %d", st)
+	}
+	st, body, _ = sa.post("/admin/roles/history/bulk", url.Values{"do": {"revoke"}, "back": {"/admin/roles/history?role=dean"}, "id": {box["bea"], box["cho"]}})
+	if st != 200 || !strings.Contains(body, "2 ended") || current("bea") || current("cho") {
+		t.Fatalf("history bulk: %d", st)
+	}
+}

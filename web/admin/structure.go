@@ -76,7 +76,8 @@ type structurePage struct {
 	VC         string
 	Campuses   []c.Option
 	New        *unitForm          // the New faculty drawer
-	Bulk       *c.BulkProps       // the Proposed tab, for who may approve: approve or refuse many at once
+	Bulk       *c.BulkProps       // the Proposed tab, for who may approve: approve or refuse many at once; or head appointments
+	Heads      *headActs          // set when Bulk is for head appointments (the tick box is the appointment's)
 	Report     *c.BulkReportProps // what a bulk action just did
 }
 
@@ -115,6 +116,10 @@ type facultyPage struct {
 	Archive     *archiveView
 	Move        *moveForm
 	Refuse      *reasonForm
+
+	Bulk   *c.BulkProps       // the departments' head appointments the caller may act on
+	Heads  *headActs          // with Bulk
+	Report *c.BulkReportProps // what a bulk action just did
 }
 
 // unitForm is a faculty or department being created or edited; with a head when appointing one.
@@ -229,6 +234,22 @@ func (h *handlers) renderStructure(w http.ResponseWriter, r *http.Request, statu
 		p.facultiesTable(v, tableOf(r.URL, "/admin/structure", "show", "setup", "dean", "type"))
 	case "departments":
 		p.departmentsTable(v, tableOf(r.URL, "/admin/structure", "tab", "faculty", "head"), depts)
+	}
+	if p.Tab != "chart" && p.Bulk == nil {
+		acts := h.headActsFor(ctx, p.R, s)
+		var rows []orgunit.Node
+		form := "faculties-bulk"
+		if p.Tab == "faculties" {
+			rows = p.Faculties
+		} else {
+			form = "departments-bulk"
+			for _, x := range p.Rows {
+				rows = append(rows, x.D)
+			}
+		}
+		if p.Bulk = headBulk(v, p.Table, form, "/admin/structure/bulk", acts, rows); p.Bulk != nil {
+			p.Heads = &acts
+		}
 	}
 	if p.Tab == "chart" {
 		p.VC = h.holderName(ctx, "vice_chancellor")
@@ -602,6 +623,11 @@ func (h *handlers) renderFaculty(w http.ResponseWriter, r *http.Request, status 
 		p.Counts[string(d.Status)]++
 	}
 	p.deptTable(v, tableOf(r.URL, facultyHref(p, ""), "show", "head", "glance"))
+	acts := h.headActsFor(ctx, p.R, s)
+	if p.Bulk = headBulk(v, p.Table, "depts-bulk", "/admin/structure/"+f.ID.String()+"/bulk", acts, p.Depts); p.Bulk != nil {
+		p.Heads = &acts
+	}
+	p.Report = web.BulkReportOf(r)
 	for _, x := range s.Faculties {
 		if x.Status == orgunit.StatusActive && x.ID != f.ID {
 			p.Faculty = append(p.Faculty, x)
@@ -877,18 +903,24 @@ func (h *handlers) refuseFaculty(w http.ResponseWriter, r *http.Request) {
 
 // bulkFaculties approves or refuses the proposed faculties ticked on the Proposed tab, each
 // with its own service call (the same rules, audit and version check as one at a time). The
-// answer is the tab again, with what was done and what couldn't be, by faculty.
+// answer is the tab again, with what was done and what couldn't be, by faculty. From the
+// faculties and departments tabs it also confirms, declines or withdraws the heads waiting
+// (runHeads).
 func (h *handlers) bulkFaculties(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	v := web.NewView(r, "web.structure.title")
 	b := web.BulkOf(r, "/admin/structure")
-	if b.Do != "approve" && b.Do != "refuse" {
+	if b.Do != "approve" && b.Do != "refuse" && !isHeadAction(b.Do) {
 		http.Redirect(w, r, b.Back, http.StatusSeeOther)
 		return
 	}
 	s, err := h.d.Units.Structure(ctx, true)
 	if err != nil {
 		h.problem(w, r, err)
+		return
+	}
+	if isHeadAction(b.Do) { // the Dean or head of department waiting on the faculties or departments tab
+		h.renderStructure(w, web.Replay(w, r, b, h.runHeads(ctx, v, b, allUnits(s))), http.StatusOK, nil)
 		return
 	}
 	names := map[uuid.UUID]string{}

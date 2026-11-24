@@ -84,6 +84,8 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("GET /admin/scopes", web.RequireUser(h.scopes))
 		mux.HandleFunc("POST /admin/scopes/assign", web.RequireUser(h.assign))
 		mux.HandleFunc("POST /admin/role-assignments/{id}/revoke", web.RequireUser(h.revoke))
+		mux.HandleFunc("POST /admin/roles/{key}/bulk", web.RequireUser(h.bulkRole))
+		mux.HandleFunc("POST /admin/roles/history/bulk", web.RequireUser(h.bulkHistory))
 
 		// Academics → Faculties & departments (A-03, Paper P0-03)
 		mux.HandleFunc("GET /admin/structure", web.RequireUser(h.structureList))
@@ -103,6 +105,7 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/structure/{id}/refuse", web.RequireUser(h.refuseFaculty))
 		mux.HandleFunc("POST /admin/structure/{id}/archive", web.RequireUser(h.archiveFaculty))
 		mux.HandleFunc("POST /admin/structure/{id}/departments", web.RequireUser(h.addDepartment))
+		mux.HandleFunc("POST /admin/structure/{id}/bulk", web.RequireUser(h.bulkDepartments))
 
 		// Money → Fee structures (A-09, Paper P2-09) and Reconciliation (A-10, Paper P2-10)
 		mux.HandleFunc("GET /admin/fees/structures", web.RequireUser(h.feesList))
