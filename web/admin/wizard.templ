@@ -141,15 +141,9 @@ templ identityStep(v web.View, ws wizard, f form) {
 	@stepForm(v, ws, f, v.T("web.setup.identity.title"), v.T("web.setup.identity.intro"), v.T("web.setup.continue")) {
 		@logoCard(v, ws, f)
 		<div class="wizard__fields">
-			<div class="wizard__row">
-				@c.Field(c.FieldProps{ID: "nameEn", Label: v.T("web.setup.identity.name_en"), Error: f.err("nameEn"), Class: "wizard__grow"}) {
-					@c.TextInput(c.InputProps{ID: "nameEn", Name: "nameEn", Value: f.value("nameEn", ws.Profile.NameEN), MaxLength: 200, Invalid: f.err("nameEn") != ""})
-				}
-				@c.Field(c.FieldProps{ID: "nameFr", Label: v.T("web.setup.identity.name_fr"), Error: f.err("nameFr"), Class: "wizard__grow"}) {
-					@c.TextInput(c.InputProps{ID: "nameFr", Name: "nameFr", Value: f.value("nameFr", ws.Profile.NameFR), MaxLength: 200, Invalid: f.err("nameFr") != "",
-						Attrs: templ.Attributes{"lang": "fr"}})
-				}
-			</div>
+			@c.LangField(c.LangFieldProps{Label: v.T("web.setup.identity.name"), MaxLength: 200, Error: firstOf(f.err("nameEn"), f.err("nameFr")),
+				EN: c.LangText{ID: "nameEn", Name: "nameEn", Value: f.value("nameEn", ws.Profile.NameEN), Invalid: f.err("nameEn") != ""},
+				FR: c.LangText{ID: "nameFr", Name: "nameFr", Value: f.value("nameFr", ws.Profile.NameFR), Invalid: f.err("nameFr") != ""}})
 			@c.Field(c.FieldProps{ID: "motto", Label: v.T("web.setup.identity.motto"), Optional: v.T("web.optional"), Error: f.err("motto")}) {
 				@c.TextInput(c.InputProps{ID: "motto", Name: "motto", Value: f.value("motto", ws.Profile.Motto), MaxLength: 200,
 					Placeholder: v.T("web.setup.identity.motto_placeholder"), Invalid: f.err("motto") != ""})

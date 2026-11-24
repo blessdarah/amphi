@@ -134,3 +134,13 @@ func bulkWhy(v web.View, err error) string {
 	}
 	return message(v.Locale, err)
 }
+
+// firstOf is the first non-empty string: one message for a field with two inputs.
+func firstOf(s ...string) string {
+	for _, x := range s {
+		if x != "" {
+			return x
+		}
+	}
+	return ""
+}

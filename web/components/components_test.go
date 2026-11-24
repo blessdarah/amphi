@@ -48,6 +48,27 @@ func TestTextInputInField(t *testing.T) {
 	}
 }
 
+// A bilingual field is one label over two tagged inputs, never a heading per language.
+func TestLangField(t *testing.T) {
+	got := html(t, LangField(LangFieldProps{Label: "Title", Hint: "Write in either language", MaxLength: 120,
+		EN: LangText{ID: "titleEn", Name: "titleEn", Value: "Hello"}, FR: LangText{ID: "titleFr", Name: "titleFr"}}))
+	has(t, got, `<label class="c-field__label" for="titleEn">`, `class="c-input__tag" aria-hidden="true">EN<`, `>FR<`,
+		`lang="en"`, `lang="fr"`, `aria-label="Title (FR)"`, `aria-describedby="titleEn-hint"`, `id="titleEn-hint"`, `maxlength="120"`)
+	if strings.Contains(got, "<legend") || strings.Contains(got, "<fieldset") {
+		t.Errorf("a LangField has no legend:\n%s", got)
+	}
+
+	got = html(t, LangField(LangFieldProps{Label: "Message", Lines: 5, Error: "Write in at least one language",
+		EN: LangText{ID: "bodyEn", Name: "bodyEn", Invalid: true}, FR: LangText{ID: "bodyFr", Name: "bodyFr", Invalid: true}}))
+	has(t, got, "<textarea", `rows="5"`, `class="c-input c-input--area c-input--invalid"`, `id="bodyEn-error"`)
+	if n := strings.Count(got, `aria-describedby="bodyEn-error"`); n != 2 {
+		t.Errorf("both inputs should point to the one error, got %d", n)
+	}
+	if strings.Contains(got, "bodyFr-error") {
+		t.Errorf("the French input points to an error that doesn't exist:\n%s", got)
+	}
+}
+
 func TestSelectAndSegmented(t *testing.T) {
 	opts := []Option{{"en", "English"}, {"fr", "Français"}}
 	has(t, html(t, Select(SelectProps{ID: "l", Name: "l", Options: opts, Selected: "fr"})), `<option value="fr" selected>`, "c-input--select")

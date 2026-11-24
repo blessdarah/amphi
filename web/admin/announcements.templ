@@ -127,25 +127,14 @@ templ composeView(v web.View, shell c.ShellProps, p composePage) {
 						@c.Select(c.SelectProps{ID: "level", Name: "level", Options: p.Levels, Selected: p.Form.Level})
 					}
 				</div>
-				<fieldset class="c-field x-langblock">
-					<legend class="c-field__label">{ v.T("web.admin.announcements.english") }</legend>
-					@c.TextInput(c.InputProps{ID: "titleEn", Name: "titleEn", Value: p.Form.TitleEN, MaxLength: 120, Placeholder: v.T("web.admin.announcements.title_placeholder"),
-						Invalid: p.Form.Errs["body"] != "", Attrs: templ.Attributes{"aria-label": v.T("web.admin.announcements.title_en")}})
-					@c.Textarea(c.TextareaProps{ID: "bodyEn", Name: "bodyEn", Value: p.Form.BodyEN, MaxLength: 4000, Rows: 5, Placeholder: v.T("web.admin.announcements.body_placeholder"),
-						Invalid: p.Form.Errs["body"] != "", Attrs: templ.Attributes{"aria-label": v.T("web.admin.announcements.body_en")}})
-				</fieldset>
-				<fieldset class="c-field x-langblock">
-					<legend class="c-field__label">{ v.T("web.admin.announcements.french") }</legend>
-					@c.TextInput(c.InputProps{ID: "titleFr", Name: "titleFr", Value: p.Form.TitleFR, MaxLength: 120, Placeholder: v.T("web.admin.announcements.title_placeholder"),
-						Invalid: p.Form.Errs["body"] != "", Attrs: templ.Attributes{"aria-label": v.T("web.admin.announcements.title_fr")}})
-					@c.Textarea(c.TextareaProps{ID: "bodyFr", Name: "bodyFr", Value: p.Form.BodyFR, MaxLength: 4000, Rows: 5, Placeholder: v.T("web.admin.announcements.body_placeholder"),
-						Invalid: p.Form.Errs["body"] != "", Attrs: templ.Attributes{"aria-label": v.T("web.admin.announcements.body_fr")}})
-				</fieldset>
-				if p.Form.Errs["body"] != "" {
-					@c.Inline(c.InlineProps{Tone: c.Danger, Text: p.Form.Errs["body"]})
-				} else {
-					<p class="c-field__hint">{ v.T("web.admin.announcements.languages_hint") }</p>
-				}
+				@c.LangField(c.LangFieldProps{Label: v.T("web.admin.announcements.field_title"), MaxLength: 120,
+					Placeholder: v.T("web.admin.announcements.title_placeholder"), Hint: v.T("web.admin.announcements.languages_hint"),
+					EN: c.LangText{ID: "titleEn", Name: "titleEn", Value: p.Form.TitleEN, Invalid: p.Form.Errs["body"] != ""},
+					FR: c.LangText{ID: "titleFr", Name: "titleFr", Value: p.Form.TitleFR, Invalid: p.Form.Errs["body"] != ""}})
+				@c.LangField(c.LangFieldProps{Label: v.T("web.admin.announcements.field_body"), MaxLength: 4000, Lines: 5,
+					Placeholder: v.T("web.admin.announcements.body_placeholder"), Error: p.Form.Errs["body"],
+					EN: c.LangText{ID: "bodyEn", Name: "bodyEn", Value: p.Form.BodyEN, Invalid: p.Form.Errs["body"] != ""},
+					FR: c.LangText{ID: "bodyFr", Name: "bodyFr", Value: p.Form.BodyFR, Invalid: p.Form.Errs["body"] != ""}})
 				<label class="x-checkline">
 					@c.Toggle(c.ToggleProps{ID: "critical", Name: "critical", Checked: p.Form.Critical, Label: v.T("web.admin.announcements.critical_label")})
 					<span>

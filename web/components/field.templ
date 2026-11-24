@@ -35,12 +35,25 @@ type InputProps struct {
 	Type        string // text (default), email, tel, url, number
 	Placeholder string
 	Prefix      string // fixed text before the value, e.g. "+237"
+	Tag         string // a language tag in the well, e.g. "EN" (set by LangField)
 	Mono        bool   // codes and IDs in Geist Mono
 	Invalid     bool
 	Required    bool
 	Disabled    bool
 	MaxLength   int
+	DescribedBy string           // the hint or error it points to; default <ID>-error when invalid
 	Attrs       templ.Attributes // autofocus, autocomplete, hx-*
+}
+
+// describedBy is the element a control's aria-describedby names, if any.
+func describedBy(set, id string, invalid bool) string {
+	if set != "" {
+		return set
+	}
+	if invalid {
+		return id + "-error"
+	}
+	return ""
 }
 
 func inputType(t string) string {
@@ -53,6 +66,9 @@ func inputType(t string) string {
 // TextInput is the soft-well text field. A prefix sits inside the well, before the value.
 templ TextInput(p InputProps) {
 	<div class={ classes("c-input", when("c-input--invalid", p.Invalid), when("c-input--disabled", p.Disabled)) }>
+		if p.Tag != "" {
+			<span class="c-input__tag" aria-hidden="true">{ p.Tag }</span>
+		}
 		if p.Prefix != "" {
 			<span class="c-input__prefix">{ p.Prefix }</span>
 		}
@@ -70,7 +86,9 @@ templ TextInput(p InputProps) {
 			}
 			if p.Invalid {
 				aria-invalid="true"
-				aria-describedby={ p.ID + "-error" }
+			}
+			if d := describedBy(p.DescribedBy, p.ID, p.Invalid); d != "" {
+				aria-describedby={ d }
 			}
 			required?={ p.Required }
 			disabled?={ p.Disabled }
@@ -163,13 +181,18 @@ type TextareaProps struct {
 	Placeholder string
 	Rows        int // default 3
 	MaxLength   int
+	Tag         string // a language tag in the well, e.g. "EN" (set by LangField)
 	Invalid     bool
+	DescribedBy string // the hint or error it points to; default <ID>-error when invalid
 	Attrs       templ.Attributes
 }
 
 // Textarea is the soft-well field over several lines (a reason, a note).
 templ Textarea(p TextareaProps) {
 	<div class={ classes("c-input", "c-input--area", when("c-input--invalid", p.Invalid)) }>
+		if p.Tag != "" {
+			<span class="c-input__tag" aria-hidden="true">{ p.Tag }</span>
+		}
 		<textarea
 			class="c-input__control"
 			id={ p.ID }
@@ -184,7 +207,73 @@ templ Textarea(p TextareaProps) {
 			if p.Invalid {
 				aria-invalid="true"
 			}
+			if d := describedBy(p.DescribedBy, p.ID, p.Invalid); d != "" {
+				aria-describedby={ d }
+			}
 			{ p.Attrs... }
 		>{ p.Value }</textarea>
 	</div>
+}
+
+// LangText is one language's input in a LangField.
+type LangText struct {
+	ID, Name, Value string
+	Invalid         bool
+}
+
+// LangFieldProps is one label over the same text in English and French. Each input carries an
+// EN or FR tag inside its well, so a form never needs a heading or a label per language.
+type LangFieldProps struct {
+	Label       string
+	Optional    string
+	Hint        string // under both inputs
+	Error       string // replaces the hint; mark the inputs it concerns with LangText.Invalid
+	Class       string
+	EN, FR      LangText
+	Lines       int // 0: one line; more: a text area this many rows high
+	MaxLength   int
+	Placeholder string
+	Required    bool
+}
+
+// LangField is the only way a page asks for bilingual text (names, titles, messages).
+templ LangField(p LangFieldProps) {
+	<div class={ classes("c-field", "c-langfield", p.Class) }>
+		<label class="c-field__label" for={ p.EN.ID }>
+			{ p.Label }
+			if p.Optional != "" {
+				<span class="c-field__optional">{ p.Optional }</span>
+			}
+		</label>
+		<div class="c-langfield__inputs">
+			@langInput(p, p.EN, "en", "EN")
+			@langInput(p, p.FR, "fr", "FR")
+		</div>
+		if p.Error != "" {
+			@Inline(InlineProps{Tone: Danger, Text: p.Error, ID: p.EN.ID + "-error"})
+		} else if p.Hint != "" {
+			<p class="c-field__hint" id={ p.EN.ID + "-hint" }>{ p.Hint }</p>
+		}
+	</div>
+}
+
+// langDescribedBy: both inputs point to the field's one error, or its hint.
+func langDescribedBy(p LangFieldProps) string {
+	switch {
+	case p.Error != "":
+		return p.EN.ID + "-error"
+	case p.Hint != "":
+		return p.EN.ID + "-hint"
+	}
+	return ""
+}
+
+templ langInput(p LangFieldProps, t LangText, lang, tag string) {
+	if p.Lines > 0 {
+		@Textarea(TextareaProps{ID: t.ID, Name: t.Name, Value: t.Value, Rows: p.Lines, MaxLength: p.MaxLength, Placeholder: p.Placeholder,
+			Tag: tag, Invalid: t.Invalid, DescribedBy: langDescribedBy(p), Attrs: templ.Attributes{"lang": lang, "aria-label": p.Label + " (" + tag + ")"}})
+	} else {
+		@TextInput(InputProps{ID: t.ID, Name: t.Name, Value: t.Value, MaxLength: p.MaxLength, Placeholder: p.Placeholder, Required: p.Required,
+			Tag: tag, Invalid: t.Invalid, DescribedBy: langDescribedBy(p), Attrs: templ.Attributes{"lang": lang, "aria-label": p.Label + " (" + tag + ")"}})
+	}
 }

@@ -651,23 +651,10 @@ templ unitDrawer(v web.View, r rights, d unitDrawerProps) {
 			if d.Form.Version != "" {
 				<input type="hidden" name="version" value={ d.Form.Version }/>
 			}
-			<div class="c-field">
-				<label class="c-field__label" for="nameEn">{ v.T(nameLabel(d.Faculty)) }</label>
-				<div class="x-langinput">
-					<span class="x-langinput__tag">EN</span>
-					@c.TextInput(c.InputProps{ID: "nameEn", Name: "nameEn", Value: d.Form.NameEN, Invalid: d.Form.Errs["nameEn"] != "", Required: true})
-				</div>
-				<div class="x-langinput">
-					<span class="x-langinput__tag">FR</span>
-					@c.TextInput(c.InputProps{ID: "nameFr", Name: "nameFr", Value: d.Form.NameFR, Invalid: d.Form.Errs["nameFr"] != "", Required: true,
-						Attrs: templ.Attributes{"aria-label": v.T(nameLabel(d.Faculty)) + " (FR)"}})
-				</div>
-				if e := d.Form.Errs["nameEn"] + d.Form.Errs["nameFr"]; e != "" {
-					@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
-				} else {
-					<p class="c-field__hint">{ v.T("web.structure.form.names_hint") }</p>
-				}
-			</div>
+			@c.LangField(c.LangFieldProps{Label: v.T(nameLabel(d.Faculty)), Required: true, Hint: v.T("web.structure.form.names_hint"),
+				Error: firstOf(d.Form.Errs["nameEn"], d.Form.Errs["nameFr"]),
+				EN:    c.LangText{ID: "nameEn", Name: "nameEn", Value: d.Form.NameEN, Invalid: d.Form.Errs["nameEn"] != ""},
+				FR:    c.LangText{ID: "nameFr", Name: "nameFr", Value: d.Form.NameFR, Invalid: d.Form.Errs["nameFr"] != ""}})
 			<div class="wizard__row">
 				if d.Edit {
 					@c.Field(c.FieldProps{ID: "code", Label: v.T("web.structure.form.code"), Hint: v.T("web.structure.form.code_fixed"), Class: "wizard__grow"}) {
