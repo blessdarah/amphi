@@ -91,10 +91,98 @@ func TestReadyListRender(t *testing.T) {
 			web.Filter{Key: "programme", Label: v.T("web.admin.window.col.programme"), Options: []web.FilterValue{{Value: prog.String(), Label: "BSC-CSC", Count: 1}}}),
 		Pager: tb.Pager(v, 1, 1)}
 	html := renderPage(t, v, matriculationView(v, c.ShellProps{}, p))
+	if strings.Contains(html, "c-bulk") {
+		t.Error("tick boxes without the bar")
+	}
+	p.Table = tb
+	p.Bulk = &c.BulkProps{Form: "ready-form", Action: "/admin/matriculation/preview", Hidden: tb.Bulk(v), Selected: v.T("web.table.selected"),
+		ClearLabel: v.T("web.table.clear_selection"), Actions: []c.BulkAction{{Label: v.T("web.admin.matriculation.preview"), Value: "preview"}}}
+	html = renderPage(t, v, matriculationView(v, c.ShellProps{}, p))
 	want(t, html, "1 person matches", "1–1 of 1", `href="/admin/matriculation?programme=`+prog.String()+`"`,
-		`form="ready-form"`, `id="ready-form"`, `action="/admin/matriculation"`)
-	// the search form isn't inside the preview form
-	if i, j := strings.Index(html, `id="ready-form"`), strings.Index(html, `role="search"`); i < 0 || j < 0 || !strings.Contains(html[i:j], "</form>") {
+		`<form class="c-bulk" id="ready-form" method="post" action="/admin/matriculation/preview"`,
+		`value="`+c.BulkValue(p.Rows[0].ID.String(), 0)+`" form="ready-form" aria-label="Select Brenda Ngwa"`,
+		`class="c-bulk__box c-bulk__all" type="checkbox" form="ready-form"`, `name="do" value="preview"`, "Preview matricules",
+		`action="/admin/matriculation"`)
+	// the bar's form is in the footer, after the search: no form wraps the table
+	if i, j := strings.Index(html, `id="ready-form"`), strings.Index(html, `role="search"`); i < 0 || j < 0 || i < j {
 		t.Error("the search is nested in the preview form")
 	}
+	// the preview reads both the tick boxes' id:version and the preview's own ids
+	id := uuid.New()
+	r := httptest.NewRequest("POST", "/admin/matriculation/preview", strings.NewReader(url.Values{"id": {id.String() + ":3", id.String(), "x"}}.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if got := chosen(r); len(got) != 2 || got[0] != id || got[1] != id {
+		t.Errorf("chosen: %v", got)
+	}
+}
+
+// The queues' bulk bars (Paper "09 Tables"): only for who may take the action, on the tab it
+// applies to, with tick boxes "id:version" on the rows it applies to.
+func TestStudentQueuesBulk(t *testing.T) {
+	v := testView(t, "en")
+	prof := &student.Profile{Student: student.Student{Matricule: "26SC0001"}}
+	prof.Person.GivenNames, prof.Person.FamilyName = "Brenda", "Ngwa"
+
+	// status changes: the Vice-Dean decides on Submitted, the Registrar records on Approved
+	sub := requestRow{Q: student.StatusRequest{ID: uuid.New(), Kind: student.KindSuspend, Status: student.RequestSubmitted, Version: 2}, Student: prof}
+	tb := tableOn(t, "/admin/students/status-requests?kind=suspend", "/admin/students/status-requests", "decide")
+	p := requestsPage{Status: "submitted", Rows: []requestRow{sub}, Table: tb}
+	p.requestsBulk(v)
+	if p.Bulk != nil {
+		t.Fatal("a bar without the right to decide")
+	}
+	if html := renderPage(t, v, requestsView(v, c.ShellProps{}, p)); strings.Contains(html, "c-bulk") {
+		t.Fatal("tick boxes without the right to decide")
+	}
+	p.Rows[0].R.Approve = true
+	p.requestsBulk(v)
+	html := renderPage(t, v, requestsView(v, c.ShellProps{}, p))
+	want(t, html, `<form class="c-bulk" id="requests-bulk" method="post" action="/admin/students/status-requests/bulk"`,
+		`name="back" value="/admin/students/status-requests?kind=suspend"`, `value="`+sub.Q.ID.String()+`:2" form="requests-bulk"`,
+		`name="do" value="approve"`, `name="do" value="return"`, `name="do" value="reject"`, "Return selected", "Refuse selected", `name="reason"`)
+	rec := requestRow{Q: student.StatusRequest{ID: uuid.New(), Kind: student.KindSuspend, Status: student.RequestApproved, Version: 3}, Student: prof,
+		R: student.Rights{Approve: true}}
+	p = requestsPage{Status: "approved", Rows: []requestRow{rec}, Table: tb}
+	if p.requestsBulk(v); p.Bulk != nil {
+		t.Fatal("the Vice-Dean records")
+	}
+	p.Rows[0].R = student.Rights{Record: true}
+	p.requestsBulk(v)
+	html = renderPage(t, v, requestsView(v, c.ShellProps{}, p))
+	want(t, html, `value="`+rec.Q.ID.String()+`:3" form="requests-bulk"`, `name="do" value="record"`, "Record selected")
+	p = requestsPage{Status: "all", Rows: []requestRow{rec}, Table: tb}
+	if p.requestsBulk(v); p.Bulk != nil {
+		t.Fatal("a bar on the All tab")
+	}
+
+	// corrections: the Submitted tab, for who decides them
+	cor := correctionRow{C: student.Correction{ID: uuid.New(), Field: "family_name", NewValue: "Achu", Status: student.CorrectionSubmitted, Version: 4}, Student: prof}
+	cp := correctionsPage{Status: "submitted", Rows: []correctionRow{cor}, Table: tableOn(t, "/admin/students/corrections", "/admin/students/corrections")}
+	if cp.correctionsBulk(v); cp.Bulk != nil {
+		t.Fatal("a bar for who doesn't decide")
+	}
+	cp.Decider = true
+	cp.correctionsBulk(v)
+	html = renderPage(t, v, correctionsView(v, c.ShellProps{}, cp))
+	want(t, html, `action="/admin/students/corrections/bulk"`, `value="`+cor.C.ID.String()+`:4" form="corrections-bulk"`,
+		`name="do" value="approve"`, `name="do" value="ask"`, `name="do" value="reject"`)
+	cp = correctionsPage{Status: "approved", Decider: true, Rows: []correctionRow{cor}}
+	if cp.correctionsBulk(v); cp.Bulk != nil {
+		t.Fatal("a bar on the Approved tab")
+	}
+
+	// documents: the queue is only what the caller may review
+	doc := student.QueueItem{Submission: student.Submission{ID: uuid.New(), Version: 5}, Matricule: "26SC0001", Name: "Brenda Ngwa", NameEN: "Birth certificate"}
+	dp := documentsPage{Table: tableOn(t, "/admin/students/documents?q=26", "/admin/students/documents", "reject")}
+	if dp.documentsBulk(v); dp.Bulk != nil {
+		t.Fatal("a bar on an empty queue")
+	}
+	dp.Rows = []student.QueueItem{doc}
+	dp.documentsBulk(v)
+	dp.Report = &c.BulkReportProps{Done: "1 document accepted", Failed: "1 couldn't be done",
+		Reasons: []c.BulkFailure{{Name: "26SC0002 · Joel Tabi · Birth certificate", Why: v.T("web.table.changed")}}}
+	html = renderPage(t, v, documentsView(v, c.ShellProps{}, dp))
+	want(t, html, `action="/admin/students/documents/bulk"`, `value="`+doc.ID.String()+`:5" form="documents-bulk"`,
+		`aria-label="Select Brenda Ngwa · Birth certificate"`, `name="do" value="accept"`, "Reject selected",
+		"26SC0002 · Joel Tabi · Birth certificate", "It changed since you loaded the page")
 }

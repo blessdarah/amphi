@@ -203,13 +203,22 @@ templ requestsView(v web.View, shell c.ShellProps, p requestsPage) {
 		if p.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager),
+			Bulk: c.BulkBarOf(p.Bulk)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconUpDown, Title: v.T("web.admin.students.no_requests"), Body: v.T("web.admin.students.queue_empty_body")})
 			} else {
 				<table class="c-table">
 					<thead>
 						<tr>
+							if p.Bulk != nil {
+								<th class="c-bulkcol">
+									@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+								</th>
+							}
 							<th>{ v.T("web.admin.window.col.student") }</th>
 							<th>{ v.T("web.admin.window.col.request") }</th>
 							<th>{ v.T("web.admin.window.col.reason") }</th>
@@ -221,6 +230,13 @@ templ requestsView(v web.View, shell c.ShellProps, p requestsPage) {
 					<tbody>
 						for _, row := range p.Rows {
 							<tr>
+								if p.Bulk != nil {
+									<td class="c-bulkcol">
+										if p.ticks(row) {
+											@c.BulkCheck(p.Bulk.Form, c.BulkValue(row.Q.ID.String(), row.Q.Version), strconvReplace(v.T("web.table.select_row"), "{name}", studentName(row.Student)), false)
+										}
+									</td>
+								}
 								<td>
 									<div class="c-cell__text">
 										<a class="c-cell__title" href={ templ.SafeURL("/admin/students/" + row.Q.StudentID.String()) }>{ studentName(row.Student) }</a>
@@ -290,13 +306,21 @@ templ documentsView(v web.View, shell c.ShellProps, p documentsPage) {
 		if p.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: listToolbar("", nil, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar("", nil, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.admin.students.documents_empty"), Body: v.T("web.admin.students.documents_empty_body")})
 			} else {
 				<table class="c-table">
 					<thead>
 						<tr>
+							if p.Bulk != nil {
+								<th class="c-bulkcol">
+									@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+								</th>
+							}
 							<th>{ v.T("web.admin.window.col.student") }</th>
 							<th>{ v.T("web.admin.students.col.document") }</th>
 							<th>{ v.T("web.admin.students.col.uploaded") }</th>
@@ -306,6 +330,11 @@ templ documentsView(v web.View, shell c.ShellProps, p documentsPage) {
 					<tbody>
 						for _, x := range p.Rows {
 							<tr>
+								if p.Bulk != nil {
+									<td class="c-bulkcol">
+										@c.BulkCheck(p.Bulk.Form, c.BulkValue(x.ID.String(), x.Version), strconvReplace(v.T("web.table.select_row"), "{name}", x.Name+" · "+requirementName(v, x)), false)
+									</td>
+								}
 								<td>
 									<div class="c-cell__text">
 										<a class="c-cell__title" href={ templ.SafeURL("/admin/students/" + x.StudentID.String()) }>{ x.Name }</a>
@@ -364,13 +393,22 @@ templ correctionsView(v web.View, shell c.ShellProps, p correctionsPage) {
 		if p.Notice != "" {
 			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager),
+			Bulk: c.BulkBarOf(p.Bulk)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.admin.students.no_corrections"), Body: v.T("web.admin.students.no_corrections_body")})
 			} else {
 				<table class="c-table">
 					<thead>
 						<tr>
+							if p.Bulk != nil {
+								<th class="c-bulkcol">
+									@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+								</th>
+							}
 							<th>{ v.T("web.admin.window.col.student") }</th>
 							<th>{ v.T("web.admin.students.col.field") }</th>
 							<th>{ v.T("web.admin.students.col.change") }</th>
@@ -382,6 +420,13 @@ templ correctionsView(v web.View, shell c.ShellProps, p correctionsPage) {
 					<tbody>
 						for _, row := range p.Rows {
 							<tr>
+								if p.Bulk != nil {
+									<td class="c-bulkcol">
+										if row.C.Status == student.CorrectionSubmitted {
+											@c.BulkCheck(p.Bulk.Form, c.BulkValue(row.C.ID.String(), row.C.Version), strconvReplace(v.T("web.table.select_row"), "{name}", studentName(row.Student)), false)
+										}
+									</td>
+								}
 								<td>
 									<div class="c-cell__text">
 										<a class="c-cell__title" href={ templ.SafeURL("/admin/students/" + row.C.StudentID.String()) }>{ studentName(row.Student) }</a>

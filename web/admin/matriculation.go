@@ -38,6 +38,8 @@ type matriculationPage struct {
 	Search     c.SearchProps
 	FilterBar  c.FilterBarProps
 	Pager      c.PagerProps
+	Table      web.Table
+	Bulk       *c.BulkProps // the Ready tab: the ticked people go to the preview
 }
 
 var candidateTabs = []student.CandidateStatus{student.CandidateReady, student.CandidateMatriculated, student.CandidateRemoved}
@@ -108,14 +110,29 @@ func (h *handlers) renderMatriculation(w http.ResponseWriter, r *http.Request, s
 	sortOptions(&programmes)
 	p.FilterBar = t.Filters(v, v.T(plural(total, "web.admin.matriculation.match_one", "web.admin.matriculation.match")), total, programmes)
 	p.Pager = t.Pager(v, total, len(rows))
+	p.Table = t
+	p.readyBulk(v)
 	web.Render(w, r, status, v, matriculationView(v, h.studentsShell(r, v, "matriculation"), *p))
 }
 
-// chosen are the candidates ticked on the ready list.
+// readyBulk is the Ready tab's bar (whoever sees the list keeps it: the Registrar): its one
+// action posts the ticked people to the preview, whose Matriculate runs the batch.
+func (p *matriculationPage) readyBulk(v web.View) {
+	if p.Status != string(student.CandidateReady) || len(p.Rows) == 0 {
+		return
+	}
+	p.Bulk = &c.BulkProps{Form: "ready-form", Action: "/admin/matriculation/preview", Hidden: p.Table.Bulk(v),
+		Selected: v.T("web.table.selected"), ClearLabel: v.T("web.table.clear_selection"),
+		Actions: []c.BulkAction{{Label: v.T("web.admin.matriculation.preview"), Value: "preview"}}}
+}
+
+// chosen are the candidates ticked on the ready list ("id:version", the shared tick box) or kept
+// in the preview ("id").
 func chosen(r *http.Request) []uuid.UUID {
 	_ = r.ParseForm()
 	var out []uuid.UUID
 	for _, s := range r.PostForm["id"] {
+		s, _, _ = strings.Cut(s, ":")
 		if id, err := uuid.Parse(s); err == nil {
 			out = append(out, id)
 		}

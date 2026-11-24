@@ -284,8 +284,10 @@ func TestMatriculationRender(t *testing.T) {
 	sid := uuid.New()
 	for _, loc := range []string{"en", "fr"} {
 		v := testView(t, loc)
-		html := renderPage(t, v, matriculationView(v, c.ShellProps{}, matriculationPage{Status: "ready", Rows: []student.Candidate{cand}, Programmes: map[uuid.UUID]string{prog: "BSC-CSC"},
-			Preview: []student.PreviewItem{{CandidateID: cand.ID, Reference: "ADM-1", Matricule: "UBa26SC0001"}, {Reference: "ADM-2", Problem: errors.New("x")}}}))
+		ready := matriculationPage{Status: "ready", Rows: []student.Candidate{cand}, Programmes: map[uuid.UUID]string{prog: "BSC-CSC"},
+			Preview: []student.PreviewItem{{CandidateID: cand.ID, Reference: "ADM-1", Matricule: "UBa26SC0001"}, {Reference: "ADM-2", Problem: errors.New("x")}}}
+		ready.readyBulk(v)
+		html := renderPage(t, v, matriculationView(v, c.ShellProps{}, ready))
 		if loc == "en" {
 			want(t, html, "Brenda Asong", "BSC-CSC", "UBa26SC0001", "Matriculate 1", "Preview matricules", `name="id"`)
 		}

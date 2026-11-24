@@ -398,6 +398,22 @@ type requestsPage struct {
 	FilterBar c.FilterBarProps
 	Pager     c.PagerProps
 	Table     web.Table
+	Bulk      *c.BulkProps       // the Submitted tab for the Vice-Dean (approve, return, refuse), the Approved tab for the Registrar (record)
+	Report    *c.BulkReportProps // what a bulk action just did
+}
+
+// ticks: the row has a tick box (the bar's actions apply to it).
+func (p requestsPage) ticks(row requestRow) bool {
+	if p.Bulk == nil {
+		return false
+	}
+	switch row.Q.Status {
+	case student.RequestSubmitted:
+		return p.Status == string(student.RequestSubmitted) && row.R.Approve
+	case student.RequestApproved:
+		return p.Status == string(student.RequestApproved) && row.R.Record
+	}
+	return false
 }
 
 type requestRow struct {
@@ -499,6 +515,8 @@ func (h *handlers) renderRequests(w http.ResponseWriter, r *http.Request, status
 			p.Decide = &requestDecision{Row: row, Errs: map[string]string{}}
 		}
 	}
+	p.Report = web.BulkReportOf(r)
+	p.requestsBulk(v)
 	web.Render(w, r, status, v, requestsView(v, h.studentsShell(r, v, "status"), p))
 }
 
@@ -559,6 +577,114 @@ func (h *handlers) recordStatusRequest(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, "/admin/students/status-requests?status=recorded&done=recorded")
 }
 
+// requestsBulk is the bar: on the Submitted tab for whoever may decide one of its rows, on the
+// Approved tab for whoever may record one.
+func (p *requestsPage) requestsBulk(v web.View) {
+	var actions []c.BulkAction
+	for _, row := range p.Rows {
+		switch {
+		case p.Status == string(student.RequestSubmitted) && row.R.Approve:
+			actions = []c.BulkAction{
+				{Label: v.T("web.admin.students.decide.approve"), Value: "approve"},
+				{Label: v.T("web.admin.students.decide.return"), Value: "return", Confirm: v.T("web.admin.students.bulk.request_return_body"),
+					Reason: v.T("web.admin.students.decide.note"), Submit: v.T("web.admin.students.bulk.return_submit")},
+				{Label: v.T("web.admin.students.decide.reject"), Value: "reject", Danger: true, Confirm: v.T("web.admin.students.bulk.request_refuse_body"),
+					Reason: v.T("web.admin.students.decide.note"), Submit: v.T("web.admin.students.bulk.refuse_submit")},
+			}
+		case p.Status == string(student.RequestApproved) && row.R.Record:
+			actions = []c.BulkAction{{Label: v.T("web.admin.students.record_it"), Value: "record", Confirm: v.T("web.admin.students.bulk.record_body"),
+				Submit: v.T("web.admin.students.bulk.record_submit")}}
+		}
+		if actions != nil {
+			p.Bulk = studentsBar(v, p.Table, "requests-bulk", actions)
+			return
+		}
+	}
+}
+
+// bulkRequests approves, returns or refuses the requests ticked on the Submitted tab
+// (Vice-Dean), or records those ticked on the Approved tab (Registrar), each with its own
+// service call. The answer is the tab again, with what was done and what couldn't be, by student.
+func (h *handlers) bulkRequests(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := web.NewView(r, "web.admin.students.requests")
+	b := web.BulkOf(r, "/admin/students/status-requests")
+	from := student.RequestSubmitted
+	switch b.Do {
+	case "approve", "return", "reject":
+	case "record":
+		from = student.RequestApproved
+	default:
+		http.Redirect(w, r, b.Back, http.StatusSeeOther)
+		return
+	}
+	list, err := h.d.Students.ListRequests(ctx, student.RequestFilter{Status: from}, bulkLookup)
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	students := map[uuid.UUID]uuid.UUID{}
+	for _, x := range list {
+		students[x.ID] = x.StudentID
+	}
+	names := h.studentNames(ctx)
+	var run web.BulkRun
+	for _, it := range b.Items {
+		sid, ok := students[it.ID]
+		if !ok {
+			continue // not a request waiting for this step: ignored
+		}
+		name := names(sid)
+		switch {
+		case b.Do == "record":
+			_, err = h.d.Students.RecordRequest(ctx, it.ID, it.Version)
+		case b.Do != "approve" && b.Reason == "":
+			run.Add(name, v.T("web.admin.students.decide.note_required"))
+			continue
+		default:
+			_, err = h.d.Students.DecideRequest(ctx, it.ID, it.Version, b.Do, b.Reason)
+		}
+		run.Add(name, bulkWhy(v, err))
+	}
+	done := map[string]string{"approve": "web.admin.students.bulk.requests_approved", "return": "web.admin.students.bulk.requests_returned",
+		"reject": "web.admin.students.bulk.requests_refused", "record": "web.admin.students.bulk.requests_recorded"}[b.Do]
+	h.renderRequests(w, web.Replay(w, r, b, studentsReport(v, run, done)), http.StatusOK, nil, "")
+}
+
+// ---------- bulk actions on the queues ----------
+
+// bulkLookup bounds the open queue a bulk action reads to know its rows by name.
+const bulkLookup = 1000
+
+// studentsBar is a queue's bulk bar; it posts to the queue's path + "/bulk".
+func studentsBar(v web.View, t web.Table, form string, actions []c.BulkAction) *c.BulkProps {
+	return &c.BulkProps{Form: form, Action: t.Path + "/bulk", Hidden: t.Bulk(v), Selected: v.T("web.table.selected"),
+		ClearLabel: v.T("web.table.clear_selection"), Actions: actions}
+}
+
+// studentsReport is a queue's bulk report; done is the catalogue key of what worked (done +
+// "_one" for one).
+func studentsReport(v web.View, run web.BulkRun, done string) c.BulkReportProps {
+	return run.Report(v, v.T(plural(run.OK, done+"_one", done)),
+		v.T(plural(len(run.Failed), "web.admin.students.bulk.failed_one", "web.admin.students.bulk.failed")))
+}
+
+// studentNames names a student the way staff know them, "matricule · name" (each looked up once).
+func (h *handlers) studentNames(ctx context.Context) func(uuid.UUID) string {
+	seen := map[uuid.UUID]string{}
+	return func(id uuid.UUID) string {
+		if n, ok := seen[id]; ok {
+			return n
+		}
+		n := id.String()
+		if pr, err := h.d.Students.GetProfile(ctx, id); err == nil {
+			n = pr.Student.Matricule + " · " + studentName(&pr)
+		}
+		seen[id] = n
+		return n
+	}
+}
+
 var requestKindList = []student.RequestKind{student.KindDefer, student.KindWithdraw, student.KindReturn, student.KindSuspend,
 	student.KindReinstate, student.KindExclude, student.KindTransfer}
 
@@ -604,6 +730,8 @@ type documentsPage struct {
 	FilterBar c.FilterBarProps
 	Pager     c.PagerProps
 	Table     web.Table
+	Bulk      *c.BulkProps       // accept or reject many at once (the queue is only what the caller may review)
+	Report    *c.BulkReportProps // what a bulk action just did
 }
 
 // documentQueueLimit bounds the review queue: only documents waiting for review, in the
@@ -682,7 +810,22 @@ func (h *handlers) renderDocuments(w http.ResponseWriter, r *http.Request, statu
 			p.Reject = &rejectForm{Item: x, Errs: map[string]string{}}
 		}
 	}
+	p.Report = web.BulkReportOf(r)
+	p.documentsBulk(v)
 	web.Render(w, r, status, v, documentsView(v, h.studentsShell(r, v, "documents"), p))
+}
+
+// documentsBulk is the bar: the queue holds only what the caller may review, so whoever sees a
+// row may accept or reject it.
+func (p *documentsPage) documentsBulk(v web.View) {
+	if len(p.Rows) == 0 {
+		return
+	}
+	p.Bulk = studentsBar(v, p.Table, "documents-bulk", []c.BulkAction{
+		{Label: v.T("web.admin.students.review.accept"), Value: "accept"},
+		{Label: v.T("web.admin.students.review.reject"), Value: "reject", Danger: true, Confirm: v.T("web.admin.students.bulk.reject_body"),
+			Reason: v.T("web.table.reason"), Submit: v.T("web.admin.students.bulk.reject_submit")},
+	})
 }
 
 // reviewDocument accepts a document, or rejects it with a reason the student reads.
@@ -727,6 +870,50 @@ func (h *handlers) reviewDocument(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, "/admin/students/documents?done="+done)
 }
 
+// bulkDocuments accepts or rejects the documents ticked on the review queue, each with its own
+// service call. The answer is the queue again, with what was done and what couldn't be, by
+// student and document.
+func (h *handlers) bulkDocuments(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := web.NewView(r, "web.admin.students.documents")
+	b := web.BulkOf(r, "/admin/students/documents")
+	if b.Do != "accept" && b.Do != "reject" {
+		http.Redirect(w, r, b.Back, http.StatusSeeOther)
+		return
+	}
+	queue, err := h.d.Students.ReviewQueue(ctx, documentQueueLimit)
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	names := map[uuid.UUID]string{}
+	for _, x := range queue {
+		names[x.ID] = x.Matricule + " · " + x.Name + " · " + requirementName(v, x)
+	}
+	var run web.BulkRun
+	for _, it := range b.Items {
+		name, ok := names[it.ID]
+		if !ok {
+			continue // not waiting for the caller's review: ignored
+		}
+		switch {
+		case b.Do == "accept":
+			_, err = h.d.Students.ReviewDocument(ctx, it.ID, it.Version, true, "")
+		case b.Reason == "":
+			run.Add(name, v.T("web.admin.students.review.reason_required"))
+			continue
+		default:
+			_, err = h.d.Students.ReviewDocument(ctx, it.ID, it.Version, false, b.Reason)
+		}
+		run.Add(name, bulkWhy(v, err))
+	}
+	done := "web.admin.students.bulk.accepted"
+	if b.Do == "reject" {
+		done = "web.admin.students.bulk.rejected"
+	}
+	h.renderDocuments(w, web.Replay(w, r, b, studentsReport(v, run, done)), http.StatusOK, nil, "")
+}
+
 func requirementName(v web.View, x student.QueueItem) string {
 	if v.Locale == "fr" && x.NameFR != "" {
 		return x.NameFR
@@ -747,6 +934,8 @@ type correctionsPage struct {
 	FilterBar c.FilterBarProps
 	Pager     c.PagerProps
 	Table     web.Table
+	Bulk      *c.BulkProps       // the Submitted tab, for the Registrar: approve, refuse or ask for more on many at once
+	Report    *c.BulkReportProps // what a bulk action just did
 }
 
 var correctionTabs = []student.CorrectionStatus{student.CorrectionSubmitted, student.CorrectionNeedsInfo, student.CorrectionApproved, student.CorrectionRejected}
@@ -841,7 +1030,23 @@ func (h *handlers) renderCorrections(w http.ResponseWriter, r *http.Request, sta
 			p.Decide = &correctionDecision{Row: row, Errs: map[string]string{}}
 		}
 	}
+	p.Report = web.BulkReportOf(r)
+	p.correctionsBulk(v)
 	web.Render(w, r, status, v, correctionsView(v, h.studentsShell(r, v, "corrections"), p))
+}
+
+// correctionsBulk is the bar: the Submitted tab, for whoever decides corrections.
+func (p *correctionsPage) correctionsBulk(v web.View) {
+	if !p.Decider || p.Status != string(student.CorrectionSubmitted) || len(p.Rows) == 0 {
+		return
+	}
+	p.Bulk = studentsBar(v, p.Table, "corrections-bulk", []c.BulkAction{
+		{Label: v.T("web.admin.students.decide.approve"), Value: "approve"},
+		{Label: v.T("web.admin.students.decide.ask"), Value: "ask", Confirm: v.T("web.admin.students.bulk.correction_ask_body"),
+			Reason: v.T("web.admin.students.decide.note"), Submit: v.T("web.admin.students.decide.ask")},
+		{Label: v.T("web.admin.students.decide.reject"), Value: "reject", Danger: true, Confirm: v.T("web.admin.students.bulk.correction_refuse_body"),
+			Reason: v.T("web.admin.students.decide.note"), Submit: v.T("web.admin.students.bulk.refuse_submit")},
+	})
 }
 
 // decideCorrection is the Registrar's answer: approve (the record changes), reject, or ask for
@@ -875,6 +1080,46 @@ func (h *handlers) decideCorrection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	redirect(w, r, "/admin/students/corrections?done=decided")
+}
+
+// bulkCorrections approves, refuses or asks for more on the corrections ticked on the Submitted
+// tab, each with its own service call. The answer is the tab again, with what was done and what
+// couldn't be, by student and field.
+func (h *handlers) bulkCorrections(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := web.NewView(r, "web.admin.students.corrections")
+	b := web.BulkOf(r, "/admin/students/corrections")
+	if b.Do != "approve" && b.Do != "reject" && b.Do != "ask" {
+		http.Redirect(w, r, b.Back, http.StatusSeeOther)
+		return
+	}
+	list, err := h.d.Students.ListCorrections(ctx, student.CorrectionFilter{Status: student.CorrectionSubmitted}, bulkLookup)
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	waiting := map[uuid.UUID]student.Correction{}
+	for _, x := range list {
+		waiting[x.ID] = x
+	}
+	names := h.studentNames(ctx)
+	var run web.BulkRun
+	for _, it := range b.Items {
+		x, ok := waiting[it.ID]
+		if !ok {
+			continue // not a correction waiting for a decision: ignored
+		}
+		name := names(x.StudentID) + " · " + v.T("web.admin.students.field."+x.Field)
+		if b.Do != "approve" && b.Reason == "" {
+			run.Add(name, v.T("web.admin.students.decide.note_required"))
+			continue
+		}
+		_, err = h.d.Students.DecideCorrection(ctx, it.ID, it.Version, b.Do, b.Reason)
+		run.Add(name, bulkWhy(v, err))
+	}
+	done := map[string]string{"approve": "web.admin.students.bulk.corrections_approved", "ask": "web.admin.students.bulk.corrections_asked",
+		"reject": "web.admin.students.bulk.corrections_refused"}[b.Do]
+	h.renderCorrections(w, web.Replay(w, r, b, studentsReport(v, run, done)), http.StatusOK, nil)
 }
 
 func correctionStatus(v web.View, s student.CorrectionStatus) (string, c.Tone) {

@@ -32,75 +32,66 @@ templ matriculationView(v web.View, shell c.ShellProps, p matriculationPage) {
 	}
 }
 
-// readyList is the list with a tick per person; the ticks belong to the preview form (form=), so
-// the search and the filter links in the card aren't inside it.
+// readyList is the list with a tick per person on the Ready tab (the shared bulk selection): the
+// bar's one action posts the ticked people to the preview, whose Matriculate runs the batch.
 templ readyList(v web.View, p matriculationPage) {
-	<div class="x-dialogform">
-		<form id="ready-form" method="post" action="/admin/matriculation/preview" class="x-inline">
-			@web.CSRFField(v)
-		</form>
-		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar),
-			Footer: readyFooter(v, p), Pager: c.Pager(p.Pager)}) {
-			if len(p.Rows) == 0 {
-				@c.EmptyState(c.EmptyStateProps{Icon: c.IconIDCard, Title: v.T("web.admin.matriculation.empty"), Body: v.T("web.admin.matriculation.empty_body")})
-			} else {
-				<table class="c-table">
-					<thead>
-						<tr>
-							if p.Status == "ready" {
-								<th><span class="x-sr">{ v.T("web.admin.matriculation.pick") }</span></th>
-							}
-							<th>{ v.T("web.admin.matriculation.col.applicant") }</th>
-							<th>{ v.T("web.admin.matriculation.col.reference") }</th>
-							<th>{ v.T("web.admin.window.col.programme") }</th>
-							<th class="c-num">{ v.T("web.admin.window.col.level") }</th>
-							<th class="c-num">{ v.T("web.admin.matriculation.col.entry") }</th>
-							<th>{ v.T("web.admin.matriculation.col.matricule") }</th>
-						</tr>
-					</thead>
-					<tbody>
-						for _, x := range p.Rows {
-							<tr>
-								if p.Status == "ready" {
-									<td>
-										<input class="x-check" type="checkbox" name="id" value={ x.ID.String() } checked form="ready-form"
-											aria-label={ v.T("web.admin.matriculation.pick") + " · " + x.GivenNames + " " + x.FamilyName }/>
-									</td>
-								}
-								<td>
-									<div class="c-cell">
-										@c.Avatar(c.AvatarProps{Initials: initialsOf(x.GivenNames + " " + x.FamilyName), Size: "sm"})
-										<div class="c-cell__text">
-											<span class="c-cell__title">{ x.GivenNames } { x.FamilyName }</span>
-											if x.LastError != "" {
-												<span class="c-cell__sub x-danger">{ message(v.Locale, errOf(x.LastError)) }</span>
-											} else {
-												<span class="c-cell__sub">{ x.Email }</span>
-											}
-										</div>
-									</div>
-								</td>
-								<td class="c-mono">{ x.Reference }</td>
-								<td class="c-mono">{ p.Programmes[x.ProgrammeID] }</td>
-								<td class="c-num">{ strconv.Itoa(x.Level) }</td>
-								<td class="c-num">{ strconv.Itoa(x.EntryYear) }</td>
-								<td class="c-mono">{ or(x.Matricule, "—") }</td>
-							</tr>
+	@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar),
+		Footer: readyFooter(v, p), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
+		if len(p.Rows) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconIDCard, Title: v.T("web.admin.matriculation.empty"), Body: v.T("web.admin.matriculation.empty_body")})
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						if p.Bulk != nil {
+							<th class="c-bulkcol">
+								@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+							</th>
 						}
-					</tbody>
-				</table>
-			}
+						<th>{ v.T("web.admin.matriculation.col.applicant") }</th>
+						<th>{ v.T("web.admin.matriculation.col.reference") }</th>
+						<th>{ v.T("web.admin.window.col.programme") }</th>
+						<th class="c-num">{ v.T("web.admin.window.col.level") }</th>
+						<th class="c-num">{ v.T("web.admin.matriculation.col.entry") }</th>
+						<th>{ v.T("web.admin.matriculation.col.matricule") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, x := range p.Rows {
+						<tr>
+							if p.Bulk != nil {
+								<td class="c-bulkcol">
+									@c.BulkCheck(p.Bulk.Form, c.BulkValue(x.ID.String(), x.Version), strconvReplace(v.T("web.table.select_row"), "{name}", x.GivenNames+" "+x.FamilyName), false)
+								</td>
+							}
+							<td>
+								<div class="c-cell">
+									@c.Avatar(c.AvatarProps{Initials: initialsOf(x.GivenNames + " " + x.FamilyName), Size: "sm"})
+									<div class="c-cell__text">
+										<span class="c-cell__title">{ x.GivenNames } { x.FamilyName }</span>
+										if x.LastError != "" {
+											<span class="c-cell__sub x-danger">{ message(v.Locale, errOf(x.LastError)) }</span>
+										} else {
+											<span class="c-cell__sub">{ x.Email }</span>
+										}
+									</div>
+								</div>
+							</td>
+							<td class="c-mono">{ x.Reference }</td>
+							<td class="c-mono">{ p.Programmes[x.ProgrammeID] }</td>
+							<td class="c-num">{ strconv.Itoa(x.Level) }</td>
+							<td class="c-num">{ strconv.Itoa(x.EntryYear) }</td>
+							<td class="c-mono">{ or(x.Matricule, "—") }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
 		}
-		if p.Status == "ready" && len(p.Rows) > 0 {
-			<div class="x-actionsrow">
-				@c.Button(c.ButtonProps{Label: v.T("web.admin.matriculation.preview"), Attrs: templ.Attributes{"form": "ready-form"}})
-			</div>
-		}
-	</div>
+	}
 }
 
 func readyFooter(v web.View, p matriculationPage) string {
-	if p.Status != "ready" || len(p.Rows) == 0 {
+	if p.Bulk == nil {
 		return ""
 	}
 	return v.T("web.admin.matriculation.footer")

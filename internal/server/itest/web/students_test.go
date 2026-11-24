@@ -152,7 +152,7 @@ func TestWebMatriculationAndRecords(t *testing.T) {
 	}
 	_, body, _ = registrar.get(to)
 	contains(t, "ready list", body, "2 people added", "Brenda Ngwa", "Joel Tabi", "ADM-1")
-	ids := regexp.MustCompile(`name="id" value="([0-9a-f-]{36})"`).FindAllStringSubmatch(body, -1)
+	ids := regexp.MustCompile(`name="id" value="([0-9a-f-]{36}:[0-9]+)" form="ready-form"`).FindAllStringSubmatch(body, -1)
 	if len(ids) != 2 {
 		t.Fatalf("ids: %v", ids)
 	}
@@ -282,7 +282,7 @@ func TestWebStudentTables(t *testing.T) {
 
 	// Matriculate everyone (50 rows a page shows them all).
 	_, body, _ = registrar.get("/admin/matriculation?rows=50")
-	ids := regexp.MustCompile(`name="id" value="([0-9a-f-]{36})"`).FindAllStringSubmatch(body, -1)
+	ids := regexp.MustCompile(`name="id" value="([0-9a-f-]{36}:[0-9]+)" form="ready-form"`).FindAllStringSubmatch(body, -1)
 	if len(ids) != 30 {
 		t.Fatalf("ids: %d", len(ids))
 	}
