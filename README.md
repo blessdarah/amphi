@@ -168,4 +168,8 @@ a few services, swapping the token verifier or identity provider) is in
   by the Dean, the registration window gate, prefilled drafts, final submit with seats and clash checks, add/drop,
   the progress board, and late and over-credit requests (`docs/manual-tests/registration.md`). Prerequisites and
   carry-overs wait for published results (M15).
+- **M28 notifications (S-26, Wave 1 minimum)** works in the API: events that affect a student (matricule, documents,
+  status, payments, bank slips, holds, registration) land in one inbox with announcements from offices in their scope,
+  rendered in the reader's language with no marks, balances or health details (`docs/manual-tests/notifications.md`).
+  In-app only: push, SMS and email come later.
 - **Not yet:** idempotency middleware, the student portal, relationship/office access scopes. `TODO(...)` markers name the LLD or ADR each gap belongs to.

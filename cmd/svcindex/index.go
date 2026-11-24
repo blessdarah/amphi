@@ -26,7 +26,7 @@ const (
 var serviceTypes = map[string]bool{"Service": true, "Admin": true, "Directory": true}
 
 // modulePrefixes are the packages that hold modules (services live there).
-var modulePrefixes = []string{module + "/internal/foundation/", module + "/internal/finance/", module + "/internal/lifecycle/"}
+var modulePrefixes = []string{module + "/internal/foundation/", module + "/internal/finance/", module + "/internal/lifecycle/", module + "/internal/comms/"}
 
 type method struct {
 	key, name, file string

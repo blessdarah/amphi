@@ -11,6 +11,7 @@ import (
 	"unisys/internal/foundation/module"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/httpx"
+	"unisys/internal/server/commshttp"
 	"unisys/internal/server/financehttp"
 	"unisys/internal/server/foundationhttp"
 	"unisys/internal/server/lifecyclehttp"
@@ -49,10 +50,12 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 	lifecyclehttp.Register(api, a.registration)
 	lifecyclehttp.RegisterStudents(api, a.student)
 	foundationhttp.RegisterFiles(api, a.files)
+	commshttp.Register(api, a.notification)
 	groupTags(api.OpenAPI(), []tagGroup{
 		{"Foundation", foundationhttp.Tags()},
 		{"Finance", financehttp.Tags()},
 		{"Lifecycle", lifecyclehttp.Tags()},
+		{"Communications", commshttp.Tags()},
 	})
 	return api
 }

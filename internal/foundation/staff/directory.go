@@ -12,7 +12,7 @@ import (
 // this package, or not yet.
 //
 //	ForUser  internal/server/adapter
-//	Names    —
+//	Names    internal/server/adapter
 //
 // End of service index.
 

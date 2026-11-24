@@ -1,6 +1,7 @@
 package server
 
 import (
+	"unisys/internal/comms/notification"
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
@@ -103,6 +104,12 @@ func buildModules(a *App, inf *infra) {
 		Secret: a.cfg.Payment.CallbackSecret, CallbackURL: a.cfg.Payment.CallbackURL}), objectstore.New(objectstore.Config{
 		Endpoint: a.cfg.Storage.Endpoint, Region: a.cfg.Storage.Region, Bucket: a.cfg.Storage.Bucket,
 		AccessKey: a.cfg.Storage.AccessKey, SecretKey: a.cfg.Storage.SecretKey}))
+
+	a.notification = notification.NewService(notification.Deps{
+		Tx: inf.db, Store: notification.NewStore(), Access: inf.access, Clock: inf.clock,
+		Students: adapter.NotificationStudents(a.studentDir, a.programmeDir, a.orgunitDir),
+		Units:    adapter.NotificationUnits(a.orgunitDir, a.programmeDir), People: adapter.NotificationPeople(a.staffDir),
+	})
 
 	a.registration = registration.NewService(registration.Deps{
 		Tx: inf.db, Store: registration.NewStore(), Eligibility: a.gates, Access: inf.access, Clock: inf.clock,

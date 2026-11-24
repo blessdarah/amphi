@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"unisys/internal/comms/notification"
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
@@ -35,7 +36,7 @@ func eventCatalogue() map[string]bool {
 		campus.EventTypes,
 		module.EventTypes,
 		calendar.EventTypes,
-		staff.EventTypes, roles.EventTypes, programme.EventTypes, curriculum.EventTypes, institution.EventTypes, orgunit.EventTypes, course.EventTypes, student.EventTypes, registration.EventTypes, fee.EventTypes, hold.EventTypes, payment.EventTypes} {
+		staff.EventTypes, roles.EventTypes, programme.EventTypes, curriculum.EventTypes, institution.EventTypes, orgunit.EventTypes, course.EventTypes, student.EventTypes, registration.EventTypes, notification.EventTypes, fee.EventTypes, hold.EventTypes, payment.EventTypes} {
 		for _, t := range list {
 			cat[t] = true
 		}
@@ -49,6 +50,10 @@ func registerSubscribers(r *outbox.Registry, a *App) {
 	r.Subscribe(payment.EventConfirmed, fee.SubscriberAllocatePayment, a.fee.OnPaymentConfirmed)
 	r.Subscribe(fee.EventInvoiceBalanceChanged, hold.SubscriberLiftOnPayment, a.hold.OnBalanceChanged)
 	r.Subscribe(fee.EventInvoiceBalanceChanged, payment.SubscriberIssueReceipt, a.payment.OnBalanceChanged)
+	// Events that affect a student become notifications in their inbox (S-26, ADR-013).
+	for _, rule := range notification.Rules {
+		r.Subscribe(rule.Event, rule.Subscriber, a.notification.Handle(rule))
+	}
 }
 
 // RunWorker starts the outbox dispatcher (and, later, River) plus a small health

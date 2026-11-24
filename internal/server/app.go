@@ -14,6 +14,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"unisys/internal/comms/notification"
 	"unisys/internal/database"
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
@@ -86,6 +87,7 @@ type App struct {
 	fee          *fee.Service
 	hold         *hold.Service
 	payment      *payment.Service
+	notification *notification.Service
 	registration *registration.Service
 }
 

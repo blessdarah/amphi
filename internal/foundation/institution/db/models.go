@@ -51,6 +51,32 @@ type AdmissionCandidate struct {
 	UpdatedAt           time.Time
 }
 
+type Announcement struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	SenderID     uuid.UUID
+	SenderName   string
+	AudienceType string
+	AudienceID   *uuid.UUID
+	Level        *int32
+	TitleEn      string
+	TitleFr      string
+	BodyEn       string
+	BodyFr       string
+	Critical     bool
+	Status       string
+	PublishedAt  time.Time
+	RetractedAt  *time.Time
+	Version      int32
+}
+
+type AnnouncementRead struct {
+	TenantID       uuid.UUID
+	AnnouncementID uuid.UUID
+	PersonID       uuid.UUID
+	ReadAt         time.Time
+}
+
 type AuditLog struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
@@ -425,6 +451,27 @@ type MatriculeSequence struct {
 	Year        int32
 	FacultyCode string
 	NextValue   int64
+}
+
+type Notification struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	PersonID   uuid.UUID
+	EventID    uuid.UUID
+	Channel    string
+	Kind       string
+	Params     []byte
+	LinkScreen string
+	LinkParams []byte
+	Critical   bool
+	CreatedAt  time.Time
+	ReadAt     *time.Time
+}
+
+type NotificationMute struct {
+	TenantID uuid.UUID
+	PersonID uuid.UUID
+	Source   string
 }
 
 type Offering struct {

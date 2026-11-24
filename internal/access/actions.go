@@ -29,6 +29,7 @@ const (
 	OfferingRead                Action = "offering.read"                   // a semester's offerings, any status (A-15)
 	OfferingManage              Action = "offering.manage"                 // draft, edit, submit, withdraw a department's offerings (A-15)
 	OfferingApprove             Action = "offering.approve"                // approve or return them (A-15)
+	AnnouncementSend            Action = "announcement.send"               // to an audience in the sender's scope (M28, BR-OPS-002)
 	CourseManage                Action = "course.manage"                   // create, edit, retire, delete (M03)
 	OrgUnitManage               Action = "orgunit.manage"                  // propose, create, rename, archive (M01)
 	OrgUnitApprove              Action = "orgunit.approve"                 // approve or refuse a proposed faculty (M01)

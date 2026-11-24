@@ -91,4 +91,5 @@ var Policy = map[Action][]Grant{
 	OfferingRead:                {{RoleHOD, ScopeDepartment}, {RoleDean, ScopeFaculty}, {RoleViceDeanProgs, ScopeFaculty}, {RoleRegistrar, ScopeInstitution}, {RoleDirectorAcademicAffairs, ScopeInstitution}},
 	OfferingManage:              {{RoleHOD, ScopeDepartment}},
 	OfferingApprove:             {{RoleDean, ScopeFaculty}},
+	AnnouncementSend:            {{RoleRegistrar, ScopeInstitution}, {RoleViceChancellor, ScopeInstitution}, {RoleDirectorStudentAffairs, ScopeInstitution}, {RoleDean, ScopeFaculty}, {RoleHOD, ScopeDepartment}},
 }

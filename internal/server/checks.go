@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"unisys/db"
+	"unisys/internal/comms/notification"
 	"unisys/internal/database"
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/payment"
@@ -56,6 +57,9 @@ func (a *App) StartupChecks(ctx context.Context) error {
 	if err := a.gates.Validate(); err != nil {
 		errs = append(errs, err)
 	}
+	if err := notification.CheckTemplates([]string{"en", "fr"}, i18n.T); err != nil {
+		errs = append(errs, err)
+	}
 	if err := a.registry.Validate(eventCatalogue()); err != nil {
 		errs = append(errs, err)
 	}
@@ -83,6 +87,8 @@ func i18nKeys(a *App) []string {
 	keys = append(keys, fee.StructureErrorCodes...)
 	keys = append(keys, payment.ErrorCodes...)
 	keys = append(keys, registration.ErrorCodes...)
+	keys = append(keys, notification.ErrorCodes...)
+	keys = append(keys, notification.TemplateKeys()...)
 	for _, item := range fee.ItemCodes {
 		keys = append(keys, "fee.item."+item)
 	}
