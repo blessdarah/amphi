@@ -1,0 +1,438 @@
+package student
+
+import (
+	"strconv"
+	"strings"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// The student's record and requests, S-01 to S-05 (records.go has the data).
+
+func crumbs(v web.View, page string) []c.Crumb {
+	return []c.Crumb{{Label: v.T("web.student.requests.title"), Href: "/requests"}, {Label: page}}
+}
+
+func countText(v web.View, key string, n int) string {
+	return strings.ReplaceAll(v.T(key), "{n}", strconv.Itoa(n))
+}
+
+// problemView is an error that stops a student page.
+templ problemView(v web.View, fp homePage, msg string) {
+	@studentFrame(v, fp) {
+		<div class="x-sh__dashed">
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconAlertCircle, Title: v.T("web.student.requests.problem"), Body: msg})
+		</div>
+		<p class="x-rec__back"><a href="/requests">{ v.T("web.student.requests.back") }</a></p>
+	}
+}
+
+// hubView is the Requests tab: the first-days checklist (S-01), the student's status and its
+// requests (S-05), corrections to the record (S-04), and the way to the record itself.
+templ hubView(v web.View, p hubPage) {
+	@studentFrame(v, p.Frame) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconList, Crumbs: []c.Crumb{{Label: v.T("web.shell.home"), Href: "/"}, {Label: v.T("web.student.requests.title")}},
+			Title: v.T("web.student.requests.title"), Sub: v.T("web.student.requests.sub")})
+		if p.Sent != "" {
+			@c.Banner(c.BannerProps{Tone: c.Success, Title: v.T("web.student.requests.sent." + p.Sent)})
+		}
+		if p.Error != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.student.requests.failed"), Body: p.Error, Role: "alert"})
+		}
+		<div class="x-sh__columns">
+			<div class="x-sh__main">
+				if p.ChecksDone < len(p.Checklist) {
+					@c.ListCard(c.ListCardProps{Title: v.T("web.student.requests.check.title"),
+						Sub: strings.NewReplacer("{done}", strconv.Itoa(p.ChecksDone), "{n}", strconv.Itoa(len(p.Checklist))).Replace(v.T("web.student.requests.check.progress"))}) {
+						<ol class="x-rec__steps">
+							for i, s := range p.Checklist {
+								<li class={ "x-rec__step", templ.KV("x-rec__step--done", s.Done) }>
+									<span class="x-rec__stepnum" aria-hidden="true">
+										if s.Done {
+											@c.Icon(c.IconCheck, 14)
+										} else {
+											{ strconv.Itoa(i + 1) }
+										}
+									</span>
+									<span class="x-rec__steptext">
+										<strong>{ s.Title }</strong>
+										<span>{ s.Body }</span>
+									</span>
+									if s.Done {
+										@c.Status(v.T("web.student.requests.check.done"), c.Success)
+									} else {
+										<a class="c-listcard__action" href={ templ.SafeURL(s.Href) }>{ s.Action }</a>
+									}
+								</li>
+							}
+						</ol>
+					}
+				}
+				@c.ListCard(c.ListCardProps{Title: v.T("web.student.requests.status_title")}) {
+					<div class="x-rec__statusline">
+						<span>{ v.T("web.student.requests.status_now") }</span>
+						@c.Status(p.StatusLabel, p.StatusTone)
+						<span class="x-rec__spacer"></span>
+						for _, k := range p.Kinds {
+							@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.requests.ask." + k), Href: "/requests/status?kind=" + k, Variant: c.Secondary, Size: c.Small})
+						}
+					</div>
+					if len(p.Requests) == 0 {
+						@c.ListEmpty(c.IconList, v.T("web.student.requests.none"), v.T("web.student.requests.none_body"))
+					}
+					for _, rq := range p.Requests {
+						<article class="x-rec__row">
+							<div class="x-rec__rowhead">
+								<strong>{ rq.Kind }</strong>
+								<span class="x-rec__muted">{ rq.Dates }</span>
+								@c.Status(rq.Status, rq.Tone)
+							</div>
+							<p class="x-rec__text">{ rq.Reason }</p>
+							if rq.Note != "" {
+								@c.Inline(c.InlineProps{Tone: rq.Tone, Text: rq.Note})
+							}
+							<div class="x-rec__rowfoot">
+								<span class="x-rec__muted">{ strings.ReplaceAll(v.T("web.student.requests.sent_on"), "{when}", rq.When) }</span>
+								if rq.Cancel {
+									<form method="post" action={ templ.SafeURL("/requests/status/" + rq.ID + "/cancel") }>
+										@web.CSRFField(v)
+										<input type="hidden" name="version" value={ strconv.Itoa(rq.Version) }/>
+										@c.Button(c.ButtonProps{Label: v.T("web.student.requests.cancel"), Variant: c.Ghost, Size: c.Small})
+									</form>
+								}
+							</div>
+						</article>
+					}
+				}
+				@c.ListCard(c.ListCardProps{Title: v.T("web.student.requests.corrections"), Action: v.T("web.student.requests.correction.new"), Href: "/requests/correction"}) {
+					if len(p.Corrections) == 0 {
+						@c.ListEmpty(c.IconLock, v.T("web.student.requests.corrections_none"), v.T("web.student.requests.corrections_none_body"))
+					}
+					for _, cr := range p.Corrections {
+						<article class="x-rec__row">
+							<div class="x-rec__rowhead">
+								<strong>{ cr.Field }</strong>
+								<span class="x-rec__muted">{ cr.Old } → { cr.New }</span>
+								@c.Status(cr.Status, cr.Tone)
+							</div>
+							if cr.Reason != "" {
+								<p class="x-rec__text">{ cr.Reason }</p>
+							}
+							if cr.Note != "" {
+								@c.Inline(c.InlineProps{Tone: cr.Tone, Text: cr.Note})
+							}
+							<div class="x-rec__rowfoot">
+								<span class="x-rec__muted">{ strings.ReplaceAll(v.T("web.student.requests.sent_on"), "{when}", cr.When) }</span>
+							</div>
+							if cr.NeedsInfo {
+								<form class="x-rec__reply" method="post" action={ templ.SafeURL("/requests/correction/" + cr.ID + "/reply") } enctype="multipart/form-data">
+									@web.CSRFField(v)
+									<input type="hidden" name="version" value={ strconv.Itoa(cr.Version) }/>
+									@c.Field(c.FieldProps{ID: "reply-value-" + cr.ID, Label: v.T("web.student.requests.correction.value"), Optional: v.T("web.student.requests.optional")}) {
+										@c.TextInput(c.InputProps{ID: "reply-value-" + cr.ID, Name: "newValue", MaxLength: 200})
+									}
+									@c.Field(c.FieldProps{ID: "reply-proof-" + cr.ID, Label: v.T("web.student.requests.correction.proof"), Optional: v.T("web.student.requests.optional")}) {
+										@fileInput("reply-proof-"+cr.ID, "proof", false)
+									}
+									@c.Button(c.ButtonProps{Label: v.T("web.student.requests.correction.reply"), Variant: c.Secondary, Size: c.Small})
+								</form>
+							}
+						</article>
+					}
+				}
+			</div>
+			<aside class="x-sh__side">
+				@c.ListCard(c.ListCardProps{Title: v.T("web.student.requests.record")}) {
+					@c.TaskRow(c.TaskRowProps{Icon: c.IconIDCard, Tint: "peach", Title: v.T("web.student.profile.title"), Sub: v.T("web.student.requests.record_profile"), Href: "/profile"})
+					if p.DocsLeft > 0 {
+						@c.TaskRow(c.TaskRowProps{Icon: c.IconUpload, Tint: "sun", Title: v.T("web.student.documents.title"), Sub: v.T("web.student.requests.record_documents"), Href: "/documents",
+							Due: countText(v, "web.student.documents.left", p.DocsLeft), DueTone: c.Warning})
+					} else {
+						@c.TaskRow(c.TaskRowProps{Icon: c.IconUpload, Tint: "sun", Title: v.T("web.student.documents.title"), Sub: v.T("web.student.requests.record_documents"), Href: "/documents"})
+					}
+					@c.TaskRow(c.TaskRowProps{Icon: c.IconBell, Tint: "blue", Title: v.T("web.student.inbox.title"), Sub: v.T("web.student.requests.record_inbox"), Href: "/inbox"})
+				}
+			</aside>
+		</div>
+	}
+}
+
+// fileInput is a file picker for a PDF, JPEG or PNG (the files module's types).
+templ fileInput(id, name string, required bool) {
+	<div class="c-input x-rec__file">
+		<input class="c-input__control" type="file" id={ id } name={ name } accept="application/pdf,image/jpeg,image/png" required?={ required }/>
+	</div>
+}
+
+// profileView is S-02: the contacts the student keeps on the left, what the registry holds on
+// the right, each locked field with its way to a correction (S-04).
+templ profileView(v web.View, p profilePage) {
+	@studentFrame(v, p.Frame) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconList, Crumbs: crumbs(v, v.T("web.student.profile.title")), Title: p.Name,
+			Sub: join(p.Matricule, p.ProgLine), Lead: c.Avatar(c.AvatarProps{Initials: p.Frame.Initials, Tone: "sun", Size: "lg"})}) {
+			@c.Status(p.StatusLabel, p.StatusTone)
+		}
+		switch p.Saved {
+			case "phone":
+				@c.Banner(c.BannerProps{Tone: c.Success, Title: v.T("web.student.profile.saved"), Body: v.T("web.student.profile.saved_phone")})
+			case "contact":
+				@c.Banner(c.BannerProps{Tone: c.Success, Title: v.T("web.student.profile.saved")})
+		}
+		if p.Errs["form"] != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.student.requests.failed"), Body: p.Errs["form"], Role: "alert"})
+		}
+		<div class="x-sh__columns">
+			<div class="x-sh__main">
+				<form class="c-card x-rec__form" method="post" action="/profile/contact">
+					<h2 class="c-card__title">{ v.T("web.student.profile.contacts") }</h2>
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.Contact.Version) }/>
+					@c.Field(c.FieldProps{ID: "phone", Label: v.T("web.student.profile.phone"), Hint: phoneHint(v, p.Contact), Error: p.Errs["phone"]}) {
+						@c.TextInput(c.InputProps{ID: "phone", Name: "phone", Type: "tel", Value: p.Contact.Phone, Placeholder: "+237670000000", MaxLength: 20,
+							Invalid: p.Errs["phone"] != "", Attrs: templ.Attributes{"autocomplete": "tel"}})
+					}
+					@c.Field(c.FieldProps{ID: "email", Label: v.T("web.student.profile.email"), Hint: v.T("web.student.profile.email_hint"), Error: p.Errs["email"]}) {
+						@c.TextInput(c.InputProps{ID: "email", Name: "email", Type: "email", Value: p.Contact.Email, MaxLength: 200, Required: true,
+							Invalid: p.Errs["email"] != "", Attrs: templ.Attributes{"autocomplete": "email"}})
+					}
+					@c.Field(c.FieldProps{ID: "address", Label: v.T("web.student.profile.address"), Optional: v.T("web.student.requests.optional"),
+						Hint: v.T("web.student.profile.address_hint"), Error: p.Errs["address"]}) {
+						@c.TextInput(c.InputProps{ID: "address", Name: "address", Value: p.Contact.Address, MaxLength: 300, Invalid: p.Errs["address"] != ""})
+					}
+					<h3 class="x-rec__subhead">{ v.T("web.student.profile.emergency") }</h3>
+					<p class="x-rec__muted">{ v.T("web.student.profile.emergency_body") }</p>
+					@c.Field(c.FieldProps{ID: "emergencyName", Label: v.T("web.student.profile.emergency_name"), Error: p.Errs["emergencyName"]}) {
+						@c.TextInput(c.InputProps{ID: "emergencyName", Name: "emergencyName", Value: p.Contact.EmergencyName, MaxLength: 200,
+							Invalid: p.Errs["emergencyName"] != ""})
+					}
+					@c.Field(c.FieldProps{ID: "emergencyPhone", Label: v.T("web.student.profile.emergency_phone"), Error: p.Errs["emergencyPhone"]}) {
+						@c.TextInput(c.InputProps{ID: "emergencyPhone", Name: "emergencyPhone", Type: "tel", Value: p.Contact.EmergencyPhone,
+							Placeholder: "+237670000000", MaxLength: 20, Invalid: p.Errs["emergencyPhone"] != ""})
+					}
+					<div class="x-rec__actions">
+						<span class="x-rec__muted">{ v.T("web.student.profile.logged") }</span>
+						@c.Button(c.ButtonProps{Label: v.T("web.student.profile.save")})
+					</div>
+				</form>
+			</div>
+			<aside class="x-sh__side">
+				<section class="x-sh__card x-rec__registry">
+					<header class="x-rec__registryhead">
+						<h2>{ v.T("web.student.profile.registry") }</h2>
+						<span class="x-rec__muted">
+							@c.Icon(c.IconLock, 13)
+							{ v.T("web.student.profile.read_only") }
+						</span>
+					</header>
+					<dl class="x-rec__locked">
+						for _, l := range p.Locked {
+							<div class="x-rec__lockedrow">
+								<dt>{ l.Label }</dt>
+								<dd>
+									<span class={ templ.KV("c-mono", l.Mono) }>{ l.Value }</span>
+									if l.Pending {
+										@c.Tag(v.T("web.student.profile.change_requested"), "sun")
+									} else if l.Field != "" {
+										<a class="x-rec__change" href={ templ.SafeURL("/requests/correction?field=" + l.Field) }>{ v.T("web.student.profile.request_change") }</a>
+									}
+								</dd>
+							</div>
+						}
+					</dl>
+					<p class="x-rec__registryfoot">
+						{ v.T("web.student.profile.wrong") }
+						<a href="/requests/correction">{ v.T("web.student.profile.ask_registry") }</a>
+					</p>
+				</section>
+			</aside>
+		</div>
+	}
+}
+
+func phoneHint(v web.View, ct contactForm) string {
+	if ct.Phone != "" && !ct.PhoneVerified {
+		return v.T("web.student.profile.phone_unverified")
+	}
+	return v.T("web.student.profile.phone_hint")
+}
+
+// documentsView is S-03: every required document with its state, a rejection's reason, and an
+// upload (or another upload after a rejection) until it is accepted.
+templ documentsView(v web.View, p docsPage) {
+	@studentFrame(v, p.Frame) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconList, Crumbs: crumbs(v, v.T("web.student.documents.title")), Title: v.T("web.student.documents.title"),
+			Sub: v.T("web.student.documents.sub")})
+		if p.Sent != "" {
+			@c.Banner(c.BannerProps{Tone: c.Success, Title: v.T("web.student.documents.sent"), Body: v.T("web.student.documents.sent_body")})
+		}
+		if len(p.Rows) == 0 {
+			<div class="x-sh__dashed">
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconUpload, Title: v.T("web.student.documents.none"), Body: v.T("web.student.documents.none_body")})
+			</div>
+		} else {
+			if p.Left > 0 {
+				@c.Note(countText(v, "web.student.documents.left_long", p.Left))
+			} else {
+				@c.Note(v.T("web.student.documents.all_in"))
+			}
+			<section class="x-sh__card x-rec__docs">
+				for _, d := range p.Rows {
+					<article class="x-rec__doc" id={ "doc-" + d.Code }>
+						<div class="x-rec__rowhead">
+							<strong>{ d.Name }</strong>
+							if d.Required {
+								@c.Tag(v.T("web.student.documents.required"), "")
+							} else {
+								@c.Tag(v.T("web.student.requests.optional"), "stone")
+							}
+							<span class="x-rec__spacer"></span>
+							@c.Status(d.StateLabel, d.Tone)
+						</div>
+						if d.Updated != "" {
+							<p class="x-rec__muted">{ strings.ReplaceAll(v.T("web.student.documents.updated"), "{when}", d.Updated) }</p>
+						}
+						if d.Reason != "" {
+							@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.student.documents.rejected_title"), Body: d.Reason})
+						}
+						if d.CanUpload {
+							<form class="x-rec__upload" method="post" action={ templ.SafeURL("/documents/" + d.ReqID) } enctype="multipart/form-data">
+								@web.CSRFField(v)
+								<label class="x-rec__visually-hidden" for={ "file-" + d.Code }>{ d.Name }</label>
+								@fileInput("file-"+d.Code, "file", true)
+								@c.Button(c.ButtonProps{Label: v.T(uploadLabel(d.State)), Variant: uploadVariant(d.State), Size: c.Small})
+							</form>
+						}
+						if d.Error != "" {
+							@c.Inline(c.InlineProps{Tone: c.Danger, Text: d.Error, ID: "file-" + d.Code + "-error"})
+						}
+					</article>
+				}
+			</section>
+		}
+	}
+}
+
+func uploadLabel(state string) string {
+	switch state {
+	case "rejected":
+		return "web.student.documents.upload_again"
+	case "uploaded":
+		return "web.student.documents.replace"
+	}
+	return "web.student.documents.upload"
+}
+
+func uploadVariant(state string) c.Variant {
+	if state == "uploaded" {
+		return c.Secondary
+	}
+	return c.Primary
+}
+
+// correctionFormView is S-04: the field, the right value, why, and the proof.
+templ correctionFormView(v web.View, p correctionPage) {
+	@studentFrame(v, p.Frame) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconList, Crumbs: crumbs(v, v.T("web.student.requests.correction.title")),
+			Title: v.T("web.student.requests.correction.title"), Sub: v.T("web.student.requests.correction.sub")})
+		if p.Errs["form"] != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.student.requests.failed"), Body: p.Errs["form"], Role: "alert"})
+		}
+		<div class="x-sh__columns">
+			<div class="x-sh__main">
+				<form class="c-card x-rec__form" method="post" action="/requests/correction" enctype="multipart/form-data">
+					@web.CSRFField(v)
+					@c.Field(c.FieldProps{ID: "field", Label: v.T("web.student.requests.correction.field")}) {
+						@c.Select(c.SelectProps{ID: "field", Name: "field", Options: p.Fields, Selected: p.Field})
+					}
+					@c.Field(c.FieldProps{ID: "newValue", Label: v.T("web.student.requests.correction.value"), Hint: v.T("web.student.requests.correction.value_hint"),
+						Error: p.Errs["newValue"]}) {
+						@c.TextInput(c.InputProps{ID: "newValue", Name: "newValue", Value: p.Value, MaxLength: 200, Required: true, Invalid: p.Errs["newValue"] != ""})
+					}
+					@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.student.requests.correction.reason"), Optional: v.T("web.student.requests.optional"), Error: p.Errs["reason"]}) {
+						@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Reason, MaxLength: 500, Invalid: p.Errs["reason"] != ""})
+					}
+					@c.Field(c.FieldProps{ID: "proof", Label: v.T("web.student.requests.correction.proof"), Hint: v.T("web.student.requests.correction.proof_hint"),
+						Error: p.Errs["proof"]}) {
+						@fileInput("proof", "proof", true)
+					}
+					<div class="x-rec__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.requests.back_out"), Href: "/requests", Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.student.requests.correction.send")})
+					</div>
+				</form>
+			</div>
+			<aside class="x-sh__side">
+				@c.Card(c.CardProps{Title: v.T("web.student.requests.correction.on_record")}) {
+					@c.Summary(p.Record)
+					@c.Note(v.T("web.student.requests.correction.note"))
+				}
+			</aside>
+		</div>
+	}
+}
+
+// statusView is S-05: what the change means first, then the form. A withdrawal asks for the
+// word typed, since the student can't undo it.
+templ statusView(v web.View, p statusPage) {
+	@studentFrame(v, p.Frame) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconList, Crumbs: crumbs(v, v.T("web.student.requests.status_form.title_"+p.Kind)),
+			Title: v.T("web.student.requests.status_form.title_" + p.Kind), Sub: v.T("web.student.requests.status_form.sub")})
+		if p.Errs["form"] != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.student.requests.failed"), Body: p.Errs["form"], Role: "alert"})
+		}
+		<div class="x-sh__columns">
+			<div class="x-sh__main">
+				@c.Alert(c.AlertProps{Tone: consequenceTone(p.Kind), Title: v.T("web.student.requests.status_form.what_happens"),
+					Body: v.T("web.student.requests.status_form.consequences_" + p.Kind)})
+				<form class="c-card x-rec__form" method="post" action="/requests/status" enctype="multipart/form-data">
+					@web.CSRFField(v)
+					<input type="hidden" name="kind" value={ p.Kind }/>
+					@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.student.requests.status_form.reason"), Error: p.Errs["reason"]}) {
+						@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Reason, MaxLength: 500, Invalid: p.Errs["reason"] != "",
+							Attrs: templ.Attributes{"required": true}})
+					}
+					@c.Field(c.FieldProps{ID: "effectiveOn", Label: v.T("web.student.requests.status_form.effective_" + p.Kind), Error: p.Errs["effectiveOn"]}) {
+						@c.TextInput(c.InputProps{ID: "effectiveOn", Name: "effectiveOn", Type: "date", Value: p.Effective, Required: true, Invalid: p.Errs["effectiveOn"] != ""})
+					}
+					if p.Kind == "defer" {
+						@c.Field(c.FieldProps{ID: "untilOn", Label: v.T("web.student.requests.status_form.until"), Hint: v.T("web.student.requests.status_form.until_hint"),
+							Error: p.Errs["untilOn"]}) {
+							@c.TextInput(c.InputProps{ID: "untilOn", Name: "untilOn", Type: "date", Value: p.Until, Required: true, Invalid: p.Errs["untilOn"] != ""})
+						}
+					}
+					@c.Field(c.FieldProps{ID: "evidence", Label: v.T("web.student.requests.status_form.evidence"), Optional: v.T("web.student.requests.optional"),
+						Hint: v.T("web.student.requests.status_form.evidence_hint"), Error: p.Errs["evidence"]}) {
+						@fileInput("evidence", "evidence", false)
+					}
+					if p.Kind == "withdraw" {
+						@c.Field(c.FieldProps{ID: "confirm", Label: strings.ReplaceAll(v.T("web.student.requests.withdraw.confirm"), "{word}", p.Word), Error: p.Errs["confirm"]}) {
+							@c.TextInput(c.InputProps{ID: "confirm", Name: "confirm", Value: p.Confirm, Required: true, Invalid: p.Errs["confirm"] != "",
+								Attrs: templ.Attributes{"autocomplete": "off"}})
+						}
+					}
+					<div class="x-rec__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.requests.back_out"), Href: "/requests", Variant: c.Secondary})
+						if p.Kind == "withdraw" {
+							@c.Button(c.ButtonProps{Label: v.T("web.student.requests.status_form.send_withdraw"), Variant: c.Destructive})
+						} else {
+							@c.Button(c.ButtonProps{Label: v.T("web.student.requests.status_form.send")})
+						}
+					</div>
+				</form>
+			</div>
+			<aside class="x-sh__side">
+				@c.Card(c.CardProps{Title: v.T("web.student.requests.status_form.next_title"), Muted: true}) {
+					<p class="x-rec__text">{ v.T("web.student.requests.status_form.next_body") }</p>
+				}
+			</aside>
+		</div>
+	}
+}
+
+func consequenceTone(kind string) c.Tone {
+	if kind == "withdraw" {
+		return c.Danger
+	}
+	return c.Warning
+}

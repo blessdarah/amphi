@@ -103,7 +103,8 @@ const docsPage = `<!doctype html>
 
 // studentDeps are the services the student area of the web app calls.
 func studentDeps(a *App) student.Deps {
-	return student.Deps{Me: a.me, Fees: a.fee, Calendar: a.calendar, Programmes: a.programme, Clock: a.inf.clock}
+	return student.Deps{Me: a.me, Fees: a.fee, Calendar: a.calendar, Programmes: a.programme, Clock: a.inf.clock,
+		Students: a.student, Files: a.files, Notifications: a.notification}
 }
 
 // adminDeps are the services the admin area of the web app calls.
