@@ -71,8 +71,11 @@ func (h *handlers) home(w http.ResponseWriter, r *http.Request) {
 		web.NotFound(w, r)
 		return
 	}
-	if m.Student == nil { // staff have their own Home
+	if m.Student == nil { // staff have their own Home, applicants their portal (M05)
 		to := "/home"
+		if dash.OnlyApplicant(m) {
+			to = "/apply"
+		}
 		if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Boosted") != "true" {
 			w.Header().Set("HX-Redirect", to)
 			return

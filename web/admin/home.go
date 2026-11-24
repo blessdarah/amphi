@@ -73,6 +73,10 @@ func (h *handlers) home(w http.ResponseWriter, r *http.Request) {
 		h.problem(w, r, err)
 		return
 	}
+	if dash.OnlyApplicant(m) { // an applicant's portal is /apply (M05)
+		redirect(w, r, "/apply")
+		return
+	}
 	if m.Staff == nil && mainRole(m) == nil { // a student's role isn't a staff one
 		if m.Student != nil { // a student's home is the student app's
 			redirect(w, r, "/")

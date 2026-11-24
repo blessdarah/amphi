@@ -1,0 +1,269 @@
+package applicant
+
+import (
+	"strconv"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// landingView is AP-01 · Admissions home: per open intake, the banner, how it works, the
+// programmes, the fees, the key dates and the documents to have ready.
+templ landingView(v web.View, p landingPage) {
+	@frame(v, p.Frame) {
+		if len(p.Mine) > 0 {
+			<section class="x-ap__section" aria-labelledby="mine">
+				<h2 class="x-ap__h2" id="mine">{ v.T("web.apply.landing.mine") }</h2>
+				<div class="x-ap__cards">
+					for _, a := range p.Mine {
+						@appCardView(v, a)
+					}
+				</div>
+			</section>
+		}
+		if len(p.Intakes) == 0 {
+			<div class="x-ap__narrow">
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.apply.landing.closed_title"), Body: v.T("web.apply.landing.closed_body")})
+			</div>
+		}
+		for _, in := range p.Intakes {
+			@intakeView(v, p, in)
+		}
+	}
+}
+
+templ appCardView(v web.View, a appCard) {
+	<article class="x-ap__card x-ap__resume">
+		<div class="x-ap__cardhead">
+			<p class="x-ap__kicker">{ v.T("web.apply.landing.your_application") }</p>
+			@c.Status(a.Status.Text, a.Status.Tone)
+		</div>
+		<h3 class="x-ap__h3">
+			if a.Programme != "" {
+				{ a.Programme }
+			} else {
+				{ a.Intake }
+			}
+		</h3>
+		<p class="x-ap__appline"><span class="x-ap__code">{ a.Number }</span> { a.Intake }</p>
+		if a.Next != "" {
+			<p class="x-ap__progress">{ tr(v.T("web.apply.landing.steps_done"), "{n}", strconv.Itoa(a.Done), "{of}", strconv.Itoa(a.Of)) }</p>
+			<div class="x-ap__track" aria-hidden="true"><span class={ "x-ap__fill", "x-ap__fill--" + strconv.Itoa(a.Done) }></span></div>
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.landing.resume"), Href: a.Next})
+		} else {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.landing.open"), Href: a.Href, Variant: c.Secondary})
+		}
+	</article>
+}
+
+templ startButton(v web.View, p landingPage, in intakeCard) {
+	if in.Applied != "" {
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.landing.open"), Href: in.Applied, Size: c.Large})
+	} else if in.CanStart {
+		<form method="post" action={ templ.SafeURL("/apply/intakes/" + in.ID + "/start") }>
+			@web.CSRFField(v)
+			@c.Button(c.ButtonProps{Label: v.T("web.apply.landing.start"), Size: c.Large})
+		</form>
+	} else {
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.landing.start"), Href: "/apply/signup?intake=" + in.ID, Size: c.Large})
+	}
+}
+
+templ intakeView(v web.View, p landingPage, in intakeCard) {
+	<section class="x-ap__intake" aria-labelledby={ "intake-" + in.ID }>
+		@c.Banner(c.BannerProps{Tone: c.Success, Title: v.T("web.apply.landing.open_now"),
+			Body: tr(v.T("web.apply.landing.open_body"), "{intake}", in.Name, "{date}", in.Closes, "{left}", in.DaysLeft)})
+		<div class="x-ap__hero">
+			<div class="x-ap__herotext">
+				<p class="x-ap__kicker">{ in.Name } · <span class="c-mono">{ in.Code }</span></p>
+				<h1 class="x-ap__title x-ap__title--hero" id={ "intake-" + in.ID }>{ tr(v.T("web.apply.landing.headline"), "{school}", v.School) }</h1>
+				<p class="x-ap__lead">
+					{ tr(v.T("web.apply.landing.lead"), "{n}", strconv.Itoa(len(in.Programmes)), "{max}", in.MaxChoices) }
+					if !in.FreeForm {
+						{ " " + tr(v.T("web.apply.landing.lead_fee"), "{fee}", in.FormFee) }
+					}
+				</p>
+				<div class="x-ap__actions">
+					@startButton(v, p, in)
+					if !p.Frame.SignedIn {
+						<a class="x-ap__link" href={ templ.SafeURL(signInHref("/apply")) } hx-boost="false">{ v.T("web.apply.landing.already") }</a>
+					}
+				</div>
+			</div>
+			<aside class="x-ap__card" id="how" aria-labelledby={ "how-" + in.ID }>
+				<h2 class="x-ap__h3" id={ "how-" + in.ID }>{ v.T("web.apply.how.title") }</h2>
+				<ol class="x-ap__how">
+					<li><span class="x-ap__num">1</span><div><strong>{ v.T("web.apply.how.account") }</strong><span>{ v.T("web.apply.how.account_body") }</span></div></li>
+					<li><span class="x-ap__num">2</span><div><strong>{ v.T("web.apply.how.form") }</strong><span>{ tr(v.T("web.apply.how.form_body"), "{max}", in.MaxChoices) }</span></div></li>
+					if !in.FreeForm {
+						<li><span class="x-ap__num">3</span><div><strong>{ tr(v.T("web.apply.how.pay"), "{fee}", in.FormFee) }</strong><span>{ v.T("web.apply.how.pay_body") }</span></div></li>
+					}
+					<li><span class="x-ap__num">{ strconv.Itoa(4 - boolInt(in.FreeForm)) }</span><div><strong>{ v.T("web.apply.how.decision") }</strong><span>{ tr(v.T("web.apply.how.decision_body"), "{date}", in.Dates[2].Date) }</span></div></li>
+				</ol>
+			</aside>
+		</div>
+		<section class="x-ap__section" id="programmes" aria-labelledby={ "prog-" + in.ID }>
+			<h2 class="x-ap__h2" id={ "prog-" + in.ID }>{ v.T("web.apply.programmes.title") } <span class="c-listcard__count">{ strconv.Itoa(len(in.Programmes)) }</span></h2>
+			<ul class="x-ap__programmes">
+				for _, pr := range in.Programmes {
+					<li class="x-ap__programme">
+						<div class="x-ap__progtop">
+							<strong>{ pr.Name }</strong>
+							<span class="x-ap__code">{ pr.Code }</span>
+						</div>
+						<p class="x-ap__muted">{ join(pr.Route, pr.Places) }</p>
+						if pr.Requirement != "" {
+							<p class="x-ap__req">{ pr.Requirement }</p>
+						}
+						if pr.ExamOn != "" {
+							<p class="x-ap__muted">{ tr(v.T("web.apply.programmes.exam_on"), "{date}", pr.ExamOn) }</p>
+						}
+					</li>
+				}
+			</ul>
+		</section>
+		<div class="x-ap__columns">
+			<section class="x-ap__card" id="dates" aria-labelledby={ "dates-" + in.ID }>
+				<h2 class="x-ap__h3" id={ "dates-" + in.ID }>{ v.T("web.apply.dates.title") }</h2>
+				@datesList(in.Dates)
+			</section>
+			<section class="x-ap__card" id="fees" aria-labelledby={ "fees-" + in.ID }>
+				<h2 class="x-ap__h3" id={ "fees-" + in.ID }>{ v.T("web.apply.fees.title") }</h2>
+				<dl class="x-ap__dates">
+					<div>
+						<dt>{ v.T("web.apply.fees.form") }</dt>
+						<dd>
+							if in.FreeForm {
+								{ v.T("web.apply.fees.free") }
+							} else {
+								{ in.FormFee }
+							}
+						</dd>
+					</div>
+					<div><dt>{ v.T("web.apply.fees.acceptance") }</dt><dd>{ in.AcceptFee }</dd></div>
+				</dl>
+				<p class="x-ap__muted">{ v.T("web.apply.fees.how") }</p>
+			</section>
+			<section class="x-ap__card" aria-labelledby={ "docs-" + in.ID }>
+				<h2 class="x-ap__h3" id={ "docs-" + in.ID }>{ v.T("web.apply.docs.title") }</h2>
+				<ul class="x-ap__bullets">
+					for _, d := range in.Documents {
+						<li>
+							{ d.Label }
+							if !d.Required {
+								<span class="x-ap__muted">{ " · " + v.T("web.apply.docs.optional") }</span>
+							}
+						</li>
+					}
+				</ul>
+				<p class="x-ap__muted">{ v.T("web.apply.docs.files") }</p>
+			</section>
+		</div>
+	</section>
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+templ datesList(rows []dateRow) {
+	<dl class="x-ap__dates">
+		for _, d := range rows {
+			<div>
+				<dt>{ d.Label }</dt>
+				<dd>
+					{ d.Date }
+					if d.Soon != "" {
+						<span class="x-ap__soon">{ d.Soon }</span>
+					}
+				</dd>
+			</div>
+		}
+	</dl>
+}
+
+// signUpView is AP-02 · Create account: names, email, phone, date of birth, language.
+templ signUpView(v web.View, p signUpPage) {
+	@frame(v, p.Frame) {
+		<div class="x-ap__split">
+			<section class="x-ap__card x-ap__formcard">
+				if p.For != nil {
+					<p class="x-ap__pill">{ tr(v.T("web.apply.signup.for"), "{intake}", p.For.Name) }</p>
+				}
+				@pageHead("", v.T("web.apply.signup.title"), nil, v.T("web.apply.signup.sub"))
+				if p.Problem != "" {
+					@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.apply.signup.failed"), Body: p.Problem, Role: "alert"})
+				}
+				<form method="post" action="/apply/signup" class="x-ap__form" novalidate>
+					<input type="hidden" name="_signup" value={ p.Token }/>
+					<input type="hidden" name="intake" value={ p.Intake }/>
+					<div class="x-ap__pair">
+						@c.Field(c.FieldProps{ID: "givenNames", Label: v.T("web.apply.personal.given"), Error: p.Errors["givenNames"]}) {
+							@c.TextInput(c.InputProps{ID: "givenNames", Name: "givenNames", Value: p.GivenNames, Invalid: p.Errors["givenNames"] != "", Required: true, MaxLength: 100, Attrs: templ.Attributes{"autocomplete": "given-name"}})
+						}
+						@c.Field(c.FieldProps{ID: "familyName", Label: v.T("web.apply.personal.family"), Error: p.Errors["familyName"]}) {
+							@c.TextInput(c.InputProps{ID: "familyName", Name: "familyName", Value: p.FamilyName, Invalid: p.Errors["familyName"] != "", Required: true, MaxLength: 100, Attrs: templ.Attributes{"autocomplete": "family-name"}})
+						}
+					</div>
+					@c.Field(c.FieldProps{ID: "email", Label: v.T("web.apply.personal.email"), Hint: v.T("web.apply.signup.email_hint"), Error: p.Errors["email"]}) {
+						@c.TextInput(c.InputProps{ID: "email", Name: "email", Type: "email", Value: p.Email, Invalid: p.Errors["email"] != "", Required: true, MaxLength: 254, Attrs: templ.Attributes{"autocomplete": "email"}})
+					}
+					if p.EmailTaken {
+						<p class="x-ap__muted">{ v.T("web.apply.signup.taken") } <a href={ templ.SafeURL(signInHref("/apply")) } hx-boost="false">{ v.T("web.auth.sign_in") }</a></p>
+					}
+					<div class="x-ap__pair">
+						@c.Field(c.FieldProps{ID: "phone", Label: v.T("web.apply.personal.phone"), Optional: v.T("web.apply.optional"), Error: p.Errors["phone"]}) {
+							@c.TextInput(c.InputProps{ID: "phone", Name: "phone", Type: "tel", Value: p.Phone, Placeholder: "+237 6 77 12 34 56", Invalid: p.Errors["phone"] != "", MaxLength: 20, Attrs: templ.Attributes{"autocomplete": "tel"}})
+						}
+						@c.Field(c.FieldProps{ID: "dateOfBirth", Label: v.T("web.apply.personal.birth"), Optional: v.T("web.apply.optional"), Error: p.Errors["dateOfBirth"]}) {
+							@c.TextInput(c.InputProps{ID: "dateOfBirth", Name: "dateOfBirth", Type: "date", Value: p.Birth, Invalid: p.Errors["dateOfBirth"] != "", Attrs: templ.Attributes{"autocomplete": "bday"}})
+						}
+					</div>
+					@c.Field(c.FieldProps{ID: "locale", Label: v.T("web.apply.signup.language")}) {
+						@c.Segmented(c.SegmentedProps{ID: "locale", Name: "locale", Label: v.T("web.apply.signup.language"), Selected: p.Locale,
+							Options: []c.Option{{Value: "en", Label: "English"}, {Value: "fr", Label: "Français"}}})
+					}
+					@c.Button(c.ButtonProps{Label: v.T("web.apply.signup.submit"), Size: c.Large})
+					<p class="x-ap__center x-ap__muted">{ v.T("web.apply.signup.have_account") } <a href={ templ.SafeURL(signInHref("/apply")) } hx-boost="false">{ v.T("web.auth.sign_in") }</a></p>
+				</form>
+			</section>
+			<aside class="x-ap__aside">
+				@c.Card(c.CardProps{Title: v.T("web.apply.signup.next_title")}) {
+					<ol class="x-ap__how">
+						<li><span class="x-ap__num">1</span><div><strong>{ v.T("web.apply.signup.next_email") }</strong><span>{ v.T("web.apply.signup.next_email_body") }</span></div></li>
+						<li><span class="x-ap__num">2</span><div><strong>{ v.T("web.apply.signup.next_signin") }</strong><span>{ v.T("web.apply.signup.next_signin_body") }</span></div></li>
+						<li><span class="x-ap__num">3</span><div><strong>{ v.T("web.apply.signup.next_apply") }</strong><span>{ v.T("web.apply.signup.next_apply_body") }</span></div></li>
+					</ol>
+				}
+				if p.For != nil {
+					@c.Card(c.CardProps{Title: tr(v.T("web.apply.signup.dates_for"), "{intake}", p.For.Name)}) {
+						@datesList(p.For.Dates)
+					}
+				}
+			</aside>
+		</div>
+	}
+}
+
+// sentView: check your email to set your password (the invite comes from the identity provider).
+templ sentView(v web.View, f frameData, sent bool) {
+	@frame(v, f) {
+		<div class="x-ap__narrow">
+			if sent {
+				@c.Alert(c.AlertProps{Tone: c.Success, Title: v.T("web.apply.sent.title"), Body: v.T("web.apply.sent.body")})
+			} else {
+				@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.apply.sent.failed_title"), Body: v.T("web.apply.sent.failed_body")})
+			}
+			<ol class="x-ap__how">
+				<li><span class="x-ap__num">1</span><div><strong>{ v.T("web.apply.signup.next_email") }</strong><span>{ v.T("web.apply.signup.next_email_body") }</span></div></li>
+				<li><span class="x-ap__num">2</span><div><strong>{ v.T("web.apply.signup.next_signin") }</strong><span>{ v.T("web.apply.signup.next_signin_body") }</span></div></li>
+			</ol>
+			<p>
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.apply.sent.signin"), Href: signInHref("/apply"), Attrs: templ.Attributes{"hx-boost": "false"}})
+			</p>
+		</div>
+	}
+}

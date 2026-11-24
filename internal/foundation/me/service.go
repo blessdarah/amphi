@@ -16,7 +16,7 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	SetLocale  API PATCH /v1/me · web POST /me/language
+//	SetLocale  API PATCH /v1/me · web POST /apply/language · web POST /me/language
 //	Get        API GET /v1/me · web GET /admin/announcements · web GET /admin/announcements/new ·
 //	             web GET /admin/fees/structures · web GET /admin/fees/structures/{id} ·
 //	             web GET /admin/matriculation · web GET /admin/matriculation/import ·
@@ -30,8 +30,14 @@ import (
 //	             web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/import ·
 //	             web GET /admin/structure/{id} · web GET /admin/students ·
 //	             web GET /admin/students/corrections · web GET /admin/students/documents ·
-//	             web GET /admin/students/status-requests · web GET /admin/students/{id} ·
-//	             web GET /courses/registration · web GET /courses/registration/change ·
+//	             web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /apply ·
+//	             web GET /apply/applications/{id} · web GET /apply/applications/{id}/answers ·
+//	             web GET /apply/applications/{id}/choices · web GET /apply/applications/{id}/decision ·
+//	             web GET /apply/applications/{id}/documents ·
+//	             web GET /apply/applications/{id}/documents/{key}/file ·
+//	             web GET /apply/applications/{id}/exam · web GET /apply/applications/{id}/personal ·
+//	             web GET /apply/applications/{id}/review · web GET /apply/contact · web GET /apply/notices ·
+//	             web GET /apply/{$} · web GET /courses/registration · web GET /courses/registration/change ·
 //	             web GET /courses/registration/change/review · web GET /courses/registration/done ·
 //	             web GET /courses/registration/requests · web GET /courses/registration/review ·
 //	             web GET /documents · web GET /fees · web GET /fees/pay · web GET /fees/payments ·
@@ -76,7 +82,14 @@ import (
 //	             web POST /admin/students/status-requests/bulk ·
 //	             web POST /admin/students/status-requests/{id}/decide ·
 //	             web POST /admin/students/status-requests/{id}/record ·
-//	             web POST /admin/students/{id}/status-requests · web POST /courses/registration/change ·
+//	             web POST /admin/students/{id}/status-requests · web POST /apply/applications/{id}/choices ·
+//	             web POST /apply/applications/{id}/documents/{key} ·
+//	             web POST /apply/applications/{id}/documents/{key}/remove ·
+//	             web POST /apply/applications/{id}/exam · web POST /apply/applications/{id}/personal ·
+//	             web POST /apply/applications/{id}/submit · web POST /apply/applications/{id}/withdraw ·
+//	             web POST /apply/contact · web POST /apply/intakes/{intake}/start ·
+//	             web POST /apply/notices/{id}/open · web POST /apply/offers/{offer}/accept ·
+//	             web POST /apply/offers/{offer}/decline · web POST /courses/registration/change ·
 //	             web POST /courses/registration/lines · web POST /courses/registration/lines/remove ·
 //	             web POST /courses/registration/requests · web POST /courses/registration/submit ·
 //	             web POST /documents/{requirement} · web POST /fees/pay · web POST /fees/slips ·

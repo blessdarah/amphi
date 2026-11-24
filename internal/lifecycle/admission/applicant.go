@@ -22,20 +22,45 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	SignUp               API (registerApplicant)
-//	Me                   API (registerApplicant)
-//	UpdateContact        API (registerApplicant)
-//	MyApplications       API (registerApplicant)
-//	MyApplicationByID    API (registerApplicant)
-//	StartApplication     API (registerApplicant)
-//	UpdateMyApplication  API (registerApplicant)
-//	UploadDocument       API (registerApplicant)
-//	RemoveDocument       API (registerApplicant)
-//	Submit               API (registerApplicant)
-//	Withdraw             API (registerApplicant)
-//	AcceptOffer          API (registerApplicant)
-//	DeclineOffer         API (registerApplicant)
-//	MyDocumentURL        API (registerApplicant)
+//	SignUp               API (registerApplicant) · web POST /apply/signup
+//	Me                   API (registerApplicant) · web GET /apply · web GET /apply/applications/{id} ·
+//	                       web GET /apply/applications/{id}/answers · web GET /apply/applications/{id}/choices ·
+//	                       web GET /apply/applications/{id}/decision · web GET /apply/applications/{id}/documents ·
+//	                       web GET /apply/applications/{id}/documents/{key}/file ·
+//	                       web GET /apply/applications/{id}/exam · web GET /apply/applications/{id}/personal ·
+//	                       web GET /apply/applications/{id}/review · web GET /apply/contact · web GET /apply/notices ·
+//	                       web GET /apply/{$} · web POST /apply/applications/{id}/choices ·
+//	                       web POST /apply/applications/{id}/documents/{key} ·
+//	                       web POST /apply/applications/{id}/documents/{key}/remove ·
+//	                       web POST /apply/applications/{id}/exam · web POST /apply/applications/{id}/personal ·
+//	                       web POST /apply/applications/{id}/submit · web POST /apply/applications/{id}/withdraw ·
+//	                       web POST /apply/contact · web POST /apply/intakes/{intake}/start ·
+//	                       web POST /apply/notices/{id}/open · web POST /apply/offers/{offer}/accept ·
+//	                       web POST /apply/offers/{offer}/decline
+//	UpdateContact        API (registerApplicant) · web POST /apply/contact
+//	MyApplications       API (registerApplicant) · web GET /apply · web GET /apply/{$} ·
+//	                       web POST /apply/intakes/{intake}/start
+//	MyApplicationByID    API (registerApplicant) · web GET /apply/applications/{id} ·
+//	                       web GET /apply/applications/{id}/answers · web GET /apply/applications/{id}/choices ·
+//	                       web GET /apply/applications/{id}/decision · web GET /apply/applications/{id}/documents ·
+//	                       web GET /apply/applications/{id}/exam · web GET /apply/applications/{id}/personal ·
+//	                       web GET /apply/applications/{id}/review · web POST /apply/applications/{id}/choices ·
+//	                       web POST /apply/applications/{id}/documents/{key} ·
+//	                       web POST /apply/applications/{id}/documents/{key}/remove ·
+//	                       web POST /apply/applications/{id}/exam · web POST /apply/applications/{id}/personal ·
+//	                       web POST /apply/applications/{id}/submit
+//	StartApplication     API (registerApplicant) · web POST /apply/intakes/{intake}/start
+//	UpdateMyApplication  API (registerApplicant) · web POST /apply/applications/{id}/choices ·
+//	                       web POST /apply/applications/{id}/exam · web POST /apply/applications/{id}/personal
+//	UploadDocument       API (registerApplicant) · web POST /apply/applications/{id}/documents/{key}
+//	RemoveDocument       API (registerApplicant) · web POST /apply/applications/{id}/documents/{key}/remove
+//	Submit               API (registerApplicant) · web POST /apply/applications/{id}/submit
+//	Withdraw             API (registerApplicant) · web POST /apply/applications/{id}/withdraw
+//	AcceptOffer          API (registerApplicant) · web POST /apply/offers/{offer}/accept ·
+//	                       web POST /apply/offers/{offer}/decline
+//	DeclineOffer         API (registerApplicant) · web POST /apply/offers/{offer}/accept ·
+//	                       web POST /apply/offers/{offer}/decline
+//	MyDocumentURL        API (registerApplicant) · web GET /apply/applications/{id}/documents/{key}/file
 //
 // End of service index.
 

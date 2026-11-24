@@ -24,7 +24,8 @@ import (
 //	CreateIntake      API (registerIntakes)
 //	GetIntake         API (registerIntakes)
 //	ListIntakes       API (registerIntakes)
-//	OpenIntakes       API (registerApplicant)
+//	OpenIntakes       API (registerApplicant) · web GET /apply · web GET /apply/signup · web GET /apply/{$} ·
+//	                    web POST /apply/signup
 //	UpdateIntake      API (registerIntakes)
 //	SetProgrammes     API (registerIntakes)
 //	SetDocuments      API (registerIntakes)
