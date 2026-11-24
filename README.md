@@ -33,7 +33,7 @@ internal/
     adapter/      adapters between modules' ports and Directories, one file per consuming module
     foundationhttp/, financehttp/, lifecyclehttp/  huma operations + wire types per context (code-first API)
     servertest/   integration-test harness: real app on the seeded DB, sign in as seeded users, throwaway schools
-    itest/        integration tests by context: foundation/, finance/, web/ (build tag `integration`)
+    itest/        integration tests by context: foundation/, finance/, platform/, web/ (build tag `integration`)
 web/          templ + htmx web app: page shell, rendering, static assets (Paper design tokens, htmx)
   student/    the student area's pages
 tools/
@@ -65,6 +65,20 @@ another module's `Service` or `Store`. The one exception is
 `roles.Service.EndAllFor`, the single cross-module write (deactivating a staff account ends
 their roles in the same transaction). Read models for the web pages that check access, such
 as `roles/pages.go`, are part of the `Service`.
+
+## Events
+
+A use case calls `outbox.Publish` inside its transaction. To consume an event, register a named
+handler in `registerSubscribers` (`internal/server/worker.go`). A handler:
+
+- runs **inside the dispatcher's transaction** (tenant set, system actor): use `database.Conn(ctx)`
+  or Tx-aware methods, because a `Service` method that opens its own `Tx` is refused as nested;
+- may run again if something fails, but its database work counts once (`inbox_handled`);
+- makes **no external calls** (SMS, email, payment providers): it queues a job instead.
+
+Events of one aggregate arrive in order. A dead-lettered event holds back later events of its
+aggregate until someone resolves it (`outbox_events.dead_lettered`, `last_error`). Events
+published before a subscriber existed are not replayed.
 
 ## Run locally
 
@@ -99,7 +113,7 @@ start-up checks refuse to run if any table with `tenant_id` lacks a forced RLS p
 
 ## Integration tests
 
-They live in `internal/server/itest/<context>/` (`foundation`, `finance`, `web`), one file per
+They live in `internal/server/itest/<context>/` (`foundation`, `finance`, `platform`, `web`), one file per
 resource, with `//go:build integration`, and run with `make test-int` against the migrated and
 seeded database. The harness is `internal/server/servertest`: `Start(t)` builds the real app
 (only the token check is faked: the token is the user's subject), `As(t, a, "uba", "registrar")`
@@ -115,5 +129,8 @@ a few services, swapping the token verifier or identity provider) is in
   health endpoints, graceful shutdown, gate registry, OIDC sign-in (`internal/identity`), `access.Can`.
 - **S-06 (see my fees and holds)** works end to end: `GET /v1/me/fees` with the LLD M17 read model,
   plus the `status.not_enrolled` and `hold.registration` gates.
-- **Not yet:** outbox dispatch, idempotency middleware, payments (M18), registration (M07), the M06 write side,
+- **Outbox dispatch (ADR-004)** works: the worker claims due events on a lease, runs each subscriber in
+  its own tenant transaction, retries with backoff and dead-letters after 10 attempts. No module
+  subscribes yet, so events are marked delivered at once.
+- **Not yet:** idempotency middleware, payments (M18), registration (M07), the M06 write side,
   the student portal, relationship/office access scopes. `TODO(...)` markers name the LLD or ADR each gap belongs to.

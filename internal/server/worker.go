@@ -30,7 +30,11 @@ import (
 // eventCatalogue is every event type any package publishes.
 func eventCatalogue() map[string]bool {
 	cat := map[string]bool{}
-	for _, list := range [][]string{campus.EventTypes, module.EventTypes, calendar.EventTypes, staff.EventTypes, roles.EventTypes, programme.EventTypes, curriculum.EventTypes, institution.EventTypes, orgunit.EventTypes, course.EventTypes, student.EventTypes, registration.EventTypes, fee.EventTypes, hold.EventTypes, payment.EventTypes} {
+	for _, list := range [][]string{
+		campus.EventTypes,
+		module.EventTypes,
+		calendar.EventTypes,
+		staff.EventTypes, roles.EventTypes, programme.EventTypes, curriculum.EventTypes, institution.EventTypes, orgunit.EventTypes, course.EventTypes, student.EventTypes, registration.EventTypes, fee.EventTypes, hold.EventTypes, payment.EventTypes} {
 		for _, t := range list {
 			cat[t] = true
 		}
@@ -54,7 +58,7 @@ func registerSubscribers(r *outbox.Registry, a *App) {
 // TODO(ADR-003 spike): River for jobs and periodic schedules.
 func (a *App) RunWorker(ctx context.Context) error {
 	w := a.cfg.Worker
-	d := outbox.NewDispatcher(a.db, a.registry, w.OutboxBatch, w.OutboxPoll)
+	d := outbox.NewDispatcher(a.db, a.registry, a.inf.tenants, outbox.Options{Batch: w.OutboxBatch, Poll: w.OutboxPoll})
 	a.health.Add("outbox_dispatcher", d.Alive)
 
 	mux := http.NewServeMux()

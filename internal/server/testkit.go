@@ -29,6 +29,9 @@ func (a *App) TenantByHost(ctx context.Context, host string) (tenancy.Tenant, er
 	return a.inf.tenants.ByHost(ctx, host)
 }
 
+// Tenants is the tenant resolver (the outbox dispatcher loads schools through it).
+func (a *App) Tenants() *tenancy.PGResolver { return a.inf.tenants }
+
 // Services are the services some tests call directly, past HTTP.
 type Services struct {
 	Roles       *roles.Service
