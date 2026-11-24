@@ -14,6 +14,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"unisys/internal/assessment/marks"
 	"unisys/internal/comms/notification"
 	"unisys/internal/database"
 	"unisys/internal/finance/fee"
@@ -62,6 +63,7 @@ type App struct {
 	courseDir    *course.Directory
 	programmeDir *programme.Directory
 	curriculaDir *curriculum.Directory
+	regDir       *registration.Directory
 	rulesDir     *rules.Directory
 	feeDir       *fee.Directory
 	rolesDir     *roles.Directory
@@ -92,6 +94,7 @@ type App struct {
 	payment      *payment.Service
 	notification *notification.Service
 	registration *registration.Service
+	marks        *marks.Service
 }
 
 func (a *App) onClose(f func() error) { a.closers = append(a.closers, f) }

@@ -142,6 +142,8 @@ func groupIcon(g inbox.Group) c.IconName {
 		return c.IconStudents
 	case inbox.GroupMoney:
 		return c.IconMoney
+	case inbox.GroupMarks:
+		return c.IconCheck
 	}
 	return c.IconAcademics
 }
@@ -228,6 +230,8 @@ func itemDetail(v web.View, it inbox.Item) string {
 		return count(v.T(plural(n, "web.inbox.offerings_one", "web.inbox.offerings")), n)
 	case inbox.KindStatusRequest, inbox.KindStatusRecord:
 		return v.T("web.admin.students.kind." + d)
+	case inbox.KindMarksSheet:
+		return v.T("web.inbox.marks_stage." + d)
 	case inbox.KindOverCredit:
 		return strconvReplace(v.T("web.inbox.over_credit"), "{n}", d)
 	}

@@ -468,6 +468,65 @@ type InvoiceLine struct {
 	Amount    int64
 }
 
+type MarksCell struct {
+	TenantID  uuid.UUID
+	SheetID   uuid.UUID
+	StudentID uuid.UUID
+	Item      string
+	Tenths    *int32
+	Flag      *string
+	EnteredBy uuid.UUID
+	EnteredAt time.Time
+}
+
+type MarksDecision struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	SheetID   uuid.UUID
+	Stage     string
+	Outcome   string
+	DecidedBy *uuid.UUID
+	DecidedAt time.Time
+	Comment   string
+}
+
+type MarksEntrant struct {
+	TenantID uuid.UUID
+	SheetID  uuid.UUID
+	UserID   uuid.UUID
+}
+
+type MarksItem struct {
+	TenantID  uuid.UUID
+	SheetID   uuid.UUID
+	Code      string
+	Name      string
+	MaxTenths int32
+	Position  int32
+}
+
+type MarksSheet struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	OfferingID    uuid.UUID
+	SemesterID    uuid.UUID
+	CourseID      uuid.UUID
+	DepartmentID  uuid.UUID
+	FacultyID     uuid.UUID
+	CourseCode    string
+	GroupCode     string
+	CaWeight      int32
+	ExamWeight    int32
+	Status        string
+	ReturnComment string
+	SubmittedBy   *uuid.UUID
+	SubmittedAt   *time.Time
+	ApprovedAt    *time.Time
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type MatriculeSequence struct {
 	TenantID    uuid.UUID
 	Year        int32

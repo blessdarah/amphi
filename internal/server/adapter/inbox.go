@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"unisys/internal/assessment/marks"
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/curriculum"
@@ -39,6 +40,7 @@ type InboxModules struct {
 	Registration *registration.Service
 	CalendarDir  *calendar.Directory
 	Payments     *payment.Service
+	Marks        *marks.Service
 }
 
 // ReadTx runs fn in a read transaction (database.DB).
@@ -62,6 +64,7 @@ func InboxSources(m InboxModules) []inbox.Source {
 		src(inbox.KindOverCredit, m.exceptions(registration.ExceptionOverCredit, inbox.KindOverCredit)),
 		src(inbox.KindSlipCheck, m.slips(payment.SlipPending, inbox.KindSlipCheck)),
 		src(inbox.KindSlipApproval, m.slips(payment.SlipConfirmed, inbox.KindSlipApproval)),
+		src(inbox.KindMarksSheet, m.marksSheets),
 	}
 }
 
@@ -444,4 +447,27 @@ func (p inboxPeople) Names(ctx context.Context, users []uuid.UUID) (map[uuid.UUI
 		return err
 	})
 	return out, err
+}
+
+// marksSheets: sheets at the HOD or Dean step that the caller decides and didn't enter marks on (A-19).
+func (m InboxModules) marksSheets(ctx context.Context) ([]inbox.Item, error) {
+	if m.Marks == nil {
+		return nil, nil
+	}
+	sheets, err := m.Marks.Waiting(ctx, inboxLimit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]inbox.Item, 0, len(sheets))
+	for _, s := range sheets {
+		dept, sem := s.DepartmentID, s.SemesterID
+		since := inbox.Since(s.SubmittedAt, s.UpdatedAt)
+		if s.Status == marks.StatusAtDean { // since the HOD passed it on (or it was routed)
+			since = s.UpdatedAt
+		}
+		out = append(out, inbox.Item{Kind: inbox.KindMarksSheet, ID: s.ID, Version: s.Version, Subject: s.CourseCode + " · " + s.Group,
+			Detail: string(marks.StageOf(s.Status)), Reference: s.CourseCode, Scope: &dept, Semester: &sem, From: s.SubmittedBy,
+			Since: since, Href: "/v1/marks-sheets/" + s.ID.String()})
+	}
+	return out, nil
 }

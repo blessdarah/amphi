@@ -11,6 +11,7 @@ import (
 	"unisys/internal/foundation/module"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/httpx"
+	"unisys/internal/server/assessmenthttp"
 	"unisys/internal/server/commshttp"
 	"unisys/internal/server/financehttp"
 	"unisys/internal/server/foundationhttp"
@@ -44,6 +45,7 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 	foundationhttp.RegisterCurricula(api, a.curriculum)
 	foundationhttp.RegisterAcademicRules(api, a.rules)
 	foundationhttp.RegisterInbox(api, a.newInbox(), schoolZone)
+	assessmenthttp.RegisterMarks(api, a.marks)
 	foundationhttp.Register(api, a.course)
 	foundationhttp.RegisterImports(api, a.orgunit, a.course, a.programme)
 	financehttp.Register(api, a.fee)
@@ -57,6 +59,7 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 		{"Foundation", foundationhttp.Tags()},
 		{"Finance", financehttp.Tags()},
 		{"Lifecycle", lifecyclehttp.Tags()},
+		{"Assessment", assessmenthttp.Tags()},
 		{"Communications", commshttp.Tags()},
 	})
 	return api

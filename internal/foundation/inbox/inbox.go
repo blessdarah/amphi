@@ -28,10 +28,11 @@ const (
 	KindOfferings        Kind = "offerings"         // Dean approves or returns a department's offerings (A-15)
 	KindSlipCheck        Kind = "slip_check"        // cashier confirms or rejects a bank slip (A-10)
 	KindSlipApproval     Kind = "slip_approval"     // Bursar approves a confirmed slip (A-10)
+	KindMarksSheet       Kind = "marks_sheet"       // HOD or Dean approves or returns a marks sheet (A-19)
 )
 
 // Kinds in the order the Inbox lists them when they are equally due.
-var Kinds = []Kind{KindFacultyProposal, KindHeadAppointment, KindCurriculum, KindAcademicRules, KindOfferings,
+var Kinds = []Kind{KindMarksSheet, KindFacultyProposal, KindHeadAppointment, KindCurriculum, KindAcademicRules, KindOfferings,
 	KindStatusRequest, KindStatusRecord, KindRecordCorrection, KindStudentDocument, KindLateRegistration, KindOverCredit,
 	KindSlipCheck, KindSlipApproval}
 
@@ -42,10 +43,11 @@ const (
 	GroupAcademics Group = "academics"
 	GroupStudents  Group = "students"
 	GroupMoney     Group = "money"
+	GroupMarks     Group = "marks"
 )
 
 // Groups in panel order.
-var Groups = []Group{GroupAcademics, GroupStudents, GroupMoney}
+var Groups = []Group{GroupMarks, GroupAcademics, GroupStudents, GroupMoney}
 
 // GroupOf is the family of a kind.
 func GroupOf(k Kind) Group {
@@ -54,6 +56,8 @@ func GroupOf(k Kind) Group {
 		return GroupStudents
 	case KindSlipCheck, KindSlipApproval:
 		return GroupMoney
+	case KindMarksSheet:
+		return GroupMarks
 	}
 	return GroupAcademics
 }
@@ -67,7 +71,7 @@ func Target(k Kind) time.Duration {
 		return 2 * day // a student is waiting to pay or register
 	case KindStudentDocument, KindRecordCorrection, KindStatusRequest, KindStatusRecord:
 		return 3 * day
-	case KindHeadAppointment, KindOfferings:
+	case KindHeadAppointment, KindOfferings, KindMarksSheet:
 		return 5 * day
 	}
 	return 7 * day // faculty proposals, curricula, academic rules: boards and senate meet less often

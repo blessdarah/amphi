@@ -567,6 +567,23 @@ func (q *Queries) OpenWindows(ctx context.Context, arg OpenWindowsParams) ([]Ope
 	return items, nil
 }
 
+const semesterYearID = `-- name: SemesterYearID :one
+select year_id from semesters where tenant_id = $1 and id = $2
+`
+
+type SemesterYearIDParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// The academic year a semester belongs to.
+func (q *Queries) SemesterYearID(ctx context.Context, arg SemesterYearIDParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, semesterYearID, arg.TenantID, arg.ID)
+	var year_id uuid.UUID
+	err := row.Scan(&year_id)
+	return year_id, err
+}
+
 const updateSemester = `-- name: UpdateSemester :exec
 update semesters set number = $3, name_en = $4, name_fr = $5, starts_on = $6, ends_on = $7, version = version + 1
 where tenant_id = $1 and id = $2

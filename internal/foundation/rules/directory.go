@@ -12,7 +12,7 @@ import (
 // this package, or not yet.
 //
 //	HasUniversityRules  internal/server/adapter
-//	InForce             —
+//	InForce             internal/server/adapter
 //
 // End of service index.
 

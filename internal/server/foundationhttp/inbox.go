@@ -13,8 +13,8 @@ import (
 // ---------- wire types ----------
 
 type InboxItem struct {
-	Kind       string    `json:"kind" enum:"faculty_proposal,head_appointment,curriculum,academic_rules,offerings,status_request,status_record,record_correction,student_document,late_registration,over_credit,slip_check,slip_approval"`
-	Group      string    `json:"group" enum:"academics,students,money"`
+	Kind       string    `json:"kind" enum:"faculty_proposal,head_appointment,curriculum,academic_rules,offerings,status_request,status_record,record_correction,student_document,late_registration,over_credit,slip_check,slip_approval,marks_sheet"`
+	Group      string    `json:"group" enum:"marks,academics,students,money"`
 	ID         string    `json:"id" format:"uuid" doc:"The record to decide; offerings: the department"`
 	Version    int       `json:"version,omitempty" doc:"Send back when deciding"`
 	Subject    string    `json:"subject" example:"Ndi Clovis Tamfu" doc:"Who or what it is about"`
@@ -41,8 +41,8 @@ type InboxBox struct {
 }
 
 type InboxInput struct {
-	Group string `query:"group" enum:"academics,students,money"`
-	Kind  string `query:"kind" enum:"faculty_proposal,head_appointment,curriculum,academic_rules,offerings,status_request,status_record,record_correction,student_document,late_registration,over_credit,slip_check,slip_approval"`
+	Group string `query:"group" enum:"marks,academics,students,money"`
+	Kind  string `query:"kind" enum:"faculty_proposal,head_appointment,curriculum,academic_rules,offerings,status_request,status_record,record_correction,student_document,late_registration,over_credit,slip_check,slip_approval,marks_sheet"`
 	Q     string `query:"q" maxLength:"100" doc:"In the subject, detail, reference or who asked"`
 }
 

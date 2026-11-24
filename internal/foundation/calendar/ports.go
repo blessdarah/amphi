@@ -10,7 +10,8 @@ import (
 // Store is what the read side needs (Service: current year, open windows). Call inside a Tx.
 type Store interface {
 	YearOn(ctx context.Context, day time.Time) (AcademicYear, error)
-	YearByID(ctx context.Context, id uuid.UUID) (AcademicYear, error) // ErrYearNotFound
+	YearByID(ctx context.Context, id uuid.UUID) (AcademicYear, error)             // ErrYearNotFound
+	YearOfSemester(ctx context.Context, semester uuid.UUID) (AcademicYear, error) // ErrYearNotFound
 	OpenWindows(ctx context.Context, day time.Time, t *WindowType, faculty *uuid.UUID) ([]Window, error)
 	HasPublishedYear(ctx context.Context) (bool, error)
 	LoadYear(ctx context.Context, id uuid.UUID, lock bool) (Year, error) // with semesters, windows, closures; ErrYearNotFound

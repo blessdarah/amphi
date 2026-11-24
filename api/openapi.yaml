@@ -2438,6 +2438,20 @@ components:
         - departmentId
         - approve
       type: object
+    DecideSheetInputBody:
+      additionalProperties: false
+      properties:
+        comment:
+          description: "Required when returning: what to fix"
+          maxLength: 2000
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
     DecisionInputBody:
       additionalProperties: false
       properties:
@@ -2788,6 +2802,19 @@ components:
       required:
         - allowed
         - blocked
+      type: object
+    EnterInputBody:
+      additionalProperties: false
+      properties:
+        entries:
+          description: Neither score nor flag clears the cell
+          items:
+            $ref: "#/components/schemas/MarksEntry"
+          maxItems: 2000
+          minItems: 1
+          type: array
+      required:
+        - entries
       type: object
     ExceptionWire:
       additionalProperties: false
@@ -3742,6 +3769,7 @@ components:
           type: string
         group:
           enum:
+            - marks
             - academics
             - students
             - money
@@ -3768,6 +3796,7 @@ components:
             - over_credit
             - slip_check
             - slip_approval
+            - marks_sheet
           type: string
         reference:
           description: "A code people quote: a matricule, a unit code, a slip reference"
@@ -4563,6 +4592,330 @@ components:
           type: array
       required:
         - items
+      type: object
+    MarksCell:
+      additionalProperties: false
+      properties:
+        flag:
+          description: ABS counts 0; EXC leaves no total (sits it later)
+          enum:
+            - ABS
+            - EXC
+          type: string
+        item:
+          description: "A CA item's code; empty: the exam"
+          type: string
+        score:
+          examples:
+            - "7.5"
+          type: string
+      required:
+        - item
+      type: object
+    MarksDecision:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type: string
+        by:
+          description: Absent when routed by the system
+          format: uuid
+          type: string
+        comment:
+          type: string
+        outcome:
+          enum:
+            - submitted
+            - routed
+            - approved
+            - returned
+          type: string
+        stage:
+          enum:
+            - lecturer
+            - hod
+            - dean
+          type: string
+      required:
+        - stage
+        - outcome
+        - at
+      type: object
+    MarksEntry:
+      additionalProperties: false
+      properties:
+        flag:
+          enum:
+            - ABS
+            - EXC
+          type: string
+        item:
+          description: "A CA item's code; empty: the exam"
+          maxLength: 8
+          type: string
+        score:
+          description: One decimal at most
+          examples:
+            - "7.5"
+          type: string
+        studentId:
+          format: uuid
+          type: string
+      required:
+        - studentId
+        - item
+      type: object
+    MarksItem:
+      additionalProperties: false
+      properties:
+        code:
+          description: A capital letter, then up to 7 capitals or digits
+          examples:
+            - TP
+          maxLength: 8
+          minLength: 1
+          type: string
+        max:
+          description: The item's maximum, one decimal at most; the maxima add up to the CA weight before submission
+          examples:
+            - "10"
+          type: string
+        name:
+          examples:
+            - Practical work
+          maxLength: 60
+          minLength: 1
+          type: string
+      required:
+        - code
+        - name
+        - max
+      type: object
+    MarksProblem:
+      additionalProperties: false
+      properties:
+        code:
+          enum:
+            - ca_items_total
+            - no_students
+            - missing_marks
+          type: string
+        params:
+          additionalProperties: {}
+          type: object
+      required:
+        - code
+      type: object
+    MarksRights:
+      additionalProperties: false
+      properties:
+        approve:
+          type: boolean
+        enter:
+          description: Enter marks and set CA items (the offering's lecturers, while a draft)
+          type: boolean
+        return:
+          type: boolean
+        submit:
+          type: boolean
+        why:
+          description: "Why you can't decide a sheet you otherwise would: you entered marks on it (BR-ACCESS-001)"
+          enum:
+            - own_marks
+          type: string
+      required:
+        - enter
+        - submit
+        - approve
+        - return
+      type: object
+    MarksRow:
+      additionalProperties: false
+      properties:
+        ca:
+          description: CA items added up, once every CA cell is filled
+          type: string
+        cells:
+          description: The cells entered; a missing item is blank
+          items:
+            $ref: "#/components/schemas/MarksCell"
+          type: array
+        excused:
+          type: boolean
+        grade:
+          description: Under the academic rules of the semester's year (A-08)
+          examples:
+            - B+
+          type: string
+        matricule:
+          type: string
+        missing:
+          description: Blank cells
+          format: int64
+          type: integer
+        name:
+          type: string
+        outcome:
+          enum:
+            - passed
+            - compensable
+            - failed
+          type: string
+        studentId:
+          format: uuid
+          type: string
+        total:
+          description: "CA + exam out of 100: computed, never typed (BR-ASSESS-008)"
+          type: string
+      required:
+        - studentId
+        - matricule
+        - name
+        - cells
+        - missing
+        - excused
+      type: object
+    MarksSheet:
+      additionalProperties: false
+      properties:
+        approvedAt:
+          format: date-time
+          type: string
+        caWeight:
+          description: CA is out of this; copied from the course when the sheet was opened (BR-FND-013)
+          examples:
+            - 30
+          format: int64
+          type: integer
+        courseCode:
+          examples:
+            - CSC301
+          type: string
+        decisions:
+          description: Oldest first
+          items:
+            $ref: "#/components/schemas/MarksDecision"
+          type: array
+        departmentId:
+          format: uuid
+          type: string
+        examWeight:
+          description: The exam is out of this
+          examples:
+            - 70
+          format: int64
+          type: integer
+        graded:
+          description: Academic rules are in force for the semester's year, so totals have grades
+          type: boolean
+        group:
+          examples:
+            - G2
+          type: string
+        id:
+          format: uuid
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/MarksItem"
+          type: array
+        offeringId:
+          format: uuid
+          type: string
+        problems:
+          description: What stops submission
+          items:
+            $ref: "#/components/schemas/MarksProblem"
+          type: array
+        returnComment:
+          description: What the reviewer asked to fix
+          type: string
+        rights:
+          $ref: "#/components/schemas/MarksRights"
+        rows:
+          description: One per student registered on the offering, by matricule
+          items:
+            $ref: "#/components/schemas/MarksRow"
+          type: array
+        semesterId:
+          format: uuid
+          type: string
+        status:
+          enum:
+            - draft
+            - at_hod
+            - at_dean
+            - approved
+          type: string
+        submittedAt:
+          format: date-time
+          type: string
+        summary:
+          $ref: "#/components/schemas/MarksSummary"
+        title:
+          examples:
+            - Data Structures & Algorithms
+          type: string
+        version:
+          description: Send it back with items, submit and decisions
+          format: int64
+          type: integer
+      required:
+        - id
+        - offeringId
+        - semesterId
+        - departmentId
+        - courseCode
+        - group
+        - title
+        - caWeight
+        - examWeight
+        - status
+        - items
+        - rows
+        - problems
+        - summary
+        - graded
+        - decisions
+        - rights
+        - version
+      type: object
+    MarksSummary:
+      additionalProperties: false
+      properties:
+        byGrade:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+        complete:
+          format: int64
+          type: integer
+        excused:
+          format: int64
+          type: integer
+        mean:
+          description: Of the totals known, out of 100
+          format: double
+          type: number
+        missing:
+          description: Students with a blank cell
+          format: int64
+          type: integer
+        passed:
+          format: int64
+          type: integer
+        students:
+          format: int64
+          type: integer
+      required:
+        - students
+        - complete
+        - excused
+        - missing
+        - passed
+        - byGrade
       type: object
     MatriculePreview:
       additionalProperties: false
@@ -5432,6 +5785,61 @@ components:
           type: integer
       required:
         - version
+      type: object
+    ProgressOutputBody:
+      additionalProperties: false
+      properties:
+        counts:
+          additionalProperties:
+            format: int64
+            type: integer
+          description: By status
+          type: object
+        items:
+          items:
+            $ref: "#/components/schemas/ProgressRow"
+          type: array
+      required:
+        - items
+        - counts
+      type: object
+    ProgressRow:
+      additionalProperties: false
+      properties:
+        courseCode:
+          type: string
+        departmentId:
+          format: uuid
+          type: string
+        group:
+          type: string
+        offeringId:
+          format: uuid
+          type: string
+        returned:
+          description: A draft sent back by a reviewer
+          type: boolean
+        sheetId:
+          format: uuid
+          type: string
+        status:
+          enum:
+            - not_started
+            - draft
+            - at_hod
+            - at_dean
+            - approved
+          type: string
+        title:
+          type: string
+      required:
+        - offeringId
+        - departmentId
+        - courseCode
+        - group
+        - title
+        - status
+        - returned
       type: object
     ProposeHeadInputBody:
       additionalProperties: false
@@ -6486,6 +6894,22 @@ components:
         - groups
         - entries
       type: object
+    SetItemsInputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/MarksItem"
+          maxItems: 10
+          type: array
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - items
+      type: object
     SetUnitCampusesInputBody:
       additionalProperties: false
       properties:
@@ -6497,6 +6921,16 @@ components:
           type: array
       required:
         - campusIds
+      type: object
+    SheetVersionInputBody:
+      additionalProperties: false
+      properties:
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
       type: object
     SlipBody:
       additionalProperties: false
@@ -14431,6 +14865,7 @@ paths:
           name: group
           schema:
             enum:
+              - marks
               - academics
               - students
               - money
@@ -14453,6 +14888,7 @@ paths:
               - over_credit
               - slip_check
               - slip_approval
+              - marks_sheet
             type: string
         - description: In the subject, detail, reference or who asked
           explode: false
@@ -14787,6 +15223,457 @@ paths:
       summary: Switch a module on or off (system administrator)
       tags:
         - Modules
+  /v1/marks-sheets:
+    get:
+      operationId: marksProgress
+      parameters:
+        - explode: false
+          in: query
+          name: semesterId
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: The offerings I teach
+          explode: false
+          in: query
+          name: mine
+          schema:
+            description: The offerings I teach
+            type: boolean
+        - explode: false
+          in: query
+          name: departmentId
+          schema:
+            format: uuid
+            type: string
+        - explode: false
+          in: query
+          name: status
+          schema:
+            enum:
+              - not_started
+              - draft
+              - at_hod
+              - at_dean
+              - approved
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Where a semester's marks are: each approved offering you teach or whose marks you read (A-19 progress board)"
+      tags:
+        - Marks sheets
+  /v1/marks-sheets/{sheetId}:
+    get:
+      operationId: getMarksSheet
+      parameters:
+        - in: path
+          name: sheetId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarksSheet"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One marks sheet, with each student's line, the checks, a summary and what you may do
+      tags:
+        - Marks sheets
+  /v1/marks-sheets/{sheetId}/approve:
+    post:
+      description: "`marks.own_marks` (403): you entered marks on it (BR-ACCESS-001)."
+      operationId: approveMarksSheet
+      parameters:
+        - in: path
+          name: sheetId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecideSheetInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarksSheet"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Approve a sheet at your step: the HOD passes it to the Dean; the Dean's approval is final (A-19)"
+      tags:
+        - Marks sheets
+  /v1/marks-sheets/{sheetId}/items:
+    put:
+      description: "A removed item takes its marks with it. Each maximum is at most the CA weight; that they add up to it is a check at submission (BR-ASSESS-007). `marks.locked` (409): submitted."
+      operationId: setMarksItems
+      parameters:
+        - in: path
+          name: sheetId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetItemsInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarksSheet"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Replace a draft's CA items (its lecturers)
+      tags:
+        - Marks sheets
+  /v1/marks-sheets/{sheetId}/marks:
+    post:
+      description: "All or nothing: `marks.out_of_range`, `marks.not_registered`, `marks.unknown_item` (422) name the cell. The last write wins per cell, so no version is sent. Everyone who enters a mark can never approve the sheet."
+      operationId: enterMarks
+      parameters:
+        - in: path
+          name: sheetId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnterInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarksSheet"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Enter marks: the grid's autosave (its lecturers, while a draft)"
+      tags:
+        - Marks sheets
+  /v1/marks-sheets/{sheetId}/return:
+    post:
+      operationId: returnMarksSheet
+      parameters:
+        - in: path
+          name: sheetId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecideSheetInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarksSheet"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Send a sheet under review back to its lecturers, saying what to fix (BR-ASSESS-011)
+      tags:
+        - Marks sheets
+  /v1/marks-sheets/{sheetId}/submit:
+    post:
+      description: "`marks.checks_failed` (409, params.problems): CA items don't add up to the CA weight, or cells are blank. It goes to the HOD, or straight to the Dean when the HOD entered marks on it or there is none (BR-ASSESS-010)."
+      operationId: submitMarksSheet
+      parameters:
+        - in: path
+          name: sheetId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SheetVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarksSheet"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Submit a complete draft for review (its lecturers, L-15)
+      tags:
+        - Marks sheets
   /v1/matriculation/batches:
     post:
       description: "Each candidate is handled on their own: a failure doesn't stop the batch, and sending the same ids again finishes the rest without duplicates."
@@ -17466,6 +18353,63 @@ paths:
       summary: The students registered on an offering (its lecturers, and whoever reads the department's offerings)
       tags:
         - Course offerings
+  /v1/offerings/{offeringId}/marks:
+    get:
+      description: "The course's CA / exam weighting is copied in when a lecturer first opens it. Others who read the unit's marks get `marks.not_found` until then. `marks.offering_not_approved` (409): only an approved offering has marks."
+      operationId: openMarksSheet
+      parameters:
+        - in: path
+          name: offeringId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarksSheet"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: An offering's marks sheet; its lecturers open it the first time (L-13)
+      tags:
+        - Marks sheets
   /v1/offerings/{offeringId}/withdraw:
     post:
       operationId: withdrawOffering
@@ -20850,6 +21794,8 @@ tags:
     name: Course registration
   - description: "Following the window: progress, who hasn't registered, late and over-credit requests (A-17)."
     name: Registration window
+  - description: "One marks sheet per offering: CA items, marks entry by its lecturers, submission, and the HOD and Dean's review (M13, A-19)."
+    name: Marks sheets
   - description: My notifications and the announcements that reach me, in one inbox (S-26).
     name: Inbox
   - description: Announcements from an office to students in its scope, with delivery reports (US-M28-06, 08).
@@ -20891,6 +21837,9 @@ x-tagGroups:
       - Course offerings
       - Course registration
       - Registration window
+  - name: Assessment
+    tags:
+      - Marks sheets
   - name: Communications
     tags:
       - Inbox

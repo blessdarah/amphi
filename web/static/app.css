@@ -855,6 +855,7 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
 .x-inbox__icon--academics { background: var(--cat-lilac-bg); color: var(--cat-lilac-text); }
 .x-inbox__icon--students { background: var(--cat-teal-bg); color: var(--cat-teal-text); }
 .x-inbox__icon--money { background: var(--cat-sun-bg); color: var(--cat-sun-text); }
+.x-inbox__icon--marks { background: var(--cat-blue-bg); color: var(--cat-blue-text); }
 .x-inbox__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .x-inbox__title { font: 500 14px/19px var(--font-sans); color: var(--color-text); }
 .x-inbox__line { font: 13px/18px var(--font-sans); color: var(--color-text-muted); }

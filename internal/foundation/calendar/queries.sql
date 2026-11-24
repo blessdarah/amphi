@@ -49,6 +49,10 @@ values ($1, $2, $3, $4, $5, $6, $7, $8);
 select id, year_id, number, name_en, name_fr, starts_on, ends_on from semesters
 where tenant_id = $1 and year_id = $2 order by number;
 
+-- name: SemesterYearID :one
+-- The academic year a semester belongs to.
+select year_id from semesters where tenant_id = $1 and id = $2;
+
 -- name: UpdateSemester :exec
 update semesters set number = $3, name_en = $4, name_fr = $5, starts_on = $6, ends_on = $7, version = version + 1
 where tenant_id = $1 and id = $2;

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"unisys/db"
+	"unisys/internal/assessment/marks"
 	"unisys/internal/comms/notification"
 	"unisys/internal/database"
 	"unisys/internal/finance/fee"
@@ -98,6 +99,7 @@ func i18nKeys(a *App) []string {
 	keys = append(keys, programme.ErrorCodes...)
 	keys = append(keys, curriculum.ErrorCodes...)
 	keys = append(keys, rules.ErrorCodes...)
+	keys = append(keys, marks.ErrorCodes...)
 	keys = append(keys, roles.ErrorCodes...)
 	keys = append(keys, staff.ErrorCodes...)
 	keys = append(keys, calendar.ErrorCodes...)
