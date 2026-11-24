@@ -27,7 +27,8 @@ import (
 //	                       web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw
 //	CanFollowWindow      web GET /admin/announcements · web GET /admin/announcements/new · web GET /admin/courses ·
 //	                       web GET /admin/courses/{id} · web GET /admin/fees/structures ·
-//	                       web GET /admin/fees/structures/{id} · web GET /admin/inbox · web GET /admin/matriculation ·
+//	                       web GET /admin/fees/structures/{id} · web GET /admin/inbox · web GET /admin/marks ·
+//	                       web GET /admin/marks/{id} · web GET /admin/matriculation ·
 //	                       web GET /admin/matriculation/import · web GET /admin/matriculation/migrate ·
 //	                       web GET /admin/offerings · web GET /admin/offerings/{id}/class-list ·
 //	                       web GET /admin/programmes · web GET /admin/programmes/{id} ·
@@ -51,16 +52,18 @@ import (
 //	                       web POST /admin/fees/structures/bulk · web POST /admin/fees/structures/copy ·
 //	                       web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
 //	                       web POST /admin/fees/structures/{id}/new-version ·
-//	                       web POST /admin/fees/structures/{id}/publish · web POST /admin/matriculation/batch ·
-//	                       web POST /admin/matriculation/import · web POST /admin/matriculation/migrate ·
-//	                       web POST /admin/matriculation/preview · web POST /admin/offerings/bulk ·
-//	                       web POST /admin/offerings/decision · web POST /admin/offerings/save ·
-//	                       web POST /admin/offerings/start · web POST /admin/offerings/submit ·
-//	                       web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
-//	                       web POST /admin/programmes · web POST /admin/programmes/{id}/curricula ·
-//	                       web POST /admin/programmes/{id}/edit · web POST /admin/programmes/{id}/{verb} ·
-//	                       web POST /admin/reconciliation/bulk · web POST /admin/reconciliation/import ·
-//	                       web POST /admin/reconciliation/lines/{id}/assign ·
+//	                       web POST /admin/fees/structures/{id}/publish · web POST /admin/marks/{id}/approve ·
+//	                       web POST /admin/marks/{id}/items · web POST /admin/marks/{id}/marks ·
+//	                       web POST /admin/marks/{id}/return · web POST /admin/marks/{id}/submit ·
+//	                       web POST /admin/matriculation/batch · web POST /admin/matriculation/import ·
+//	                       web POST /admin/matriculation/migrate · web POST /admin/matriculation/preview ·
+//	                       web POST /admin/offerings/bulk · web POST /admin/offerings/decision ·
+//	                       web POST /admin/offerings/save · web POST /admin/offerings/start ·
+//	                       web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
+//	                       web POST /admin/offerings/{id}/withdraw · web POST /admin/programmes ·
+//	                       web POST /admin/programmes/{id}/curricula · web POST /admin/programmes/{id}/edit ·
+//	                       web POST /admin/programmes/{id}/{verb} · web POST /admin/reconciliation/bulk ·
+//	                       web POST /admin/reconciliation/import · web POST /admin/reconciliation/lines/{id}/assign ·
 //	                       web POST /admin/reconciliation/lines/{id}/close ·
 //	                       web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                       web POST /admin/reconciliation/slips/{id}/reject ·

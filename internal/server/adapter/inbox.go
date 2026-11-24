@@ -467,7 +467,7 @@ func (m InboxModules) marksSheets(ctx context.Context) ([]inbox.Item, error) {
 		}
 		out = append(out, inbox.Item{Kind: inbox.KindMarksSheet, ID: s.ID, Version: s.Version, Subject: s.CourseCode + " · " + s.Group,
 			Detail: string(marks.StageOf(s.Status)), Reference: s.CourseCode, Scope: &dept, Semester: &sem, From: s.SubmittedBy,
-			Since: since, Href: "/v1/marks-sheets/" + s.ID.String()})
+			Since: since, Href: "/admin/marks/" + s.ID.String()})
 	}
 	return out, nil
 }

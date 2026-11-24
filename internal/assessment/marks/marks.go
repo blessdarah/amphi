@@ -344,7 +344,10 @@ func (s Sheet) Rows(students []Student) []Row {
 			r.Cells = map[string]Cell{}
 		}
 		var ca Tenths
-		complete := true
+		complete := len(s.Items) > 0 || s.CAWeight == 0 // a CA component with no items yet isn't entered
+		if !complete {
+			r.Missing++
+		}
 		for _, it := range s.Items {
 			c, ok := r.Cells[it.Code]
 			switch {

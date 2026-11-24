@@ -199,5 +199,8 @@ func schoolZone(ctx context.Context) *time.Location {
 // withInbox gives the admin pages the staff Inbox (A-22).
 func withInbox(d admin.Deps, a *App) admin.Deps {
 	d.Inbox = a.newInbox()
+	if a.marks != nil {
+		d.Marks = a.marks
+	}
 	return d
 }

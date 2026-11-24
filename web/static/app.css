@@ -862,6 +862,20 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
 .x-inbox__chev { width: 40px; text-align: right; }
 .x-inbox__chev a { display: inline-flex; color: var(--color-text-subtle); }
 
+/* ---- M13 marks (Paper P5-19) ---- */
+.x-marks td { height: auto; padding-top: 8px; padding-bottom: 8px; }
+.x-marks .c-num { text-align: right; }
+.x-marks__row--missing td:first-child { box-shadow: inset 3px 0 0 var(--amber-500); }
+.x-marks__ca, .x-marks__total { font-weight: 600; font-variant-numeric: tabular-nums; }
+.x-markcell { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.x-markcell .c-input { width: 72px; height: 36px; padding: 0 8px; }
+.x-markcell .c-input input { text-align: right; }
+.x-dist { display: flex; align-items: flex-end; gap: 8px; height: 100px; }
+.x-dist__col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 12px/16px var(--font-sans); }
+.x-dist__bar { width: 100%; height: 60px; }
+.x-dist__bar rect { fill: var(--cobalt-500); }
+.x-dist__letter { font-weight: 600; color: var(--color-text); }
+
 /* ---- A-08 academic rules (Paper P1-08) ---- */
 .x-rules { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 24px; align-items: start; }
 .x-rules__nav { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; }

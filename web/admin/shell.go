@@ -99,7 +99,7 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 			{Label: v.T("web.shell.teaching"), Items: []c.NavItem{
 				item("offerings", v.T("web.shell.offerings"), c.IconList, "/admin/offerings", ""),
 				item("timetable", v.T("web.shell.timetable"), c.IconCalendar, "", ""),
-				item("results", v.T("web.shell.results"), c.IconCheck, "", ""),
+				item("results", v.T("web.shell.results"), c.IconCheck, marksHref(h), ""),
 			}},
 			{Label: v.T("web.shell.academics_settings"), Items: []c.NavItem{
 				item("rules", v.T("web.rules.title"), c.IconSetup, rulesHref(h), ""),
