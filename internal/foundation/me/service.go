@@ -23,12 +23,14 @@ import (
 //	             web GET /admin/structure/{id} · web GET /courses/registration ·
 //	             web GET /courses/registration/change · web GET /courses/registration/change/review ·
 //	             web GET /courses/registration/done · web GET /courses/registration/requests ·
-//	             web GET /courses/registration/review · web GET /fees · web GET /fees/pay ·
-//	             web GET /fees/payments · web GET /fees/payments/{id} · web GET /fees/receipts/{id} ·
-//	             web GET /fees/receipts/{id}/pdf · web GET /fees/slips · web GET /fees/slips/new ·
-//	             web GET /fees/slips/{id} · web GET /home · web GET /{$} ·
-//	             web POST /admin/role-assignments/{id}/revoke · web POST /admin/scopes/assign ·
-//	             web POST /admin/structure/appointments/{id}/{verb} ·
+//	             web GET /courses/registration/review · web GET /documents · web GET /fees ·
+//	             web GET /fees/pay · web GET /fees/payments · web GET /fees/payments/{id} ·
+//	             web GET /fees/receipts/{id} · web GET /fees/receipts/{id}/pdf · web GET /fees/slips ·
+//	             web GET /fees/slips/new · web GET /fees/slips/{id} · web GET /home · web GET /inbox ·
+//	             web GET /inbox/announcements/{id} · web GET /inbox/preferences · web GET /profile ·
+//	             web GET /requests · web GET /requests/correction · web GET /requests/status ·
+//	             web GET /{$} · web POST /admin/role-assignments/{id}/revoke ·
+//	             web POST /admin/scopes/assign · web POST /admin/structure/appointments/{id}/{verb} ·
 //	             web POST /admin/structure/departments/{id}/archive ·
 //	             web POST /admin/structure/departments/{id}/edit ·
 //	             web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
@@ -37,8 +39,11 @@ import (
 //	             web POST /admin/structure/{id}/edit · web POST /admin/structure/{id}/refuse ·
 //	             web POST /courses/registration/change · web POST /courses/registration/lines ·
 //	             web POST /courses/registration/lines/remove · web POST /courses/registration/requests ·
-//	             web POST /courses/registration/submit · web POST /fees/pay · web POST /fees/slips ·
-//	             web POST /fees/slips/{id}
+//	             web POST /courses/registration/submit · web POST /documents/{requirement} ·
+//	             web POST /fees/pay · web POST /fees/slips · web POST /fees/slips/{id} ·
+//	             web POST /inbox/preferences · web POST /inbox/read-all · web POST /profile/contact ·
+//	             web POST /requests/correction · web POST /requests/correction/{id}/reply ·
+//	             web POST /requests/status · web POST /requests/status/{id}/cancel
 //
 // End of service index.
 

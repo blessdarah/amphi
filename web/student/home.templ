@@ -30,16 +30,14 @@ templ studentFrame(v web.View, p homePage) {
 				<button type="submit" name="lang" value="en" class={ "x-st__langbtn", templ.KV("x-st__langbtn--on", v.Locale == "en") } aria-pressed={ strconv.FormatBool(v.Locale == "en") }>EN</button>
 				<button type="submit" name="lang" value="fr" class={ "x-st__langbtn", templ.KV("x-st__langbtn--on", v.Locale == "fr") } aria-pressed={ strconv.FormatBool(v.Locale == "fr") }>FR</button>
 			</form>
-			<span class="x-st__bell" aria-disabled="true" title={ v.T("web.student.home.soon.notifications") }>
-				@c.Icon(c.IconBell, 18)
-			</span>
-			<span class="x-st__me">
+			@inboxBell(v, p)
+			<a class="x-st__me" href="/profile" title={ v.T("web.student.profile.title") }>
 				<span class="x-st__avatar" aria-hidden="true">{ p.Initials }</span>
 				<span class="x-st__who">
 					<strong>{ p.Name }</strong>
 					<span class="x-st__matricule">{ p.Matricule }</span>
 				</span>
-			</span>
+			</a>
 			<form method="post" action="/auth/logout" hx-boost="false" class="x-st__out">
 				@web.CSRFField(v)
 				@c.Button(c.ButtonProps{Label: v.T("web.auth.sign_out"), Variant: c.Ghost, Size: c.Small})
@@ -59,7 +57,7 @@ templ navItems(v web.View, section string) {
 		key  string
 		icon c.IconName
 		href string
-	}{{"", c.IconHome, "/"}, {"courses", c.IconBook, "/courses/registration"}, {"fees", c.IconMoney, "/fees"}, {"results", c.IconAcademics, ""}, {"requests", c.IconList, ""}} {
+	}{{"", c.IconHome, "/"}, {"courses", c.IconBook, "/courses/registration"}, {"fees", c.IconMoney, "/fees"}, {"results", c.IconAcademics, ""}, {"requests", c.IconList, "/requests"}} {
 		if s.href != "" {
 			<a
 				class={ "x-st__item", templ.KV("x-st__item--on", s.key == section) }
@@ -182,7 +180,7 @@ templ homeView(v web.View, p homePage) {
 				<section class="x-sh__section">
 					<h2 class="x-sh__heading">
 						{ v.T("web.student.home.announcements") }
-						<span class="c-listcard__action c-listcard__action--soon" aria-disabled="true">{ v.T("web.student.home.see_all") }</span>
+						<a class="c-listcard__action" href="/inbox">{ v.T("web.student.home.see_all") }</a>
 					</h2>
 					<div class="x-sh__card">
 						@c.ListEmpty(c.IconBell, v.T("web.student.home.announcements_none"), v.T("web.student.home.soon.announcements"))

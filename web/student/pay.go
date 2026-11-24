@@ -236,11 +236,3 @@ func stateOf(v web.View, pv payment.View, loc *time.Location) paymentState {
 	}
 	return s
 }
-
-func redirect(w http.ResponseWriter, r *http.Request, to string) {
-	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Boosted") != "true" {
-		w.Header().Set("HX-Redirect", to)
-		return
-	}
-	http.Redirect(w, r, to, http.StatusSeeOther)
-}

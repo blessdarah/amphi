@@ -40,6 +40,7 @@ type homePage struct {
 	Fee       *feeView
 	Dates     []dateRow
 	DatesFor  string // "First semester dates"
+	Unread    int    // the bell's badge
 }
 
 type holdView struct{ Title, Body string }
@@ -126,6 +127,7 @@ func (h *handlers) home(w http.ResponseWriter, r *http.Request) {
 		p.Dates, p.DatesFor = semesterDates(v, *term.Year, term.Semester, today, faculty)
 	}
 	p.Summary = summary(v, p)
+	p.Unread = h.unread(ctx)
 	web.Render(w, r, http.StatusOK, v, homeView(v, p))
 }
 

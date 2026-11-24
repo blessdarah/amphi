@@ -22,9 +22,12 @@ import (
 // this package, or not yet.
 //
 //	GetProfile       API GET /v1/students/{id}
-//	MyProfile        API GET /v1/me/student · API PATCH /v1/me/student/contact
+//	MyProfile        API GET /v1/me/student · API PATCH /v1/me/student/contact · web GET /profile ·
+//	                   web GET /requests · web GET /requests/correction · web POST /profile/contact ·
+//	                   web POST /requests/correction · web POST /requests/correction/{id}/reply ·
+//	                   web POST /requests/status/{id}/cancel
 //	ListStudents     API GET /v1/students
-//	UpdateMyContact  API PATCH /v1/me/student/contact
+//	UpdateMyContact  API PATCH /v1/me/student/contact · web POST /profile/contact
 //	SendInvite       API POST /v1/students/{id}/invite
 //	FileURL          API GET /v1/students/{id}/files/{fileId}/url
 //

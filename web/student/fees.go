@@ -191,25 +191,6 @@ func receiptRowFor(v web.View, rc payment.Receipt, loc *time.Location) receiptRo
 		Sub: join(dash.ShortDate(v, rc.IssuedAt.In(loc)), channelName(v, rc.Channel), xaf(v, rc.Amount))}
 }
 
-// frame loads what the student frame shows (name, matricule, year). Staff and anyone without a
-// student record get the 404: these pages are a student's own.
-func (h *handlers) frame(w http.ResponseWriter, r *http.Request, section string) (homePage, bool) {
-	ctx := r.Context()
-	m, err := h.d.Me.Get(ctx)
-	if err != nil || m.Student == nil {
-		web.NotFound(w, r)
-		return homePage{}, false
-	}
-	p := homePage{Name: strings.TrimSpace(m.GivenNames + " " + m.FamilyName), Matricule: m.Student.Matricule,
-		Initials: dash.Initials(m.GivenNames + " " + m.FamilyName), Section: section}
-	if h.d.Calendar != nil {
-		if term := dash.CurrentTerm(ctx, h.d.Calendar, dash.Today(dash.Now(ctx, h.d.Clock))); term.Year != nil {
-			p.Year = term.Year.Code
-		}
-	}
-	return p, true
-}
-
 // problem shows an error that stops a money page, in the student frame.
 func (h *handlers) problem(w http.ResponseWriter, r *http.Request, v web.View, frame homePage, err error) {
 	status := http.StatusInternalServerError
@@ -239,11 +220,6 @@ func errMessage(locale, prefix string, err error) string {
 		}
 	}
 	return i18n.T(locale, "web.student.fees.money.failed")
-}
-
-// invalidField is a form value the page itself can't read (not a number, not a date).
-func invalidField(field string) error {
-	return apperr.Invalid(apperr.CodeBadRequest, map[string]any{"field": field})
 }
 
 // errField is the form field an error is about, or "".

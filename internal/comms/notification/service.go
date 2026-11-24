@@ -22,15 +22,25 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	MyInbox          API (Register)
-//	UnreadCount      API (Register)
-//	MarkRead         API (Register)
-//	MarkAllRead      API (Register)
-//	MyPreferences    API (Register)
-//	SetPreferences   API (Register)
+//	MyInbox          API (Register) · web GET /inbox
+//	UnreadCount      API (Register) · web GET /documents · web GET /fees · web GET /fees/pay ·
+//	                   web GET /fees/payments · web GET /fees/payments/{id} · web GET /fees/receipts/{id} ·
+//	                   web GET /fees/receipts/{id}/pdf · web GET /fees/slips · web GET /fees/slips/new ·
+//	                   web GET /fees/slips/{id} · web GET /inbox · web GET /inbox/announcements/{id} ·
+//	                   web GET /inbox/preferences · web GET /profile · web GET /requests ·
+//	                   web GET /requests/correction · web GET /requests/status · web GET /{$} ·
+//	                   web POST /documents/{requirement} · web POST /fees/pay · web POST /fees/slips ·
+//	                   web POST /fees/slips/{id} · web POST /inbox/preferences · web POST /inbox/read-all ·
+//	                   web POST /profile/contact · web POST /requests/correction ·
+//	                   web POST /requests/correction/{id}/reply · web POST /requests/status ·
+//	                   web POST /requests/status/{id}/cancel
+//	MarkRead         API (Register) · web POST /inbox/{type}/{id}/open
+//	MarkAllRead      API (Register) · web POST /inbox/read-all
+//	MyPreferences    API (Register) · web GET /inbox/preferences · web POST /inbox/preferences
+//	SetPreferences   API (Register) · web POST /inbox/preferences
 //	Announce         API (Register)
 //	SentByMe         API (Register)
-//	GetAnnouncement  API (Register)
+//	GetAnnouncement  API (Register) · web GET /inbox/announcements/{id}
 //	Retract          API (Register)
 //	Handle           server
 //

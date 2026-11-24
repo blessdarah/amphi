@@ -1,0 +1,170 @@
+package student
+
+import (
+	"strconv"
+	"strings"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// The inbox, S-26 (inbox.go has the data).
+
+// inboxBell is the frame's way to the inbox, with the unread badge.
+templ inboxBell(v web.View, p homePage) {
+	<a
+		class={ "x-st__bell", "x-inbox__bell", templ.KV("x-inbox__bell--on", p.Section == sectionInbox) }
+		href="/inbox"
+		if p.Unread > 0 {
+			aria-label={ strings.ReplaceAll(v.T("web.student.inbox.bell_unread"), "{n}", strconv.Itoa(p.Unread)) }
+		} else {
+			aria-label={ v.T("web.student.inbox.title") }
+		}
+	>
+		@c.Icon(c.IconBell, 18)
+		if p.Unread > 0 {
+			<span class="x-inbox__badge" aria-hidden="true">{ badgeText(p.Unread) }</span>
+		}
+	</a>
+}
+
+func badgeText(n int) string {
+	if n > 99 {
+		return "99+"
+	}
+	return strconv.Itoa(n)
+}
+
+// inboxView is the list: filters, then new and earlier items. Each item is a form that marks it
+// read and opens the screen it names.
+templ inboxView(v web.View, p inboxPage) {
+	@studentFrame(v, p.Frame) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBell, Crumbs: []c.Crumb{{Label: v.T("web.shell.home"), Href: "/"}, {Label: v.T("web.student.inbox.title")}},
+			Title: v.T("web.student.inbox.title"), Sub: v.T("web.student.inbox.sub")}) {
+			if p.Count > 0 {
+				<form method="post" action="/inbox/read-all">
+					@web.CSRFField(v)
+					<input type="hidden" name="next" value={ inboxHref(p.Source, p.Unread, "") }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.student.inbox.read_all"), Variant: c.Secondary})
+				</form>
+			}
+		}
+		<div class="x-sh__columns">
+			<div class="x-sh__main">
+				<section class="x-sh__card x-inbox__list">
+					<div class="x-inbox__filters">
+						@c.FilterTabs(v.T("web.student.inbox.read_filter"), p.Read)
+						@c.UnderlineTabs(v.T("web.student.inbox.source_filter"), p.Tabs)
+					</div>
+					if len(p.New) == 0 && len(p.Earlier) == 0 {
+						@c.EmptyState(c.EmptyStateProps{Icon: c.IconBell, Title: v.T("web.student.inbox.none"), Body: v.T("web.student.inbox.none_body")})
+					}
+					if len(p.New) > 0 {
+						<h2 class="x-inbox__group">{ v.T("web.student.inbox.new") }</h2>
+						for _, it := range p.New {
+							@inboxItem(v, it)
+						}
+					}
+					if len(p.Earlier) > 0 {
+						<h2 class="x-inbox__group">{ v.T("web.student.inbox.earlier") }</h2>
+						for _, it := range p.Earlier {
+							@inboxItem(v, it)
+						}
+					}
+					if p.More != "" {
+						<p class="x-inbox__more"><a href={ templ.SafeURL(p.More) }>{ v.T("web.student.inbox.older") }</a></p>
+					}
+				</section>
+			</div>
+			<aside class="x-sh__side">
+				@c.Card(c.CardProps{Title: v.T("web.student.inbox.reach_title")}) {
+					<p class="x-rec__text">{ v.T("web.student.inbox.reach_body") }</p>
+					<p class="x-inbox__links">
+						<a href="/inbox/preferences">{ v.T("web.student.inbox.prefs.link") }</a>
+						<a href="/profile">{ v.T("web.student.inbox.phone_link") }</a>
+					</p>
+				}
+			</aside>
+		</div>
+	}
+}
+
+templ inboxItem(v web.View, it inboxRow) {
+	<form class={ "x-inbox__item", templ.KV("x-inbox__item--unread", it.Unread) } method="post" action={ templ.SafeURL("/inbox/" + it.Type + "/" + it.ID + "/open") }>
+		@web.CSRFField(v)
+		<input type="hidden" name="to" value={ it.Href }/>
+		<button type="submit" class="x-inbox__open">
+			<span class={ "c-task__icon", "c-task__icon--" + it.Tint, "x-inbox__icon" } aria-hidden="true">
+				@c.Icon(it.Icon, 16)
+			</span>
+			<span class="x-inbox__text">
+				<span class="x-inbox__title">{ it.Title }</span>
+				if it.Body != "" {
+					<span class="x-inbox__body">{ it.Body }</span>
+				}
+				if it.Meta != "" {
+					<span class="x-inbox__meta">{ it.Meta }</span>
+				}
+			</span>
+			<span class="x-inbox__side">
+				if it.Critical {
+					@c.Tag(v.T("web.student.inbox.critical"), "rose")
+				}
+				<span class="x-inbox__when">{ it.When }</span>
+				<span class="x-inbox__dot" aria-hidden="true"></span>
+				if it.Unread {
+					<span class="x-rec__visually-hidden">{ v.T("web.student.inbox.unread") }</span>
+				}
+			</span>
+		</button>
+	</form>
+}
+
+// preferencesView mutes announcement sources. Personal notifications and critical
+// announcements always come.
+templ preferencesView(v web.View, p prefsPage) {
+	@studentFrame(v, p.Frame) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBell, Crumbs: []c.Crumb{{Label: v.T("web.student.inbox.title"), Href: "/inbox"}, {Label: v.T("web.student.inbox.prefs.title")}},
+			Title: v.T("web.student.inbox.prefs.title"), Sub: v.T("web.student.inbox.prefs.sub")})
+		if p.Saved {
+			@c.Banner(c.BannerProps{Tone: c.Success, Title: v.T("web.student.inbox.prefs.saved")})
+		}
+		if p.Error != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.student.requests.failed"), Body: p.Error, Role: "alert"})
+		}
+		<form class="c-card x-rec__form x-inbox__prefs" method="post" action="/inbox/preferences">
+			@web.CSRFField(v)
+			for _, s := range p.Sources {
+				@c.ToggleCard(c.ToggleCardProps{Toggle: c.ToggleProps{ID: "show-" + s.Source, Name: "show_" + s.Source, Value: "1", Label: s.Label, Checked: s.On},
+					Title: s.Label, Body: s.Body})
+			}
+			@c.Note(v.T("web.student.inbox.prefs.always"))
+			<div class="x-rec__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.inbox.back"), Href: "/inbox", Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.student.inbox.prefs.save")})
+			</div>
+		</form>
+	}
+}
+
+// announcementView is one announcement in full.
+templ announcementView(v web.View, p announcementPage) {
+	@studentFrame(v, p.Frame) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBell, Crumbs: []c.Crumb{{Label: v.T("web.student.inbox.title"), Href: "/inbox"}, {Label: v.T("web.student.inbox.announcement")}},
+			Title: p.Title, Sub: join(p.Sender, p.When)})
+		<article class="c-card x-inbox__announcement">
+			<p class="x-inbox__tags">
+				if p.Source != "" {
+					@c.Tag(p.Source, "lilac")
+				}
+				if p.Critical {
+					@c.Tag(v.T("web.student.inbox.critical"), "rose")
+				}
+			</p>
+			for _, para := range p.Paras {
+				<p class="x-inbox__para">{ para }</p>
+			}
+		</article>
+		<p class="x-rec__back"><a href="/inbox">{ v.T("web.student.inbox.back") }</a></p>
+	}
+}

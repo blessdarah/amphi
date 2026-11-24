@@ -187,10 +187,6 @@ func kindTone(k string) string {
 	return "blue"
 }
 
-func countText(v web.View, key string, n int) string {
-	return replaceN(v.T(key), n)
-}
-
 // electivesCard is the browser: approved offerings to add, with slots and seats left; another
 // group of a course already there switches it.
 templ electivesCard(v web.View, p regPage) {

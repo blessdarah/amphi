@@ -20,23 +20,28 @@ import (
 //	Requirements       API GET /v1/document-requirements
 //	CreateRequirement  API POST /v1/document-requirements
 //	EditRequirement    API PATCH /v1/document-requirements/{id}
-//	MyDocuments        API GET /v1/me/documents
-//	SubmitDocument     API PUT /v1/me/documents/{requirementId}
+//	MyDocuments        API GET /v1/me/documents · web GET /documents · web GET /requests ·
+//	                     web POST /documents/{requirement} · web POST /requests/correction/{id}/reply ·
+//	                     web POST /requests/status/{id}/cancel
+//	SubmitDocument     API PUT /v1/me/documents/{requirementId} · web POST /documents/{requirement}
 //	ReviewQueue        API GET /v1/documents/review
 //	ReviewDocument     API POST /v1/documents/{id}/review
-//	RequestCorrection  API POST /v1/me/record-corrections
-//	MyCorrections      API GET /v1/me/record-corrections
-//	ReplyCorrection    API POST /v1/me/record-corrections/{id}/reply
+//	RequestCorrection  API POST /v1/me/record-corrections · web POST /requests/correction
+//	MyCorrections      API GET /v1/me/record-corrections · web GET /profile · web GET /requests ·
+//	                     web POST /profile/contact · web POST /requests/correction/{id}/reply ·
+//	                     web POST /requests/status/{id}/cancel
+//	ReplyCorrection    API POST /v1/me/record-corrections/{id}/reply · web POST /requests/correction/{id}/reply
 //	Corrections        API GET /v1/record-corrections
 //	DecideCorrection   API POST /v1/record-corrections/{id}/decide
-//	RequestMine        API POST /v1/me/status-requests
+//	RequestMine        API POST /v1/me/status-requests · web POST /requests/status
 //	RequestFor         API POST /v1/students/{id}/status-requests
-//	MyRequests         API GET /v1/me/status-requests
+//	MyRequests         API GET /v1/me/status-requests · web GET /requests ·
+//	                     web POST /requests/correction/{id}/reply · web POST /requests/status/{id}/cancel
 //	Requests           API GET /v1/status-requests
 //	DecideRequest      API POST /v1/status-requests/{id}/decide
 //	RecordRequest      API POST /v1/status-requests/{id}/record
 //	ResubmitRequest    API POST /v1/status-requests/{id}/resubmit
-//	CancelRequest      API POST /v1/status-requests/{id}/cancel
+//	CancelRequest      API POST /v1/status-requests/{id}/cancel · web POST /requests/status/{id}/cancel
 //
 // End of service index.
 
