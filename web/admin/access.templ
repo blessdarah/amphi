@@ -43,9 +43,10 @@ templ rolesListPage(v web.View, shell c.ShellProps, p rolesPage) {
 		@rolesHeader(v, v.T("web.access.sub"), p.CanAssign)
 		@rolesTabs(v, "roles")
 		@c.TableCard(c.TableCardProps{
-		Toolbar: rolesToolbar(v, p),
-		Footer: v.T("web.access.fixed_note"),
-	 Count: count(v.T("web.access.n_roles"), len(p.Rows)),
+			Toolbar: rolesToolbar(v, p),
+			Filters: c.FilterBar(p.FilterBar),
+			Footer:  v.T("web.access.fixed_note"),
+			Pager:   c.Pager(p.Pager),
 		}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.access.no_match"), Body: v.T("web.access.no_match_body")})
@@ -95,12 +96,15 @@ templ rolesListPage(v web.View, shell c.ShellProps, p rolesPage) {
 
 templ rolesToolbar(v web.View, p rolesPage) {
 	@c.FilterTabs(v.T("web.access.filter"), []c.Tab{
-		{Label: v.T("web.access.filter.all"), Href: "/admin/roles", Count: strconv.Itoa(p.All), Active: p.Show == ""},
-		{Label: v.T("web.access.filter.held"), Href: "/admin/roles?show=held", Count: strconv.Itoa(p.Held), Active: p.Show == "held"},
-		{Label: v.T("web.access.filter.vacant"), Href: "/admin/roles?show=vacant", Count: strconv.Itoa(p.Vacant), Active: p.Show == "vacant"},
+		{Label: v.T("web.access.filter.all"), Href: p.Table.Href("show", ""), Count: strconv.Itoa(p.All), Active: p.Show == ""},
+		{Label: v.T("web.access.filter.held"), Href: p.Table.Href("show", "held"), Count: strconv.Itoa(p.Held), Active: p.Show == "held"},
+		{Label: v.T("web.access.filter.vacant"), Href: p.Table.Href("show", "vacant"), Count: strconv.Itoa(p.Vacant), Active: p.Show == "vacant"},
 	})
-	@c.Search(c.SearchProps{Action: "/admin/roles", Value: p.Q, Placeholder: v.T("web.access.search"), Hidden: hiddenIf("show", p.Show)})
+	@c.Search(c.SearchProps{Action: "/admin/roles", Value: p.Q, Placeholder: v.T("web.access.search"), Hidden: p.Table.Keep("q")})
 }
+
+// filtered: the table has a search or a filter applied (an empty table is "no match", not "none yet").
+func filtered(t web.Table, f c.FilterBarProps) bool { return t.Get("q") != "" || len(f.Chips) > 0 }
 
 func hiddenIf(k, val string) map[string]string {
 	if val == "" {
@@ -230,8 +234,14 @@ templ matrixTable(v web.View, rows []matrixRow) {
 
 // holdersTable is the People tab (current, with End) or the History tab (everything).
 templ holdersTable(v web.View, p rolePage, current bool) {
-	@c.TableCard(c.TableCardProps{Count: count(v.T(plural(len(p.Holders), "web.access.n_assignments_one", "web.access.n_assignments")), len(p.Holders))}) {
-		if len(p.Holders) == 0 {
+	@c.TableCard(c.TableCardProps{
+		Toolbar: c.Search(c.SearchProps{Action: "/admin/roles/" + p.Role.Key, Value: p.Table.Get("q"), Placeholder: v.T("web.access.search_people"), Hidden: p.Table.Keep("q")}),
+		Filters: c.FilterBar(p.FilterBar),
+		Pager:   c.Pager(p.Pager),
+	}) {
+		if len(p.Holders) == 0 && filtered(p.Table, p.FilterBar) {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.access.no_match"), Body: v.T("web.access.no_match_body")})
+		} else if len(p.Holders) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconStudents, Title: v.T("web.access.nobody"), Body: v.T("web.access.nobody_body")}) {
 				if p.CanAssign {
 					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.access.assign_this"), Href: "/admin/scopes?assign=1&role=" + p.Role.Key})
@@ -395,12 +405,19 @@ templ dutiesPage(v web.View, shell c.ShellProps, rows []dutyRow, canAssign bool)
 
 // ---------- change history ----------
 
-templ historyPage(v web.View, shell c.ShellProps, hs []roles.Holder, canAssign bool) {
+templ historyPage(v web.View, shell c.ShellProps, p historyView) {
 	@c.Shell(shell) {
-		@rolesHeader(v, v.T("web.access.history.sub"), canAssign)
+		@rolesHeader(v, v.T("web.access.history.sub"), p.CanAssign)
 		@rolesTabs(v, "history")
-		@c.TableCard(c.TableCardProps{Footer: v.T("web.access.history.foot"), Count: count(v.T(plural(len(hs), "web.access.n_assignments_one", "web.access.n_assignments")), len(hs))}) {
-			if len(hs) == 0 {
+		@c.TableCard(c.TableCardProps{
+			Toolbar: c.Search(c.SearchProps{Action: "/admin/roles/history", Value: p.Table.Get("q"), Placeholder: v.T("web.access.search_history"), Hidden: p.Table.Keep("q")}),
+			Filters: c.FilterBar(p.FilterBar),
+			Footer:  v.T("web.access.history.foot"),
+			Pager:   c.Pager(p.Pager),
+		}) {
+			if len(p.Rows) == 0 && filtered(p.Table, p.FilterBar) {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.access.no_match"), Body: v.T("web.access.no_match_body")})
+			} else if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconClock, Title: v.T("web.access.history.empty"), Body: v.T("web.access.history.empty_body")})
 			} else {
 				<table class="c-table">
@@ -415,7 +432,7 @@ templ historyPage(v web.View, shell c.ShellProps, hs []roles.Holder, canAssign b
 						</tr>
 					</thead>
 					<tbody>
-						for _, x := range hs {
+						for _, x := range p.Rows {
 							<tr>
 								<td class="c-muted">{ shortDate(v, x.CreatedAt) }</td>
 								<td><a class="c-cell__title" href={ templ.SafeURL("/admin/roles/" + x.Role) }>{ v.T("role.name." + x.Role) }</a></td>
@@ -454,13 +471,14 @@ templ scopesPageView(v web.View, shell c.ShellProps, p scopesPage) {
 			}
 		}
 		<div class="x-treebar">
-			@c.Search(c.SearchProps{Action: "/admin/scopes", Value: p.Q, Placeholder: v.T("web.access.scopes.search"), Hidden: hiddenIf("view", viewParam(p.All))})
+			@c.Search(c.SearchProps{Action: "/admin/scopes", Value: p.Q, Placeholder: v.T("web.access.scopes.search"), Hidden: p.Table.Keep("q")})
 			@c.FilterTabs(v.T("web.access.scopes.view"), []c.Tab{
-				{Label: v.T("web.access.scopes.leaders"), Href: "/admin/scopes", Active: !p.All},
-				{Label: v.T("web.access.scopes.all"), Href: "/admin/scopes?view=all", Active: p.All},
+				{Label: v.T("web.access.scopes.leaders"), Href: p.Table.Href("view", ""), Active: !p.All},
+				{Label: v.T("web.access.scopes.all"), Href: p.Table.Href("view", "all"), Active: p.All},
 			})
 		</div>
 		<section class="c-tablecard">
+			@c.FilterBar(p.FilterBar)
 			<ul class="x-tree">
 				@scopeRow(v, p, p.Tree, 0)
 				for _, f := range p.Tree.Children {
@@ -472,19 +490,13 @@ templ scopesPageView(v web.View, shell c.ShellProps, p scopesPage) {
 			</ul>
 			<div class="c-tablecard__foot">
 				<span>{ strconvReplace(v.T("web.access.scopes.foot"), "{f}", strconv.Itoa(p.Faculties), "{d}", strconv.Itoa(p.Depts), "{v}", strconv.Itoa(p.Vacancies)) }</span>
+				@c.Pager(p.Pager)
 			</div>
 		</section>
 		if p.Assign != nil {
 			@assignDrawer(v, p)
 		}
 	}
-}
-
-func viewParam(all bool) string {
-	if all {
-		return "all"
-	}
-	return ""
 }
 
 templ scopeRow(v web.View, p scopesPage, n scopeNode, depth int) {

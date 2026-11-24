@@ -39,6 +39,13 @@ func TestWebRolesAndAccess(t *testing.T) {
 	if st, body, _ := sa.get("/admin/roles?q=bursar"); st != 200 || !strings.Contains(body, "Fee structures") || strings.Contains(body, "Head of Department") {
 		t.Fatalf("search: %d", st)
 	}
+	// The records table: a filter is a chip, the tabs keep it, the footer pages.
+	if st, body, _ := sa.get("/admin/roles?scope=department&page=3"); st != 200 || !strings.Contains(body, "Scope level is") ||
+		!strings.Contains(body, `href="/admin/roles/hod"`) || strings.Contains(body, `href="/admin/roles/bursar"`) ||
+		!strings.Contains(body, `href="/admin/roles?scope=department&amp;show=vacant"`) || !strings.Contains(body, `aria-label="Remove filter: Scope level is Department"`) ||
+		!strings.Contains(body, `class="c-pager"`) || !strings.Contains(body, `<input type="hidden" name="scope" value="department">`) {
+		t.Fatalf("scope filter: %d", st)
+	}
 
 	// A role's permissions come from the policy: the HOD edits courses, only in their department.
 	if st, body, _ := sa.get("/admin/roles/hod"); st != 200 || !strings.Contains(body, "Edit: Allowed · Department") || !strings.Contains(body, "Approve: Not allowed") {
@@ -73,6 +80,22 @@ func TestWebRolesAndAccess(t *testing.T) {
 	if st, body, _ := sa.get("/admin/scopes?assign=1&role=dean&who=bursar"); st != 200 || !strings.Contains(body, "Assign a role") || !strings.Contains(body, "bursar Test") {
 		t.Fatalf("drawer search: %d", st)
 	}
+	// Scopes: vacant posts as a filter; the drawer's keys don't follow the table's links.
+	if st, body, _ := sa.get("/admin/scopes?posts=vacant"); st != 200 || !strings.Contains(body, "Head posts is") ||
+		strings.Contains(body, "Faculty of Arts") || !strings.Contains(body, `class="c-pager"`) {
+		t.Fatalf("scopes filter: %d", st)
+	}
+	if st, body, _ := sa.get("/admin/scopes?posts=vacant&assign=1"); st != 200 || !strings.Contains(body, `href="/admin/scopes?posts=vacant&amp;view=all"`) {
+		t.Fatalf("scopes with the drawer: %d", st)
+	}
+	// A role's people: search, state and unit filters, pager.
+	if st, body, _ := sa.get("/admin/roles/dean?tab=people&state=active"); st != 200 || !strings.Contains(body, "1 assignment matches") ||
+		!strings.Contains(body, "State is") || !strings.Contains(body, `href="/admin/roles/dean?tab=people"`) || !strings.Contains(body, "registrar Test") {
+		t.Fatalf("people filter: %d", st)
+	}
+	if st, body, _ := sa.get("/admin/roles/dean?tab=people&q=nobody-here"); st != 200 || !strings.Contains(body, "0 assignments match") {
+		t.Fatalf("people search: %d", st)
+	}
 
 	// Ending it: the dialog, a refusal for the registrar, then the system administrator ends it.
 	hs, err := a.Services().Roles.Holders(sessionCtx(t, a, slug), roles.Filter{Role: "dean", State: "current"}, 10)
@@ -92,6 +115,10 @@ func TestWebRolesAndAccess(t *testing.T) {
 	}
 	if st, body, _ := sa.get("/admin/roles/history"); st != 200 || !strings.Contains(body, "Ended early") || !strings.Contains(body, "Term ended") {
 		t.Fatalf("history: %d", st)
+	}
+	if st, body, _ := sa.get("/admin/roles/history?role=dean&state=revoked"); st != 200 || !strings.Contains(body, "Role is") || !strings.Contains(body, "Term ended") ||
+		!strings.Contains(body, `href="/admin/roles/history?role=dean"`) || !strings.Contains(body, "Clear filters") || !strings.Contains(body, `class="c-pager"`) {
+		t.Fatalf("history filter: %d", st)
 	}
 
 	// Duty rules and the preview.

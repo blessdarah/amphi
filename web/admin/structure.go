@@ -60,13 +60,18 @@ type structurePage struct {
 	R          rights
 	S          orgunit.Structure
 	Tab        string // faculties, departments, chart
-	Show       string // faculties: active, proposed, archived, notready
+	Show       string // faculties: active, proposed, archived, refused
 	Q          string
-	VacantOnly bool // the org chart's "Show vacant only"
-	Imported   int  // rows just imported (a success banner)
-	Faculties  []orgunit.Node
-	Rows       []deptRow
-	Counts     map[string]int
+	VacantOnly bool           // the org chart's "Show vacant only"
+	Imported   int            // rows just imported (a success banner)
+	Faculties  []orgunit.Node // this page of the Faculties tab
+	Rows       []deptRow      // this page of the Departments tab
+	Total      int            // rows matching the tab's search and filters
+	Counts     map[string]int // faculties by status, and active departments (the view tabs)
+	ShowCounts map[string]int // the Faculties tab's status tabs, with the search and filters
+	Table      web.Table
+	FilterBar  c.FilterBarProps
+	Pager      c.PagerProps
 	NotReady   []orgunit.Node
 	VC         string
 	Campuses   []c.Option
@@ -79,19 +84,26 @@ type deptRow struct {
 }
 
 type facultyPage struct {
-	R        rights
-	F        orgunit.Node
-	Show     string // active, archived
-	Q        string
-	Glance   bool
-	Depts    []orgunit.Node
-	Counts   map[string]int
-	Faculty  []orgunit.Node // every active faculty (moving a department)
-	Campus   string         // the faculty's campus, by name
-	ToMe     map[uuid.UUID]bool
-	By       string // a proposed faculty's proposer, by name
-	Note     string // what didn't work after creating a unit (?note=)
-	Campuses []c.Option
+	R      rights
+	F      orgunit.Node
+	Show   string // active, archived
+	Q      string
+	Glance bool
+	Depts  []orgunit.Node // this page of them
+	Total  int            // departments matching the search and filters
+	Vacant int            // of them, head posts to fill
+	Counts map[string]int // departments by status (the Departments tab's count)
+	// The departments table: its status tabs' counts (with the search and filters), state, chips, pager.
+	ShowCounts map[string]int
+	Table      web.Table
+	FilterBar  c.FilterBarProps
+	Pager      c.PagerProps
+	Faculty    []orgunit.Node // every active faculty (moving a department)
+	Campus     string         // the faculty's campus, by name
+	ToMe       map[uuid.UUID]bool
+	By         string // a proposed faculty's proposer, by name
+	Note       string // what didn't work after creating a unit (?note=)
+	Campuses   []c.Option
 
 	Add         *unitForm
 	Edit        *unitForm
@@ -187,15 +199,17 @@ func (h *handlers) renderStructure(w http.ResponseWriter, r *http.Request, statu
 		h.problem(w, r, err)
 		return
 	}
-	p := structurePage{R: h.rightsFor(ctx), S: s, Tab: q.Get("tab"), Show: q.Get("show"), Q: strings.TrimSpace(q.Get("q")),
-		VacantOnly: q.Get("vacant") == "1", Counts: map[string]int{}}
+	if q.Get("show") == "notready" { // the old address of "Not ready" (now a filter)
+		q.Del("show")
+		q.Set("setup", "notready")
+		r.URL.RawQuery = q.Encode()
+	}
+	p := structurePage{R: h.rightsFor(ctx), S: s, Tab: q.Get("tab"), VacantOnly: q.Get("vacant") == "1", Counts: map[string]int{}}
 	p.Imported, _ = strconv.Atoi(q.Get("imported"))
 	if p.Tab != "departments" && p.Tab != "chart" {
 		p.Tab = "faculties"
 	}
-	if p.Show == "" {
-		p.Show = "active"
-	}
+	var depts []deptRow
 	for _, f := range s.Faculties {
 		p.Counts[string(f.Status)]++
 		if f.Status == orgunit.StatusActive && !f.Ready() {
@@ -204,21 +218,15 @@ func (h *handlers) renderStructure(w http.ResponseWriter, r *http.Request, statu
 		for _, d := range f.Departments {
 			if d.Status == orgunit.StatusActive {
 				p.Counts["departments"]++
-				if matches(p.Q, d.Code, d.NameEN, d.NameFR, f.Code, f.NameEN, f.NameFR) {
-					p.Rows = append(p.Rows, deptRow{D: d, Faculty: f})
-				}
+				depts = append(depts, deptRow{D: d, Faculty: f})
 			}
 		}
-		keep := false
-		switch p.Show {
-		case "notready":
-			keep = f.Status == orgunit.StatusActive && !f.Ready()
-		default:
-			keep = string(f.Status) == p.Show
-		}
-		if keep && matches(p.Q, f.Code, f.NameEN, f.NameFR) {
-			p.Faculties = append(p.Faculties, f)
-		}
+	}
+	switch p.Tab {
+	case "faculties":
+		p.facultiesTable(v, tableOf(r.URL, "/admin/structure", "show", "setup", "dean", "type"))
+	case "departments":
+		p.departmentsTable(v, tableOf(r.URL, "/admin/structure", "tab", "faculty", "head"), depts)
 	}
 	if p.Tab == "chart" {
 		p.VC = h.holderName(ctx, "vice_chancellor")
@@ -230,6 +238,131 @@ func (h *handlers) renderStructure(w http.ResponseWriter, r *http.Request, statu
 		p.New = h.unitFormFrom(ctx, q, "")
 	}
 	web.Render(w, r, status, v, structurePageView(v, h.academicsShell(r, v, "structure"), p))
+}
+
+// facultiesTable filters and pages the Faculties tab: status (the filter tabs, Active by
+// default), setup, Dean, type (when the school has both faculties and schools), and the search.
+func (p *structurePage) facultiesTable(v web.View, t web.Table) {
+	ft := withDefault(t, "show", string(orgunit.StatusActive))
+	p.Table, p.Q, p.Show = t, t.Get("q"), ft.Get("show")
+	rows, opts := facets(ft, p.S.Faculties, func(f orgunit.Node) bool { return matches(p.Q, f.Code, f.NameEN, f.NameFR) },
+		[]string{"show", "setup", "dean", "type"}, func(f orgunit.Node, k string) (string, string) {
+			switch k {
+			case "show":
+				return string(f.Status), ""
+			case "setup":
+				if f.Status != orgunit.StatusActive {
+					return "", ""
+				}
+				if f.Ready() {
+					return "ready", v.T("web.structure.state.ready")
+				}
+				return "notready", v.T("web.structure.filter.notready")
+			case "dean":
+				return headState(v, f)
+			}
+			return string(f.Type), v.T("web.access.kind." + string(f.Type))
+		})
+	p.ShowCounts = map[string]int{}
+	for _, o := range opts["show"] {
+		p.ShowCounts[o.Value] = o.Count
+	}
+	fs := []web.Filter{
+		{Key: "setup", Label: v.T("web.structure.col.setup"), Options: ordered(nonEmpty(opts["setup"]), "ready", "notready")},
+		{Key: "dean", Label: v.T("web.structure.col.dean"), Options: ordered(nonEmpty(opts["dean"]), "filled", "pending", "vacant")},
+	}
+	if types := nonEmpty(opts["type"]); len(types) > 1 || t.Get("type") != "" {
+		fs = append(fs, web.Filter{Key: "type", Label: v.T("web.access.col.type"), Options: types})
+	}
+	p.Total = len(rows)
+	p.Faculties = web.Slice(&p.Table, rows)
+	p.FilterBar = p.Table.Filters(v, v.T(plural(len(rows), "web.structure.match_faculty", "web.structure.match_faculties")), len(rows), fs...)
+	p.Pager = p.Table.Pager(v, len(rows), len(p.Faculties))
+}
+
+// departmentsTable filters and pages the Departments tab (active departments): by faculty,
+// head of department, and the search.
+func (p *structurePage) departmentsTable(v web.View, t web.Table, all []deptRow) {
+	p.Table, p.Q = t, t.Get("q")
+	rows, opts := facets(t, all, func(x deptRow) bool {
+		return matches(p.Q, x.D.Code, x.D.NameEN, x.D.NameFR, x.Faculty.Code, x.Faculty.NameEN, x.Faculty.NameFR)
+	}, []string{"faculty", "head"}, func(x deptRow, k string) (string, string) {
+		if k == "faculty" {
+			return x.Faculty.ID.String(), x.Faculty.Code + " · " + x.Faculty.Name(v.Locale)
+		}
+		return headState(v, x.D)
+	})
+	fs := []web.Filter{
+		{Key: "faculty", Label: v.T("web.structure.col.faculty"), Options: opts["faculty"]},
+		{Key: "head", Label: v.T("web.structure.col.hod"), Options: ordered(nonEmpty(opts["head"]), "filled", "pending", "vacant")},
+	}
+	p.Total = len(rows)
+	p.Rows = web.Slice(&p.Table, rows)
+	p.FilterBar = p.Table.Filters(v, v.T(plural(len(rows), "web.structure.match_department", "web.structure.match_departments")), len(rows), fs...)
+	p.Pager = p.Table.Pager(v, len(rows), len(p.Rows))
+}
+
+// deptTable filters and pages a faculty's departments: status (the filter tabs, Active by
+// default), head of department, and the search.
+func (p *facultyPage) deptTable(v web.View, t web.Table) {
+	ft := withDefault(t, "show", p.Show)
+	p.Table = t
+	rows, opts := facets(ft, p.F.Departments, func(d orgunit.Node) bool { return matches(p.Q, d.Code, d.NameEN, d.NameFR) },
+		[]string{"show", "head"}, func(d orgunit.Node, k string) (string, string) {
+			if k == "show" {
+				return string(d.Status), ""
+			}
+			return headState(v, d)
+		})
+	p.ShowCounts = map[string]int{}
+	for _, o := range opts["show"] {
+		p.ShowCounts[o.Value] = o.Count
+	}
+	head := web.Filter{Key: "head", Label: v.T("web.structure.col.hod"), Options: ordered(nonEmpty(opts["head"]), "filled", "pending", "vacant")}
+	p.Total, p.Vacant = len(rows), vacantPosts(rows)
+	p.Depts = web.Slice(&p.Table, rows)
+	p.FilterBar = p.Table.Filters(v, v.T(plural(len(rows), "web.structure.match_department", "web.structure.match_departments")), len(rows), head)
+	p.Pager = p.Table.Pager(v, len(rows), len(p.Depts))
+}
+
+// headState is a unit's head post for the filters: filled, pending (waiting for confirmation)
+// or vacant; "" for a unit that isn't active.
+func headState(v web.View, n orgunit.Node) (string, string) {
+	switch {
+	case n.Status != orgunit.StatusActive:
+		return "", ""
+	case n.Head != nil:
+		return "filled", v.T("web.structure.head.filled")
+	case n.Pending != nil:
+		return "pending", v.T("web.structure.head.pending")
+	}
+	return "vacant", v.T("web.structure.vacant")
+}
+
+// nonEmpty drops the option for rows a filter doesn't apply to.
+func nonEmpty(opts []web.FilterValue) []web.FilterValue {
+	out := make([]web.FilterValue, 0, len(opts))
+	for _, o := range opts {
+		if o.Value != "" {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// withDefault is t with key set to val when the query doesn't say: the filter a tab row applies
+// without a parameter (Active). Links still come from t, so the default stays out of the URL.
+func withDefault(t web.Table, key, val string) web.Table {
+	if t.Get(key) != "" {
+		return t
+	}
+	q := url.Values{}
+	for k, vs := range t.Query {
+		q[k] = vs
+	}
+	q.Set(key, val)
+	t.Query = q
+	return t
 }
 
 // holderName is who holds an institution-wide role today ("" when nobody, or not allowed to see).
@@ -455,10 +588,8 @@ func (h *handlers) renderFaculty(w http.ResponseWriter, r *http.Request, status 
 	p.Note, p.Campuses = q.Get("note"), campusOptions(ctx, h, v)
 	for _, d := range f.Departments {
 		p.Counts[string(d.Status)]++
-		if string(d.Status) == p.Show && matches(p.Q, d.Code, d.NameEN, d.NameFR) {
-			p.Depts = append(p.Depts, d)
-		}
 	}
+	p.deptTable(v, tableOf(r.URL, facultyHref(p, ""), "show", "head", "glance"))
 	for _, x := range s.Faculties {
 		if x.Status == orgunit.StatusActive && x.ID != f.ID {
 			p.Faculty = append(p.Faculty, x)

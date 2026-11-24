@@ -2236,5 +2236,21 @@
   "web.table.add_filter": "+ Filtre",
   "web.table.clear": "Effacer les filtres",
   "web.table.remove_filter": "Retirer le filtre : {field} {value}",
-  "web.table.is": "{field} :"
+  "web.table.is": "{field} :",
+  "web.access.match_role": "{n} rôle correspond",
+  "web.access.match_roles": "{n} rôles correspondent",
+  "web.access.match_assignment": "{n} attribution correspond",
+  "web.access.match_assignments": "{n} attributions correspondent",
+  "web.access.search_people": "Chercher une personne ou une unité",
+  "web.access.search_history": "Chercher une personne, un rôle ou une unité",
+  "web.access.scopes.posts": "Postes de direction",
+  "web.access.scopes.vacant_posts": "Vacants",
+  "web.access.scopes.match_one": "{n} faculté ou école correspond",
+  "web.access.scopes.match": "{n} facultés et écoles correspondent",
+  "web.structure.match_faculty": "{n} faculté correspond",
+  "web.structure.match_faculties": "{n} facultés correspondent",
+  "web.structure.match_department": "{n} département correspond",
+  "web.structure.match_departments": "{n} départements correspondent",
+  "web.structure.head.filled": "Pourvu",
+  "web.structure.head.pending": "En attente de confirmation"
 }

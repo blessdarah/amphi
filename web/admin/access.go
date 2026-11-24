@@ -55,6 +55,7 @@ func initialsOf(name string) string {
 // roleRow is one line of the roles table.
 type roleRow struct {
 	Key, Name, Desc, Scope string
+	ScopeKey               string // institution, faculty, department
 	Holders                int
 	Changed                string
 }
@@ -81,36 +82,120 @@ func (h *handlers) rolesList(w http.ResponseWriter, r *http.Request) {
 		h.problem(w, r, err)
 		return
 	}
-	q, f := strings.TrimSpace(r.URL.Query().Get("q")), r.URL.Query().Get("show")
-	var rows []roleRow
-	held := 0
+	t := tableOf(r.URL, "/admin/roles", "show", "scope")
+	pv := rolesPage{Table: t, Q: t.Get("q"), Show: t.Get("show"), CanAssign: h.d.Roles.CanAssign(ctx)}
+	all := make([]roleRow, 0, len(sums))
 	for _, s := range sums {
-		if s.Holders > 0 {
-			held++
-		}
 		row := roleRow{Key: s.Key, Name: v.T("role.name." + s.Key), Desc: v.T("web.role.desc." + s.Key),
-			Scope: v.T("web.access.scope." + string(s.Scope)), Holders: s.Holders}
+			Scope: v.T("web.access.scope." + string(s.Scope)), ScopeKey: string(s.Scope), Holders: s.Holders}
 		if s.ChangedAt != nil {
 			row.Changed = join(" · ", shortDate(v, *s.ChangedAt), shortName(s.ChangedBy))
 		}
-		switch {
-		case f == "held" && s.Holders == 0, f == "vacant" && s.Holders > 0:
-			continue
-		case q != "" && !matches(q, row.Name, row.Desc, row.Scope):
-			continue
-		}
-		rows = append(rows, row)
+		all = append(all, row)
 	}
-	pv := rolesPage{Rows: rows, Q: q, Show: f, All: len(sums), Held: held, Vacant: len(sums) - held,
-		CanAssign: h.d.Roles.CanAssign(ctx)}
+	rows, opts := facets(t, all, func(x roleRow) bool { return matches(pv.Q, x.Name, x.Desc, x.Scope) },
+		[]string{"show", "scope"}, func(x roleRow, k string) (string, string) {
+			if k == "show" {
+				if x.Holders > 0 {
+					return "held", ""
+				}
+				return "vacant", ""
+			}
+			return x.ScopeKey, x.Scope
+		})
+	pv.Held, pv.Vacant = countOf(opts["show"], "held"), countOf(opts["show"], "vacant")
+	pv.All = pv.Held + pv.Vacant
+	scope := web.Filter{Key: "scope", Label: v.T("web.access.col.scope"), Options: opts["scope"]}
+	pv.Rows = web.Slice(&pv.Table, rows)
+	pv.FilterBar = pv.Table.Filters(v, v.T(plural(len(rows), "web.access.match_role", "web.access.match_roles")), len(rows), scope)
+	pv.Pager = pv.Table.Pager(v, len(rows), len(pv.Rows))
 	web.Render(w, r, http.StatusOK, v, rolesListPage(v, h.shellFor(r, v, "roles"), pv))
 }
 
 type rolesPage struct {
-	Rows              []roleRow
+	Rows              []roleRow // this page of them
 	Q, Show           string
-	All, Held, Vacant int
+	All, Held, Vacant int // the filter tabs, with the search and the other filters
 	CanAssign         bool
+	Table             web.Table
+	FilterBar         c.FilterBarProps
+	Pager             c.PagerProps
+}
+
+// tableOf is a list's table state with only the table's own query keys (and q, page, rows), so
+// overlays (?assign=, ?revoke=, ?edit= …) and notices don't follow its filter and pager links.
+func tableOf(u *url.URL, path string, keys ...string) web.Table {
+	src, q := u.Query(), url.Values{}
+	for _, k := range append(keys, "q", "page", "rows") {
+		if vs, ok := src[k]; ok {
+			q[k] = vs
+		}
+	}
+	return web.TableOf(&url.URL{Path: path, RawQuery: q.Encode()})
+}
+
+// facets filters rows by the table's filters on keys: val gives a row's value and label for a
+// key, found says whether the search matches it. A row is in when it is found and every
+// applied filter matches. Each key's options are the values any row has (in order of first
+// appearance), counting the rows the search and the other filters let through.
+func facets[T any](t web.Table, rows []T, found func(T) bool, keys []string, val func(T, string) (string, string)) ([]T, map[string][]web.FilterValue) {
+	opts, at := map[string][]web.FilterValue{}, map[string]int{}
+	var in []T
+	for _, row := range rows {
+		ok := found(row)
+		miss, misses := "", 0
+		vals := make([][2]string, len(keys))
+		for i, k := range keys {
+			value, label := val(row, k)
+			vals[i] = [2]string{value, label}
+			if cur := t.Get(k); cur != "" && cur != value {
+				miss, misses = k, misses+1
+			}
+		}
+		if ok && misses == 0 {
+			in = append(in, row)
+		}
+		for i, k := range keys {
+			id := k + "\x00" + vals[i][0]
+			j, seen := at[id]
+			if !seen {
+				j, at[id] = len(opts[k]), len(opts[k])
+				opts[k] = append(opts[k], web.FilterValue{Value: vals[i][0], Label: vals[i][1]})
+			}
+			if ok && (misses == 0 || (misses == 1 && miss == k)) {
+				opts[k][j].Count++
+			}
+		}
+	}
+	return in, opts
+}
+
+// ordered puts options in the given order of values; others follow as they were.
+func ordered(opts []web.FilterValue, order ...string) []web.FilterValue {
+	out := make([]web.FilterValue, 0, len(opts))
+	for _, o := range order {
+		for _, x := range opts {
+			if x.Value == o {
+				out = append(out, x)
+			}
+		}
+	}
+	for _, x := range opts {
+		if !slices.Contains(order, x.Value) {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// countOf is how many rows an option counts.
+func countOf(opts []web.FilterValue, value string) int {
+	for _, o := range opts {
+		if o.Value == value {
+			return o.Count
+		}
+	}
+	return 0
 }
 
 func matches(q string, fields ...string) bool {
@@ -198,10 +283,56 @@ type rolePage struct {
 	Summary   roles.Summary
 	Tab       string
 	Matrix    []matrixRow
-	Holders   []roles.Holder
-	Revoke    *roles.Holder // the assignment being ended (dialog open)
+	Holders   []roles.Holder // this page of the People or History tab
+	Total     int            // assignments matching the search and filters
+	Revoke    *roles.Holder  // the assignment being ended (dialog open)
 	RevokeErr string
 	CanAssign bool
+	Table     web.Table
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
+}
+
+// maxHolders is how many assignments a list loads: every one a school has, in practice.
+const maxHolders = 5000
+
+// holderFilters narrows assignments by the table's search (person, role, unit, who granted it)
+// and filters: state, unit, and with withRole the role.
+func holderFilters(v web.View, t web.Table, hs []roles.Holder, withRole bool) ([]roles.Holder, c.FilterBarProps) {
+	keys := []string{"state", "unit"}
+	if withRole {
+		keys = append(keys, "role")
+	}
+	q, now := t.Get("q"), nowFor()
+	rows, opts := facets(t, hs, func(x roles.Holder) bool {
+		return matches(q, x.Name(), v.T("role.name."+x.Role), where(v, x), x.UnitCode, x.GrantedByName, x.RevokedByName)
+	}, keys, func(x roles.Holder, k string) (string, string) {
+		switch k {
+		case "state":
+			st := string(x.StateAt(now))
+			return st, v.T("web.access.state." + st)
+		case "role":
+			return x.Role, v.T("role.name." + x.Role)
+		}
+		if x.ScopeID == nil {
+			return "institution", where(v, x)
+		}
+		return x.ScopeID.String(), where(v, x)
+	})
+	fs := []web.Filter{
+		{Key: "state", Label: v.T("web.access.col.state"), Options: ordered(opts["state"], "active", "scheduled", "expired", "revoked")},
+		{Key: "unit", Label: v.T("web.access.col.where"), Options: sortedByLabel(opts["unit"])},
+	}
+	if withRole {
+		fs = append(fs, web.Filter{Key: "role", Label: v.T("web.access.col.role"), Options: sortedByLabel(opts["role"])})
+	}
+	match := v.T(plural(len(rows), "web.access.match_assignment", "web.access.match_assignments"))
+	return rows, t.Filters(v, match, len(rows), fs...)
+}
+
+func sortedByLabel(opts []web.FilterValue) []web.FilterValue {
+	slices.SortStableFunc(opts, func(a, b web.FilterValue) int { return strings.Compare(a.Label, b.Label) })
+	return opts
 }
 
 func (h *handlers) roleDetail(w http.ResponseWriter, r *http.Request) {
@@ -236,11 +367,12 @@ func (h *handlers) renderRole(w http.ResponseWriter, r *http.Request, status int
 			pv.Summary = s
 		}
 	}
+	var all []roles.Holder
 	switch pv.Tab {
 	case "people":
-		pv.Holders, err = h.d.Roles.Holders(ctx, roles.Filter{Role: key, State: "current"}, 200)
+		all, err = h.d.Roles.Holders(ctx, roles.Filter{Role: key, State: "current"}, maxHolders)
 	case "history":
-		pv.Holders, err = h.d.Roles.Holders(ctx, roles.Filter{Role: key}, 200)
+		all, err = h.d.Roles.Holders(ctx, roles.Filter{Role: key}, maxHolders)
 	default:
 		pv.Tab, pv.Matrix = "permissions", matrixFor(v, key)
 	}
@@ -249,11 +381,18 @@ func (h *handlers) renderRole(w http.ResponseWriter, r *http.Request, status int
 		return
 	}
 	if id, err := uuid.Parse(r.URL.Query().Get("revoke")); err == nil {
-		for i := range pv.Holders {
-			if pv.Holders[i].ID == id {
-				pv.Revoke = &pv.Holders[i]
+		for i := range all {
+			if all[i].ID == id {
+				pv.Revoke = &all[i]
 			}
 		}
+	}
+	if pv.Tab != "permissions" {
+		pv.Table = tableOf(r.URL, "/admin/roles/"+key, "tab", "state", "unit")
+		var rows []roles.Holder
+		rows, pv.FilterBar = holderFilters(v, pv.Table, all, false)
+		pv.Total, pv.Holders = len(rows), web.Slice(&pv.Table, rows)
+		pv.Pager = pv.Table.Pager(v, len(rows), len(pv.Holders))
 	}
 	web.Render(w, r, status, v, roleDetailPage(v, h.shellFor(r, v, "roles"), pv))
 }
@@ -334,12 +473,27 @@ func (h *handlers) roleHistory(w http.ResponseWriter, r *http.Request) {
 		h.locked(w, r, v)
 		return
 	}
-	hs, err := h.d.Roles.Holders(ctx, roles.Filter{Roles: roles.Keys()}, 100)
+	hs, err := h.d.Roles.Holders(ctx, roles.Filter{Roles: roles.Keys()}, maxHolders)
 	if err != nil {
 		h.problem(w, r, err)
 		return
 	}
-	web.Render(w, r, http.StatusOK, v, historyPage(v, h.shellFor(r, v, "roles"), hs, h.d.Roles.CanAssign(ctx)))
+	p := historyView{Table: tableOf(r.URL, "/admin/roles/history", "state", "unit", "role"), CanAssign: h.d.Roles.CanAssign(ctx)}
+	var rows []roles.Holder
+	rows, p.FilterBar = holderFilters(v, p.Table, hs, true)
+	p.Total, p.Rows = len(rows), web.Slice(&p.Table, rows)
+	p.Pager = p.Table.Pager(v, len(rows), len(p.Rows))
+	web.Render(w, r, http.StatusOK, v, historyPage(v, h.shellFor(r, v, "roles"), p))
+}
+
+// historyView is the change history of every role: a page of the assignments, newest first.
+type historyView struct {
+	Rows      []roles.Holder
+	Total     int
+	CanAssign bool
+	Table     web.Table
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
 }
 
 // ---------- scopes: who holds which role where, and assigning one ----------
@@ -367,6 +521,29 @@ type scopesPage struct {
 	Faculties int
 	Depts     int
 	Vacancies int
+	Table     web.Table
+	FilterBar c.FilterBarProps
+	Pager     c.PagerProps
+}
+
+// vacantOnly keeps the faculties with a post nobody holds, and under them the departments
+// with one.
+func vacantOnly(n scopeNode) scopeNode {
+	out := n
+	out.Children = nil
+	for _, f := range n.Children {
+		g := f
+		g.Children = nil
+		for _, d := range f.Children {
+			if len(d.Vacant) > 0 {
+				g.Children = append(g.Children, d)
+			}
+		}
+		if len(f.Vacant) > 0 || len(g.Children) > 0 {
+			out.Children = append(out.Children, g)
+		}
+	}
+	return out
 }
 
 // assignForm is the Assign-a-role drawer.
@@ -396,7 +573,8 @@ func (h *handlers) renderScopes(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	q := r.URL.Query()
-	pv := scopesPage{All: q.Get("view") == "all", Q: strings.TrimSpace(q.Get("q")), CanAssign: h.d.Roles.CanAssign(ctx)}
+	t := tableOf(r.URL, "/admin/scopes", "view", "posts")
+	pv := scopesPage{All: t.Get("view") == "all", Q: t.Get("q"), CanAssign: h.d.Roles.CanAssign(ctx), Table: t}
 	tree, facs, deps, err := h.tree(ctx, v, pv.All)
 	if err != nil {
 		h.problem(w, r, err)
@@ -409,9 +587,22 @@ func (h *handlers) renderScopes(w http.ResponseWriter, r *http.Request, status i
 			pv.Vacancies += len(d.Vacant)
 		}
 	}
+	// The table's rows are the faculties and schools, each with its departments under it.
+	shown := pv.Tree
 	if pv.Q != "" {
-		pv.Tree = filterTree(pv.Tree, pv.Q)
+		shown = filterTree(shown, pv.Q)
 	}
+	vacant := vacantOnly(shown)
+	if t.Get("posts") == "vacant" {
+		shown = vacant
+	}
+	posts := web.Filter{Key: "posts", Label: v.T("web.access.scopes.posts"),
+		Options: []web.FilterValue{{Value: "vacant", Label: v.T("web.access.scopes.vacant_posts"), Count: len(vacant.Children)}}}
+	n := len(shown.Children)
+	pv.Tree = shown
+	pv.Tree.Children = web.Slice(&pv.Table, shown.Children)
+	pv.FilterBar = pv.Table.Filters(v, v.T(plural(n, "web.access.scopes.match_one", "web.access.scopes.match")), n, posts)
+	pv.Pager = pv.Table.Pager(v, n, len(pv.Tree.Children))
 	if form == nil && q.Get("assign") == "1" && pv.CanAssign {
 		form = &assignForm{Role: q.Get("role"), Unit: q.Get("unit"), Q: q.Get("who"), From: time.Now().Format(time.DateOnly)}
 		if id, err := uuid.Parse(q.Get("user")); err == nil {

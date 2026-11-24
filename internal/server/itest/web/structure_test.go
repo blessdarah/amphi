@@ -93,6 +93,21 @@ func TestWebStructureWhileOnboarding(t *testing.T) {
 	if st, body, _ := sa.get("/admin/structure"); st != 200 || !strings.Contains(body, "Ready") || !strings.Contains(body, "1 faculty isn&#39;t ready.") {
 		t.Fatalf("faculties list: %d", st)
 	}
+	// The records tables: filters as chips (the old ?show=notready too), tabs and search keep them.
+	if st, body, _ := sa.get("/admin/structure?show=notready"); st != 200 || !strings.Contains(body, "Setup is") || !strings.Contains(body, `href="`+art+`"`) ||
+		strings.Contains(body, `href="`+to+`"`) || !strings.Contains(body, "1 faculty matches") || !strings.Contains(body, `href="/admin/structure?setup=notready&amp;show=archived"`) ||
+		!strings.Contains(body, `class="c-pager"`) {
+		t.Fatalf("not ready: %d", st)
+	}
+	if st, body, _ := sa.get("/admin/structure?tab=departments&head=filled&new=1"); st != 200 || !strings.Contains(body, "Head of department is") ||
+		!strings.Contains(body, "asong Test") || !strings.Contains(body, `<input type="hidden" name="head" value="filled">`) ||
+		!strings.Contains(body, `href="/admin/structure?tab=departments"`) || !strings.Contains(body, "1 department matches") {
+		t.Fatalf("departments filter: %d", st)
+	}
+	if st, body, _ := sa.get(art + "?head=vacant&edit=1"); st != 200 || !strings.Contains(body, "0 departments match") ||
+		!strings.Contains(body, `href="`+art+`?head=vacant&amp;show=archived"`) || !strings.Contains(body, `href="`+art+`"`) {
+		t.Fatalf("faculty's departments filter: %d", st)
+	}
 
 	// Archiving Arts is blocked by its department; Science (now empty) needs its code typed.
 	if st, body, _ := sa.get(art + "?archive=1"); st != 200 || !strings.Contains(body, "Active departments") {
