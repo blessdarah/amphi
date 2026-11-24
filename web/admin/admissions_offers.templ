@@ -14,7 +14,7 @@ import (
 templ admLettersView(v web.View, shell c.ShellProps, p admLettersPage) {
 	@c.Shell(shell) {
 		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.letters.title"), Sub: v.T("web.admissions.letters.sub"),
-			Crumbs: admCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.letters.title")})}) {
+			Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.letters.title")})}) {
 			if p.CanSend {
 				@c.LinkButton(c.LinkButtonProps{Label: lettersButton(v, p), Href: p.In.Href("letters?confirm=1")})
 			}
@@ -118,7 +118,7 @@ templ admLettersView(v web.View, shell c.ShellProps, p admLettersPage) {
 templ admOffersView(v web.View, shell c.ShellProps, p admOffersPage) {
 	@c.Shell(shell) {
 		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.offers.title"), Sub: v.T("web.admissions.offers.sub"),
-			Crumbs: admCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.offers.title")})}) {
+			Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.offers.title")})}) {
 			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.offers.open_waitlist"), Href: p.In.Href("waitlist"), Variant: c.Secondary})
 		}
 		<div class="x-moneymeta">
@@ -222,7 +222,7 @@ templ admOffersList(v web.View, p admOffersPage) {
 							<td class="c-mono">{ x.Code }</td>
 							<td>{ v.T("web.admissions.offers.kind." + string(x.Kind)) }</td>
 							<td>
-								@c.Status(offerStatus(v, x))
+								@c.Status(offerRowStatus(v, x))
 							</td>
 							<td class="x-nowrap">{ admTime(ctx, v, x.Deadline) }</td>
 							<td>
@@ -276,7 +276,7 @@ templ admPayDialog(v web.View, p admOffersPage) {
 templ admWaitView(v web.View, shell c.ShellProps, p admWaitPage) {
 	@c.Shell(shell) {
 		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.offers.waitlist.title"), Sub: v.T("web.admissions.offers.waitlist.sub"),
-			Crumbs: admCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.offers.waitlist.title")})}) {
+			Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.offers.waitlist.title")})}) {
 			<span class="x-hours">
 				@c.Icon(c.IconClock, 16)
 				{ count(v.T("web.admissions.offers.waitlist.hours"), p.Hours) }

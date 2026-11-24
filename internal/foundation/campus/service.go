@@ -24,7 +24,9 @@ import (
 //
 //	Create           API POST /v1/campuses · web POST /setup/campuses/add
 //	Get              API GET /v1/campuses/{campusId}
-//	List             API GET /v1/campuses · web GET /admin/admissions/{intake}/{page} ·
+//	List             API GET /v1/campuses · web GET /admin/admissions ·
+//	                   web GET /admin/admissions/applications/{id} · web GET /admin/admissions/new ·
+//	                   web GET /admin/admissions/{intake} · web GET /admin/admissions/{intake}/{page} ·
 //	                   web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/announcements ·
 //	                   web GET /admin/announcements/new · web GET /admin/fees/structures ·
 //	                   web GET /admin/fees/structures/{id} · web GET /admin/matriculation ·
@@ -41,7 +43,10 @@ import (
 //	                   web GET /admin/students/corrections · web GET /admin/students/documents ·
 //	                   web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
 //	                   web GET /setup/done · web GET /setup/resume · web GET /setup/{slug} ·
+//	                   web POST /admin/admissions/applications/{id}/documents/{key}/{verb} ·
+//	                   web POST /admin/admissions/applications/{id}/{verb} · web POST /admin/admissions/new ·
 //	                   web POST /admin/admissions/{intake}/{page} ·
+//	                   web POST /admin/admissions/{intake}/{page}/{item} ·
 //	                   web POST /admin/admissions/{intake}/{page}/{item}/{verb} · web POST /admin/announcements ·
 //	                   web POST /admin/announcements/bulk · web POST /admin/announcements/{id}/retract ·
 //	                   web POST /admin/fees/structures · web POST /admin/fees/structures/bulk ·

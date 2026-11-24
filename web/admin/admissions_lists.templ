@@ -37,7 +37,7 @@ templ admFlash(flash, alert string) {
 templ admListsView(v web.View, shell c.ShellProps, p admListsPage) {
 	@c.Shell(shell) {
 		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.lists.title"), Sub: v.T("web.admissions.lists.sub"),
-			Crumbs: admCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.lists.title")})}) {
+			Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.lists.title")})}) {
 			if p.Ready > 0 {
 				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.letters.open"), Href: p.In.Href("letters")})
 			}
@@ -128,7 +128,7 @@ templ admListsView(v web.View, shell c.ShellProps, p admListsPage) {
 templ admListView(v web.View, shell c.ShellProps, p admListPage) {
 	@c.Shell(shell) {
 		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: strconvReplace(v.T("web.admissions.lists.list_title"), "{faculty}", p.Name),
-			Crumbs: admCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.lists.title"), Href: p.In.Href("lists")}, c.Crumb{Label: p.Name})}) {
+			Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.lists.title"), Href: p.In.Href("lists")}, c.Crumb{Label: p.Name})}) {
 			if p.CanApprove {
 				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.lists.return"), Href: p.Href("?return=1"), Variant: c.Secondary})
 				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.lists.approve"), Href: p.Href("?approve=1")})

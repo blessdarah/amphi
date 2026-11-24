@@ -413,7 +413,7 @@ func timeLeft(v web.View, now, deadline time.Time) string {
 	return count(v.T("web.admissions.offers.left.days"), n)
 }
 
-func offerStatus(v web.View, o admOfferRow) (string, c.Tone) {
+func offerRowStatus(v web.View, o admOfferRow) (string, c.Tone) {
 	label := v.T("web.admissions.offers.tab." + string(o.Status))
 	switch o.Status {
 	case admission.OfferMade:
@@ -603,7 +603,7 @@ func (h *handlers) renderWaitlist(w http.ResponseWriter, r *http.Request, status
 	for prog, list := range byProg {
 		code, _ := in.programme(v, prog)
 		for i, a := range admission.RankWaitlist(list) {
-			row := admWaitRow{ID: a.ID, ProgrammeID: prog, Name: appName(a), Number: a.Number, Code: code, Score: scoreText(a.Score), Rank: i + 1}
+			row := admWaitRow{ID: a.ID, ProgrammeID: prog, Name: appName(a), Number: a.Number, Code: code, Score: listScoreText(a.Score), Rank: i + 1}
 			o, offered := wOffer[a.ID]
 			switch {
 			case !offered:

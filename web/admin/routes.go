@@ -144,6 +144,7 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/assign", web.RequireUser(h.assignLine))
 		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/close", web.RequireUser(h.closeLine))
 		h.studentRoutes(mux)
+		h.admissionIntakeRoutes(mux)
 	}
 }
 

@@ -15,7 +15,9 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Structure       API GET /v1/structure · web GET /admin/admissions/{intake}/{page} ·
+//	Structure       API GET /v1/structure · web GET /admin/admissions ·
+//	                  web GET /admin/admissions/applications/{id} · web GET /admin/admissions/new ·
+//	                  web GET /admin/admissions/{intake} · web GET /admin/admissions/{intake}/{page} ·
 //	                  web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/announcements ·
 //	                  web GET /admin/announcements/new · web GET /admin/fees/structures ·
 //	                  web GET /admin/fees/structures/{id} · web GET /admin/matriculation ·
@@ -31,7 +33,10 @@ import (
 //	                  web GET /admin/structure/{id} · web GET /admin/students ·
 //	                  web GET /admin/students/corrections · web GET /admin/students/documents ·
 //	                  web GET /admin/students/status-requests · web GET /admin/students/{id} · web GET /home ·
+//	                  web POST /admin/admissions/applications/{id}/documents/{key}/{verb} ·
+//	                  web POST /admin/admissions/applications/{id}/{verb} · web POST /admin/admissions/new ·
 //	                  web POST /admin/admissions/{intake}/{page} ·
+//	                  web POST /admin/admissions/{intake}/{page}/{item} ·
 //	                  web POST /admin/admissions/{intake}/{page}/{item}/{verb} · web POST /admin/announcements ·
 //	                  web POST /admin/announcements/bulk · web POST /admin/announcements/{id}/retract ·
 //	                  web POST /admin/fees/structures · web POST /admin/fees/structures/bulk ·

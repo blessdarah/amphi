@@ -1,0 +1,333 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/lifecycle/admission"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// The intake set-up wizard (Paper P3-12 · Intake setup · Programmes & capacity, Review and open).
+
+func setupTitle(v web.View, p setupPage) string {
+	if p.In == nil {
+		return v.T("web.admissions.open_intake")
+	}
+	return intakeName(v, p.In.Intake)
+}
+
+func setupAction(p setupPage) string {
+	if p.In == nil {
+		return admissionsPath + "/new"
+	}
+	return intakePath(p.In.ID, "/setup")
+}
+
+func setupVersion(p setupPage) string {
+	if p.In == nil {
+		return "0"
+	}
+	return strconv.Itoa(p.In.Version)
+}
+
+templ setupView(v web.View, shell c.ShellProps, p setupPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: setupTitle(v, p), Crumbs: admCrumbs(v, c.Crumb{Label: v.T("web.admissions.open_intake")})}) {
+			if p.In != nil && p.In.Status == admission.IntakeDraft {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.discard"), Href: setupHref(p.In.ID, p.Step) + "&discard=1", Variant: c.Ghost})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.preview.title"), Href: intakePath(p.In.ID, "/preview"), Variant: c.Secondary})
+			}
+		}
+		if p.In != nil {
+			<div class="x-facultymeta">
+				<span class="c-tag c-mono">{ p.In.Code }</span>
+				if p.In.Status == admission.IntakeDraft {
+					@c.Status(v.T("web.admissions.setup.draft_tag"), c.Neutral)
+				} else {
+					@c.Status(intakeStatus(v, p.In.Status))
+				}
+			</div>
+		}
+		<div class="x-adm-setup">
+			<aside class="x-adm-setup__steps">
+				@c.Stepper(v.T("web.admissions.setup.steps"), setupSteps(v, p))
+			</aside>
+			<div class="x-adm-setup__main">
+				<header class="x-adm-setup__head">
+					<p class="wizard__eyebrow">{ strconvReplace(v.T("web.admissions.setup.step_of"), "{n}", strconv.Itoa(p.Step), "{total}", "6") }</p>
+					<h2 class="x-adm-setup__title">{ v.T("web.admissions.setup.q" + strconv.Itoa(p.Step)) }</h2>
+					<p class="x-muted">{ v.T("web.admissions.setup.intro" + strconv.Itoa(p.Step)) }</p>
+				</header>
+				if p.Notice != "" {
+					@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
+				}
+				if p.Alert != "" {
+					@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+				}
+				if p.Step == stepReview {
+					@setupReview(v, p)
+				} else {
+					<form id="setup-form" method="post" action={ templ.SafeURL(setupAction(p)) } class="x-adm-setup__form" novalidate>
+						@web.CSRFField(v)
+						<input type="hidden" name="step" value={ strconv.Itoa(p.Step) }/>
+						<input type="hidden" name="version" value={ setupVersion(p) }/>
+						switch p.Step {
+							case stepDates:
+								@setupDates(v, p)
+							case stepProgs:
+								@setupProgs(v, p)
+							case stepFees:
+								@setupFees(v, p)
+							case stepDocs:
+								@setupDocs(v, p)
+						}
+						<footer class="x-adm-setup__foot">
+							<span class="x-muted">{ v.T("web.admissions.setup.saved_as_draft") }</span>
+							<div class="c-dialog__actions">
+								if p.In != nil && p.Step > stepDates {
+									@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.setup.back"), Href: setupHref(p.In.ID, prevStep(p.Step)), Variant: c.Secondary})
+								}
+								if p.In != nil {
+									@c.Button(c.ButtonProps{Label: v.T("web.admissions.setup.save"), Variant: c.Secondary, Name: "do", Value: "save"})
+								}
+								if p.In == nil || p.In.Status == admission.IntakeDraft {
+									@c.Button(c.ButtonProps{Label: v.T("web.admissions.setup.continue"), Name: "do", Value: "next"})
+								}
+							</div>
+						</footer>
+					</form>
+				}
+			</div>
+		</div>
+		if p.Discard {
+			@c.Dialog(c.DialogProps{ID: "discard", Danger: true, CloseURL: setupHref(p.In.ID, p.Step),
+				Title: v.T("web.admissions.confirm.discard_title"), Body: v.T("web.admissions.confirm.discard_body")}) {
+				<form method="post" action={ templ.SafeURL(intakePath(p.In.ID, "/delete")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.In.Version) }/>
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: setupHref(p.In.ID, p.Step), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.admissions.confirm.discard"), Variant: c.Destructive})
+					</div>
+				</form>
+			}
+		}
+	}
+}
+
+templ dateField(v web.View, id, name, value, err string) {
+	@c.Field(c.FieldProps{ID: id, Label: v.T("web.admissions.field." + name), Error: err, Class: "wizard__grow"}) {
+		@c.TextInput(c.InputProps{ID: id, Name: name, Type: "date", Value: value, Invalid: err != ""})
+	}
+}
+
+templ setupDates(v web.View, p setupPage) {
+	{{ f := p.Form }}
+	{{ locked := p.In != nil && p.In.Status != admission.IntakeDraft }}
+	<div class="wizard__fields">
+		if locked {
+			@c.Note(v.T("web.admissions.setup.dates_only"))
+		}
+		<div class="wizard__row">
+			@c.Field(c.FieldProps{ID: "code", Label: v.T("web.admissions.field.code"), Hint: v.T("web.admissions.field.code_hint"), Error: f.Errs["code"], Class: "wizard__narrow"}) {
+				@c.TextInput(c.InputProps{ID: "code", Name: "code", Value: f.Code, Mono: true, MaxLength: 40, Invalid: f.Errs["code"] != "", Disabled: locked, Placeholder: "INT-2627-MAIN"})
+			}
+			@c.Field(c.FieldProps{ID: "year", Label: v.T("web.admissions.field.academicYearId"), Error: f.Errs["academicYearId"], Class: "wizard__grow"}) {
+				@c.Select(c.SelectProps{ID: "year", Name: "year", Options: p.Years, Selected: f.Year, Invalid: f.Errs["academicYearId"] != "", Disabled: locked})
+			}
+		</div>
+		if locked {
+			<input type="hidden" name="code" value={ f.Code }/>
+			<input type="hidden" name="year" value={ f.Year }/>
+			<input type="hidden" name="nameEn" value={ f.NameEN }/>
+			<input type="hidden" name="nameFr" value={ f.NameFR }/>
+		} else {
+			@c.LangField(c.LangFieldProps{Label: v.T("web.admissions.field.name"), Error: firstOf(f.Errs["nameEn"], f.Errs["nameFr"]), MaxLength: 120,
+				EN: c.LangText{ID: "nameEn", Name: "nameEn", Value: f.NameEN, Invalid: f.Errs["nameEn"] != ""},
+				FR: c.LangText{ID: "nameFr", Name: "nameFr", Value: f.NameFR, Invalid: f.Errs["nameFr"] != ""}})
+		}
+		<div class="wizard__row">
+			@dateField(v, "opensOn", "opensOn", f.Opens, f.Errs["opensOn"])
+			@dateField(v, "closesOn", "closesOn", f.Closes, f.Errs["closesOn"])
+		</div>
+		<div class="wizard__row">
+			@dateField(v, "listDueOn", "listDueOn", f.ListDue, f.Errs["listDueOn"])
+			@dateField(v, "lettersBy", "lettersBy", f.Letters, f.Errs["lettersBy"])
+			@dateField(v, "acceptBy", "acceptBy", f.Accept, f.Errs["acceptBy"])
+		</div>
+		<p class="wizard__note">{ v.T("web.admissions.setup.dates_order") }</p>
+		if !locked {
+			<div class="wizard__row">
+				@c.Field(c.FieldProps{ID: "maxChoices", Label: v.T("web.admissions.field.maxChoices"), Error: f.Errs["maxChoices"], Class: "wizard__narrow"}) {
+					@c.Select(c.SelectProps{ID: "maxChoices", Name: "maxChoices", Options: choiceOptions(), Selected: f.MaxChoices})
+				}
+				@c.Field(c.FieldProps{ID: "waitlistHours", Label: v.T("web.admissions.field.waitlistHours"), Hint: v.T("web.admissions.field.waitlistHours_hint"), Error: f.Errs["waitlistHours"], Class: "wizard__grow"}) {
+					@c.TextInput(c.InputProps{ID: "waitlistHours", Name: "waitlistHours", Type: "number", Value: f.WaitlistHours, Invalid: f.Errs["waitlistHours"] != ""})
+				}
+			</div>
+		} else {
+			<input type="hidden" name="maxChoices" value={ f.MaxChoices }/>
+			<input type="hidden" name="waitlistHours" value={ f.WaitlistHours }/>
+		}
+	</div>
+}
+
+templ setupProgs(v web.View, p setupPage) {
+	<div class="x-adm-total">
+		<span class="x-muted">{ v.T("web.admissions.setup.total_places") }</span>
+		<strong>{ web.Number(v, totalPlaces(p.Progs)) }</strong>
+	</div>
+	@c.TableCard(c.TableCardProps{}) {
+		<table class="c-table x-adm-progs">
+			<thead>
+				<tr>
+					<th class="c-bulkcol"><span class="x-sr">{ v.T("web.admissions.setup.in_intake") }</span></th>
+					<th>{ v.T("web.admissions.col.programme") }</th>
+					<th>{ v.T("web.admissions.col.route") }</th>
+					<th>{ v.T("web.admissions.col.requirement") }</th>
+					<th class="c-num">{ v.T("web.admissions.col.places") }</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range p.Progs {
+					{{ k := row.ID.String() + "." }}
+					<tr class={ templ.KV("x-adm-rowerr", row.Err != ""), templ.KV("x-muted", !row.On) }>
+						<td class="c-bulkcol">
+							<input class="c-bulk__box" type="checkbox" id={ k + "on" } name={ k + "on" } value="1" checked?={ row.On } aria-label={ strconvReplace(v.T("web.admissions.setup.include"), "{name}", row.Name) }/>
+						</td>
+						<td>
+							<label class="c-cell__text" for={ k + "on" }>
+								<span class="c-cell__title">{ row.Name }</span>
+								<span class="c-cell__sub c-mono">{ row.Code }</span>
+							</label>
+						</td>
+						<td>
+							@c.Select(c.SelectProps{ID: k + "route", Name: k + "route", Options: routeOptions(v), Selected: row.Route,
+								Attrs: templ.Attributes{"aria-label": v.T("web.admissions.col.route") + " · " + row.Code}})
+						</td>
+						<td>
+							<div class="x-adm-req">
+								@c.TextInput(c.InputProps{ID: k + "reqEn", Name: k + "reqEn", Value: row.ReqEN, Tag: "EN", MaxLength: 500, Placeholder: v.T("web.admissions.setup.req_placeholder"),
+									Attrs: templ.Attributes{"aria-label": v.T("web.admissions.col.requirement") + " EN · " + row.Code}})
+								@c.TextInput(c.InputProps{ID: k + "reqFr", Name: k + "reqFr", Value: row.ReqFR, Tag: "FR", MaxLength: 500,
+									Attrs: templ.Attributes{"aria-label": v.T("web.admissions.col.requirement") + " FR · " + row.Code}})
+							</div>
+						</td>
+						<td class="c-num x-adm-places">
+							@c.TextInput(c.InputProps{ID: k + "places", Name: k + "places", Type: "number", Value: row.Places, Invalid: row.Err != "",
+								Attrs: templ.Attributes{"aria-label": v.T("web.admissions.col.places") + " · " + row.Code, "min": "1"}})
+						</td>
+					</tr>
+					if row.Err != "" {
+						<tr class="x-adm-rowerr x-adm-rowerr--msg">
+							<td></td>
+							<td colspan="4">
+								@c.Inline(c.InlineProps{Tone: c.Danger, Text: row.Err, ID: k + "error"})
+							</td>
+						</tr>
+					}
+				}
+			</tbody>
+		</table>
+	}
+}
+
+templ setupFees(v web.View, p setupPage) {
+	{{ f := p.Form }}
+	<div class="wizard__fields">
+		<div class="wizard__row">
+			@c.Field(c.FieldProps{ID: "formFee", Label: v.T("web.admissions.field.formFee"), Hint: v.T("web.admissions.field.formFee_hint"), Error: f.Errs["formFee"], Class: "wizard__grow"}) {
+				@c.TextInput(c.InputProps{ID: "formFee", Name: "formFee", Value: f.FormFee, Prefix: "XAF", Invalid: f.Errs["formFee"] != "", Attrs: templ.Attributes{"inputmode": "numeric"}})
+			}
+			@c.Field(c.FieldProps{ID: "acceptanceFee", Label: v.T("web.admissions.field.acceptanceFee"), Hint: v.T("web.admissions.field.acceptanceFee_hint"), Error: f.Errs["acceptanceFee"], Class: "wizard__grow"}) {
+				@c.TextInput(c.InputProps{ID: "acceptanceFee", Name: "acceptanceFee", Value: f.AccFee, Prefix: "XAF", Invalid: f.Errs["acceptanceFee"] != "", Attrs: templ.Attributes{"inputmode": "numeric"}})
+			}
+		</div>
+		@c.Note(v.T("web.admissions.setup.fees_note"))
+	</div>
+}
+
+templ setupDocs(v web.View, p setupPage) {
+	@c.TableCard(c.TableCardProps{}) {
+		<table class="c-table x-adm-docs">
+			<thead>
+				<tr>
+					<th>{ v.T("web.admissions.col.key") }</th>
+					<th>{ v.T("web.admissions.col.label") } EN</th>
+					<th>{ v.T("web.admissions.col.label") } FR</th>
+					<th>{ v.T("web.admissions.required") }</th>
+				</tr>
+			</thead>
+			<tbody>
+				for i, row := range p.Docs {
+					{{ k := "d" + strconv.Itoa(i) + "." }}
+					<tr class={ templ.KV("x-adm-rowerr", row.Err) }>
+						<td>
+							@c.TextInput(c.InputProps{ID: k + "key", Name: k + "key", Value: row.Key, Mono: true, MaxLength: 40, Placeholder: "birth_certificate", Invalid: row.Err,
+								Attrs: templ.Attributes{"aria-label": v.T("web.admissions.col.key")}})
+						</td>
+						<td>
+							@c.TextInput(c.InputProps{ID: k + "en", Name: k + "en", Value: row.EN, Tag: "EN", MaxLength: 120, Invalid: row.Err,
+								Attrs: templ.Attributes{"aria-label": v.T("web.admissions.col.label") + " EN"}})
+						</td>
+						<td>
+							@c.TextInput(c.InputProps{ID: k + "fr", Name: k + "fr", Value: row.FR, Tag: "FR", MaxLength: 120, Invalid: row.Err,
+								Attrs: templ.Attributes{"aria-label": v.T("web.admissions.col.label") + " FR"}})
+						</td>
+						<td>
+							<input class="c-bulk__box" type="checkbox" name={ k + "required" } value="1" checked?={ row.Required } aria-label={ v.T("web.admissions.required") }/>
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+	@c.Note(v.T("web.admissions.setup.docs_note"))
+}
+
+// setupReview is step 6: everything at once, each with its Edit link, then Open.
+templ setupReview(v web.View, p setupPage) {
+	{{ in := p.In }}
+	@c.Summary([]c.SummaryRow{
+		{Label: v.T("web.admissions.setup.step1"), Value: dateRange(v, in.OpensOn, in.ClosesOn),
+			Detail: strconvReplace(v.T("web.admissions.setup.dates_detail"), "{list}", dayText(v, in.ListDueOn), "{letters}", dayText(v, in.LettersBy), "{accept}", dayText(v, in.AcceptBy)),
+			Edit: v.T("web.admissions.edit"), Href: setupHref(in.ID, stepDates)},
+		{Label: v.T("web.admissions.setup.step2"), Value: strconvReplace(v.T("web.admissions.setup.progs_summary"), "{n}", strconv.Itoa(len(in.Programmes)), "{places}", web.Number(v, places(in.Intake))),
+			Error: firstOf(blockers(v, *in)...), Edit: v.T("web.admissions.edit"), Href: setupHref(in.ID, stepProgs)},
+		{Label: v.T("web.admissions.setup.step3"), Value: xaf(v, in.FormFee),
+			Detail: strconvReplace(v.T("web.admissions.setup.acceptance_detail"), "{fee}", xaf(v, in.AcceptanceFee)), Edit: v.T("web.admissions.edit"), Href: setupHref(in.ID, stepFees)},
+	})
+	<div class="x-adm-cols">
+		@c.Card(c.CardProps{Title: v.T("web.admissions.setup.step2")}) {
+			<ul class="x-adm-lines">
+				for _, ip := range in.Programmes {
+					<li><span>{ programmeName(v, in.Info[ip.ProgrammeID]) } <span class="c-mono x-muted">{ in.Info[ip.ProgrammeID].Code }</span></span><span class="x-muted">{ routeText(v, ip.Route) } · { web.Number(v, ip.Places) }</span></li>
+				}
+			</ul>
+		}
+		@c.Card(c.CardProps{Title: v.T("web.admissions.setup.step4")}) {
+			<ul class="x-adm-lines">
+				for _, d := range in.Documents {
+					<li><span>{ docLabel(v, d) }</span><span class="x-muted">{ v.T(requiredKey(d.Required)) }</span></li>
+				}
+				if len(in.Documents) == 0 {
+					<li class="x-muted">{ v.T("web.admissions.setup.no_documents") }</li>
+				}
+			</ul>
+		}
+	</div>
+	<footer class="x-adm-setup__foot">
+		<span class="x-muted">{ v.T("web.admissions.setup.open_note") }</span>
+		<div class="c-dialog__actions">
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.setup.back"), Href: setupHref(in.ID, stepDocs), Variant: c.Secondary})
+			if in.Status == admission.IntakeDraft {
+				<form method="post" action={ templ.SafeURL(intakePath(in.ID, "/open")) } class="x-inline">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(in.Version) }/>
+					@c.Button(c.ButtonProps{Label: strconvReplace(v.T("web.admissions.setup.open_on"), "{date}", dayText(v, in.OpensOn))})
+				</form>
+			}
+		</div>
+	</footer>
+}

@@ -159,7 +159,7 @@ func admListsView(v web.View, shell c.ShellProps, p admListsPage) templ.Componen
 				return nil
 			})
 			templ_7745c5c3_Err = c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.lists.title"), Sub: v.T("web.admissions.lists.sub"),
-				Crumbs: admCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.lists.title")})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var6), templ_7745c5c3_Buffer)
+				Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.lists.title")})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var6), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -766,7 +766,7 @@ func admListView(v web.View, shell c.ShellProps, p admListPage) templ.Component 
 				return nil
 			})
 			templ_7745c5c3_Err = c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: strconvReplace(v.T("web.admissions.lists.list_title"), "{faculty}", p.Name),
-				Crumbs: admCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.lists.title"), Href: p.In.Href("lists")}, c.Crumb{Label: p.Name})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var38), templ_7745c5c3_Buffer)
+				Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.lists.title"), Href: p.In.Href("lists")}, c.Crumb{Label: p.Name})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var38), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

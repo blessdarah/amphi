@@ -1,0 +1,391 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/lifecycle/admission"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// An application's record (A-25, Paper P3b-25 Record · Overview, Documents, Payments, History).
+
+func recordTabsOf(v web.View, p applicationPage) []c.Tab {
+	base := applicationPath(p.F.ID) + "?tab="
+	out := []c.Tab{}
+	for _, t := range recordTabs {
+		tab := c.Tab{Label: v.T("web.admissions.record.tab." + t), Href: base + t, Active: p.Tab == t}
+		if t == "documents" && p.toCheck() > 0 {
+			tab.Count, tab.Tone = strconv.Itoa(p.toCheck()), c.Danger
+		}
+		out = append(out, tab)
+	}
+	return out
+}
+
+templ recordPageView(v web.View, shell c.ShellProps, p applicationPage) {
+	{{ f := p.F }}
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: fullName(f.Application),
+			Lead: c.Avatar(c.AvatarProps{Initials: initialsOf(fullName(f.Application)), Size: "lg", Tone: "rose"}),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.students"), Href: admissionsPath}, {Label: intakeName(v, f.Intake.Intake), Href: intakePath(f.IntakeID)},
+				{Label: v.T("web.admissions.queue.title"), Href: intakePath(f.IntakeID, "/queue")}, {Label: f.Number}}}) {
+			if p.canVet() {
+				if f.Status.Decided() {
+					<form method="post" action={ templ.SafeURL(applicationPath(f.ID) + "/reopen") } class="x-inline">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(f.Version) }/>
+						@c.Button(c.ButtonProps{Label: v.T("web.admissions.record.reopen"), Variant: c.Secondary})
+					</form>
+				}
+				if f.Status != admission.StatusSubmitted {
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.record.decide"), Href: p.actHref("decide")})
+				}
+			}
+		}
+		<div class="x-facultymeta">
+			<span class="c-tag c-mono">{ f.Number }</span>
+			@c.Status(appStatus(v, f.Status))
+			if f.Flagged {
+				@c.Status(v.T("web.admissions.stage.flagged"), c.Danger)
+			}
+			<span class="x-muted">{ intakeName(v, f.Intake.Intake) }</span>
+		</div>
+		if p.Notice != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
+		}
+		if !p.Vet {
+			@c.Banner(c.BannerProps{Tone: c.Info, Title: v.T("web.admissions.view_only"), Body: v.T("web.admissions.record.view_only_body")})
+		}
+		<p class="x-adm-glance"><strong>{ v.T("web.admissions.record.glance") }</strong> <span class="x-muted">{ recordGlance(v, p) }</span></p>
+		@c.UnderlineTabs(v.T("web.admissions.record.tabs"), recordTabsOf(v, p))
+		switch p.Tab {
+			case "documents":
+				@recordDocuments(v, p)
+			case "payments":
+				@recordPayments(v, p)
+			case "history":
+				@recordHistory(v, p)
+			default:
+				@recordOverview(v, p)
+		}
+		if p.Act != nil {
+			@recordDrawer(v, p)
+		}
+	}
+}
+
+templ recordOverview(v web.View, p applicationPage) {
+	{{ f := p.F }}
+	if f.Flagged {
+		@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.admissions.record.flagged"), Body: f.FlagReason, Role: "status"})
+	}
+	if f.Status == admission.StatusNeedsInfo && f.InfoDeadline != nil {
+		@c.Alert(c.AlertProps{Tone: c.Warning, Title: strconvReplace(v.T("web.admissions.record.needs_info"), "{date}", shortDate(v, *f.InfoDeadline)),
+			Action: v.T("web.admissions.record.open_documents"), Href: applicationPath(f.ID) + "?tab=documents"})
+	}
+	<div class="x-adm-cols">
+		<div class="x-adm-stack">
+			@c.Card(c.CardProps{Title: v.T("web.admissions.record.choices")}) {
+				<ol class="x-adm-choices">
+					for i, id := range f.Choices {
+						{{ info := p.programme(v, id) }}
+						<li>
+							<span class="x-adm-choices__rank">{ strconv.Itoa(i + 1) }</span>
+							<div class="c-cell__text">
+								<span class="c-cell__title">{ programmeName(v, info) }</span>
+								<span class="c-cell__sub"><span class="c-mono">{ info.Code }</span> · { info.FacultyCode }</span>
+							</div>
+							if f.DecisionProgrammeID != nil && *f.DecisionProgrammeID == id {
+								@c.Status(appStatus(v, f.Status))
+							}
+						</li>
+					}
+				</ol>
+			}
+			@c.Card(c.CardProps{Title: v.T("web.admissions.record.exam")}) {
+				if f.Exam == nil {
+					<p class="x-muted">{ v.T("web.admissions.record.no_exam") }</p>
+				} else {
+					<p class="x-adm-caps">{ v.T("web.admissions.exam." + f.Exam.Kind) } { f.Exam.Series } · { f.Exam.Session }</p>
+					<div class="x-chips">
+						for _, s := range f.Exam.Subjects {
+							<span class="x-chip">{ s.Name } <strong>{ s.Grade }</strong></span>
+						}
+					</div>
+					<p class="x-muted">
+						{ f.Exam.Centre }
+						if f.Exam.Average != nil {
+							· { strconvReplace(v.T("web.admissions.record.average"), "{n}", scoreText(v, f.Exam.Average)) }
+						}
+					</p>
+				}
+			}
+		</div>
+		<div class="x-adm-stack">
+			@c.Card(c.CardProps{Title: v.T("web.admissions.record.score")}) {
+				<div class="x-adm-score">
+					<strong>{ scoreText(v, f.Score) }</strong>
+					<span class="x-muted">/ 100</span>
+				</div>
+				if f.ScoreNote != "" {
+					<p class="x-muted">{ f.ScoreNote }</p>
+				}
+				if p.canVet() {
+					<div class="x-rowlinks">
+						<a href={ templ.SafeURL(p.actHref("score")) }>{ v.T("web.admissions.record.set_score") }</a>
+						if f.Flagged {
+							<form method="post" action={ templ.SafeURL(applicationPath(f.ID) + "/unflag") } class="x-inline">
+								@web.CSRFField(v)
+								<input type="hidden" name="version" value={ strconv.Itoa(f.Version) }/>
+								<button class="x-rowlink" type="submit">{ v.T("web.admissions.record.unflag") }</button>
+							</form>
+						} else {
+							<a class="x-rowlinks__danger" href={ templ.SafeURL(p.actHref("flag")) }>{ v.T("web.admissions.record.flag") }</a>
+						}
+					</div>
+				}
+			}
+			@c.Card(c.CardProps{Title: v.T("web.admissions.record.decision")}) {
+				<dl class="x-facts">
+					<div><dt>{ v.T("web.admissions.col.status") }</dt><dd>
+						@c.Status(appStatus(v, f.Status))
+					</dd></div>
+					if f.DecisionProgrammeID != nil {
+						<div><dt>{ v.T("web.admissions.col.programme") }</dt><dd>{ programmeName(v, p.programme(v, *f.DecisionProgrammeID)) }</dd></div>
+					}
+					if f.DecisionReason != "" {
+						<div><dt>{ v.T("web.admissions.record.reason") }</dt><dd>{ decisionReason(v, f.DecisionReason) }</dd></div>
+					}
+					if f.DecidedAt != nil {
+						<div><dt>{ v.T("web.admissions.record.decided_on") }</dt><dd>{ dateOf(v, f.DecidedAt) }</dd></div>
+					}
+				</dl>
+			}
+			@c.Card(c.CardProps{Title: v.T("web.admissions.record.applicant")}) {
+				<dl class="x-facts">
+					<div><dt>{ v.T("web.admin.students.fact.born") }</dt><dd>{ dateOf(v, f.DateOfBirth) } { f.PlaceOfBirth }</dd></div>
+					<div><dt>{ v.T("web.admin.students.fact.sex") }</dt><dd>{ sexText(v, f.Sex) }</dd></div>
+					<div><dt>{ v.T("web.admin.students.fact.nationality") }</dt><dd>{ orDash(f.Nationality) }</dd></div>
+					<div><dt>{ v.T("web.admin.students.fact.email") }</dt><dd>{ orDash(f.Email) }</dd></div>
+					<div><dt>{ v.T("web.admin.students.fact.phone") }</dt><dd>{ orDash(f.Phone) }</dd></div>
+					<div><dt>{ v.T("web.admissions.record.submitted") }</dt><dd>{ dateOf(v, f.SubmittedAt) }</dd></div>
+				</dl>
+			}
+		</div>
+	</div>
+}
+
+templ recordDocuments(v web.View, p applicationPage) {
+	{{ f := p.F }}
+	@c.TableCard(c.TableCardProps{Footer: v.T("web.admissions.record.originals")}) {
+		if len(f.Intake.Documents) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admissions.setup.no_documents"), Body: ""})
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.admissions.queue.col.documents") }</th>
+						<th>{ v.T("web.admissions.col.status") }</th>
+						<th><span class="x-sr">{ v.T("web.structure.col.actions") }</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, l := range p.docs() {
+						{{ label, tone := docStatus(v, l) }}
+						<tr>
+							<td>
+								<div class="c-cell__text">
+									<span class="c-cell__title">{ docLabel(v, l.Spec) }</span>
+									<span class="c-cell__sub">
+										{ v.T(requiredKey(l.Spec.Required)) }
+										if l.Doc != nil {
+											· { strconvReplace(v.T("web.admissions.record.uploaded_on"), "{date}", shortDate(v, l.Doc.UploadedAt)) }
+										}
+									</span>
+									if l.Doc != nil && l.Doc.Status == admission.DocRejected {
+										<span class="c-cell__sub x-danger">{ l.Doc.Reason } · { strconvReplace(v.T("web.admissions.record.due"), "{date}", dateOf(v, l.Doc.Deadline)) }</span>
+									}
+								</div>
+							</td>
+							<td>
+								@c.Status(label, tone)
+							</td>
+							<td class="x-actions">
+								if l.Doc != nil {
+									<span class="x-rowlinks">
+										<a href={ templ.SafeURL(applicationPath(f.ID) + "/documents/" + l.Spec.Key) } hx-boost="false" target="_blank" rel="noopener">{ v.T("web.admissions.record.view") }</a>
+										if p.canVet() && p.vetting() && l.Doc.Status == admission.DocUploaded {
+											<form method="post" action={ templ.SafeURL(applicationPath(f.ID) + "/documents/" + l.Spec.Key + "/verify") } class="x-inline">
+												@web.CSRFField(v)
+												<input type="hidden" name="version" value={ strconv.Itoa(f.Version) }/>
+												@c.Button(c.ButtonProps{Label: v.T("web.admissions.record.verify"), Size: c.Small, Variant: c.Secondary})
+											</form>
+										}
+										if p.canVet() && p.vetting() && l.Doc.Status != admission.DocRejected {
+											<a class="x-rowlinks__danger" href={ templ.SafeURL(applicationPath(f.ID) + "?tab=documents&act=reject&key=" + l.Spec.Key) }>{ v.T("web.admissions.record.ask_clearer") }</a>
+										}
+									</span>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+	if p.canVet() && f.Status == admission.StatusSubmitted {
+		@c.Note(v.T("web.admissions.record.fee_first"))
+	}
+}
+
+templ recordPayments(v web.View, p applicationPage) {
+	{{ f := p.F }}
+	<div class="x-adm-cols">
+		@c.Card(c.CardProps{Title: v.T("web.admissions.record.form_fee")}) {
+			<div class="x-adm-score">
+				<strong>{ xaf(v, f.Intake.FormFee) }</strong>
+				if f.FeePaidOn != nil {
+					@c.Status(v.T("web.admissions.record.paid"), c.Success)
+				} else if f.Intake.FormFee.IsZero() {
+					@c.Status(v.T("web.admissions.record.no_fee"), c.Neutral)
+				} else {
+					@c.Status(v.T("web.admissions.record.not_recorded"), c.Warning)
+				}
+			</div>
+			if f.FeePaidOn != nil {
+				<dl class="x-facts">
+					<div><dt>{ v.T("web.admissions.record.reference") }</dt><dd class="c-mono">{ f.FeeRef }</dd></div>
+					<div><dt>{ v.T("web.admissions.record.paid_on") }</dt><dd>{ dateOf(v, f.FeePaidOn) }</dd></div>
+				</dl>
+			} else if p.canVet() && !f.Intake.FormFee.IsZero() {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.record.record_fee"), Href: p.actHref("fee"), Size: c.Small})
+			}
+		}
+		@c.Card(c.CardProps{Title: v.T("web.admissions.record.acceptance_fee")}) {
+			<div class="x-adm-score">
+				<strong>{ xaf(v, f.Intake.AcceptanceFee) }</strong>
+			</div>
+			if len(f.Offers) == 0 {
+				<p class="x-muted">{ v.T("web.admissions.record.no_offer") }</p>
+			} else {
+				<ul class="x-adm-lines">
+					for _, o := range f.Offers {
+						{{ label, tone := offerStatus(v, o) }}
+						<li>
+							<span>
+								{ programmeName(v, f.Intake.Info[o.ProgrammeID]) }
+								<span class="x-muted">· { strconvReplace(v.T("web.admissions.record.offer_by"), "{date}", shortDate(v, o.Deadline)) }</span>
+								if o.PaidOn != nil {
+									<span class="x-muted">· <span class="c-mono">{ o.FeeRef }</span> · { dateOf(v, o.PaidOn) }</span>
+								}
+							</span>
+							@c.Status(label, tone)
+						</li>
+					}
+				</ul>
+			}
+		}
+	</div>
+}
+
+templ recordHistory(v web.View, p applicationPage) {
+	@c.Card(c.CardProps{Title: v.T("web.admissions.record.tab.history")}) {
+		if p.HistErr {
+			<p class="x-muted">{ v.T("web.setup.problem.failed") }</p>
+		} else if len(p.History) == 0 {
+			<p class="x-muted">{ v.T("web.admissions.history.none") }</p>
+		} else {
+			<ul class="x-steps">
+				for _, it := range p.History {
+					<li class="x-steps__done">
+						<span>
+							{ it.Text }
+							if it.Reason != "" {
+								<span class="x-muted">· { it.Reason }</span>
+							}
+						</span>
+						<span class="x-muted">{ it.By } · { shortDate(v, it.At) } { it.At.Format("15:04") }</span>
+					</li>
+				}
+			</ul>
+			if p.Older != "" {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.history.older"), Href: p.Older, Variant: c.Secondary, Size: c.Small})
+			}
+		}
+	}
+}
+
+// recordDrawer is the officer's action open on the record: record the fee, set the score, flag,
+// decide, or ask for a clearer copy of a document.
+templ recordDrawer(v web.View, p applicationPage) {
+	{{ a := p.Act }}
+	{{ f := p.F }}
+	if a.Kind == "" {
+		@c.Dialog(c.DialogProps{ID: "act-error", Danger: true, CloseURL: p.closeHref(), Title: v.T("web.admissions.record.not_done"), Body: a.Alert}) {
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.close"), Href: p.closeHref(), Variant: c.Secondary})
+			</div>
+		}
+	} else {
+		@c.Drawer(c.DrawerProps{ID: "act", Title: v.T("web.admissions.act." + a.Kind), Sub: fullName(f.Application) + " · " + f.Number,
+			CloseURL: p.closeHref(), CloseLbl: v.T("web.close"), Footer: drawerFooter(v, "act-form", p.closeHref(), v.T("web.admissions.act."+a.Kind+"_submit"))}) {
+			if a.Alert != "" {
+				@c.Alert(c.AlertProps{Tone: c.Danger, Title: a.Alert, Role: "alert"})
+			}
+			<form id="act-form" method="post" action={ templ.SafeURL(actAction(p)) } class="x-assignform">
+				@web.CSRFField(v)
+				<input type="hidden" name="version" value={ strconv.Itoa(f.Version) }/>
+				switch a.Kind {
+					case "fee":
+						@c.Field(c.FieldProps{ID: "reference", Label: v.T("web.admissions.record.reference"), Hint: v.T("web.admissions.record.reference_hint"), Error: a.Errs["reference"]}) {
+							@c.TextInput(c.InputProps{ID: "reference", Name: "reference", Value: a.val("reference"), Mono: true, MaxLength: 60, Invalid: a.Errs["reference"] != ""})
+						}
+						@c.Field(c.FieldProps{ID: "paidOn", Label: v.T("web.admissions.record.paid_on"), Error: a.Errs["paidOn"]}) {
+							@c.TextInput(c.InputProps{ID: "paidOn", Name: "paidOn", Type: "date", Value: a.val("paidOn"), Invalid: a.Errs["paidOn"] != ""})
+						}
+						@c.Note(strconvReplace(v.T("web.admissions.record.fee_note"), "{fee}", xaf(v, f.Intake.FormFee)))
+					case "score":
+						@c.Field(c.FieldProps{ID: "score", Label: v.T("web.admissions.record.score"), Hint: v.T("web.admissions.record.score_hint"), Error: a.Errs["score"]}) {
+							@c.TextInput(c.InputProps{ID: "score", Name: "score", Value: a.val("score"), Invalid: a.Errs["score"] != "", Attrs: templ.Attributes{"inputmode": "decimal"}})
+						}
+						@c.Field(c.FieldProps{ID: "note", Label: v.T("web.admissions.record.score_note"), Optional: v.T("web.optional"), Error: a.Errs["note"]}) {
+							@c.Textarea(c.TextareaProps{ID: "note", Name: "note", Value: a.val("note"), MaxLength: 500, Rows: 3, Invalid: a.Errs["note"] != ""})
+						}
+					case "flag":
+						@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.admissions.record.flag_reason"), Error: a.Errs["reason"]}) {
+							@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: a.val("reason"), MaxLength: 500, Rows: 3, Invalid: a.Errs["reason"] != ""})
+						}
+					case "decide":
+						@c.Field(c.FieldProps{ID: "outcome", Label: v.T("web.admissions.record.decision"), Error: a.Errs["outcome"]}) {
+							@c.Select(c.SelectProps{ID: "outcome", Name: "outcome", Options: outcomeOptions(v), Selected: a.val("outcome")})
+						}
+						@c.Field(c.FieldProps{ID: "programme", Label: v.T("web.admissions.decide.for_programme"), Hint: v.T("web.admissions.decide.programme_hint")}) {
+							@c.Select(c.SelectProps{ID: "programme", Name: "programme", Options: choiceOptionsOf(v, f), Selected: a.val("programme")})
+						}
+						@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.admissions.decide.reason_or_note"), Hint: v.T("web.admissions.decide.reason_hint"), Error: a.Errs["reason"]}) {
+							@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: a.val("reason"), MaxLength: 500, Rows: 3, Invalid: a.Errs["reason"] != ""})
+						}
+						@c.Note(v.T("web.admissions.decide.shortlist_body"))
+					case "reject":
+						{{ spec, _ := f.Intake.Document(a.Key) }}
+						<p class="x-muted">{ v.T("web.admissions.record.document") }: <strong>{ docLabel(v, spec) }</strong></p>
+						@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.admissions.record.note_to_applicant"), Hint: v.T("web.admissions.record.note_hint"), Error: a.Errs["reason"]}) {
+							@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: a.val("reason"), MaxLength: 500, Rows: 4, Invalid: a.Errs["reason"] != ""})
+						}
+						@c.Field(c.FieldProps{ID: "deadline", Label: v.T("web.admissions.record.respond_by"), Hint: v.T("web.admissions.record.respond_hint"), Error: a.Errs["deadline"]}) {
+							@c.TextInput(c.InputProps{ID: "deadline", Name: "deadline", Type: "date", Value: a.val("deadline"), Invalid: a.Errs["deadline"] != ""})
+						}
+						@c.Note(v.T("web.admissions.record.reject_note"))
+				}
+			</form>
+		}
+	}
+}
+
+func actAction(p applicationPage) string {
+	if p.Act.Kind == "reject" {
+		return applicationPath(p.F.ID) + "/documents/" + p.Act.Key + "/reject"
+	}
+	return applicationPath(p.F.ID) + "/" + p.Act.Kind
+}

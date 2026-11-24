@@ -69,7 +69,7 @@ func admLettersView(v web.View, shell c.ShellProps, p admLettersPage) templ.Comp
 				return nil
 			})
 			templ_7745c5c3_Err = c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.letters.title"), Sub: v.T("web.admissions.letters.sub"),
-				Crumbs: admCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.letters.title")})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var3), templ_7745c5c3_Buffer)
+				Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.letters.title")})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var3), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -634,7 +634,7 @@ func admOffersView(v web.View, shell c.ShellProps, p admOffersPage) templ.Compon
 				return nil
 			})
 			templ_7745c5c3_Err = c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.offers.title"), Sub: v.T("web.admissions.offers.sub"),
-				Crumbs: admCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.offers.title")})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var34), templ_7745c5c3_Buffer)
+				Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.offers.title")})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var34), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1263,7 +1263,7 @@ func admOffersList(v web.View, p admOffersPage) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = c.Status(offerStatus(v, x)).Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = c.Status(offerRowStatus(v, x)).Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -1598,7 +1598,7 @@ func admWaitView(v web.View, shell c.ShellProps, p admWaitPage) templ.Component 
 				return nil
 			})
 			templ_7745c5c3_Err = c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.offers.waitlist.title"), Sub: v.T("web.admissions.offers.waitlist.sub"),
-				Crumbs: admCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.offers.waitlist.title")})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var84), templ_7745c5c3_Buffer)
+				Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.offers.waitlist.title")})}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var84), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -1,0 +1,132 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// The review queue (Paper P3-12 · Review queue) and its bulk decision (Bulk decision).
+
+templ queueView(v web.View, shell c.ShellProps, p queuePage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.queue.title"),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.students"), Href: admissionsPath}, {Label: intakeName(v, p.In.Intake), Href: intakePath(p.In.ID)}, {Label: v.T("web.admissions.queue.title")}}}) {
+			if p.Vet {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.scores.title"), Href: intakePath(p.In.ID, "/scores"), Variant: c.Secondary})
+			}
+			if p.Lists {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.queue.send_list"), Href: intakePath(p.In.ID, "/lists")})
+			}
+		}
+		@intakeMeta(v, p.In)
+		if p.Notice != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
+		}
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
+		if !p.Vet {
+			@c.Banner(c.BannerProps{Tone: c.Info, Title: v.T("web.admissions.view_only"), Body: v.T("web.admissions.view_only_body")})
+		}
+		<p class="x-adm-glance"><strong>{ v.T("web.admissions.queue.glance_title") }</strong> <span class="x-muted">{ p.Glance }</span></p>
+		if p.Empty {
+			<section class="c-card">
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconInbox, Title: v.T("web.admissions.queue.empty"), Body: v.T("web.admissions.queue.empty_body")})
+			</section>
+		} else {
+			@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admissions.queue.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar),
+				Footer: p.Footer, Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
+				if len(p.Rows) == 0 {
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admissions.queue.none"), Body: v.T("web.admissions.queue.none_body")})
+				} else {
+					<table class="c-table">
+						<thead>
+							<tr>
+								if p.Bulk != nil {
+									<th class="c-bulkcol">
+										@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+									</th>
+								}
+								<th>{ v.T("web.admissions.queue.col.applicant") }</th>
+								<th>{ v.T("web.admissions.queue.col.exam") }</th>
+								<th>{ v.T("web.admissions.queue.col.documents") }</th>
+								<th>{ v.T("web.admissions.queue.col.stage") }</th>
+								<th class="c-num">
+									<a href={ templ.SafeURL(p.ScoreHref) }>
+										{ v.T("web.admissions.queue.col.score") }
+										if p.Sort == "score" {
+											@c.Icon(c.IconArrowUp, 12)
+										}
+									</a>
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, row := range p.Rows {
+								{{ stage, tone := appStage(v, row.A) }}
+								<tr class={ templ.KV("x-adm-row--warn", tone == c.Warning), templ.KV("x-adm-row--danger", tone == c.Danger) }>
+									if p.Bulk != nil {
+										<td class="c-bulkcol">
+											@c.BulkCheck(p.Bulk.Form, c.BulkValue(row.A.ID.String(), row.A.Version), strconvReplace(v.T("web.table.select_row"), "{name}", row.A.Number+" · "+fullName(row.A)), false)
+										</td>
+									}
+									<td>
+										<div class="c-cell">
+											@c.Avatar(c.AvatarProps{Initials: initialsOf(fullName(row.A)), Size: "sm"})
+											<div class="c-cell__text">
+												<a class="c-cell__title" href={ templ.SafeURL(applicationPath(row.A.ID)) }>{ fullName(row.A) }</a>
+												<span class="c-cell__sub c-mono">{ row.A.Number }</span>
+											</div>
+										</div>
+									</td>
+									<td>{ row.Exam }</td>
+									<td>
+										<div class="c-cell__text">
+											<span class={ templ.KV("x-adm-docsok", row.DocsOK) }>{ row.Docs }</span>
+											if row.Missing != "" {
+												<span class="c-cell__sub x-danger">{ row.Missing }</span>
+											}
+										</div>
+									</td>
+									<td>
+										@c.Status(stage, tone)
+									</td>
+									<td class="c-num">{ scoreText(v, row.A.Score) }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				}
+			}
+		}
+	}
+}
+
+// decideField is the bulk panel's programme choice (shortlist, waitlist) and, when the queue is
+// filtered on a programme, its places.
+templ decideField(v web.View, p queuePage, do string) {
+	<div class="c-bulk__reason">
+		<label for={ "programme_" + do }>{ v.T("web.admissions.decide.for_programme") }</label>
+		@c.Select(c.SelectProps{ID: "programme_" + do, Name: "programme_" + do, Options: decideOptions(v, p), Selected: decideSelected(p)})
+	</div>
+	if p.Programme != nil {
+		@placesMeter(v, p)
+	}
+}
+
+templ placesMeter(v web.View, p queuePage) {
+	{{ taken := 0 }}
+	if p.Line != nil {
+		{{ taken = p.Line.Admit }}
+	}
+	<div class="x-adm-meter">
+		<div class="x-adm-meter__head">
+			<span>{ strconvReplace(v.T("web.admissions.decide.places"), "{programme}", programmeName(v, p.In.Info[p.Programme.ProgrammeID])) }</span>
+			<span><strong>{ web.Number(v, taken) }</strong> { strconvReplace(v.T("web.admissions.decide.of"), "{n}", web.Number(v, p.Programme.Places)) }</span>
+		</div>
+		<progress class="x-adm-meter__bar" max={ strconv.Itoa(max(p.Programme.Places, 1)) } value={ strconv.Itoa(min(taken, p.Programme.Places)) }></progress>
+		<p class="x-muted">{ strconvReplace(v.T("web.admissions.decide.left"), "{n}", web.Number(v, max(p.Programme.Places-taken, 0))) }</p>
+	</div>
+}

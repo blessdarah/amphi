@@ -28,6 +28,7 @@ import (
 
 // ---------- routing: the page is a path value (see routes.go) ----------
 
+// The dispatchers below also serve the intake flow's pages (admissionsIntakePage in admissions.go).
 func (h *handlers) admissionsPage(w http.ResponseWriter, r *http.Request) {
 	switch r.PathValue("page") {
 	case "lists":
@@ -39,7 +40,9 @@ func (h *handlers) admissionsPage(w http.ResponseWriter, r *http.Request) {
 	case "waitlist":
 		h.waitlist(w, r)
 	default:
-		web.NotFound(w, r)
+		if !h.admissionsIntakePage(w, r, r.PathValue("page")) {
+			web.NotFound(w, r)
+		}
 	}
 }
 
@@ -50,13 +53,17 @@ func (h *handlers) admissionsPost(w http.ResponseWriter, r *http.Request) {
 	case "waitlist":
 		h.offerWaitlist(w, r)
 	default:
-		web.NotFound(w, r)
+		if !h.admissionsIntakePage(w, r, r.PathValue("page")) {
+			web.NotFound(w, r)
+		}
 	}
 }
 
 func (h *handlers) admissionsItem(w http.ResponseWriter, r *http.Request) {
 	if r.PathValue("page") != "lists" {
-		web.NotFound(w, r)
+		if !h.admissionsIntakePage(w, r, r.PathValue("page")) {
+			web.NotFound(w, r)
+		}
 		return
 	}
 	h.admissionList(w, r)
@@ -73,7 +80,9 @@ func (h *handlers) admissionsItemPost(w http.ResponseWriter, r *http.Request) {
 	case "offers/fee":
 		h.recordAcceptanceFee(w, r)
 	default:
-		web.NotFound(w, r)
+		if !h.admissionsIntakePage(w, r, r.PathValue("page")) {
+			web.NotFound(w, r)
+		}
 	}
 }
 
@@ -138,7 +147,7 @@ func (h *handlers) loadIntake(w http.ResponseWriter, r *http.Request, v web.View
 }
 
 // admCrumbs: Students › the intake › the page.
-func admCrumbs(v web.View, in admIntake, more ...c.Crumb) []c.Crumb {
+func listCrumbs(v web.View, in admIntake, more ...c.Crumb) []c.Crumb {
 	out := []c.Crumb{{Label: v.T("web.shell.students"), Href: "/admin/students"},
 		{Label: in.Name, Href: "/admin/admissions/" + in.ID.String()}}
 	return append(out, more...)
@@ -154,7 +163,7 @@ func appName(a admission.Application) string {
 	return strings.TrimSpace(a.GivenNames + " " + a.FamilyName)
 }
 
-func scoreText(s *float64) string {
+func listScoreText(s *float64) string {
 	if s == nil {
 		return "—"
 	}
@@ -463,7 +472,7 @@ func (h *handlers) facultyApps(ctx context.Context, v web.View, in admIntake, fa
 	}
 	out := make([]admAppRow, 0, len(keep))
 	for _, a := range keep {
-		row := admAppRow{ID: a.ID, Name: appName(a), Number: a.Number, Score: scoreText(a.Score), Rank: rank[a.ID], Code: "—"}
+		row := admAppRow{ID: a.ID, Name: appName(a), Number: a.Number, Score: listScoreText(a.Score), Rank: rank[a.ID], Code: "—"}
 		switch {
 		case a.DecisionProgrammeID != nil:
 			row.Code, _ = in.programme(v, *a.DecisionProgrammeID)
@@ -608,6 +617,6 @@ func listFooter(v web.View, fl admission.FacultyList) string {
 		"{waitlist}", strconv.Itoa(fl.Waitlist), "{not}", strconv.Itoa(fl.NotAdmitted))
 }
 
-func lowestText(s *float64) string { return scoreText(s) }
+func lowestText(s *float64) string { return listScoreText(s) }
 
 func unfilled(l admission.ProgrammeLine) int { return max(l.Places-l.Admit, 0) }
