@@ -56,6 +56,8 @@ type feesPage struct {
 	Search    c.SearchProps
 	FilterBar c.FilterBarProps
 	Pager     c.PagerProps
+	Bulk      *c.BulkProps       // All versions, for who manages: publish or delete many drafts at once
+	Report    *c.BulkReportProps // what a bulk action just did
 
 	New  *newStructureForm
 	Copy *copyForm
@@ -127,7 +129,9 @@ func (h *handlers) renderFees(w http.ResponseWriter, r *http.Request, status int
 			return
 		}
 		pageVersions(v, &p, all)
+		p.Bulk = versionsBulk(v, p)
 	}
+	p.Report = web.BulkReportOf(r)
 	p.ViewTabs = []c.Tab{
 		{Label: v.T("web.admin.fees.view.matrix"), Href: p.T.Href(append([]string{"view", ""}, clearVersionFilters...)...), Active: p.View == "matrix"},
 		{Label: v.T("web.admin.fees.view.versions"), Href: p.T.Href("view", "versions"), Active: p.View == "versions"},
@@ -651,6 +655,68 @@ func (h *handlers) deleteStructure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	redirect(w, r, "/admin/fees/structures?year="+year)
+}
+
+// versionsBulk is All versions' bulk bar, for who manages fee structures when a draft is on the
+// page: publish the ticked drafts, or delete them. Only drafts get a tick box.
+func versionsBulk(v web.View, p feesPage) *c.BulkProps {
+	if !p.Manage || !slices.ContainsFunc(p.Versions, isDraft) {
+		return nil
+	}
+	return &c.BulkProps{Form: "versions-bulk", Action: "/admin/fees/structures/bulk", Hidden: p.T.Bulk(v),
+		Selected: v.T("web.table.selected"), ClearLabel: v.T("web.table.clear_selection"),
+		Actions: []c.BulkAction{
+			{Label: v.T("web.admin.fees.publish"), Value: "publish", Confirm: v.T("web.admin.fees.bulk.publish_body"), Submit: v.T("web.admin.fees.bulk.publish_submit")},
+			{Label: v.T("web.admin.fees.delete"), Value: "delete", Danger: true, Confirm: v.T("web.admin.fees.bulk.delete_body"), Submit: v.T("web.admin.fees.bulk.delete_submit")},
+		}}
+}
+
+func isDraft(s fee.StructureView) bool { return s.Status == fee.StructureDraft }
+
+// bulkStructures publishes or deletes the drafts ticked on All versions, each with its own
+// service call (the same checks, audit and version check as from the structure's page). The
+// answer is the table again, with what was done and what couldn't be, by structure.
+func (h *handlers) bulkStructures(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := web.NewView(r, "web.admin.fees.title")
+	b := web.BulkOf(r, "/admin/fees/structures")
+	if b.Do != "publish" && b.Do != "delete" {
+		http.Redirect(w, r, b.Back, http.StatusSeeOther)
+		return
+	}
+	all, err := h.d.Fees.ListStructures(ctx, fee.StructureFilter{})
+	if err != nil {
+		h.problem(w, r, err)
+		return
+	}
+	byID := map[uuid.UUID]fee.StructureView{}
+	for _, s := range all {
+		byID[s.ID] = s
+	}
+	var run web.BulkRun
+	for _, it := range b.Items {
+		s, ok := byID[it.ID]
+		if !ok {
+			continue // not a structure the caller reads: ignored
+		}
+		if b.Do == "publish" {
+			_, err = h.d.Fees.PublishStructure(ctx, it.ID, it.Version)
+		} else {
+			err = h.d.Fees.DeleteStructure(ctx, it.ID, it.Version)
+		}
+		why := bulkWhy(v, err)
+		if errCode(err) == "fee.structure_incomplete" {
+			why = feeMessage(v, err) // and where to see what's missing
+		}
+		run.Add(structureTitle(v, s)+" · v"+strconv.Itoa(s.Number), why)
+	}
+	done := "web.admin.fees.bulk.published"
+	if b.Do == "delete" {
+		done = "web.admin.fees.bulk.deleted"
+	}
+	report := run.Report(v, v.T(plural(run.OK, done+"_one", done)),
+		v.T(plural(len(run.Failed), "web.admin.fees.bulk.failed_one", "web.admin.fees.bulk.failed")))
+	h.feesList(w, web.Replay(w, r, b, report))
 }
 
 // structureAction runs a change, then shows the structure it leads to; a refusal shows on the

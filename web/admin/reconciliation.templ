@@ -30,6 +30,9 @@ templ reconciliationView(v web.View, shell c.ShellProps, p reconPage) {
 		if p.Failed != "" {
 			@c.Alert(c.AlertProps{Tone: c.Warning, Title: p.Failed, Role: "alert"})
 		}
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
 		switch p.Tab {
 			case "approve":
 				@approveTable(v, p)
@@ -119,9 +122,30 @@ templ reconToolbar(v web.View, p reconPage) {
 	@c.Search(p.Search)
 }
 
-// reconCard is a queue's table card: tabs and search, the filters, the pager in the footer.
+// reconCard is a queue's table card: tabs and search, the filters, the bulk bar and the pager
+// in the footer.
 func reconCard(v web.View, p reconPage, foot string) c.TableCardProps {
-	return c.TableCardProps{Toolbar: reconToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Footer: foot, Pager: c.Pager(p.Pager)}
+	return c.TableCardProps{Toolbar: reconToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Footer: foot, Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}
+}
+
+// reconBulkHead is the tick-all header cell, when the tab has a bulk bar.
+templ reconBulkHead(v web.View, p reconPage) {
+	if p.Bulk != nil {
+		<th class="c-bulkcol">
+			@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+		</th>
+	}
+}
+
+// slipTick is a slip's tick-box cell: empty when no action of the bar applies to it.
+templ slipTick(v web.View, p reconPage, b payment.BankSlip) {
+	if p.Bulk != nil {
+		<td class="c-bulkcol">
+			if p.tickSlip(b) {
+				@c.BulkCheck(p.Bulk.Form, c.BulkValue(b.ID.String(), b.Version), strconvReplace(v.T("web.table.select_row"), "{name}", b.Reference), false)
+			}
+		</td>
+	}
 }
 
 // checkTable is the slips waiting for a cashier, oldest first.
@@ -133,6 +157,7 @@ templ checkTable(v web.View, p reconPage) {
 			<table class="c-table">
 				<thead>
 					<tr>
+						@reconBulkHead(v, p)
 						<th>{ v.T("web.admin.reconciliation.col.student") }</th>
 						<th>{ v.T("web.admin.reconciliation.col.reference") }</th>
 						<th>{ v.T("web.admin.reconciliation.col.paid_on") }</th>
@@ -147,6 +172,7 @@ templ checkTable(v web.View, p reconPage) {
 				<tbody>
 					for _, b := range p.Slips {
 						<tr>
+							@slipTick(v, p, b)
 							<td>
 								@slipStudent(p, b)
 							</td>
@@ -196,82 +222,69 @@ func anyApprovable(p reconPage) bool {
 	return false
 }
 
-// approveTable is the confirmed slips the Bursar signs off, one by one or ticked together.
+// approveTable is the confirmed slips the Bursar signs off, one by one or ticked together
+// (the bulk bar); a cashier may reject them, one by one or ticked.
 templ approveTable(v web.View, p reconPage) {
 	@c.TableCard(reconCard(v, p, v.T("web.admin.reconciliation.approve_foot"))) {
 		if len(p.Slips) == 0 {
 			@reconEmpty(v, p, v.T("web.admin.reconciliation.empty.approve"))
 		} else {
-			<form id="approve-form" method="post" action="/admin/reconciliation/approve" class="x-approveform">
-				@web.CSRFField(v)
-				<table class="c-table">
-					<thead>
+			<table class="c-table x-approve">
+				<thead>
+					<tr>
+						@reconBulkHead(v, p)
+						<th>{ v.T("web.admin.reconciliation.col.student") }</th>
+						<th>{ v.T("web.admin.reconciliation.col.reference") }</th>
+						<th>{ v.T("web.admin.reconciliation.col.statement") }</th>
+						<th class="c-num">{ v.T("web.admin.reconciliation.col.amount") }</th>
+						<th>{ v.T("web.admin.reconciliation.col.confirmed") }</th>
+						<th>{ v.T("web.admin.reconciliation.col.slip") }</th>
+						<th><span class="x-sr">{ v.T("web.admin.reconciliation.col.actions") }</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, b := range p.Slips {
 						<tr>
-							if p.R.Approve {
-								<th><span class="x-sr">{ v.T("web.admin.reconciliation.col.pick") }</span></th>
-							}
-							<th>{ v.T("web.admin.reconciliation.col.student") }</th>
-							<th>{ v.T("web.admin.reconciliation.col.reference") }</th>
-							<th>{ v.T("web.admin.reconciliation.col.statement") }</th>
-							<th class="c-num">{ v.T("web.admin.reconciliation.col.amount") }</th>
-							<th>{ v.T("web.admin.reconciliation.col.confirmed") }</th>
-							<th>{ v.T("web.admin.reconciliation.col.slip") }</th>
-							<th><span class="x-sr">{ v.T("web.admin.reconciliation.col.actions") }</span></th>
-						</tr>
-					</thead>
-					<tbody>
-						for _, b := range p.Slips {
-							<tr>
-								if p.R.Approve {
-									<td>
-										if p.R.CanApprove(b) {
-											<input class="x-pick" type="checkbox" name="slip" value={ b.ID.String() } aria-label={ v.T("web.admin.reconciliation.col.pick") + " " + b.Reference }/>
-										}
-									</td>
+							@slipTick(v, p, b)
+							<td>
+								@slipStudent(p, b)
+							</td>
+							<td>
+								@slipRef(b)
+							</td>
+							<td class="c-mono">
+								if b.StatementRef != nil {
+									{ *b.StatementRef }
 								}
-								<td>
-									@slipStudent(p, b)
-								</td>
-								<td>
-									@slipRef(b)
-								</td>
-								<td class="c-mono">
-									if b.StatementRef != nil {
-										{ *b.StatementRef }
-									}
-								</td>
-								<td class="c-num">
-									{ xaf(v, paidAmount(b)) }
-									if paidAmount(b) != b.Amount {
-										<span class="c-cell__sub">{ strconvReplace(v.T("web.admin.reconciliation.typed"), "{amount}", xaf(v, b.Amount)) }</span>
-									}
-								</td>
-								<td>{ ago(v, confirmedAt(b), p.Now) }</td>
-								<td>
-									@photoLink(v, b)
-								</td>
-								<td class="x-actions">
-									if p.R.CanApprove(b) {
+							</td>
+							<td class="c-num">
+								{ xaf(v, paidAmount(b)) }
+								if paidAmount(b) != b.Amount {
+									<span class="c-cell__sub">{ strconvReplace(v.T("web.admin.reconciliation.typed"), "{amount}", xaf(v, b.Amount)) }</span>
+								}
+							</td>
+							<td>{ ago(v, confirmedAt(b), p.Now) }</td>
+							<td>
+								@photoLink(v, b)
+							</td>
+							<td class="x-actions">
+								if p.R.CanApprove(b) {
+									<form method="post" action="/admin/reconciliation/approve" class="x-inline">
+										@web.CSRFField(v)
 										@c.Button(c.ButtonProps{Label: v.T("web.admin.reconciliation.approve"), Size: c.Small, Variant: c.Secondary, Name: "only",
-											Value: b.ID.String() + ":" + strconv.Itoa(b.Version)})
-									} else if p.R.Approve {
-										<span class="x-muted">{ v.T("web.admin.reconciliation.you_confirmed") }</span>
-									}
-									if p.R.Confirm {
-										<a class="x-rowlink x-rowlink--danger" href={ templ.SafeURL(p.open("reject", b.ID.String())) }>{ v.T("web.admin.reconciliation.reject") }</a>
-									}
-								</td>
-							</tr>
-						}
-					</tbody>
-				</table>
-				if anyApprovable(p) {
-					<div class="x-batchbar">
-						<span class="x-muted">{ v.T("web.admin.reconciliation.batch_hint") }</span>
-						@c.Button(c.ButtonProps{Label: v.T("web.admin.reconciliation.approve_ticked"), Variant: c.Ink, Size: c.Small})
-					</div>
-				}
-			</form>
+											Value: c.BulkValue(b.ID.String(), b.Version)})
+									</form>
+								} else if p.R.Approve {
+									<span class="x-muted">{ v.T("web.admin.reconciliation.you_confirmed") }</span>
+								}
+								if p.R.Confirm {
+									<a class="x-rowlink x-rowlink--danger" href={ templ.SafeURL(p.open("reject", b.ID.String())) }>{ v.T("web.admin.reconciliation.reject") }</a>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
 		}
 	}
 }
@@ -330,6 +343,7 @@ templ linesTable(v web.View, p reconPage) {
 			<table class="c-table">
 				<thead>
 					<tr>
+						@reconBulkHead(v, p)
 						<th>{ v.T("web.admin.reconciliation.col.bank") }</th>
 						<th>{ v.T("web.admin.reconciliation.col.reference") }</th>
 						<th>{ v.T("web.admin.reconciliation.col.paid_on") }</th>
@@ -343,6 +357,11 @@ templ linesTable(v web.View, p reconPage) {
 				<tbody>
 					for _, l := range p.Lines {
 						<tr>
+							if p.Bulk != nil {
+								<td class="c-bulkcol">
+									@c.BulkCheck(p.Bulk.Form, c.BulkValue(l.ID.String(), l.Version), strconvReplace(v.T("web.table.select_row"), "{name}", l.Reference), false)
+								</td>
+							}
 							<td>{ l.BankCode }</td>
 							<td class="c-mono">{ l.Reference }</td>
 							<td>{ dash.ShortDate(v, l.PaidOn) }</td>

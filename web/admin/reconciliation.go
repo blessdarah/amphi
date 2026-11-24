@@ -26,7 +26,10 @@ import (
 // today's total and the queues with their age; bank slips a cashier confirms against the
 // statement or rejects with a reason; confirmed slips the Bursar approves, one by one or in a
 // batch, never the ones they confirmed themselves (BR-ACCESS-003); bank statement import; and
-// the unmatched lines a cashier assigns to a student or closes. The cashier and the Bursar both
+// the unmatched lines a cashier assigns to a student or closes. Ticked rows take the bulk bar
+// (Paper "09 Tables"): reject slips with one reason, approve slips, close lines with one outcome
+// and reason. Confirming a slip (its statement reference and amount) and assigning a line (its
+// student) need each row's own answer, so they stay one at a time. The cashier and the Bursar both
 // read everything; what each may do follows payment.Service's rights.
 //
 // Overlays open from the URL (?confirm=<slip>, ?reject=<slip>, ?assign=<line>, ?close=<line>,
@@ -52,7 +55,10 @@ type reconPage struct {
 	Lines   []payment.StatementLine
 	Holders map[uuid.UUID]payment.Holder
 	Flash   []string
-	Failed  string // what a batch couldn't approve
+	Failed  string // what a single approval couldn't do
+
+	Bulk   *c.BulkProps       // the bar, for whoever may act on the tab's rows
+	Report *c.BulkReportProps // what a bulk action just did
 
 	// the queue as a records table (Paper "09 Tables"): ?tab=, ?bank=, ?status= (done), ?q=, ?page=, ?rows=
 	T         web.Table
@@ -134,6 +140,7 @@ func (h *handlers) renderReconciliation(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	p.Flash, p.Failed = reconFlash(v, r.URL.Query()), reconFailed(v, r.URL.Query())
+	p.Bulk, p.Report = reconBulk(v, p), web.BulkReportOf(r)
 	if o == nil {
 		o = h.reconOverlayFromURL(r.URL.Query(), p)
 	}
@@ -455,72 +462,166 @@ func (h *handlers) rejectSlip(w http.ResponseWriter, r *http.Request) {
 	h.failRecon(w, r, tab, "/admin/reconciliation?tab="+tab+"&reject="+id.String(), &reconOverlay{reject: f})
 }
 
-// approveSlips approves one slip (only=<id>:<version>) or those ticked (slip=<id>…).
+// approveSlips approves one slip (only=<id>:<version>), from its row; many go through the
+// bulk bar (bulkReconciliation).
 func (h *handlers) approveSlips(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad form", http.StatusBadRequest)
 		return
 	}
-	approved, failed, why := 0, 0, ""
-	fail := func(err error) bool {
+	idText, verText, _ := strings.Cut(r.PostForm.Get("only"), ":")
+	id, err := uuid.Parse(idText)
+	if err != nil {
+		http.Error(w, "bad slip", http.StatusBadRequest)
+		return
+	}
+	version, _ := strconv.Atoi(verText)
+	if _, err := h.d.Payments.ApproveSlip(r.Context(), id, version); err != nil {
 		if denied(err) || errCode(err) == "" {
 			h.problem(w, r, err)
-			return true
-		}
-		failed++
-		if why == "" {
-			why = errCode(err)
-		}
-		return false
-	}
-	if only := r.PostForm.Get("only"); only != "" {
-		idText, verText, _ := strings.Cut(only, ":")
-		id, err := uuid.Parse(idText)
-		if err != nil {
-			http.Error(w, "bad slip", http.StatusBadRequest)
 			return
 		}
-		version, _ := strconv.Atoi(verText)
-		if _, err := h.d.Payments.ApproveSlip(ctx, id, version); err != nil {
-			if fail(err) {
+		redirect(w, r, "/admin/reconciliation?tab=approve&done=approved&approved=0&failed=1&why="+url.QueryEscape(errCode(err)))
+		return
+	}
+	redirect(w, r, "/admin/reconciliation?tab=approve&done=approved&approved=1")
+}
+
+// reconBulk is the tab's bulk bar, with the actions the caller may take on its rows: on Slips
+// to check, reject (cashier); on Slips to approve, approve (the Bursar, when a row is theirs to
+// approve) and reject (cashier); on Unmatched lines, close as not ours or as money to send
+// back, with one reason (cashier). Nil when there is nothing to act on.
+func reconBulk(v web.View, p reconPage) *c.BulkProps {
+	reject := c.BulkAction{Label: v.T("web.admin.reconciliation.reject"), Value: "reject", Danger: true,
+		Confirm: v.T("web.admin.reconciliation.bulk.reject_body"), Reason: v.T("web.table.reason"), Submit: v.T("web.admin.reconciliation.bulk.reject_submit")}
+	var acts []c.BulkAction
+	switch p.Tab {
+	case "check":
+		if p.R.Confirm && len(p.Slips) > 0 {
+			acts = append(acts, reject)
+		}
+	case "approve":
+		if anyApprovable(p) {
+			acts = append(acts, c.BulkAction{Label: v.T("web.admin.reconciliation.approve"), Value: "approve",
+				Confirm: v.T("web.admin.reconciliation.batch_hint"), Submit: v.T("web.admin.reconciliation.approve_ticked")})
+		}
+		if p.R.Confirm && len(p.Slips) > 0 {
+			acts = append(acts, reject)
+		}
+	case "lines":
+		if p.R.Confirm && len(p.Lines) > 0 {
+			acts = append(acts,
+				c.BulkAction{Label: v.T("web.admin.reconciliation.outcome.external"), Value: string(payment.LineExternal),
+					Confirm: v.T("web.admin.reconciliation.bulk.external_body"), Reason: v.T("web.table.reason"), Submit: v.T("web.admin.reconciliation.bulk.external_submit")},
+				c.BulkAction{Label: v.T("web.admin.reconciliation.outcome.refund"), Value: "refund",
+					Confirm: v.T("web.admin.reconciliation.bulk.refund_body"), Reason: v.T("web.table.reason"), Submit: v.T("web.admin.reconciliation.bulk.refund_submit")})
+		}
+	}
+	if len(acts) == 0 {
+		return nil
+	}
+	return &c.BulkProps{Form: "recon-bulk", Action: "/admin/reconciliation/bulk", Hidden: p.T.Bulk(v),
+		Selected: v.T("web.table.selected"), ClearLabel: v.T("web.table.clear_selection"), Actions: acts}
+}
+
+// tickSlip says whether a slip's row has a tick box: an action of the bar applies to it.
+func (p reconPage) tickSlip(b payment.BankSlip) bool {
+	return p.Bulk != nil && (p.R.Confirm || p.R.CanApprove(b))
+}
+
+// bulkReconciliation runs a bulk action on the ticked slips or lines, each with its own service
+// call (the same rights, separation of duties, audit and version check as one at a time), and
+// shows the tab again with what was done and what wasn't, by reference and matricule.
+func (h *handlers) bulkReconciliation(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	v := web.NewView(r, "web.admin.reconciliation.title")
+	b := web.BulkOf(r, "/admin/reconciliation")
+	var (
+		run  web.BulkRun
+		done string
+	)
+	switch b.Do {
+	case "approve", "reject":
+		slips := map[uuid.UUID]payment.BankSlip{}
+		for _, st := range []payment.SlipStatus{payment.SlipPending, payment.SlipConfirmed} {
+			list, err := h.d.Payments.ListSlips(ctx, &st)
+			if err != nil {
+				h.problem(w, r, err)
 				return
 			}
-		} else {
-			approved++
-		}
-	} else {
-		var ids []uuid.UUID
-		for _, s := range r.PostForm["slip"] {
-			if id, err := uuid.Parse(s); err == nil {
-				ids = append(ids, id)
+			for _, s := range list {
+				slips[s.ID] = s
 			}
 		}
-		if len(ids) == 0 {
-			redirect(w, r, "/admin/reconciliation?tab=approve&failed=1&why=web.admin.reconciliation.none_ticked")
-			return
+		var students []uuid.UUID
+		for _, it := range b.Items {
+			if s, ok := slips[it.ID]; ok {
+				students = append(students, s.StudentID)
+			}
 		}
-		items, err := h.d.Payments.ApproveSlips(ctx, ids)
+		holders, err := h.d.Payments.Holders(ctx, students)
 		if err != nil {
 			h.problem(w, r, err)
 			return
 		}
-		for _, it := range items {
-			if it.Code == "" {
-				approved++
-				continue
-			}
-			failed++
-			if why == "" {
-				why = it.Code
-			}
+		done = "web.admin.reconciliation.bulk.rejected"
+		if b.Do == "approve" {
+			done = "web.admin.reconciliation.bulk.approved"
 		}
+		for _, it := range b.Items {
+			s, ok := slips[it.ID]
+			if !ok {
+				continue // not a slip waiting in a queue: ignored
+			}
+			switch {
+			case b.Do == "approve":
+				_, err = h.d.Payments.ApproveSlip(ctx, it.ID, it.Version)
+			case b.Reason == "":
+				err = errReasonRequired
+			default:
+				_, err = h.d.Payments.RejectSlip(ctx, it.ID, it.Version, b.Reason)
+			}
+			name := s.Reference
+			if hd, ok := holders[s.StudentID]; ok && hd.Matricule != "" {
+				name += " · " + hd.Matricule
+			}
+			run.Add(name, bulkWhy(v, err))
+		}
+	case string(payment.LineExternal), "refund":
+		status := payment.LineExternal
+		if b.Do == "refund" {
+			status = payment.LineRefund
+		}
+		st := payment.LineUnmatched
+		list, err := h.d.Payments.ListLines(ctx, &st)
+		if err != nil {
+			h.problem(w, r, err)
+			return
+		}
+		lines := map[uuid.UUID]payment.StatementLine{}
+		for _, l := range list {
+			lines[l.ID] = l
+		}
+		done = "web.admin.reconciliation.bulk.closed"
+		for _, it := range b.Items {
+			l, ok := lines[it.ID]
+			if !ok {
+				continue // not an unmatched line: ignored
+			}
+			if b.Reason == "" {
+				err = errReasonRequired
+			} else {
+				_, err = h.d.Payments.CloseLine(ctx, it.ID, it.Version, status, b.Reason)
+			}
+			run.Add(l.Reference+" · "+l.BankCode, bulkWhy(v, err))
+		}
+	default:
+		http.Redirect(w, r, b.Back, http.StatusSeeOther)
+		return
 	}
-	to := "/admin/reconciliation?tab=approve&done=approved&approved=" + strconv.Itoa(approved)
-	if failed > 0 {
-		to += "&failed=" + strconv.Itoa(failed) + "&why=" + url.QueryEscape(why)
-	}
-	redirect(w, r, to)
+	report := run.Report(v, v.T(plural(run.OK, done+"_one", done)),
+		v.T(plural(len(run.Failed), "web.admin.reconciliation.bulk.failed_one", "web.admin.reconciliation.bulk.failed")))
+	h.reconciliation(w, web.Replay(w, r, b, report))
 }
 
 // importStatement reads pasted statement lines, "reference, amount, date" one per line.
