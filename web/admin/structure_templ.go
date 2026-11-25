@@ -626,7 +626,7 @@ func facultiesTable(v web.View, p structurePage) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: facultiesToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var13), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: facultiesToolbar(v, p), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var13), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1050,7 +1050,7 @@ func departmentsTable(v web.View, p structurePage) templ.Component {
 		})
 		templ_7745c5c3_Err = c.TableCard(c.TableCardProps{
 			Toolbar: c.Search(c.SearchProps{Action: "/admin/structure", Value: p.Q, Placeholder: v.T("web.structure.search_departments"), Hidden: p.Table.Keep("q")}),
-			Filters: c.FilterBar(p.FilterBar),
+			Filters: c.Filters(p.FilterBar),
 			Pager:   c.Pager(p.Pager),
 			Bulk:    c.BulkBarOf(p.Bulk),
 		}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var32), templ_7745c5c3_Buffer)
@@ -2667,7 +2667,7 @@ func deptTable(v web.View, p facultyPage) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: deptToolbar(v, p), Filters: c.FilterBar(p.FilterBar),
+		templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: deptToolbar(v, p), Filters: c.Filters(p.FilterBar),
 			Footer: vacantFooter(v, p.Vacant), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var99), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

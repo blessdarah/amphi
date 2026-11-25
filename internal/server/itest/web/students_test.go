@@ -264,7 +264,7 @@ func TestWebStudentTables(t *testing.T) {
 
 	// The ready list: 25 a page, the next page, a programme filter that resets the page.
 	_, body, _ = registrar.get("/admin/matriculation")
-	contains(t, "ready list", body, "30 people match", "1–25 of 30", `href="/admin/matriculation?page=2"`, "ADM-01", "+ Filter")
+	contains(t, "ready list", body, "30 people match", "1–25 of 30", `href="/admin/matriculation?page=2"`, "ADM-01", `class="c-dropdown c-filterbtn"`)
 	if strings.Contains(body, "ADM-26") {
 		t.Fatal("page 1 shows row 26")
 	}

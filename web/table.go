@@ -155,29 +155,29 @@ type FilterValue struct {
 // Filters builds the chips row: a chip for each applied filter, "+ Filter" with the rest, and
 // how many rows match (match is "{n} students match" from the catalogue).
 func (t Table) Filters(v View, match string, total int, fs ...Filter) c.FilterBarProps {
-	p := c.FilterBarProps{AddLabel: v.T("web.table.add_filter"), ClearLabel: v.T("web.table.clear"),
+	p := c.FilterBarProps{AddLabel: v.T("web.table.filter"), SearchLabel: v.T("web.table.search_filters"),
+		NoneLabel: v.T("web.table.no_filter_match"), ClearLabel: v.T("web.table.clear"),
 		Match: strings.ReplaceAll(match, "{n}", Number(v, total))}
 	clear := []string{}
 	for _, f := range fs {
 		cur := t.Get(f.Key)
 		is := strings.ReplaceAll(v.T("web.table.is"), "{field}", f.Label)
-		if cur != "" {
-			for _, o := range f.Options {
-				if o.Value == cur {
-					p.Chips = append(p.Chips, c.Chip{Field: is, Value: o.Label, Remove: t.Href(f.Key, ""),
-						RemoveLabel: strings.NewReplacer("{field}", is, "{value}", o.Label).Replace(v.T("web.table.remove_filter"))})
-				}
-			}
-			clear = append(clear, f.Key, "")
-			continue
-		}
 		m := c.FilterMenu{Label: f.Label}
 		for _, o := range f.Options {
 			opt := c.MenuOption{Label: o.Label, Href: t.Href(f.Key, o.Value)}
 			if o.Count > 0 {
 				opt.Count = Number(v, o.Count)
 			}
+			if cur != "" && o.Value == cur {
+				// The applied value: ticked in the menu, and choosing it again removes it.
+				opt.Active, opt.Href = true, t.Href(f.Key, "")
+				p.Chips = append(p.Chips, c.Chip{Field: is, Value: o.Label, Remove: t.Href(f.Key, ""),
+					RemoveLabel: strings.NewReplacer("{field}", is, "{value}", o.Label).Replace(v.T("web.table.remove_filter"))})
+			}
 			m.Options = append(m.Options, opt)
+		}
+		if cur != "" {
+			clear = append(clear, f.Key, "")
 		}
 		if len(m.Options) > 0 {
 			p.Add = append(p.Add, m)

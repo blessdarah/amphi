@@ -131,7 +131,7 @@ templ offeringsTable(v web.View, p offeringsPage) {
 		@c.BulkReport(*p.Report)
 	}
 	@c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.offerings.filter"), p.Tabs, p.Search), Footer: readyLine(v, p.All),
-		Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
+		Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 		if len(p.Rows) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.offerings.none"), Body: v.T("web.structure.none_body")})
 		} else {
@@ -411,7 +411,7 @@ templ classListView(v web.View, shell c.ShellProps, p classListPage) {
 		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: p.O.CourseCode + " " + p.O.Group + " · " + v.T("web.admin.offerings.class_list"),
 			Sub: join(" · ", p.O.Title(v.Locale), lecturerNames(p.O)),
 			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.admin.offerings.title"), Href: p.Back}, {Label: p.O.CourseCode + " " + p.O.Group}}})
-		@c.TableCard(c.TableCardProps{Toolbar: c.Search(p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager),
+		@c.TableCard(c.TableCardProps{Toolbar: c.Search(p.Search), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager),
 			Footer: seatsText(v, p.O)}) {
 			if len(p.Students) == 0 && p.Filtered {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.window.no_student_matches"), Body: v.T("web.structure.none_body")})

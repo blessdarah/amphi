@@ -914,7 +914,7 @@ func notRegisteredView(v web.View, shell c.ShellProps, p notRegisteredPage) temp
 				return nil
 			})
 			templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.window.state_filter"), p.Tabs, p.Search),
-				Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var40), templ_7745c5c3_Buffer)
+				Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var40), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1294,7 +1294,7 @@ func exceptionsView(v web.View, shell c.ShellProps, p exceptionsPage) templ.Comp
 				return nil
 			})
 			templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search),
-				Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var52), templ_7745c5c3_Buffer)
+				Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var52), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

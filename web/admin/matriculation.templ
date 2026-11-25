@@ -35,7 +35,7 @@ templ matriculationView(v web.View, shell c.ShellProps, p matriculationPage) {
 // readyList is the list with a tick per person on the Ready tab (the shared bulk selection): the
 // bar's one action posts the ticked people to the preview, whose Matriculate runs the batch.
 templ readyList(v web.View, p matriculationPage) {
-	@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar),
+	@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.Filters(p.FilterBar),
 		Footer: readyFooter(v, p), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 		if len(p.Rows) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconIDCard, Title: v.T("web.admin.matriculation.empty"), Body: v.T("web.admin.matriculation.empty_body")})

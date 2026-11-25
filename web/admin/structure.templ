@@ -117,7 +117,7 @@ templ facultiesTable(v web.View, p structurePage) {
 	if p.Report != nil {
 		@c.BulkReport(*p.Report)
 	}
-	@c.TableCard(c.TableCardProps{Toolbar: facultiesToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
+	@c.TableCard(c.TableCardProps{Toolbar: facultiesToolbar(v, p), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 		if len(p.Faculties) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.structure.none"), Body: v.T("web.structure.none_body")})
 		} else {
@@ -224,7 +224,7 @@ templ departmentsTable(v web.View, p structurePage) {
 	}
 	@c.TableCard(c.TableCardProps{
 		Toolbar: c.Search(c.SearchProps{Action: "/admin/structure", Value: p.Q, Placeholder: v.T("web.structure.search_departments"), Hidden: p.Table.Keep("q")}),
-		Filters: c.FilterBar(p.FilterBar),
+		Filters: c.Filters(p.FilterBar),
 		Pager:   c.Pager(p.Pager),
 		Bulk:    c.BulkBarOf(p.Bulk),
 	}) {
@@ -515,7 +515,7 @@ templ deptTable(v web.View, p facultyPage) {
 	if p.Report != nil {
 		@c.BulkReport(*p.Report)
 	}
-	@c.TableCard(c.TableCardProps{Toolbar: deptToolbar(v, p), Filters: c.FilterBar(p.FilterBar),
+	@c.TableCard(c.TableCardProps{Toolbar: deptToolbar(v, p), Filters: c.Filters(p.FilterBar),
 		Footer: vacantFooter(v, p.Vacant), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 		if len(p.Depts) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconDepartment, Title: v.T("web.structure.no_departments"), Body: deptEmptyBody(v, p)})

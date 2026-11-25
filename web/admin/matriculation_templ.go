@@ -431,7 +431,7 @@ func readyList(v web.View, p matriculationPage) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar),
+		templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.Filters(p.FilterBar),
 			Footer: readyFooter(v, p), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var5), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

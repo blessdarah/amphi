@@ -2669,6 +2669,9 @@
   "web.table.prev": "Previous page",
   "web.table.next": "Next page",
   "web.table.add_filter": "+ Filter",
+  "web.table.filter": "Filter",
+  "web.table.search_filters": "Search filters",
+  "web.table.no_filter_match": "No filter matches",
   "web.table.clear": "Clear filters",
   "web.table.remove_filter": "Remove filter: {field} {value}",
   "web.table.is": "{field} is",
@@ -4924,5 +4927,7 @@
   "web.scholarships.batch.empty": "Nothing here",
   "web.scholarships.batch.empty_body": "Every nomination of this batch is in another tab.",
   "web.scholarships.recipients_foot_one": "1 student · {amount} awarded",
-  "web.scholarships.nominate.over_title_one": "About 1 award fits in the {left} left."
+  "web.scholarships.nominate.over_title_one": "About 1 award fits in the {left} left.",
+  "web.select.search": "Search",
+  "web.select.none": "Nothing matches"
 }

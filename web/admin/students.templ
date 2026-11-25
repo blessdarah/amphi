@@ -21,7 +21,7 @@ templ studentsView(v web.View, shell c.ShellProps, p studentsPage) {
 		if p.Notice != "" {
 			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.students.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.students.filter"), p.Tabs, p.Search), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconStudents, Title: v.T("web.admin.students.none"), Body: v.T("web.admin.students.none_body")})
 			} else {
@@ -218,7 +218,7 @@ templ requestsView(v web.View, shell c.ShellProps, p requestsPage) {
 		if p.Report != nil {
 			@c.BulkReport(*p.Report)
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager),
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager),
 			Bulk: c.BulkBarOf(p.Bulk)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconUpDown, Title: v.T("web.admin.students.no_requests"), Body: v.T("web.admin.students.queue_empty_body")})
@@ -321,7 +321,7 @@ templ documentsView(v web.View, shell c.ShellProps, p documentsPage) {
 		if p.Report != nil {
 			@c.BulkReport(*p.Report)
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: listToolbar("", nil, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar("", nil, p.Search), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.admin.students.documents_empty"), Body: v.T("web.admin.students.documents_empty_body")})
 			} else {
@@ -408,7 +408,7 @@ templ correctionsView(v web.View, shell c.ShellProps, p correctionsPage) {
 		if p.Report != nil {
 			@c.BulkReport(*p.Report)
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager),
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager),
 			Bulk: c.BulkBarOf(p.Bulk)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.admin.students.no_corrections"), Body: v.T("web.admin.students.no_corrections_body")})

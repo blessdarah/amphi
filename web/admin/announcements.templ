@@ -26,7 +26,7 @@ templ announcementsView(v web.View, shell c.ShellProps, p announcementsPage) {
 			@c.BulkReport(*p.Report)
 		}
 		@c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.announcements.filter"), p.Tabs, p.Search),
-			Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Footer: v.T("web.admin.announcements.footer"), Bulk: c.BulkBarOf(p.Bulk)}) {
+			Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager), Footer: v.T("web.admin.announcements.footer"), Bulk: c.BulkBarOf(p.Bulk)}) {
 			if len(p.Sent) == 0 && p.Total > 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.announcements.none"), Body: v.T("web.structure.none_body")})
 			} else if len(p.Sent) == 0 {

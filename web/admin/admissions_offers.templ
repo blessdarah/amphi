@@ -199,7 +199,7 @@ func boardFooter(v web.View, p admOffersPage) string {
 }
 
 templ admOffersList(v web.View, p admOffersPage) {
-	@c.TableCard(c.TableCardProps{Toolbar: admTabsOnly(v.T("web.admissions.offers.tabs"), p.Tabs), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+	@c.TableCard(c.TableCardProps{Toolbar: admTabsOnly(v.T("web.admissions.offers.tabs"), p.Tabs), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager)}) {
 		if len(p.Rows) == 0 {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admissions.offers.none"), Body: v.T("web.admissions.offers.none_body")})
 		} else {
@@ -299,7 +299,7 @@ templ admWaitView(v web.View, shell c.ShellProps, p admWaitPage) {
 			@c.Banner(c.BannerProps{Tone: c.Info, Title: count(v.T(plural(p.Free, "web.admissions.offers.waitlist.released_one", "web.admissions.offers.waitlist.released")), p.Free),
 				Body: releasedBody(v, p)})
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: admTabsOnly(v.T("web.admissions.offers.waitlist.tabs"), p.Tabs), Filters: c.FilterBar(p.FilterBar),
+		@c.TableCard(c.TableCardProps{Toolbar: admTabsOnly(v.T("web.admissions.offers.waitlist.tabs"), p.Tabs), Filters: c.Filters(p.FilterBar),
 			Footer: v.T("web.admissions.offers.waitlist.ranked"), Pager: c.Pager(p.Pager)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admissions.offers.waitlist.empty"), Body: v.T("web.admissions.offers.waitlist.empty_body")})

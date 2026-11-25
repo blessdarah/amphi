@@ -77,7 +77,7 @@ func TestOfferingsRender(t *testing.T) {
 			want(t, html, "Course offerings", "Start from curriculum", "Submit to the Dean", "Needs lecturer", "Ernestine Fonkou",
 				"Mon 08:00–10:00", "12 / 40", "Class list", "0 of 1 ready · 1 need a lecturer",
 				"only the lecturers and the capacity can change", `name="slotStart" value="08:00"`,
-				"+ Filter", "2 offerings match", "1–2 of 2", `class="c-pager"`, `name="semester" value="`+p.Sem.ID()+`"`)
+				`class="c-dropdown c-filterbtn"`, "2 offerings match", "1–2 of 2", `class="c-pager"`, `name="semester" value="`+p.Sem.ID()+`"`)
 		} else {
 			want(t, html, "Offre de cours", "Soumettre au Doyen", "Sans enseignant", "Lun 08:00–10:00", "2 offres correspondent")
 		}

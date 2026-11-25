@@ -129,7 +129,7 @@ func scholarshipsView(v web.View, shell c.ShellProps, p scholPage) templ.Compone
 					}
 					return nil
 				})
-				templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: scholToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Footer: scholFoot(v, p), Pager: c.Pager(p.Pager)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: scholToolbar(v, p), Filters: c.Filters(p.FilterBar), Footer: scholFoot(v, p), Pager: c.Pager(p.Pager)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

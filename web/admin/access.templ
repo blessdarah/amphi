@@ -44,7 +44,7 @@ templ rolesListPage(v web.View, shell c.ShellProps, p rolesPage) {
 		@rolesTabs(v, "roles")
 		@c.TableCard(c.TableCardProps{
 			Toolbar: rolesToolbar(v, p),
-			Filters: c.FilterBar(p.FilterBar),
+			Filters: c.Filters(p.FilterBar),
 			Footer:  v.T("web.access.fixed_note"),
 			Pager:   c.Pager(p.Pager),
 		}) {
@@ -239,7 +239,7 @@ templ matrixTable(v web.View, rows []matrixRow) {
 templ holdersTable(v web.View, p rolePage, current bool) {
 	@c.TableCard(c.TableCardProps{
 		Toolbar: c.Search(c.SearchProps{Action: "/admin/roles/" + p.Role.Key, Value: p.Table.Get("q"), Placeholder: v.T("web.access.search_people"), Hidden: p.Table.Keep("q")}),
-		Filters: c.FilterBar(p.FilterBar),
+		Filters: c.Filters(p.FilterBar),
 		Pager:   c.Pager(p.Pager),
 		Bulk:    c.BulkBarOf(p.Bulk),
 	}) {
@@ -430,7 +430,7 @@ templ historyPage(v web.View, shell c.ShellProps, p historyView) {
 		}
 		@c.TableCard(c.TableCardProps{
 			Toolbar: c.Search(c.SearchProps{Action: "/admin/roles/history", Value: p.Table.Get("q"), Placeholder: v.T("web.access.search_history"), Hidden: p.Table.Keep("q")}),
-			Filters: c.FilterBar(p.FilterBar),
+			Filters: c.Filters(p.FilterBar),
 			Footer:  v.T("web.access.history.foot"),
 			Pager:   c.Pager(p.Pager),
 			Bulk:    c.BulkBarOf(p.Bulk),
@@ -504,6 +504,9 @@ templ scopesPageView(v web.View, shell c.ShellProps, p scopesPage) {
 		}
 		<div class="x-treebar">
 			@c.Search(c.SearchProps{Action: "/admin/scopes", Value: p.Q, Placeholder: v.T("web.access.scopes.search"), Hidden: p.Table.Keep("q")})
+			if len(p.FilterBar.Add) > 0 {
+				@c.FilterButton(p.FilterBar)
+			}
 			@c.FilterTabs(v.T("web.access.scopes.view"), []c.Tab{
 				{Label: v.T("web.access.scopes.leaders"), Href: p.Table.Href("view", ""), Active: !p.All},
 				{Label: v.T("web.access.scopes.all"), Href: p.Table.Href("view", "all"), Active: p.All},

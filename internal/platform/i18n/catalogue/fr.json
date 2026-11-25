@@ -2669,6 +2669,9 @@
   "web.table.prev": "Page précédente",
   "web.table.next": "Page suivante",
   "web.table.add_filter": "+ Filtre",
+  "web.table.filter": "Filtrer",
+  "web.table.search_filters": "Rechercher un filtre",
+  "web.table.no_filter_match": "Aucun filtre ne correspond",
   "web.table.clear": "Effacer les filtres",
   "web.table.remove_filter": "Retirer le filtre : {field} {value}",
   "web.table.is": "{field} :",
@@ -4924,5 +4927,7 @@
   "web.scholarships.batch.empty": "Rien ici",
   "web.scholarships.batch.empty_body": "Toutes les propositions de ce lot sont dans un autre onglet.",
   "web.scholarships.recipients_foot_one": "1 étudiant · {amount} attribués",
-  "web.scholarships.nominate.over_title_one": "Environ 1 bourse tient dans les {left} restants."
+  "web.scholarships.nominate.over_title_one": "Environ 1 bourse tient dans les {left} restants.",
+  "web.select.search": "Rechercher",
+  "web.select.none": "Aucun résultat"
 }

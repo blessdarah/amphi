@@ -227,7 +227,7 @@ func TestReconciliationRenders(t *testing.T) {
 	body = render(t, reconciliationView(v, c.ShellProps{}, p))
 	contains(t, body, "Import bank statement", "/admin/reconciliation/slips/"+pending.ID.String()+"/file", "?confirm="+pending.ID.String()+"&amp;tab=check",
 		"Check slip against the statement", `value="REF-2"`, "Enter an amount",
-		"+ Filter", `href="/admin/reconciliation?bank=AFRILAND&amp;tab=check"`, "1 slip matches", "1–1 of 1")
+		`class="c-dropdown c-filterbtn"`, `href="/admin/reconciliation?bank=AFRILAND&amp;tab=check"`, "1 slip matches", "1–1 of 1")
 	// the cashier's bar on Slips to check: reject with a reason; confirming stays one at a time
 	contains(t, body, `id="recon-bulk"`, `value="`+pending.ID.String()+`:2" form="recon-bulk"`, `name="do" value="reject"`, `name="reason"`, "Reject selected")
 	if strings.Contains(body, `name="do" value="approve"`) || strings.Contains(body, `name="do" value="confirm"`) {

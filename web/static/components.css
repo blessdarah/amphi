@@ -674,3 +674,56 @@ a.c-task[href]:hover { background: var(--sand-50); }
 .c-bulk__reason textarea { min-height: 72px; padding: 8px 10px; border: 1px solid var(--sand-300); border-radius: 10px; font: 400 14px/20px var(--font-sans); color: var(--color-text); resize: vertical; }
 .c-bulk__reason textarea:focus { outline: 0; border-color: #3451D1; box-shadow: 0 0 0 3px #3451D129; }
 .c-bulk__failures { margin: 8px 0 0; padding-left: 18px; font: 13px/18px var(--font-sans); }
+
+/* ---------- Dropdowns (Paper "10 Dropdowns"): the select trigger and its menu panel (static/select.js) ---------- */
+.c-input--enhanced { padding: 0; }
+.c-input--enhanced .c-select__native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.c-select__trigger {
+  display: flex; align-items: center; flex: 1; min-width: 0; height: 100%; padding: 0 34px 0 14px;
+  border: 0; background: transparent; cursor: pointer; text-align: left; font: 14px/18px var(--font-sans); color: var(--color-text);
+}
+.c-select__trigger:focus { outline: 0; }
+.c-select__trigger:disabled { cursor: not-allowed; color: var(--sand-400); }
+.c-select__value { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-select__value--empty { color: var(--color-text-subtle); }
+.c-input--open { border-color: #3451D1; background: #FFFFFF; box-shadow: 0 0 0 3px #3451D129, 0 2px 6px -2px #3451D14D; }
+.c-input--open .c-icon { color: #3451D1; transform: rotate(180deg); }
+.c-select__menu { position: fixed; z-index: 1000; top: 0; left: 0; width: max-content; max-width: min(360px, calc(100vw - 16px)); }
+.c-select__list { display: flex; flex-direction: column; outline: 0; }
+.c-select__option { cursor: pointer; }
+.c-select__option--focus { background: var(--sand-100); }
+.c-select__option.c-menu__item--active.c-select__option--focus { background: var(--cobalt-100); }
+.c-select__option--disabled { color: var(--sand-400); cursor: default; }
+.c-select__option[hidden], .c-menu__item[hidden], .c-menu__section[hidden], .c-menu__group[hidden] { display: none; }
+
+/* The menu's search (from 8 options up) and its "nothing matches" line. */
+.c-menu__search {
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0; height: 36px; margin-bottom: 4px; padding: 0 10px;
+  border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-bg); color: var(--sand-600);
+}
+.c-menu__search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 13px/16px var(--font-sans); color: var(--color-text); }
+.c-menu__search input::placeholder { color: var(--color-text-subtle); }
+.c-menu__search:focus-within { border-color: #3451D1; box-shadow: 0 0 0 3px #3451D129; }
+.c-menu__none { margin: 0; padding: 10px; font: 13px/16px var(--font-sans); color: var(--color-text-subtle); }
+html:not(.js) .c-menu__search { display: none; }
+.c-menu__section { display: flex; flex-direction: column; }
+
+/* The table's Filter button, right of the search (Paper "09 Tables"). The toolbar keeps the tabs on
+   the left; the search, then Filter, then any other button sit on the right. */
+.c-tablecard__toolbar:has(> .c-filterbtn) { justify-content: flex-start; flex-wrap: nowrap; }
+.c-tablecard__toolbar:has(> .c-filterbtn) > .c-filtertabs { flex-shrink: 0.05; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.c-tablecard__toolbar:has(> .c-filterbtn) > .c-search { flex: 0 1 260px; min-width: 160px; }
+.c-tablecard__toolbar > .c-filterbtn { flex-shrink: 0; }
+@media (max-width: 760px) { .c-tablecard__toolbar:has(> .c-filterbtn) { flex-wrap: wrap; } }
+.c-tablecard__toolbar:has(> .c-filterbtn) > * { order: 3; }
+.c-tablecard__toolbar:has(> .c-filterbtn) > .c-filtertabs, .c-tablecard__toolbar:has(> .c-filterbtn) > .c-tabs { order: 0; }
+.c-tablecard__toolbar:has(> .c-filterbtn) > .c-search { order: 1; margin-left: auto; }
+.c-tablecard__toolbar > .c-filterbtn { order: 2; }
+.c-tablecard__toolbar:not(:has(> .c-search)) > .c-filterbtn { margin-left: auto; }
+.c-filterbtn__trigger { height: 40px; gap: 8px; }
+.c-filterbtn__trigger--on { border-color: var(--cobalt-200); color: var(--cobalt-700); }
+.c-filterbtn__count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px; background: var(--cobalt-600); color: #FFFFFF; font: 600 11px/14px var(--font-sans);
+}
+.c-filterbtn .c-menu { left: auto; right: 0; min-width: 260px; }

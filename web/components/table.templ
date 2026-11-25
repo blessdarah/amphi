@@ -61,7 +61,7 @@ templ CountPill(n string, tone Tone, selected bool) {
 // toolbar, the applied filters as chips, and the pager in the footer.
 type TableCardProps struct {
 	Toolbar templ.Component // filter tabs, search, buttons
-	Filters templ.Component // FilterBar: the applied filters as chips, "+ Filter", "N match"
+	Filters *FilterBarProps // the Filter button right of the search, and the applied filters as chips
 	Footer  string          // left of the footer, e.g. "System roles can't be deleted"
 	Count   string          // right of the footer when there is no Pager, e.g. "10 roles"
 	Pager   templ.Component // right of the footer: Pager
@@ -70,13 +70,18 @@ type TableCardProps struct {
 
 templ TableCard(p TableCardProps) {
 	<section class="c-tablecard">
-		if p.Toolbar != nil {
+		if p.Toolbar != nil || p.Filters.hasMenu() {
 			<div class="c-tablecard__toolbar">
-				@p.Toolbar
+				if p.Toolbar != nil {
+					@p.Toolbar
+				}
+				if p.Filters.hasMenu() {
+					@FilterButton(*p.Filters)
+				}
 			</div>
 		}
 		if p.Filters != nil {
-			@p.Filters
+			@FilterBar(*p.Filters)
 		}
 		<div class="c-tablecard__scroll">
 			{ children... }
@@ -121,43 +126,86 @@ type MenuOption struct {
 }
 
 type FilterBarProps struct {
-	Chips      []Chip
-	Add        []FilterMenu // fields not applied yet; empty: no "+ Filter"
-	AddLabel   string       // "+ Filter"
-	Match      string       // "412 students match"
-	Clear      string       // href that drops every filter; "" none
-	ClearLabel string
+	Chips       []Chip
+	Add         []FilterMenu // every field the table filters on; an applied one has its value ticked
+	AddLabel    string       // "Filter": the button right of the search
+	SearchLabel string       // "Search filters": the menu's search, shown from 8 options up
+	NoneLabel   string       // "No filter matches": when the search finds nothing
+	Match       string       // "412 students match"
+	Clear       string       // href that drops every filter; "" none
+	ClearLabel  string
 }
 
-// FilterBar is the row under a table's toolbar: the applied filters as chips, "+ Filter" (a
-// <details> menu of links, so it works without JavaScript) and how many rows match.
-templ FilterBar(p FilterBarProps) {
-	<div class="c-filterbar">
-		for _, ch := range p.Chips {
-			<a class="c-chip" href={ templ.SafeURL(ch.Remove) } aria-label={ ch.RemoveLabel }>
-				<span class="c-chip__field">{ ch.Field }</span>
-				<span class="c-chip__value">{ ch.Value }</span>
-				@Icon(IconClose, 12)
-			</a>
-		}
-		if len(p.Add) > 0 {
-			<details class="c-dropdown c-filterbar__add">
-				<summary class="c-chip c-chip--add">{ p.AddLabel }</summary>
-				<div class="c-menu" role="menu">
-					for _, m := range p.Add {
-						<p class="c-menu__group">{ m.Label }</p>
-						for _, o := range m.Options {
-							@menuLink(o)
-						}
+// Filters is a table's filters for TableCardProps.Filters.
+func Filters(p FilterBarProps) *FilterBarProps { return &p }
+
+func (p *FilterBarProps) hasMenu() bool { return p != nil && len(p.Add) > 0 }
+
+func (p FilterBarProps) options() int {
+	n := 0
+	for _, m := range p.Add {
+		n += len(m.Options)
+	}
+	return n
+}
+
+// FilterButton is the Filter button right of a table's search (Paper "09 Tables"): a <details>
+// menu of links, so it works without JavaScript; each field is a group, the applied value ticked
+// (choosing it again removes it). From 8 options up the menu has a search (static/select.js).
+templ FilterButton(p FilterBarProps) {
+	<details class="c-dropdown c-filterbtn">
+		<summary class={ classes("c-btn", "c-btn--secondary", "c-filterbtn__trigger", when("c-filterbtn__trigger--on", len(p.Chips) > 0)) }>
+			@Icon(IconFilter, 15)
+			<span>{ p.AddLabel }</span>
+			if len(p.Chips) > 0 {
+				<span class="c-filterbtn__count">{ itoa(len(p.Chips)) }</span>
+			}
+		</summary>
+		<div class="c-menu c-menu--filter" role="menu" data-menu-search={ boolAttr(p.options() >= 8) }>
+			if p.options() >= 8 {
+				<label class="c-menu__search">
+					@Icon(IconSearch, 14)
+					<input type="search" placeholder={ p.SearchLabel } aria-label={ p.SearchLabel } autocomplete="off"/>
+				</label>
+				<p class="c-menu__none" hidden>{ p.NoneLabel }</p>
+			}
+			for _, m := range p.Add {
+				<div class="c-menu__section">
+					<p class="c-menu__group">{ m.Label }</p>
+					for _, o := range m.Options {
+						@menuLink(o)
 					}
 				</div>
-			</details>
-		}
-		if p.Clear != "" && len(p.Chips) > 1 {
-			<a class="c-filterbar__clear" href={ templ.SafeURL(p.Clear) }>{ p.ClearLabel }</a>
-		}
-		<span class="c-filterbar__match">{ p.Match }</span>
-	</div>
+			}
+		</div>
+	</details>
+}
+
+func boolAttr(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
+}
+
+// FilterBar is the row under a table's toolbar: the applied filters as chips, Clear filters and
+// how many rows match (Paper "09 Tables"). Adding a filter is the Filter button's job.
+templ FilterBar(p FilterBarProps) {
+	if len(p.Chips) > 0 || p.Match != "" {
+		<div class="c-filterbar">
+			for _, ch := range p.Chips {
+				<a class="c-chip" href={ templ.SafeURL(ch.Remove) } aria-label={ ch.RemoveLabel }>
+					<span class="c-chip__field">{ ch.Field }</span>
+					<span class="c-chip__value">{ ch.Value }</span>
+					@Icon(IconClose, 12)
+				</a>
+			}
+			if p.Clear != "" && len(p.Chips) > 1 {
+				<a class="c-filterbar__clear" href={ templ.SafeURL(p.Clear) }>{ p.ClearLabel }</a>
+			}
+			<span class="c-filterbar__match">{ p.Match }</span>
+		</div>
+	}
 }
 
 templ menuLink(o MenuOption) {

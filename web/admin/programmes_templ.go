@@ -406,7 +406,7 @@ func programmesView(v web.View, shell c.ShellProps, p programmesPage) templ.Comp
 					}
 					return nil
 				})
-				templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: progsToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager),
+				templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: progsToolbar(v, p), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager),
 					Footer: progsFoot(v, p)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var5), templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
