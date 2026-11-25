@@ -185,6 +185,102 @@ func (q *Queries) ClassList(ctx context.Context, arg ClassListParams) ([]uuid.UU
 	return items, nil
 }
 
+const cohortLines = `-- name: CohortLines :many
+select r.student_id, l.offering_id, l.course_id, l.credits from registrations r
+join registration_lines l on l.tenant_id = r.tenant_id and l.registration_id = r.id
+where r.tenant_id = $1 and r.semester_id = $2 and r.programme_id = $3 and r.level = $4 and r.status = 'registered'
+order by r.student_id, l.offering_id
+`
+
+type CohortLinesParams struct {
+	TenantID    uuid.UUID
+	SemesterID  uuid.UUID
+	ProgrammeID uuid.UUID
+	Level       int32
+}
+
+type CohortLinesRow struct {
+	StudentID  uuid.UUID
+	OfferingID uuid.UUID
+	CourseID   uuid.UUID
+	Credits    int32
+}
+
+// Every course line of a cohort's registered students (A-20).
+func (q *Queries) CohortLines(ctx context.Context, arg CohortLinesParams) ([]CohortLinesRow, error) {
+	rows, err := q.db.Query(ctx, cohortLines,
+		arg.TenantID,
+		arg.SemesterID,
+		arg.ProgrammeID,
+		arg.Level,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CohortLinesRow
+	for rows.Next() {
+		var i CohortLinesRow
+		if err := rows.Scan(
+			&i.StudentID,
+			&i.OfferingID,
+			&i.CourseID,
+			&i.Credits,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cohorts = `-- name: Cohorts :many
+select programme_id, faculty_id, level, count(*)::int as n from registrations
+where tenant_id = $1 and semester_id = $2 and status = 'registered'
+group by programme_id, faculty_id, level
+`
+
+type CohortsParams struct {
+	TenantID   uuid.UUID
+	SemesterID uuid.UUID
+}
+
+type CohortsRow struct {
+	ProgrammeID uuid.UUID
+	FacultyID   uuid.UUID
+	Level       int32
+	N           int32
+}
+
+// Registered students per programme and level (the cohorts a jury deliberates on, A-20).
+func (q *Queries) Cohorts(ctx context.Context, arg CohortsParams) ([]CohortsRow, error) {
+	rows, err := q.db.Query(ctx, cohorts, arg.TenantID, arg.SemesterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CohortsRow
+	for rows.Next() {
+		var i CohortsRow
+		if err := rows.Scan(
+			&i.ProgrammeID,
+			&i.FacultyID,
+			&i.Level,
+			&i.N,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const creditMax = `-- name: CreditMax :one
 select credits from registration_exceptions
 where tenant_id = $1 and student_id = $2 and semester_id = $3 and kind = 'over_credit' and status = 'approved'

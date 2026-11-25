@@ -202,6 +202,15 @@ sql:
         emit_pointers_for_null_types: true
   - engine: postgresql
     schema: db/migrations
+    queries: internal/assessment/results/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/assessment/results/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema: db/migrations
     queries: internal/foundation/roles/queries.sql
     gen:
       go:

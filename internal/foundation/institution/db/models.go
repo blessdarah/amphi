@@ -421,6 +421,58 @@ type CurriculumVersion struct {
 	UpdatedAt    time.Time
 }
 
+type Deliberation struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	SemesterID  uuid.UUID
+	ProgrammeID uuid.UUID
+	Level       int32
+	FacultyID   uuid.UUID
+	Status      string
+	EndsOn      time.Time
+	ConvenedBy  uuid.UUID
+	ConvenedAt  time.Time
+	Minutes     string
+	SignedBy    *uuid.UUID
+	SignedAt    *time.Time
+	PublishedBy *uuid.UUID
+	PublishedAt *time.Time
+	Version     int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type DeliberationDecision struct {
+	TenantID       uuid.UUID
+	DeliberationID uuid.UUID
+	StudentID      uuid.UUID
+	Outcome        string
+	Reason         string
+	DecidedBy      uuid.UUID
+	DecidedAt      time.Time
+}
+
+type DeliberationMember struct {
+	TenantID       uuid.UUID
+	DeliberationID uuid.UUID
+	UserID         uuid.UUID
+	President      bool
+}
+
+type DeliberationResult struct {
+	TenantID       uuid.UUID
+	DeliberationID uuid.UUID
+	StudentID      uuid.UUID
+	Attempted      int32
+	Earned         int32
+	Gpa            *float64
+	Proposal       string
+	Outcome        string
+	Reason         string
+	DecidedBy      *uuid.UUID
+	Courses        []byte
+}
+
 type DocumentRequirement struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID

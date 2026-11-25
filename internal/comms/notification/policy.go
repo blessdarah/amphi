@@ -50,7 +50,7 @@ func link(screen string, kv ...string) Link {
 }
 
 // Rules is the Wave 1 minimum (S-26): every event that exists today and affects a student.
-// Not yet: registration window reminders, results, timetable and exam changes, requests (M27).
+// Not yet: registration window reminders, timetable and exam changes, requests (M27).
 var Rules = []Rule{
 	{Event: "lifecycle.StudentEnrolled.v1", Subscriber: "comms.notification.matricule_issued", Kinds: []string{"matricule_issued"},
 		Build: func(p []byte) (Draft, error) {
@@ -136,6 +136,16 @@ var Rules = []Rule{
 				Kind      string    `json:"kind"`
 			}](p)
 			return forStudent(e.StudentID, "hold_lifted", map[string]string{"hold": e.Kind}, link(ScreenFees)), err
+		}},
+	// A jury's results published (M15, A-20): only that they are out, never a grade or GPA.
+	{Event: "assessment.ResultPublished.v1", Subscriber: "comms.notification.results_published", Kinds: []string{"results_published"},
+		Critical: true,
+		Build: func(p []byte) (Draft, error) {
+			e, err := decode[struct {
+				StudentID  uuid.UUID `json:"studentId"`
+				SemesterID uuid.UUID `json:"semesterId"`
+			}](p)
+			return forStudent(e.StudentID, "results_published", nil, link(ScreenResults, "semesterId", e.SemesterID.String())), err
 		}},
 	{Event: "lifecycle.StudentRegistered.v1", Subscriber: "comms.notification.registered", Kinds: []string{"registered"},
 		Build: func(p []byte) (Draft, error) {

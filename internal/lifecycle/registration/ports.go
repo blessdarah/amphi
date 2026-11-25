@@ -75,6 +75,8 @@ type Store interface {
 	StatusesFor(ctx context.Context, semester uuid.UUID, students []uuid.UUID) (map[uuid.UUID]Status, error)
 	ProgrammeStatuses(ctx context.Context, semester, programme uuid.UUID) (map[uuid.UUID]Status, error)
 	ClassList(ctx context.Context, offering uuid.UUID) ([]uuid.UUID, error) // registered students
+	Cohorts(ctx context.Context, semester uuid.UUID) ([]Cohort, error)
+	CohortLines(ctx context.Context, semester, programme uuid.UUID, level int) ([]CohortLine, error)
 
 	// exceptions
 	InsertException(ctx context.Context, e Exception) error

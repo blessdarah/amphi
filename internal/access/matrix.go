@@ -56,6 +56,8 @@ var Matrix = []Area{
 		VerbApprove: acts(AcademicRulesApprove)}},
 	{Key: "marks", Group: "academics", Module: "M13", Cells: map[Verb]Cell{
 		VerbView: acts(MarksRead), VerbApprove: acts(MarksApproveDepartment, MarksApproveFaculty)}},
+	{Key: "results", Group: "academics", Module: "M15", Cells: map[Verb]Cell{
+		VerbView: acts(ResultsRead), VerbCreate: acts(ResultsConvene), VerbPublish: acts(ResultsPublish)}},
 	{Key: "admissions", Group: "students", Module: "M05", Cells: map[Verb]Cell{
 		VerbView: acts(AdmissionApplicationRead), VerbCreate: acts(AdmissionIntakeManage, AdmissionApply),
 		VerbEdit: acts(AdmissionIntakeManage, AdmissionApplicationVet, AdmissionApply), VerbApprove: acts(AdmissionListApprove),
@@ -145,7 +147,7 @@ var Duties = []Duty{
 	{Key: "own_rules", Rule: "BR-ACCESS-019", Area: "academic_rules", Enforced: true},
 	{Key: "marks_approve", Rule: "BR-ACCESS-001", Area: "marks", Enforced: true},
 	{Key: "own_admission_list", Rule: "BR-ACCESS-020", Area: "admissions", Enforced: true},
-	{Key: "marks_publish", Rule: "BR-ACCESS-002", Area: "courses"},
+	{Key: "marks_publish", Rule: "BR-ACCESS-002", Area: "results", Enforced: true},
 	{Key: "payment_approve", Rule: "BR-ACCESS-003", Area: "fees"},
 	// finance/fee, second slice (proposed rule numbers)
 	{Key: "own_waiver", Rule: "BR-ACCESS-021", Area: "scholarships", Enforced: true},

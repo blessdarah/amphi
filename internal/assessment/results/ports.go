@@ -1,0 +1,73 @@
+package results
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+)
+
+type Tx interface {
+	Tx(ctx context.Context, fn func(context.Context) error) error
+	ReadTx(ctx context.Context, fn func(context.Context) error) error
+}
+
+// Store persists deliberations with their members, decisions and frozen results (store.go).
+// Call inside a Tx.
+type Store interface {
+	Insert(ctx context.Context, d Deliberation) error // ErrConvened when the cohort has one
+	Get(ctx context.Context, id uuid.UUID) (Deliberation, error)
+	GetForUpdate(ctx context.Context, id uuid.UUID) (Deliberation, error)
+	ForSemester(ctx context.Context, semester uuid.UUID) ([]Deliberation, error)    // without decisions and results
+	InStatus(ctx context.Context, status Status, limit int) ([]Deliberation, error) // with members
+	Update(ctx context.Context, d Deliberation) error                               // ErrStaleVersion unless still at d.Version-1
+	SetDecisions(ctx context.Context, d Deliberation) error                         // replace the decisions
+	SetResults(ctx context.Context, d Deliberation) error                           // write the frozen results
+}
+
+// Cohort is a semester's registered students of one programme and level (M07).
+type Cohort struct {
+	ProgrammeID, FacultyID uuid.UUID
+	Level, Students        int
+}
+
+// Registrations reads cohorts and what their students are registered on (M07). Call inside a Tx.
+type Registrations interface {
+	Cohorts(ctx context.Context, semester uuid.UUID) ([]Cohort, error)
+	Lines(ctx context.Context, semester, programme uuid.UUID, level int) ([]Line, error)
+	Courses(ctx context.Context, offerings []uuid.UUID) (map[uuid.UUID]Course, error)
+}
+
+// Marks reads the offerings' marks sheets (M13): the totals of the students asked for. Call
+// inside a Tx.
+type Marks interface {
+	Sheets(ctx context.Context, students map[uuid.UUID][]uuid.UUID) (map[uuid.UUID]Sheet, error)
+	Statuses(ctx context.Context, semester uuid.UUID) (map[uuid.UUID]Sheet, error) // without totals or approvers
+}
+
+// Students reads the cohort's names and matricules (M06). Call inside a Tx.
+type Students interface {
+	Rows(ctx context.Context, ids []uuid.UUID) ([]Student, error)
+}
+
+// Grading is the academic rules in force for a faculty in a semester's year (A-08). ok false:
+// none are approved for that year. Call inside a Tx.
+type Grading interface {
+	Policy(ctx context.Context, faculty, semester uuid.UUID) (p Policy, ok bool, err error)
+}
+
+// Programme is what a deliberation shows of its programme (M02).
+type Programme struct {
+	ID             uuid.UUID
+	Code           string
+	NameEN, NameFR string
+}
+
+// Programmes reads programmes (M02). Call inside a Tx.
+type Programmes interface {
+	Programme(ctx context.Context, id uuid.UUID) (Programme, error)
+}
+
+// Staff checks jury members are active staff (M04). Call inside a Tx.
+type Staff interface {
+	Active(ctx context.Context, user uuid.UUID) (bool, error)
+}

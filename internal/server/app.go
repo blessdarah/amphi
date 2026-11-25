@@ -15,6 +15,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"unisys/internal/assessment/marks"
+	"unisys/internal/assessment/results"
 	"unisys/internal/comms/notification"
 	"unisys/internal/database"
 	"unisys/internal/finance/fee"
@@ -96,6 +97,7 @@ type App struct {
 	notification *notification.Service
 	registration *registration.Service
 	marks        *marks.Service
+	results      *results.Service
 	admission    *admission.Service
 }
 

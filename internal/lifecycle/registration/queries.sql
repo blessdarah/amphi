@@ -150,6 +150,19 @@ select r.student_id from registration_lines l
 join registrations r on r.tenant_id = l.tenant_id and r.id = l.registration_id
 where l.tenant_id = $1 and l.offering_id = $2 and r.status = 'registered';
 
+-- name: Cohorts :many
+-- Registered students per programme and level (the cohorts a jury deliberates on, A-20).
+select programme_id, faculty_id, level, count(*)::int as n from registrations
+where tenant_id = $1 and semester_id = $2 and status = 'registered'
+group by programme_id, faculty_id, level;
+
+-- name: CohortLines :many
+-- Every course line of a cohort's registered students (A-20).
+select r.student_id, l.offering_id, l.course_id, l.credits from registrations r
+join registration_lines l on l.tenant_id = r.tenant_id and l.registration_id = r.id
+where r.tenant_id = $1 and r.semester_id = $2 and r.programme_id = $3 and r.level = $4 and r.status = 'registered'
+order by r.student_id, l.offering_id;
+
 -- ---------- exceptions (A-17) ----------
 
 -- name: InsertException :exec

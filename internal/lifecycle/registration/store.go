@@ -607,3 +607,35 @@ func (PGStore) CreditMax(ctx context.Context, student, semester uuid.UUID) (*int
 	}
 	return intp(n), err
 }
+
+func (PGStore) Cohorts(ctx context.Context, semester uuid.UUID) ([]Cohort, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := dbq.Cohorts(ctx, db.CohortsParams{TenantID: tid, SemesterID: semester})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Cohort, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Cohort{ProgrammeID: r.ProgrammeID, FacultyID: r.FacultyID, Level: int(r.Level), Students: int(r.N)})
+	}
+	return out, nil
+}
+
+func (PGStore) CohortLines(ctx context.Context, semester, programme uuid.UUID, level int) ([]CohortLine, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := dbq.CohortLines(ctx, db.CohortLinesParams{TenantID: tid, SemesterID: semester, ProgrammeID: programme, Level: int32(level)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]CohortLine, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, CohortLine{StudentID: r.StudentID, OfferingID: r.OfferingID, CourseID: r.CourseID, Credits: int(r.Credits)})
+	}
+	return out, nil
+}

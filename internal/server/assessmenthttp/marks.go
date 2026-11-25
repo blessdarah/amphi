@@ -1,4 +1,5 @@
-// Package assessmenthttp is the API of the assessment modules: marks (M13, A-19).
+// Package assessmenthttp is the API of the assessment modules: marks (M13, A-19) and
+// deliberations (M15, A-20).
 package assessmenthttp
 
 import (
@@ -19,6 +20,7 @@ const tagMarks = "Marks sheets"
 func Tags() []*huma.Tag {
 	return []*huma.Tag{
 		{Name: tagMarks, Description: "One marks sheet per offering: CA items, marks entry by its lecturers, submission, and the HOD and Dean's review (M13, A-19)."},
+		{Name: tagResults, Description: "A cohort's jury: convened once every sheet is approved, outcomes set apart from the rules' proposal with a reason, minutes signed by the president, results published by the Registrar (M15, A-20)."},
 	}
 }
 
@@ -371,3 +373,6 @@ func title(ctx context.Context, o marks.Offering) string {
 }
 
 func lang(ctx context.Context) string { return i18n.LocaleFrom(ctx) }
+
+// marksTenths writes a mark kept in tenths: 755 → "75.5", 750 → "75".
+func marksTenths(t int) string { return marks.Tenths(t).String() }

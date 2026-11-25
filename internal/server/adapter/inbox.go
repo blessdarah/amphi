@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"unisys/internal/assessment/marks"
+	"unisys/internal/assessment/results"
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/curriculum"
@@ -41,6 +42,7 @@ type InboxModules struct {
 	CalendarDir  *calendar.Directory
 	Payments     *payment.Service
 	Marks        *marks.Service
+	Results      *results.Service
 }
 
 // ReadTx runs fn in a read transaction (database.DB).
@@ -65,6 +67,7 @@ func InboxSources(m InboxModules) []inbox.Source {
 		src(inbox.KindSlipCheck, m.slips(payment.SlipPending, inbox.KindSlipCheck)),
 		src(inbox.KindSlipApproval, m.slips(payment.SlipConfirmed, inbox.KindSlipApproval)),
 		src(inbox.KindMarksSheet, m.marksSheets),
+		src(inbox.KindDeliberation, m.deliberations),
 	}
 }
 
@@ -468,6 +471,34 @@ func (m InboxModules) marksSheets(ctx context.Context) ([]inbox.Item, error) {
 		out = append(out, inbox.Item{Kind: inbox.KindMarksSheet, ID: s.ID, Version: s.Version, Subject: s.CourseCode + " · " + s.Group,
 			Detail: string(marks.StageOf(s.Status)), Reference: s.CourseCode, Scope: &dept, Semester: &sem, From: s.SubmittedBy,
 			Since: since, Href: "/admin/marks/" + s.ID.String()})
+	}
+	return out, nil
+}
+
+// deliberations: cohorts whose minutes the caller signs as jury president, or whose signed
+// results they publish (A-20).
+func (m InboxModules) deliberations(ctx context.Context) ([]inbox.Item, error) {
+	if m.Results == nil {
+		return nil, nil
+	}
+	ws, err := m.Results.Waiting(ctx, inboxLimit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]inbox.Item, 0, len(ws))
+	for _, w := range ws {
+		faculty, sem := w.FacultyID, w.SemesterID
+		name := w.Programme.NameEN
+		if i18n.LocaleFrom(ctx) == "fr" && w.Programme.NameFR != "" {
+			name = w.Programme.NameFR
+		}
+		from := w.SignedBy
+		if w.Step == results.StepSign {
+			from = &w.ConvenedBy
+		}
+		out = append(out, inbox.Item{Kind: inbox.KindDeliberation, ID: w.ID, Version: w.Version,
+			Subject: name + " · L" + strconv.Itoa(w.Level), Detail: string(w.Step), Reference: w.Programme.Code, Scope: &faculty,
+			Semester: &sem, From: from, Since: w.Since, Href: "/admin/results/" + w.ID.String()})
 	}
 	return out, nil
 }

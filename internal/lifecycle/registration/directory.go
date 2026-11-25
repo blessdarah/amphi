@@ -13,10 +13,13 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Offering   internal/server/adapter
-//	ClassList  internal/server/adapter
-//	Approved   internal/server/adapter
-//	Taught     internal/server/adapter
+//	Offering     internal/server/adapter
+//	ClassList    internal/server/adapter
+//	Approved     internal/server/adapter
+//	Taught       internal/server/adapter
+//	Cohorts      internal/server/adapter
+//	CohortLines  internal/server/adapter
+//	Offerings    internal/server/adapter
 //
 // End of service index.
 
@@ -66,4 +69,37 @@ func (d *Directory) Approved(ctx context.Context, semester uuid.UUID, department
 func (d *Directory) Taught(ctx context.Context, semester, person uuid.UUID) ([]Offering, error) {
 	approved := OfferingApproved
 	return d.store.ListOfferings(ctx, OfferingFilter{SemesterID: semester, LecturerID: &person, Status: &approved}, 500)
+}
+
+// Cohort is the registered students of one programme and level in a semester (A-20).
+type Cohort struct {
+	ProgrammeID, FacultyID uuid.UUID
+	Level, Students        int
+}
+
+// CohortLine is one course a cohort's student is registered on.
+type CohortLine struct {
+	StudentID, OfferingID, CourseID uuid.UUID
+	Credits                         int
+}
+
+// Cohorts is a semester's cohorts of registered students. Offered to results (A-20: the
+// cohorts a jury can sit for).
+func (d *Directory) Cohorts(ctx context.Context, semester uuid.UUID) ([]Cohort, error) {
+	return d.store.Cohorts(ctx, semester)
+}
+
+// CohortLines is every course line of a cohort's registered students, by student. Offered to
+// results (A-20: the deliberation sheet).
+func (d *Directory) CohortLines(ctx context.Context, semester, programme uuid.UUID, level int) ([]CohortLine, error) {
+	return d.store.CohortLines(ctx, semester, programme, level)
+}
+
+// Offerings are offerings by id; unknown ones are left out. Offered to results (A-20: the
+// deliberation sheet's courses).
+func (d *Directory) Offerings(ctx context.Context, ids []uuid.UUID) ([]Offering, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return d.store.OfferingsByIDs(ctx, ids)
 }

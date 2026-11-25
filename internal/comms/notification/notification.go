@@ -43,10 +43,11 @@ const (
 	ScreenAnnouncement  = "announcement"
 	ScreenApplication   = "application"    // an applicant's application (M05): params applicationId
 	ScreenAdmissionList = "admission_list" // a faculty's admission list (M05): params intakeId, facultyId
+	ScreenResults       = "results"        // a student's published results (M15): params semesterId
 )
 
 var Screens = []string{ScreenProfile, ScreenDocuments, ScreenFees, ScreenReceipt, ScreenPayment, ScreenBankSlip,
-	ScreenRegistration, ScreenAnnouncement, ScreenApplication, ScreenAdmissionList}
+	ScreenRegistration, ScreenAnnouncement, ScreenApplication, ScreenAdmissionList, ScreenResults}
 
 var placeholder = regexp.MustCompile(`\{([a-z]+)\}`)
 
