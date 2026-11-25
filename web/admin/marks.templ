@@ -23,6 +23,9 @@ templ marksBoardView(v web.View, shell c.ShellProps, p marksBoard) {
 			@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.marks.no_semester"), Body: v.T("web.marks.no_semester_body")})
 		} else {
 			<div class="x-rules__tabsrow">
+				if len(p.ViewTabs) > 0 {
+					@c.FilterTabs(v.T("web.results.view"), p.ViewTabs)
+				}
 				@c.FilterTabs(v.T("web.marks.scope"), p.ScopeTabs)
 				if len(p.SemTabs) > 1 {
 					@c.FilterTabs(v.T("web.marks.semester"), p.SemTabs)

@@ -67,7 +67,15 @@ type Programmes interface {
 	Programme(ctx context.Context, id uuid.UUID) (Programme, error)
 }
 
-// Staff checks jury members are active staff (M04). Call inside a Tx.
+// Person is a staff member who can sit on a jury.
+type Person struct {
+	UserID            uuid.UUID
+	Name, StaffNumber string
+}
+
+// Staff checks jury members are active staff, finds them and names them (M04). Call inside a Tx.
 type Staff interface {
 	Active(ctx context.Context, user uuid.UUID) (bool, error)
+	Search(ctx context.Context, query string, limit int) ([]Person, error) // active staff only
+	Names(ctx context.Context, users []uuid.UUID) (map[uuid.UUID]string, error)
 }

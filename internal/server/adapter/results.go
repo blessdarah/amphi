@@ -3,6 +3,7 @@ package adapter
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -10,6 +11,7 @@ import (
 	"unisys/internal/assessment/results"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/programme"
+	"unisys/internal/foundation/roles"
 	"unisys/internal/foundation/rules"
 	"unisys/internal/foundation/staff"
 	"unisys/internal/lifecycle/registration"
@@ -163,10 +165,32 @@ func (p resultsProgrammes) Programme(ctx context.Context, id uuid.UUID) (results
 	return results.Programme{ID: pr.ID, Code: pr.Code, NameEN: pr.NameEN, NameFR: pr.NameFR}, nil
 }
 
-// ResultsStaff adapts staff.Directory → results.Staff: a jury member is an active staff account.
-func ResultsStaff(d *staff.Directory) results.Staff { return resultsStaff{d} }
+// ResultsStaff adapts staff.Directory and roles.Directory → results.Staff: a jury member is an
+// active staff account.
+func ResultsStaff(d *staff.Directory, r *roles.Directory) results.Staff { return resultsStaff{d, r} }
 
-type resultsStaff struct{ d *staff.Directory }
+type resultsStaff struct {
+	d *staff.Directory
+	r *roles.Directory
+}
+
+func (s resultsStaff) Search(ctx context.Context, query string, limit int) ([]results.Person, error) {
+	ms, err := s.d.Search(ctx, query, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]results.Person, 0, len(ms))
+	for _, m := range ms {
+		if m.Status == staff.StatusActive {
+			out = append(out, results.Person{UserID: m.UserID, Name: strings.TrimSpace(m.GivenNames + " " + m.FamilyName), StaffNumber: m.StaffNumber})
+		}
+	}
+	return out, nil
+}
+
+func (s resultsStaff) Names(ctx context.Context, users []uuid.UUID) (map[uuid.UUID]string, error) {
+	return s.r.Names(ctx, users)
+}
 
 func (s resultsStaff) Active(ctx context.Context, user uuid.UUID) (bool, error) {
 	m, err := s.d.ForUser(ctx, user)

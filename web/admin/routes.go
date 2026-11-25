@@ -37,8 +37,9 @@ import (
 
 // Deps are the services the admin pages call.
 type Deps struct {
-	Inbox       Inbox // the staff Inbox (A-22): what waits on the caller
-	Marks       Marks // Academics → Results: marks sheets and their review (M13, A-19)
+	Inbox       Inbox   // the staff Inbox (A-22): what waits on the caller
+	Marks       Marks   // Academics → Results: marks sheets and their review (M13, A-19)
+	Results     Results // Academics → Results → Juries: deliberations and publication (M15, A-20)
 	Institution *institution.Service
 	Campuses    *campus.Service
 	Modules     *module.Service
@@ -95,6 +96,13 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/marks/{id}/submit", web.RequireUser(h.submitMarks))
 		mux.HandleFunc("POST /admin/marks/{id}/approve", web.RequireUser(h.approveMarks))
 		mux.HandleFunc("POST /admin/marks/{id}/return", web.RequireUser(h.returnMarks))
+		// Academics → Results → Juries (M15, A-20, Paper P5-20): deliberations and publication
+		mux.HandleFunc("GET /admin/results", web.RequireUser(h.juries))
+		mux.HandleFunc("POST /admin/results/convene", web.RequireUser(h.convene))
+		mux.HandleFunc("GET /admin/results/{id}", web.RequireUser(h.deliberation))
+		mux.HandleFunc("POST /admin/results/{id}/decide", web.RequireUser(h.decideResult))
+		mux.HandleFunc("POST /admin/results/{id}/sign", web.RequireUser(h.signDeliberation))
+		mux.HandleFunc("POST /admin/results/{id}/publish", web.RequireUser(h.publishResults))
 
 		mux.HandleFunc("GET /setup", web.RequireUser(h.start))
 		mux.HandleFunc("GET /setup/resume", web.RequireUser(h.resume))

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"unisys/internal/server"
 	"unisys/internal/server/servertest"
 )
 
@@ -21,20 +22,7 @@ func TestDeliberationChain(t *testing.T) {
 	m, a := newMarksSchool(t, false)
 	s1, s2, s3 := m.students[0], m.students[1], m.students[2]
 	user := func(l string) uuid.UUID { return servertest.SeedID(m.slug, "user:"+l) }
-	// The jury: the lecturer (president) and the HOD, both active staff.
-	servertest.Owner(t, a, m.slug, func(ctx context.Context, tx pgx.Tx, tid uuid.UUID) error {
-		for i, l := range []string{"lect", "hod"} {
-			if _, err := tx.Exec(ctx, `insert into staff_members (tenant_id, person_id, staff_number, contract, email)
-				values ($1,$2,$3,'permanent',$4) on conflict do nothing`, tid, servertest.SeedID(m.slug, "person:"+l),
-				"ST-J"+string(rune('1'+i)), l+"@jury.test"); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(ctx, `update users set status = 'active' where tenant_id = $1 and id = $2`, tid, user(l)); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	juryStaff(t, a, m)
 	cohorts := func(c servertest.Caller) map[string]any {
 		t.Helper()
 		st, b := c.Do("GET", "/v1/cohorts?semesterId="+m.semester, nil)
@@ -198,4 +186,43 @@ func inInboxAs(t *testing.T, c servertest.Caller, kind, id string) bool {
 		}
 	}
 	return false
+}
+
+// juryStaff makes the lecturer and the HOD active staff accounts, so they can sit on a jury.
+func juryStaff(t *testing.T, a *server.App, m *marksSchool) {
+	t.Helper()
+	servertest.Owner(t, a, m.slug, func(ctx context.Context, tx pgx.Tx, tid uuid.UUID) error {
+		for i, l := range []string{"lect", "hod"} {
+			if _, err := tx.Exec(ctx, `insert into staff_members (tenant_id, person_id, staff_number, contract, email)
+				values ($1,$2,$3,'permanent',$4) on conflict do nothing`, tid, servertest.SeedID(m.slug, "person:"+l),
+				"ST-J"+string(rune('1'+i)), l+"@jury.test"); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `update users set status = 'active' where tenant_id = $1 and id = $2`, tid,
+				servertest.SeedID(m.slug, "user:"+l)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// approvedSheet enters marks for the three students (totals 72, 48, 80), submits the sheet and
+// has the HOD then the Dean approve it, through the API.
+func approvedSheet(t *testing.T, m *marksSchool) {
+	t.Helper()
+	_, sheet := m.lect.Do("GET", "/v1/offerings/"+m.offering+"/marks", nil)
+	id := sheet["id"].(string)
+	_, b := m.lect.Do("PUT", "/v1/marks-sheets/"+id+"/items", map[string]any{"version": 1, "items": []any{map[string]any{"code": "CA", "name": "CA", "max": "30"}}})
+	var entries []any
+	for i, marks := range [][2]string{{"25", "47"}, {"15", "33"}, {"20", "60"}} {
+		entries = append(entries, map[string]any{"studentId": m.students[i], "item": "CA", "score": marks[0]},
+			map[string]any{"studentId": m.students[i], "item": "", "score": marks[1]})
+	}
+	m.lect.Do("POST", "/v1/marks-sheets/"+id+"/marks", map[string]any{"entries": entries})
+	_, b = m.lect.Do("POST", "/v1/marks-sheets/"+id+"/submit", map[string]any{"version": ver(b)})
+	_, b = m.hod.Do("POST", "/v1/marks-sheets/"+id+"/approve", map[string]any{"version": ver(b)})
+	if st, b := m.dean.Do("POST", "/v1/marks-sheets/"+id+"/approve", map[string]any{"version": ver(b)}); st != 200 || b["status"] != "approved" {
+		t.Fatalf("approve: %d %v", st, b)
+	}
 }

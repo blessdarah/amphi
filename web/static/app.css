@@ -876,6 +876,30 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
 .x-dist__bar rect { fill: var(--cobalt-500); }
 .x-dist__letter { font-weight: 600; color: var(--color-text); }
 
+/* ---- M15 juries and deliberations (Paper P5-20) ---- */
+.x-delib td { height: auto; padding-top: 8px; padding-bottom: 8px; }
+.x-delib .c-num { text-align: right; }
+.x-delib__row--borderline td:first-child { box-shadow: inset 3px 0 0 var(--amber-500); }
+.x-delib__mark { display: block; font: 600 13px/18px var(--font-sans); color: var(--color-text); }
+.x-delib__mark--failed { color: var(--color-danger); }
+.x-delib__mark--comp { color: var(--cat-teal-text); }
+.x-delib__mark--deferred { color: var(--color-text-subtle); }
+.x-delib__total { display: block; font: 12px/16px var(--font-sans); font-variant-numeric: tabular-nums; }
+.x-delib__gpa { font-weight: 600; font-variant-numeric: tabular-nums; }
+.x-delib__flag { margin-left: 6px; font: 500 12px/16px var(--font-sans); color: var(--color-warning-text); }
+.x-delib__by { margin: 4px 0 0; font-size: 12px; }
+.x-delib__act { width: 1%; white-space: nowrap; text-align: right; }
+.x-delib__act a { display: inline-flex; color: var(--color-text-subtle); }
+.x-delib__meter { display: block; width: 120px; height: 4px; margin-top: 6px; border-radius: 2px; overflow: hidden; }
+.x-delib__meter-track { fill: var(--sand-200); }
+.x-delib__meter-fill { fill: var(--leaf-500); }
+.x-delib__minutes { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--sand-50); font: 13px/19px var(--font-sans); white-space: pre-wrap; }
+.x-jury { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
+.x-jury .x-people { margin: 0; }
+.x-jurylist { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.x-jurylist li { display: flex; align-items: center; gap: 10px; font: 14px/18px var(--font-sans); }
+.x-jurylist li > span:nth-child(2) { flex: 1; }
+
 /* ---- A-08 academic rules (Paper P1-08) ---- */
 .x-rules { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 24px; align-items: start; }
 .x-rules__nav { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; }

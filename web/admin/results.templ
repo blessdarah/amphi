@@ -1,0 +1,430 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/assessment/results"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- the board (P5-20 juries) ----------
+
+templ juriesView(v web.View, shell c.ShellProps, p juriesBoard) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.results.title"), Sub: p.Sem.Name(v.Locale),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.marks.title"), Href: "/admin/marks"},
+				{Label: v.T("web.results.view.juries")}}})
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Sem.Sel == nil {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.marks.no_semester"), Body: v.T("web.marks.no_semester_body")})
+		} else {
+			<div class="x-rules__tabsrow">
+				@c.FilterTabs(v.T("web.results.view"), p.ViewTabs)
+				if len(p.SemTabs) > 1 {
+					@c.FilterTabs(v.T("web.marks.semester"), p.SemTabs)
+				}
+			</div>
+			@c.TableCard(c.TableCardProps{Footer: v.T("web.results.board_foot")}) {
+				if len(p.Rows) == 0 {
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.results.board_empty"), Body: v.T("web.results.board_empty_body")})
+				} else {
+					<table class="c-table">
+						<thead>
+							<tr>
+								<th>{ v.T("web.results.col.cohort") }</th>
+								<th class="c-num">{ v.T("web.results.col.students") }</th>
+								<th>{ v.T("web.results.col.sheets") }</th>
+								<th>{ v.T("web.results.col.status") }</th>
+								<th><span class="x-rec__visually-hidden">{ v.T("web.results.col.action") }</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, row := range p.Rows {
+								<tr>
+									<td>
+										if row.Deliberation != nil {
+											<a class="c-cell__title" href={ templ.SafeURL("/admin/results/" + row.Deliberation.ID.String()) }>{ cohortName(v, row.Programme, row.Level) }</a>
+										} else {
+											<span class="c-cell__title">{ cohortName(v, row.Programme, row.Level) }</span>
+										}
+										<p class="x-muted c-mono">{ row.Programme.Code + " · L" + strconv.Itoa(row.Level) }</p>
+									</td>
+									<td class="c-num">{ strconv.Itoa(row.Students) }</td>
+									<td>
+										<span>{ sheetsApproved(v, row.Readiness) }</span>
+										<svg class="x-delib__meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">
+											<rect class="x-delib__meter-track" x="0" y="0" width="100" height="4"></rect>
+											<rect class="x-delib__meter-fill" x="0" y="0" width={ strconv.Itoa(meterWidth(row.Readiness)) } height="4"></rect>
+										</svg>
+									</td>
+									<td>
+										@c.Status(cohortStatus(v, row))
+									</td>
+									<td class="x-delib__act">
+										if row.CanConvene {
+											@c.LinkButton(c.LinkButtonProps{Label: v.T("web.results.convene"), Href: "/admin/results?semester=" + p.Sem.ID() + "&convene=" + cohortKey(row), Variant: c.Secondary})
+										} else if row.Deliberation != nil {
+											<a href={ templ.SafeURL("/admin/results/" + row.Deliberation.ID.String()) } aria-label={ v.T("web.results.open") + " · " + cohortName(v, row.Programme, row.Level) }>
+												@c.Icon(c.IconChevronRight, 16)
+											</a>
+										}
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				}
+			}
+		}
+		if p.Convene != nil {
+			@conveneDrawer(v, p.Convene)
+		}
+	}
+}
+
+func meterWidth(r results.Readiness) int {
+	if len(r.Courses) == 0 {
+		return 0
+	}
+	return r.Approved * 100 / len(r.Courses)
+}
+
+// conveneDrawer is the jury session setup (P5-20): who sits, who presides, until when.
+templ conveneDrawer(v web.View, f *conveneForm) {
+	@c.Drawer(c.DrawerProps{ID: "convene", Title: v.T("web.results.convene.title"), Sub: cohortName(v, f.Cohort.Programme, f.Cohort.Level),
+		CloseURL: "/admin/results?semester=" + f.Semester, CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "convene-form", "/admin/results?semester="+f.Semester, v.T("web.results.convene"))}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		if f.Cohort.Readiness.Ready() {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: v.T("web.results.convene.ready"), Body: sheetsApproved(v, f.Cohort.Readiness)})
+		}
+		<form id="convene-form" method="post" action="/admin/results/convene" class="x-assignform">
+			@web.CSRFField(v)
+			<input type="hidden" name="semester" value={ f.Semester }/>
+			<input type="hidden" name="programme" value={ f.Cohort.ProgrammeID.String() }/>
+			<input type="hidden" name="faculty" value={ f.Cohort.FacultyID.String() }/>
+			<input type="hidden" name="level" value={ strconv.Itoa(f.Cohort.Level) }/>
+			@c.Field(c.FieldProps{ID: "ends-on", Label: v.T("web.results.convene.ends"), Hint: v.T("web.results.convene.ends_hint"), Error: f.Errs["endsOn"]}) {
+				@c.TextInput(c.InputProps{ID: "ends-on", Name: "endsOn", Type: "date", Value: f.EndsOn, Invalid: f.Errs["endsOn"] != ""})
+			}
+			<fieldset class="x-jury">
+				<legend class="c-field__label">{ v.T("web.results.convene.members") }</legend>
+				if len(f.Members) == 0 {
+					<p class="x-muted">{ v.T("web.results.convene.none") }</p>
+				} else {
+					<ul class="x-people">
+						for _, m := range f.Members {
+							<li class="x-jury__member">
+								<input type="hidden" name="member" value={ m.UserID.String() }/>
+								<input type="hidden" name={ "mn." + m.UserID.String() } value={ m.Name }/>
+								<input type="hidden" name={ "ms." + m.UserID.String() } value={ m.StaffNumber }/>
+								<label class="x-person">
+									<input type="radio" name="president" value={ m.UserID.String() } checked?={ f.President == m.UserID.String() }/>
+									@c.Avatar(c.AvatarProps{Initials: initialsOf(m.Name), Size: "sm"})
+									<span>{ m.Name } <span class="c-mono x-muted">{ m.StaffNumber }</span></span>
+								</label>
+							</li>
+						}
+					</ul>
+					<p class="x-muted">{ v.T("web.results.convene.president_hint") }</p>
+				}
+				if e := f.Errs["president"]; e != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+				}
+			</fieldset>
+			<div class="x-searchrow">
+				@c.TextInput(c.InputProps{ID: "jury-q", Name: "q", Value: f.Q, Placeholder: v.T("web.results.convene.search"),
+					Attrs: templ.Attributes{"autocomplete": "off", "aria-label": v.T("web.results.convene.search")}})
+				@c.Button(c.ButtonProps{Label: v.T("web.structure.find"), Variant: c.Secondary, Name: "do", Value: "search"})
+			</div>
+			if len(f.Found) > 0 {
+				<ul class="x-people">
+					for _, s := range f.Found {
+						<li>
+							<label class="x-person">
+								<input type="checkbox" name="member" value={ s.UserID.String() }/>
+								<input type="hidden" name={ "mn." + s.UserID.String() } value={ s.Name }/>
+								<input type="hidden" name={ "ms." + s.UserID.String() } value={ s.StaffNumber }/>
+								@c.Avatar(c.AvatarProps{Initials: initialsOf(s.Name), Size: "sm"})
+								<span>{ s.Name } <span class="c-mono x-muted">{ s.StaffNumber }</span></span>
+							</label>
+						</li>
+					}
+				</ul>
+				<p class="x-muted">{ v.T("web.results.convene.add_hint") }</p>
+			} else if f.Searched {
+				<p class="x-muted">{ v.T("web.results.convene.nobody") }</p>
+			}
+			@c.Note(v.T("web.results.convene.note"))
+		</form>
+	}
+}
+
+// ---------- one deliberation ----------
+
+templ deliberationView(v web.View, shell c.ShellProps, p deliberationPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.results.jury") + " · " + cohortName(v, p.D.Programme, p.D.Level),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.marks.title"), Href: "/admin/marks"},
+				{Label: v.T("web.results.view.juries"), Href: "/admin/results?semester=" + p.D.SemesterID.String()},
+				{Label: p.D.Programme.Code + " · L" + strconv.Itoa(p.D.Level)}}}) {
+			if p.D.Rights.Sign {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.results.sign"), Href: deliberationHref(p.D, "?sign=1")})
+			}
+			if p.D.Rights.Publish {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.results.publish"), Href: deliberationHref(p.D, "?publish=1")})
+			}
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.D.Programme.Code + " · L" + strconv.Itoa(p.D.Level) }</span>
+			@c.Status(deliberationStatus(v, p.D.Status))
+			<span class="x-muted">{ strconvReplace(v.T("web.results.ends"), "{date}", dateOf(v, &p.D.EndsOn)) }</span>
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		@deliberationBanner(v, p.D)
+		<div class="x-feegrid">
+			<div class="x-feemain">
+				@c.TableCard(c.TableCardProps{Toolbar: deliberationTabs(v, p), Footer: deliberationFoot(v, p)}) {
+					if len(p.Rows) == 0 {
+						@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.results.sheet_empty")})
+					} else {
+						<table class="c-table x-delib">
+							<thead>
+								<tr>
+									<th>{ v.T("web.marks.col.student") }</th>
+									for _, co := range p.D.Courses {
+										<th class="c-num" title={ courseLabel(v, co) }>{ co.CourseCode }</th>
+									}
+									<th class="c-num">{ v.T("web.results.gpa") }</th>
+									<th class="c-num">{ v.T("web.results.credits") }</th>
+									<th>{ v.T("web.results.decision") }</th>
+									if p.D.Rights.Decide {
+										<th><span class="x-rec__visually-hidden">{ v.T("web.results.decide") }</span></th>
+									}
+								</tr>
+							</thead>
+							<tbody>
+								for _, s := range p.Rows {
+									<tr class={ templ.KV("x-delib__row--borderline", len(s.Borderline) > 0) }>
+										<td>
+											<span class="c-cell__title">{ s.Name }</span>
+											<p class="x-muted c-mono">
+												{ s.Matricule }
+												if len(s.Borderline) > 0 {
+													<span class="x-delib__flag">{ borderlineText(v, s) }</span>
+												}
+											</p>
+										</td>
+										for _, co := range p.D.Courses {
+											<td class="c-num">
+												if cr := courseCell(s, co.OfferingID); cr != nil {
+													<span class={ "x-delib__mark", courseTone(cr) }>{ cr.Letter }</span>
+													<span class="x-muted x-delib__total">{ courseMark(cr) }</span>
+												} else {
+													<span class="x-muted">—</span>
+												}
+											</td>
+										}
+										<td class="c-num x-delib__gpa">{ resultGPA(s.GPA) }</td>
+										<td class="c-num">{ strconv.Itoa(s.Earned) + "/" + strconv.Itoa(s.Attempted) }</td>
+										<td>
+											if s.Outcome != "" {
+												@c.Tag(v.T("web.results.outcome."+string(s.Outcome)), outcomeTag(s.Outcome))
+											}
+											if s.DecidedBy != nil {
+												<p class="x-muted x-delib__by">{ strconvReplace(v.T("web.results.by_jury"), "{proposal}", v.T("web.results.outcome."+string(s.Proposal))) }</p>
+											}
+										</td>
+										if p.D.Rights.Decide {
+											<td class="x-delib__act">
+												@c.LinkButton(c.LinkButtonProps{Label: v.T("web.results.decide"), Href: deliberationHref(p.D, "?decide="+s.ID.String()), Variant: c.Secondary})
+											</td>
+										}
+									</tr>
+								}
+							</tbody>
+						</table>
+					}
+				}
+			</div>
+			<aside class="x-feeside">
+				@deliberationGlance(v, p)
+				@c.Card(c.CardProps{Title: v.T("web.results.jury_card")}) {
+					<ul class="x-jurylist">
+						for _, m := range p.D.Members {
+							<li>
+								@c.Avatar(c.AvatarProps{Initials: initialsOf(p.D.Names[m.UserID]), Size: "sm"})
+								<span>{ p.D.Names[m.UserID] }</span>
+								if m.President {
+									@c.Tag(v.T("web.results.president"), "cobalt")
+								}
+							</li>
+						}
+					</ul>
+					<dl class="x-rulerows">
+						<div><dt>{ v.T("web.results.convened_by") }</dt><dd>{ p.D.Names[p.D.ConvenedBy] }</dd></div>
+						if p.D.SignedBy != nil {
+							<div><dt>{ v.T("web.results.signed_by") }</dt><dd>{ personName(p.D, p.D.SignedBy) }</dd></div>
+						}
+						if p.D.PublishedBy != nil {
+							<div><dt>{ v.T("web.results.published_by") }</dt><dd>{ personName(p.D, p.D.PublishedBy) }</dd></div>
+						}
+					</dl>
+					if p.D.Minutes != "" {
+						<p class="x-delib__minutes">{ p.D.Minutes }</p>
+					}
+				}
+			</aside>
+		</div>
+		if p.Decide != nil {
+			@decideDrawer(v, p)
+		}
+		if p.Sign != nil {
+			@c.Dialog(c.DialogProps{ID: "sign", CloseURL: deliberationHref(p.D, ""), Title: v.T("web.results.sign.title"), Body: v.T("web.results.sign.body")}) {
+				<form method="post" action={ templ.SafeURL(deliberationHref(p.D, "/sign")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.D.Version) }/>
+					@c.Field(c.FieldProps{ID: "minutes", Label: v.T("web.results.sign.minutes"), Hint: v.T("web.results.sign.minutes_hint"), Error: p.Sign.Err}) {
+						@c.Textarea(c.TextareaProps{ID: "minutes", Name: "minutes", Value: p.Sign.Minutes, MaxLength: 5000, Invalid: p.Sign.Err != ""})
+					}
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: deliberationHref(p.D, ""), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.results.sign")})
+					</div>
+				</form>
+			}
+		}
+		if p.Publish {
+			@c.Dialog(c.DialogProps{ID: "publish", CloseURL: deliberationHref(p.D, ""), Title: strconvReplace(v.T("web.results.publish.title"), "{n}", strconv.Itoa(len(p.D.Students))),
+				Body: v.T("web.results.publish.body")}) {
+				@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.results.publish.notice"), Body: v.T("web.results.publish.notice_body")})
+				<form method="post" action={ templ.SafeURL(deliberationHref(p.D, "/publish")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.D.Version) }/>
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: deliberationHref(p.D, ""), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: strconvReplace(v.T("web.results.publish.confirm"), "{n}", strconv.Itoa(len(p.D.Students)))})
+					</div>
+				</form>
+			}
+		}
+	}
+}
+
+templ deliberationTabs(v web.View, p deliberationPage) {
+	@c.FilterTabs(v.T("web.results.decision"), p.Tabs)
+}
+
+templ deliberationBanner(v web.View, d results.View) {
+	switch {
+		case d.Rights.Why == "own_approval":
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.results.own.title"), Body: v.T("web.results.own.body")})
+		case !d.Graded:
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.results.no_rules")})
+		case d.Status == results.StatusOpen && !d.Readiness.Ready():
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.results.reopened"), Body: sheetsApproved(v, d.Readiness)})
+		case d.Status == results.StatusOpen && !d.Rights.Decide:
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.results.in_session"), Body: v.T("web.results.in_session_body")})
+		case d.Status == results.StatusSigned && !d.Rights.Publish:
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.results.signed_wait"), Body: v.T("web.results.signed_wait_body")})
+		case d.Status == results.StatusPublished:
+			@c.Note(v.T("web.results.published_note"))
+	}
+}
+
+templ deliberationGlance(v web.View, p deliberationPage) {
+	@c.Card(c.CardProps{Title: v.T("web.results.glance")}) {
+		<dl class="x-rulerows">
+			for _, o := range results.Outcomes {
+				<div><dt>{ v.T("web.results.outcome." + string(o)) }</dt><dd>{ strconv.Itoa(p.Counts[o]) }</dd></div>
+			}
+		</dl>
+		@c.Note(glanceNote(v, p.D))
+	}
+}
+
+func glanceNote(v web.View, d results.View) string {
+	students, courses, credits := glance(d)
+	return strconvReplace(v.T("web.results.glance_note"), "{students}", strconv.Itoa(students), "{courses}", strconv.Itoa(courses),
+		"{credits}", strconv.Itoa(credits))
+}
+
+func deliberationFoot(v web.View, p deliberationPage) string {
+	if p.D.Status == results.StatusOpen {
+		return v.T("web.results.foot_open")
+	}
+	return v.T("web.results.foot_signed")
+}
+
+func courseLabel(v web.View, co results.Course) string {
+	t := co.TitleEN
+	if v.Locale == "fr" && co.TitleFR != "" {
+		t = co.TitleFR
+	}
+	return t + " · " + strconv.Itoa(co.Credits) + " cr"
+}
+
+// decideDrawer sets one student's outcome (P5-20 borderline cases): their courses, the
+// proposal, the outcome and why.
+templ decideDrawer(v web.View, p deliberationPage) {
+	@c.Drawer(c.DrawerProps{ID: "decide", Title: p.Decide.Student.Name, Sub: p.Decide.Student.Matricule + " · " + v.T("web.results.gpa") + " " + resultGPA(p.Decide.Student.GPA),
+		CloseURL: deliberationHref(p.D, ""), CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "decide-form", deliberationHref(p.D, ""), v.T("web.results.decide.save"))}) {
+		if len(p.Decide.Student.Borderline) > 0 {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: borderlineText(v, p.Decide.Student)})
+		}
+		<table class="c-table">
+			<thead>
+				<tr>
+					<th>{ v.T("web.marks.col.course") }</th>
+					<th class="c-num">{ v.T("web.marks.total") }</th>
+					<th>{ v.T("web.marks.grade") }</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, cr := range p.Decide.Student.Courses {
+					<tr>
+						<td class="c-mono">{ cr.CourseCode + " · " + strconv.Itoa(cr.Credits) + " cr" }</td>
+						<td class="c-num">{ courseMark(&cr) }</td>
+						<td>
+							<span class={ "x-delib__mark", courseTone(&cr) }>{ cr.Letter }</span>
+							<span class="x-muted">{ v.T("web.results.course." + cr.Outcome) }</span>
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+		<form id="decide-form" method="post" action={ templ.SafeURL(deliberationHref(p.D, "/decide")) } class="x-assignform">
+			@web.CSRFField(v)
+			<input type="hidden" name="student" value={ p.Decide.Student.ID.String() }/>
+			<fieldset class="x-holdkinds">
+				<legend class="c-field__label">{ v.T("web.results.decision") }</legend>
+				for _, o := range results.Outcomes {
+					<label class="x-person">
+						<input type="radio" name="outcome" value={ string(o) } checked?={ p.Decide.Outcome == string(o) }/>
+						<span>
+							{ v.T("web.results.outcome." + string(o)) }
+							if o == p.Decide.Student.Proposal {
+								<span class="x-muted">{ " · " + v.T("web.results.proposal") }</span>
+							}
+						</span>
+					</label>
+				}
+			</fieldset>
+			@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.results.decide.reason"), Hint: v.T("web.results.decide.reason_hint"), Error: p.Decide.Err}) {
+				@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Decide.Reason, MaxLength: 1000, Invalid: p.Decide.Err != ""})
+			}
+			@c.Note(v.T("web.results.decide.note"))
+		</form>
+	}
+}

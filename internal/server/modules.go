@@ -152,7 +152,7 @@ func buildModules(a *App, inf *infra) {
 		Tx: inf.db, Store: results.NewStore(), Registrations: adapter.ResultsRegistrations(a.regDir),
 		Marks: adapter.ResultsMarks(marks.NewDirectory(marks.NewStore())), Students: adapter.ResultsStudents(a.studentDir),
 		Grading: adapter.ResultsGrading(a.rulesDir, a.calendarDir), Programmes: adapter.ResultsProgrammes(a.programmeDir),
-		Staff: adapter.ResultsStaff(a.staffDir), Access: inf.access, Clock: inf.clock,
+		Staff: adapter.ResultsStaff(a.staffDir, a.rolesDir), Access: inf.access, Clock: inf.clock,
 	})
 }
 
@@ -227,6 +227,9 @@ func withInbox(d admin.Deps, a *App) admin.Deps {
 	d.Inbox = a.newInbox()
 	if a.marks != nil {
 		d.Marks = a.marks
+	}
+	if a.results != nil {
+		d.Results = a.results
 	}
 	return d
 }

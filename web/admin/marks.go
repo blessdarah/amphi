@@ -44,6 +44,7 @@ type marksBoard struct {
 	ScopeTabs  []c.Tab
 	StatusTabs []c.Tab
 	SemTabs    []c.Tab
+	ViewTabs   []c.Tab // marks sheets | juries (when results are built)
 }
 
 var marksStatuses = []string{"not_started", "draft", "at_hod", "at_dean", "approved"}
@@ -109,6 +110,9 @@ func (h *handlers) marksBoard(w http.ResponseWriter, r *http.Request) {
 			name = s.NameFR
 		}
 		p.SemTabs = append(p.SemTabs, c.Tab{Label: name, Href: href(scope, p.Status, s.ID.String()), Active: p.Sem.Sel != nil && p.Sem.Sel.ID == s.ID})
+	}
+	if h.d.Results != nil {
+		p.ViewTabs = resultsViewTabs(v, false, p.Sem.ID())
 	}
 	web.Render(w, r, http.StatusOK, v, marksBoardView(v, h.academicsShell(r, v, "results"), p))
 }

@@ -63,6 +63,7 @@ type View struct {
 	Students  []StudentResult // live while open; as signed afterwards
 	Graded    bool            // academic rules are in force for the semester's year (A-08)
 	Rights    Rights
+	Names     map[uuid.UUID]string // the jury, whoever convened, signed, published or decided
 }
 
 // Rights is what the caller may do with the deliberation now. Why says why publishing isn't
@@ -165,6 +166,23 @@ func (s *Service) view(ctx context.Context, a actor.Actor, d Deliberation) (View
 	v := View{Deliberation: d, Programme: p, Readiness: sh.readiness, Courses: sh.courses, Students: sh.students, Graded: sh.graded}
 	if d.Status != StatusOpen {
 		v.Students = s.named(ctx, d.Results, sh.students)
+	}
+	people := []uuid.UUID{d.ConvenedBy}
+	for _, m := range d.Members {
+		people = append(people, m.UserID)
+	}
+	for _, x := range []*uuid.UUID{d.SignedBy, d.PublishedBy} {
+		if x != nil {
+			people = append(people, *x)
+		}
+	}
+	for _, r := range v.Students {
+		if r.DecidedBy != nil && !slices.Contains(people, *r.DecidedBy) {
+			people = append(people, *r.DecidedBy)
+		}
+	}
+	if v.Names, err = s.d.Staff.Names(ctx, people); err != nil {
+		return View{}, err
 	}
 	today := s.today()
 	sits := d.Sits(a.UserID, today)
@@ -328,6 +346,24 @@ func notReady(r Readiness) error {
 	e := *ErrNotReady
 	e.Params = map[string]any{"approved": r.Approved, "courses": len(r.Courses)}
 	return &e
+}
+
+// FindStaff finds active staff to sit on a jury of the faculty, by name, email or staff number
+// (the Dean, convening).
+func (s *Service) FindStaff(ctx context.Context, faculty uuid.UUID, query string, limit int) ([]Person, error) {
+	if _, err := user(ctx); err != nil {
+		return nil, err
+	}
+	var out []Person
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		if err := s.require(ctx, access.ResultsConvene, faculty); err != nil {
+			return err
+		}
+		var err error
+		out, err = s.d.Staff.Search(ctx, query, limit)
+		return err
+	})
+	return out, err
 }
 
 // ---------- the jury ----------
