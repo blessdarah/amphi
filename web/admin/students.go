@@ -38,6 +38,7 @@ type studentsPage struct {
 	FilterBar  c.FilterBarProps
 	Pager      c.PagerProps
 	Notice     string
+	Holds      map[uuid.UUID]int // M17: holds in force per student; nil: no Holds column (holds.go)
 }
 
 var studentTabs = []student.Status{student.StatusActive, student.StatusDeferred, student.StatusSuspended, student.StatusWithdrawn, student.StatusGraduated}
@@ -101,6 +102,7 @@ func (h *handlers) studentsList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.Rows = rows
+	p.Holds = h.holdCountsFor(ctx, rows)
 	p.Tabs = []c.Tab{{Label: v.T("web.admin.students.tab.all"), Href: t.Href("status", ""), Count: web.Number(v, byStatus[""]), Active: f.Status == ""}}
 	for _, s := range studentTabs {
 		p.Tabs = append(p.Tabs, c.Tab{Label: v.T("web.admin.students.status." + string(s)), Href: t.Href("status", string(s)),
@@ -246,6 +248,8 @@ type recordPage struct {
 	Programmes []c.Option // for a transfer
 	Request    *statusForm
 	Notice     string
+	Holds      *holdPanel // M17: the student's holds (holds.go); nil for those who don't read holds
+	Fees       bool       // a link to the student's fees (Money), for who reads invoices
 }
 
 type statusForm struct {
@@ -272,6 +276,7 @@ func (h *handlers) renderRecord(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	p := recordPage{P: prof, R: h.d.Students.RightsOn(ctx, id), Notice: noticeText(v, "students", r.URL.Query().Get("done"), "1")}
+	p.Fees = h.d.Fees != nil && h.d.Fees.CanReadInvoices(ctx)
 	if pr, err := h.d.Programmes.Get(ctx, prof.Student.ProgrammeID); err == nil {
 		p.Programme = pr.Code + " · " + pr.NameEN
 		if v.Locale == "fr" {
@@ -288,6 +293,7 @@ func (h *handlers) renderRecord(w http.ResponseWriter, r *http.Request, status i
 	if p.Request != nil {
 		p.Programmes = h.programmeOptions(ctx, v)
 	}
+	p.Holds = h.holdsPanel(r, v, prof)
 	web.Render(w, r, status, v, recordView(v, h.studentsShell(r, v, "students"), p))
 }
 

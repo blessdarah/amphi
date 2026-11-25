@@ -50,8 +50,7 @@ func link(screen string, kv ...string) Link {
 }
 
 // Rules is the Wave 1 minimum (S-26): every event that exists today and affects a student.
-// Not yet: registration window reminders, hold placed (nothing places holds yet), results,
-// timetable and exam changes, requests (M27).
+// Not yet: registration window reminders, results, timetable and exam changes, requests (M27).
 var Rules = []Rule{
 	{Event: "lifecycle.StudentEnrolled.v1", Subscriber: "comms.notification.matricule_issued", Kinds: []string{"matricule_issued"},
 		Build: func(p []byte) (Draft, error) {
@@ -122,6 +121,14 @@ var Rules = []Rule{
 			}](p)
 			return forStudent(e.StudentID, "bank_slip_rejected", nil, link(ScreenBankSlip, "slipId", e.SlipID.String())), err
 		}},
+	{Event: "finance.HoldPlaced.v1", Subscriber: "comms.notification.hold_placed", Kinds: []string{"hold_placed"},
+		Build: func(p []byte) (Draft, error) {
+			e, err := decode[struct {
+				StudentID uuid.UUID `json:"studentId"`
+				Kind      string    `json:"kind"`
+			}](p)
+			return forStudent(e.StudentID, "hold_placed", map[string]string{"hold": e.Kind}, link(ScreenFees)), err
+		}},
 	{Event: "finance.HoldLifted.v1", Subscriber: "comms.notification.hold_lifted", Kinds: []string{"hold_lifted"},
 		Build: func(p []byte) (Draft, error) {
 			e, err := decode[struct {
@@ -159,6 +166,80 @@ var Rules = []Rule{
 			return forStudent(e.StudentID, e.Kind+"_"+e.Status, nil, link(ScreenRegistration)), err
 		}},
 }
+
+// Admissions (M05) tells the applicant about their application and offer, and the Dean and the
+// officer about a faculty's list (in-app only).
+var admissionRules = []Rule{
+	{Event: "admissions.ApplicationNeedsInfo.v1", Subscriber: "comms.notification.admission_needs_info", Kinds: []string{"admission_needs_info"},
+		Build: func(p []byte) (Draft, error) {
+			e, err := decode[admissionEvent](p)
+			return Draft{PersonID: &e.PersonID, Kind: "admission_needs_info", Params: map[string]string{"number": e.Number, "document": e.Document},
+				Link: link(ScreenApplication, "applicationId", e.ApplicationID.String())}, err
+		}},
+	{Event: "admissions.DecisionLetterSent.v1", Subscriber: "comms.notification.admission_letter",
+		Kinds: []string{"admission_admitted", "admission_waitlisted", "admission_not_admitted"},
+		Build: func(p []byte) (Draft, error) {
+			e, err := decode[admissionEvent](p)
+			kind := "admission_" + e.Status
+			if e.Status != "admitted" && e.Status != "waitlisted" && e.Status != "not_admitted" {
+				return Draft{Skip: true}, err
+			}
+			return Draft{PersonID: &e.PersonID, Kind: kind, Params: map[string]string{"number": e.Number},
+				Link: link(ScreenApplication, "applicationId", e.ApplicationID.String())}, err
+		}},
+	// A list offer is announced by its letter; a waitlist offer needs its own notice (72 hours).
+	{Event: "admissions.OfferMade.v1", Subscriber: "comms.notification.admission_waitlist_offer", Kinds: []string{"admission_waitlist_offer"},
+		Critical: true,
+		Build: func(p []byte) (Draft, error) {
+			e, err := decode[admissionEvent](p)
+			if e.Kind != "waitlist" {
+				return Draft{Skip: true}, err
+			}
+			return Draft{PersonID: &e.PersonID, Kind: "admission_waitlist_offer", Params: map[string]string{},
+				Link: link(ScreenApplication, "applicationId", e.ApplicationID.String())}, err
+		}},
+	{Event: "admissions.OfferLapsed.v1", Subscriber: "comms.notification.admission_offer_lapsed", Kinds: []string{"admission_offer_lapsed"},
+		Build: func(p []byte) (Draft, error) {
+			e, err := decode[admissionEvent](p)
+			return Draft{PersonID: &e.PersonID, Kind: "admission_offer_lapsed", Params: map[string]string{},
+				Link: link(ScreenApplication, "applicationId", e.ApplicationID.String())}, err
+		}},
+	{Event: "admissions.AdmissionListSent.v1", Subscriber: "comms.notification.admission_list_sent", Kinds: []string{"admission_list_sent"},
+		Build: func(p []byte) (Draft, error) {
+			e, err := decode[admissionEvent](p)
+			if e.DeanPersonID == nil {
+				return Draft{Skip: true}, err
+			}
+			return Draft{PersonID: e.DeanPersonID, Kind: "admission_list_sent", Params: map[string]string{"list": e.Label},
+				Link: link(ScreenAdmissionList, "intakeId", e.IntakeID.String(), "facultyId", e.FacultyID.String())}, err
+		}},
+	{Event: "admissions.AdmissionListReturned.v1", Subscriber: "comms.notification.admission_list_returned", Kinds: []string{"admission_list_returned"},
+		Build: func(p []byte) (Draft, error) {
+			e, err := decode[admissionEvent](p)
+			if e.SenderPersonID == nil {
+				return Draft{Skip: true}, err
+			}
+			return Draft{PersonID: e.SenderPersonID, Kind: "admission_list_returned", Params: map[string]string{"list": e.Label},
+				Link: link(ScreenAdmissionList, "intakeId", e.IntakeID.String(), "facultyId", e.FacultyID.String())}, err
+		}},
+}
+
+// admissionEvent is the part of the admissions events notifications read.
+type admissionEvent struct {
+	ApplicationID  uuid.UUID  `json:"applicationId"`
+	IntakeID       uuid.UUID  `json:"intakeId"`
+	FacultyID      uuid.UUID  `json:"facultyId"`
+	PersonID       uuid.UUID  `json:"personId"`
+	Number         string     `json:"number"`
+	Status         string     `json:"status"`
+	Kind           string     `json:"kind"`
+	Document       string     `json:"document"`
+	Label          string     `json:"label"`
+	SenderPersonID *uuid.UUID `json:"senderPersonId"`
+	DeanPersonID   *uuid.UUID `json:"deanPersonId"`
+}
+
+func init() { Rules = append(Rules, admissionRules...) }
 
 // TemplateKeys lists the catalogue keys the rules need (the start-up i18n check).
 func TemplateKeys() []string {

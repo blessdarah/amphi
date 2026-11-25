@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -50,6 +51,11 @@ var tenants = []tenantSeed{
 			{"student01", "paid instalment 1, no hold"},
 			{"student40", "part-paid instalment 1, registration hold"},
 			{"student50", "nothing paid, registration hold"},
+			{"student02", "has 25 000 XAF of account credit (M17)"},
+			{"student45", "part-paid, overdue, a waiver waiting for the Bursar (M17)"},
+			{"cashier", "cashier: requests waivers (M17), confirms bank slips"},
+			{"student05", "documents hold (transcripts) placed by the registrar"},
+			{"student07", "discipline hold (exams, results) placed by dsa"},
 			{"bursar", "bursar (institution)"},
 			{"hod_csc", "HOD, Computer Science: manages CSC courses"},
 			{"hod_mat", "HOD, Mathematics: manages MAT courses"},
@@ -60,7 +66,11 @@ var tenants = []tenantSeed{
 			{"sysadmin", "system administrator: time zone, currency and default language of the institution"},
 			{"daa", "Director of Academic Affairs: the academic calendar (years, semesters, windows, closures)"},
 			{"dvc_teaching", "DVC teaching: approves curriculum versions for senate"},
+			{"dsa", "Director of Student Affairs: places and lifts discipline holds"},
 			{"superadmin", "super administrator: every permission at every scope, for manual testing (never in production)"},
+			{"admissions", "admissions officer (M05): intakes, vetting, lists and offers; dean_sc approves the Science list"},
+			{"applicant01", "applicant (M05) with a draft application to INT-2627-MAIN"},
+			{"applicant02", "applicant (M05) whose birth certificate was rejected: upload a clearer copy"},
 		}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
 		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
@@ -288,10 +298,12 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		grant(daa, "director_academic_affairs", "institution", nil)
 		dvc := user("dvc_teaching", person("dvc_teaching", "Victor", "Ngwa", d(1965, 10, 8)))
 		grant(dvc, "dvc_teaching", "institution", nil)
+		dsa := user("dsa", person("dsa", "Julius", "Akem", d(1971, 3, 25)))
+		grant(dsa, "director_student_affairs", "institution", nil)
 		// One account that can do everything (access.RoleSuperAdmin): for testing every flow by hand.
 		superadmin := user("superadmin", person("superadmin", "Sandra", "Fombe", d(1984, 4, 11)))
 		grant(superadmin, "superadmin", "institution", nil)
-		for _, key := range []string{"bursar", "cashier", "officer", "hod_csc", "hod_mat", "registrar", "vc", "dean_sc", "vdp_sc", "sysadmin", "daa", "dvc_teaching", "superadmin"} {
+		for _, key := range []string{"bursar", "cashier", "officer", "hod_csc", "hod_mat", "registrar", "vc", "dean_sc", "vdp_sc", "sysadmin", "daa", "dvc_teaching", "dsa", "superadmin"} {
 			staffMember(key)
 		}
 		grant(sysadmin, "system_admin", "institution", nil)
@@ -428,13 +440,148 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 				   values ($1,$2,$3,1,$4,'2026-10-01') on conflict do nothing`, t.ID, inv, id(s, "payment:"+key), paid)
 			}
 			if paidOnFirst(n, t.Students) < 150000 {
-				q(`insert into holds (id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at)
-				   values ($1,$2,$3,'registration','invoice_instalment',$4,'active','2026-10-16T00:05:00Z') on conflict do nothing`,
+				q(`insert into holds (id, tenant_id, student_id, kind, blocks, lift_roles, reason, source_type, source_ref, status, placed_at)
+				   values ($1,$2,$3,'fee', '{registration}', '{bursar}', 'unpaid_instalment', 'invoice_instalment',$4,'active','2026-10-16T00:05:00Z') on conflict do nothing`,
 					id(s, "hold:"+key), t.ID, sid, inv.String()+":1")
 			}
 		}
+		if t.Students >= 50 {
+			seedFeeRelief(q, s, t.ID, structure, faculty, year, bursar, cashier, vc, dean)
+		}
+		if s == "uba" {
+			seedManualHolds(q, s, t.ID)
+		}
+		if slices.Contains(t.Enabled, "M05") {
+			seedAdmissions(q, s, t.ID, mat, programme, year, user, person, grant, staffMember)
+		}
 		return tx.SendBatch(ctx, b).Close()
 	})
+}
+
+// seedAdmissions is a small M05 demo: an admissions officer, an open intake for BSC-CSC and
+// BSC-MAT, and applications in different states (draft, needs info, submitted, in vetting,
+// shortlisted, waitlisted, not admitted). The superadmin gets nothing new: it passes every check.
+func seedAdmissions(q func(string, ...any), s string, tid, mat, csc, year uuid.UUID,
+	user func(string, uuid.UUID) uuid.UUID, person func(string, string, string, time.Time) uuid.UUID,
+	grant func(uuid.UUID, string, string, *uuid.UUID), staffMember func(string)) {
+	officer := user("admissions", person("admissions", "Rose", "Mbinglo", d(1983, 6, 17)))
+	grant(officer, "admissions_officer", "institution", nil)
+	staffMember("admissions")
+
+	// a second active programme in the Faculty of Science, so the intake offers two
+	bscMat := id(s, "programme:BSc-MAT")
+	q(`insert into programmes (id, tenant_id, department_id, code, name_en, name_fr, cycle, qualification_en, qualification_fr,
+	     levels, total_credits, mode, status, activated_at)
+	   values ($1,$2,$3,'BSC-MAT','BSc Mathematics','Licence en Mathématiques','licence','Bachelor of Science',
+	     'Licence en Sciences',3,180,'full_time','active','2024-06-01') on conflict do nothing`, bscMat, tid, mat)
+
+	intake := id(s, "intake:INT-2627-MAIN")
+	q(`insert into admission_intakes (id, tenant_id, code, name_en, name_fr, academic_year_id, opens_on, closes_on, list_due_on,
+	     letters_by, accept_by, form_fee, acceptance_fee, documents, status, created_by, version, created_at, updated_at)
+	   values ($1,$2,'INT-2627-MAIN','2026/27 · Main intake','2026/27 · Campagne principale',$3,'2026-11-01','2027-01-31','2027-02-15',
+	     '2027-02-28','2027-03-31',10000,50000,$4,'open',$5,3,'2026-10-20T08:00:00Z','2026-11-01T08:00:00Z') on conflict do nothing`,
+		intake, tid, year, `[{"key":"birth_certificate","labelEn":"Birth certificate","labelFr":"Acte de naissance","required":true},`+
+			`{"key":"gce_certificate","labelEn":"GCE A level certificate","labelFr":"Relevé du GCE A level","required":true},`+
+			`{"key":"photo","labelEn":"Passport photo","labelFr":"Photo d'identité","required":false}]`, officer)
+	for _, p := range []struct {
+		id     uuid.UUID
+		places int
+	}{{csc, 60}, {bscMat, 40}} {
+		q(`insert into admission_intake_programmes (tenant_id, intake_id, programme_id, places, route, requirement_en, requirement_fr)
+		   values ($1,$2,$3,$4,'on_file','GCE A level: 2 papers including Mathematics','GCE A level : 2 matières dont les mathématiques')
+		   on conflict do nothing`, tid, intake, p.id, p.places)
+	}
+
+	type seeded struct {
+		key, given, family, status string
+		choices                    []uuid.UUID
+		fee                        bool
+		score                      *float64
+		decision                   *uuid.UUID
+		reason                     string
+		docs                       string // uploaded, verified, rejected, or "" for none
+	}
+	sc := func(v float64) *float64 { return &v }
+	apps := []seeded{
+		{"applicant01", "Clarisse", "Ndum", "draft", []uuid.UUID{csc}, false, nil, nil, "", ""},
+		{"applicant02", "Bertrand", "Fru", "needs_info", []uuid.UUID{csc, bscMat}, true, nil, nil, "", "rejected"},
+		{"applicant03", "Glory", "Ambe", "submitted", []uuid.UUID{bscMat}, false, nil, nil, "", "uploaded"},
+		{"applicant04", "Yannick", "Tchoua", "in_vetting", []uuid.UUID{csc}, true, sc(13.5), nil, "", "uploaded"},
+		{"applicant05", "Precious", "Akum", "shortlisted", []uuid.UUID{csc, bscMat}, true, sc(16.25), &csc, "", "verified"},
+		{"applicant06", "Hervé", "Kamga", "waitlisted", []uuid.UUID{bscMat}, true, sc(12), &bscMat, "", "verified"},
+		{"applicant07", "Esther", "Nfor", "not_admitted", []uuid.UUID{csc}, true, sc(8.5), nil, "below the cut-off", "verified"},
+	}
+	for n, a := range apps {
+		pid := person(a.key, a.given, a.family, d(2007, time.Month(1+n), 10+n))
+		uid := user(a.key, pid)
+		grant(uid, "applicant", "self", nil)
+		email := a.key + "@" + s + ".localhost"
+		q(`insert into applicants (tenant_id, person_id, user_id, email, locale, created_at, updated_at)
+		   values ($1,$2,$3,$4,'en','2026-11-02T09:00:00Z','2026-11-02T09:00:00Z') on conflict do nothing`, tid, pid, uid, email)
+		app := id(s, "application:"+a.key)
+		var submitted, feeOn, decidedAt, infoDeadline *time.Time
+		feeRef := ""
+		if a.status != "draft" {
+			t := time.Date(2026, 11, 5+n, 10, 0, 0, 0, time.UTC)
+			submitted = &t
+		}
+		if a.fee {
+			t := d(2026, 11, 6+n)
+			feeOn, feeRef = &t, fmt.Sprintf("MOMO-2026-%04d", n+1)
+		}
+		if a.decision != nil || a.reason != "" {
+			t := time.Date(2026, 11, 20, 15, 0, 0, 0, time.UTC)
+			decidedAt = &t
+		}
+		if a.status == "needs_info" {
+			t := time.Date(2026, 12, 15, 23, 59, 0, 0, time.UTC)
+			infoDeadline = &t
+		}
+		var exam any
+		if a.status != "draft" {
+			exam = `{"kind":"gce","series":"Science","session":"2026","centre":"Bamenda","subjects":[{"name":"Mathematics","grade":"A"},{"name":"Physics","grade":"B"}]}`
+		}
+		var decider *uuid.UUID
+		if decidedAt != nil {
+			decider = &officer
+		}
+		q(`insert into applications (id, tenant_id, intake_id, number, person_id, user_id, status, family_name, given_names, date_of_birth,
+		     sex, nationality, email, phone, exam, route, score, fee_ref, fee_paid_on, fee_recorded_by, decision_programme_id, decision_reason,
+		     decided_by, decided_at, info_deadline, submitted_at, version, created_at, updated_at)
+		   values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'',  'Cameroonian',$11,$12,$13::jsonb,'on_file',$14,$15,$16,
+		     case when $15 <> '' then $17::uuid end,$18,$19,$20,$21,$22,$23,2,'2026-11-02T09:00:00Z','2026-11-20T15:00:00Z') on conflict do nothing`,
+			app, tid, intake, fmt.Sprintf("APP-2026-%05d", n+1), pid, uid, a.status, a.family, a.given, d(2007, time.Month(1+n), 10+n),
+			email, fmt.Sprintf("+2376700001%02d", n), exam, a.score, feeRef, feeOn, officer, a.decision, a.reason, decider, decidedAt, infoDeadline, submitted)
+		for rank, p := range a.choices {
+			q(`insert into application_choices (tenant_id, application_id, rank, programme_id) values ($1,$2,$3,$4) on conflict do nothing`,
+				tid, app, rank+1, p)
+		}
+		if a.docs == "" {
+			continue
+		}
+		for _, doc := range []string{"birth_certificate", "gce_certificate"} {
+			file := id(s, "file:"+a.key+":"+doc)
+			q(`insert into files (id, tenant_id, owner_id, purpose, object_key, file_name, content_type, size_bytes, status, created_at, uploaded_at)
+			   values ($1,$2,$3,'document',$4,$5,'application/pdf',120000,'clean','2026-11-04T10:00:00Z','2026-11-04T10:00:00Z') on conflict do nothing`,
+				file, tid, uid, tid.String()+"/document/"+uid.String()+"/"+file.String(), doc+".pdf")
+			status, reason := a.docs, ""
+			var deadline *time.Time
+			if status == "rejected" && doc == "gce_certificate" {
+				status = "verified" // only the birth certificate was rejected
+			}
+			if status == "rejected" {
+				reason, deadline = "The scan is blurred: upload a clearer copy", infoDeadline
+			}
+			var reviewer *uuid.UUID
+			if status != "uploaded" {
+				reviewer = &officer
+			}
+			q(`insert into application_documents (tenant_id, application_id, key, file_id, status, reason, deadline, reviewed_by, reviewed_at, uploaded_at)
+			   values ($1,$2,$3,$4,$5,$6,$7,$8,case when $8::uuid is not null then '2026-11-18T10:00:00Z'::timestamptz end,'2026-11-04T10:00:00Z')
+			   on conflict do nothing`, tid, app, doc, file, status, reason, deadline, reviewer)
+		}
+	}
+	q(`insert into admission_number_sequences (tenant_id, year, next_value) values ($1, 2026, $2) on conflict do nothing`, tid, len(apps)+1)
 }
 
 // Students 1–35 paid instalment 1, 36–45 paid part of it, 46–50 paid nothing (small tenants: all paid).
@@ -454,4 +601,78 @@ func invoiceStatus(n, total int) string {
 		return "partially_paid"
 	}
 	return "issued"
+}
+
+// seedFeeRelief is the M17 second slice demo (LLD M17 §10.1): a late penalty and fee-hold
+// settings on the published structure (invoices already issued keep their own snapshot), an
+// active scholarship scheme with a nomination waiting for the Bursar, a scheme waiting for the
+// Vice-Chancellor, a waiver waiting for the Bursar, and a student with credit. Students 36–50
+// have an overdue first instalment already.
+func seedFeeRelief(q func(string, ...any), s string, tid, structure, faculty, year, bursar, cashier, vc, dean uuid.UUID) {
+	q(`update fee_structures set penalty_amount = 10000, penalty_type = 'flat', penalty_after_days = 15, penalty_mode = 'per_instalment',
+	     penalty_cap = 20000, hold_grace_days = 15, hold_ignore_below = 5000, hold_blocks = '{registration,results,transcripts}',
+	     hold_lift_roles = '{bursar,director_student_affairs}',
+	     hold_reasons = '{"Payment promise signed","Scholarship pending","Payment not yet matched"}'
+	   where tenant_id = $1 and id = $2 and penalty_amount is null`, tid, structure)
+
+	vcm, wis := id(s, "scheme:VCM"), id(s, "scheme:WIS")
+	q(`insert into scholarship_schemes (id, tenant_id, code, name, type, value, items, min_level, faculty_ids, renewal, budget_cap,
+	     funded_by, status, created_by, submitted_by, submitted_at, approved_by, approved_at, version, created_at, updated_at)
+	   values ($1,$2,'VCM','Vice-Chancellor''s Merit Award','full',0,'{tuition}',200,$3,'yearly_cgpa',2500000,'','active',$4,$4,
+	     '2026-08-20',$5,'2026-09-02',3,'2026-08-18','2026-09-02') on conflict do nothing`,
+		vcm, tid, []uuid.UUID{faculty}, bursar, vc)
+	q(`insert into scholarship_schemes (id, tenant_id, code, name, type, value, items, faculty_ids, sex, budget_cap, funded_by, status,
+	     created_by, submitted_by, submitted_at, version, created_at, updated_at)
+	   values ($1,$2,'WIS','Women in STEM Bursary','fixed',75000,'{tuition}',$3,'female',2250000,'MTN Foundation','pending',$4,$4,
+	     '2026-11-20',2,'2026-11-18','2026-11-20') on conflict do nothing`, wis, tid, []uuid.UUID{faculty}, bursar)
+	nom := id(s, "nomination:VCM:1")
+	q(`insert into scholarship_nominations (id, tenant_id, scheme_id, academic_year_id, faculty_id, note, nominated_by, nominated_at)
+	   values ($1,$2,$3,$4,$5,'Top of the 200 level after the first sitting.',$6,'2026-11-12T09:40:00Z') on conflict do nothing`,
+		nom, tid, vcm, year, faculty, dean)
+	for _, key := range []string{"student05", "student07"} {
+		q(`insert into scholarship_awards (id, tenant_id, scheme_id, nomination_id, academic_year_id, student_id, amount, status,
+		     nominated_by, created_at)
+		   values ($1,$2,$3,$4,$5,$6,300000,'nominated',$7,'2026-11-12T09:40:00Z') on conflict do nothing`,
+			id(s, "award:VCM:"+key), tid, vcm, nom, year, id(s, "student:"+key), dean)
+	}
+
+	q(`insert into waivers (id, tenant_id, invoice_id, student_id, sponsor, reason, amount, status, requested_by, requested_at, lines)
+	   values ($1,$2,$3,$4,'Bamenda Diocese','Orphan support, letter on file',50000,'requested',$5,'2026-11-20T10:15:00Z','{tuition}')
+	   on conflict do nothing`, id(s, "waiver:student45"), tid, id(s, "invoice:student45"), id(s, "student:student45"), cashier)
+
+	q(`insert into student_credits (id, tenant_id, student_id, amount, kind, source_ref, created_at)
+	   values ($1,$2,$3,25000,'overpayment',$4,'2026-10-02T11:00:00Z') on conflict do nothing`,
+		id(s, "credit:student02"), tid, id(s, "student:student02"), id(s, "payment:student02:extra").String())
+}
+
+// seedManualHolds is the M17 second slice: holds staff placed by hand, besides the fee holds the
+// students loop places. student05 has a documents hold, student07 a discipline hold, and student08
+// a library hold the registrar lifted.
+func seedManualHolds(q func(string, ...any), s string, tid uuid.UUID) {
+	registrar, dsa := id(s, "user:registrar"), id(s, "user:dsa")
+	for _, h := range []struct {
+		key, student, kind, blocks, reason, note, liftRoles string
+		by                                                  uuid.UUID
+		placed                                              string
+		liftedAt, liftReason                                string
+	}{
+		{"documents:student05", "student05", "documents", "{transcripts}", "missing_document",
+			"Medical certificate not submitted at matriculation. Reminder sent by SMS.", "{registrar}", registrar, "2026-11-02T09:00:00Z", "", ""},
+		{"discipline:student07", "student07", "discipline", "{exams,results}", "disciplinary_case",
+			"Case DSA/2026/014 before the disciplinary council.", "{director_student_affairs}", dsa, "2026-11-10T14:30:00Z", "", ""},
+		{"library:student08", "student08", "library", "{transcripts}", "unreturned_books",
+			"Three books overdue since June.", "{registrar,director_student_affairs}", registrar, "2026-10-20T10:00:00Z",
+			"2026-11-05T11:00:00Z", "Books returned on 5 November."},
+	} {
+		hid := id(s, "hold:"+h.key)
+		status, liftedAt, liftedBy, version := "active", (*string)(nil), (*uuid.UUID)(nil), 1
+		if h.liftedAt != "" {
+			status, liftedAt, liftedBy, version = "lifted", &h.liftedAt, &h.by, 2
+		}
+		q(`insert into holds (id, tenant_id, student_id, kind, blocks, source_type, source_ref, reason, note, placed_by, lift_roles,
+		     status, placed_at, lifted_at, lifted_by, lift_reason, version)
+		   values ($1,$2,$3,$4,$5,'manual',$16,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) on conflict do nothing`,
+			hid, tid, id(s, "student:"+h.student), h.kind, h.blocks, h.reason, h.note, h.by, h.liftRoles,
+			status, h.placed, liftedAt, liftedBy, h.liftReason, version, hid.String())
+	}
 }

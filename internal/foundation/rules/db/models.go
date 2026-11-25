@@ -71,6 +71,81 @@ type AdmissionCandidate struct {
 	Version             int32
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	PersonID            *uuid.UUID
+}
+
+type AdmissionIntake struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	Code           string
+	NameEn         string
+	NameFr         string
+	AcademicYearID uuid.UUID
+	OpensOn        time.Time
+	ClosesOn       time.Time
+	ListDueOn      time.Time
+	LettersBy      time.Time
+	AcceptBy       time.Time
+	WaitlistHours  int32
+	MaxChoices     int32
+	FormFee        int64
+	AcceptanceFee  int64
+	Documents      []byte
+	Status         string
+	CreatedBy      uuid.UUID
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type AdmissionIntakeProgramme struct {
+	TenantID      uuid.UUID
+	IntakeID      uuid.UUID
+	ProgrammeID   uuid.UUID
+	Places        int32
+	Route         string
+	RequirementEn string
+	RequirementFr string
+	ExamOn        *time.Time
+}
+
+type AdmissionList struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	IntakeID      uuid.UUID
+	FacultyID     uuid.UUID
+	Round         int32
+	Status        string
+	SentBy        uuid.UUID
+	SentAt        time.Time
+	DecidedBy     *uuid.UUID
+	DecidedAt     *time.Time
+	Comment       string
+	LettersSentAt *time.Time
+	Version       int32
+}
+
+type AdmissionNumberSequence struct {
+	TenantID  uuid.UUID
+	Year      int32
+	NextValue int64
+}
+
+type AdmissionOffer struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	ApplicationID uuid.UUID
+	ProgrammeID   uuid.UUID
+	Kind          string
+	Status        string
+	Deadline      time.Time
+	RespondedAt   *time.Time
+	FeeRef        string
+	PaidOn        *time.Time
+	RecordedBy    *uuid.UUID
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type Announcement struct {
@@ -97,6 +172,76 @@ type AnnouncementRead struct {
 	AnnouncementID uuid.UUID
 	PersonID       uuid.UUID
 	ReadAt         time.Time
+}
+
+type Applicant struct {
+	TenantID  uuid.UUID
+	PersonID  uuid.UUID
+	UserID    uuid.UUID
+	Email     string
+	Phone     string
+	Locale    string
+	Version   int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Application struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	IntakeID            uuid.UUID
+	Number              string
+	PersonID            uuid.UUID
+	UserID              uuid.UUID
+	Status              string
+	FamilyName          string
+	GivenNames          string
+	DateOfBirth         *time.Time
+	PlaceOfBirth        string
+	Sex                 string
+	Nationality         string
+	Email               string
+	Phone               string
+	Exam                []byte
+	Route               *string
+	Score               pgtype.Numeric
+	ScoreNote           string
+	Flagged             bool
+	FlagReason          string
+	FeeRef              string
+	FeePaidOn           *time.Time
+	FeeRecordedBy       *uuid.UUID
+	DecisionProgrammeID *uuid.UUID
+	DecisionReason      string
+	DecidedBy           *uuid.UUID
+	DecidedAt           *time.Time
+	InfoDeadline        *time.Time
+	LetterSentAt        *time.Time
+	SubmittedAt         *time.Time
+	WithdrawnAt         *time.Time
+	Version             int32
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+type ApplicationChoice struct {
+	TenantID      uuid.UUID
+	ApplicationID uuid.UUID
+	Rank          int32
+	ProgrammeID   uuid.UUID
+}
+
+type ApplicationDocument struct {
+	TenantID      uuid.UUID
+	ApplicationID uuid.UUID
+	Key           string
+	FileID        uuid.UUID
+	Status        string
+	Reason        string
+	Deadline      *time.Time
+	ReviewedBy    *uuid.UUID
+	ReviewedAt    *time.Time
+	UploadedAt    time.Time
 }
 
 type AuditLog struct {
@@ -304,20 +449,41 @@ type DocumentSubmission struct {
 	UpdatedAt     time.Time
 }
 
-type FeeStructure struct {
-	ID             uuid.UUID
+type FeeInvoiceGap struct {
 	TenantID       uuid.UUID
+	StudentID      uuid.UUID
 	AcademicYearID uuid.UUID
 	ProgrammeID    uuid.UUID
 	Level          int32
 	Category       string
-	Version        int32
-	Status         string
-	PublishedAt    *time.Time
-	RowVersion     int32
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	PublishedBy    *uuid.UUID
+	Reason         string
+	RecordedAt     time.Time
+}
+
+type FeeStructure struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	AcademicYearID   uuid.UUID
+	ProgrammeID      uuid.UUID
+	Level            int32
+	Category         string
+	Version          int32
+	Status           string
+	PublishedAt      *time.Time
+	RowVersion       int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	PublishedBy      *uuid.UUID
+	PenaltyAmount    *int64
+	PenaltyType      *string
+	PenaltyAfterDays *int32
+	PenaltyMode      *string
+	PenaltyCap       *int64
+	HoldGraceDays    int32
+	HoldIgnoreBelow  int64
+	HoldBlocks       []string
+	HoldLiftRoles    []string
+	HoldReasons      []string
 }
 
 type FeeStructureInstalment struct {
@@ -380,6 +546,15 @@ type Hold struct {
 	Status     string
 	PlacedAt   time.Time
 	LiftedAt   *time.Time
+	Blocks     []string
+	Reason     string
+	Note       string
+	PlacedBy   *uuid.UUID
+	LiftRoles  []string
+	LiftedBy   *uuid.UUID
+	LiftReason string
+	Until      *time.Time
+	Version    int32
 }
 
 type IdempotencyKey struct {
@@ -431,16 +606,28 @@ type InstitutionProfile struct {
 }
 
 type Invoice struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	StudentID      uuid.UUID
-	AcademicYearID uuid.UUID
-	Kind           string
-	StructureID    uuid.UUID
-	Status         string
-	Total          int64
-	Version        int32
-	IssuedAt       time.Time
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	StudentID        uuid.UUID
+	AcademicYearID   uuid.UUID
+	Kind             string
+	StructureID      uuid.UUID
+	Status           string
+	Total            int64
+	Version          int32
+	IssuedAt         time.Time
+	PenaltyAmount    *int64
+	PenaltyType      *string
+	PenaltyAfterDays *int32
+	PenaltyMode      *string
+	PenaltyCap       *int64
+	HoldGraceDays    int32
+	HoldIgnoreBelow  int64
+	HoldBlocks       []string
+	HoldLiftRoles    []string
+	HoldReasons      []string
+	Credited         int64
+	UpdatedAt        time.Time
 }
 
 type InvoiceAllocation struct {
@@ -450,6 +637,7 @@ type InvoiceAllocation struct {
 	Seq         int32
 	Amount      int64
 	AllocatedAt time.Time
+	Source      string
 }
 
 type InvoiceInstalment struct {
@@ -459,6 +647,7 @@ type InvoiceInstalment struct {
 	Amount             int64
 	DueOn              time.Time
 	BlocksRegistration bool
+	OverdueAt          *time.Time
 }
 
 type InvoiceLine struct {
@@ -466,6 +655,11 @@ type InvoiceLine struct {
 	InvoiceID uuid.UUID
 	ItemCode  string
 	Amount    int64
+	Kind      string
+	Label     string
+	Seq       *int32
+	RefID     *uuid.UUID
+	AddedAt   *time.Time
 }
 
 type MarksCell struct {
@@ -845,6 +1039,72 @@ type RoleAssignment struct {
 	RevokeReason *string
 }
 
+type ScholarshipAward struct {
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	SchemeID          uuid.UUID
+	NominationID      uuid.UUID
+	AcademicYearID    uuid.UUID
+	StudentID         uuid.UUID
+	Amount            int64
+	OverBudget        bool
+	Status            string
+	NominatedBy       uuid.UUID
+	DecidedBy         *uuid.UUID
+	DecidedAt         *time.Time
+	RejectReason      string
+	RevokeRequestedBy *uuid.UUID
+	RevokeRequestedAt *time.Time
+	RevokeReason      string
+	RevokedBy         *uuid.UUID
+	RevokedAt         *time.Time
+	InvoiceID         *uuid.UUID
+	Version           int32
+	CreatedAt         time.Time
+}
+
+type ScholarshipNomination struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	SchemeID       uuid.UUID
+	AcademicYearID uuid.UUID
+	FacultyID      uuid.UUID
+	Note           string
+	NominatedBy    uuid.UUID
+	NominatedAt    time.Time
+}
+
+type ScholarshipScheme struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	Code         string
+	Name         string
+	Type         string
+	Value        int64
+	Items        []string
+	MinLevel     *int32
+	MaxLevel     *int32
+	FacultyIds   []uuid.UUID
+	ProgrammeIds []uuid.UUID
+	Categories   []string
+	Sex          string
+	MinCgpa      *int32
+	Renewal      string
+	BudgetCap    *int64
+	FundedBy     string
+	Status       string
+	ReturnReason string
+	CreatedBy    uuid.UUID
+	SubmittedBy  *uuid.UUID
+	SubmittedAt  *time.Time
+	ApprovedBy   *uuid.UUID
+	ApprovedAt   *time.Time
+	ArchivedAt   *time.Time
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
 type Semester struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID
@@ -928,6 +1188,17 @@ type Student struct {
 	Origin              string
 	EntryYear           *int32
 	PhoneVerified       bool
+}
+
+type StudentCredit struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	StudentID uuid.UUID
+	Amount    int64
+	Kind      string
+	SourceRef string
+	InvoiceID *uuid.UUID
+	CreatedAt time.Time
 }
 
 type StudentProgrammeHistory struct {
@@ -1014,15 +1285,23 @@ type User struct {
 }
 
 type Waiver struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	InvoiceID   uuid.UUID
-	Sponsor     string
-	Reason      string
-	Amount      int64
-	Status      string
-	RequestedBy uuid.UUID
-	ApprovedBy  *uuid.UUID
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	InvoiceID    uuid.UUID
+	Sponsor      string
+	Reason       string
+	Amount       int64
+	Status       string
+	RequestedBy  uuid.UUID
+	ApprovedBy   *uuid.UUID
+	StudentID    *uuid.UUID
+	Lines        []string
+	PercentBp    *int32
+	RequestedAt  time.Time
+	DecidedBy    *uuid.UUID
+	DecidedAt    *time.Time
+	RejectReason string
+	Version      int32
 }
 
 type WebSession struct {

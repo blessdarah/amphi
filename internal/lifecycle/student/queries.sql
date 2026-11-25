@@ -98,9 +98,33 @@ where s.tenant_id = sqlc.arg(tenant_id) and e.academic_year_id = sqlc.arg(academ
 group by s.level, 2;
 
 -- name: StudentRows :many
-select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
+select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names, s.faculty_id
 from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
 where s.tenant_id = $1 and s.id = any(sqlc.arg(ids)::uuid[]);
+
+-- name: StudentProfiles :many
+-- What finance reads about students: eligibility for scholarships, fee lists (M17).
+select s.id, s.matricule, s.programme_id, s.faculty_id, s.level, s.category, coalesce(p.sex, '')::text as sex, s.status,
+       p.family_name, p.given_names
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and s.id = any(sqlc.arg(ids)::uuid[]);
+
+-- name: MatchingStudents :many
+-- Active students enrolled in the year who meet every condition given (scholarship eligibility, M17).
+select s.id, s.matricule, s.programme_id, s.faculty_id, s.level, s.category, coalesce(p.sex, '')::text as sex, s.status,
+       p.family_name, p.given_names
+from students s
+join student_year_enrolments e on e.tenant_id = s.tenant_id and e.student_id = s.id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = sqlc.arg(tenant_id) and e.academic_year_id = sqlc.arg(academic_year_id) and s.status = 'active'
+  and (sqlc.narg(min_level)::int is null or s.level >= sqlc.narg(min_level))
+  and (sqlc.narg(max_level)::int is null or s.level <= sqlc.narg(max_level))
+  and (cardinality(sqlc.arg(faculties)::uuid[]) = 0 or s.faculty_id = any(sqlc.arg(faculties)::uuid[]))
+  and (cardinality(sqlc.arg(programmes)::uuid[]) = 0 or s.programme_id = any(sqlc.arg(programmes)::uuid[]))
+  and (cardinality(sqlc.arg(categories)::text[]) = 0 or s.category = any(sqlc.arg(categories)::text[]))
+  and (sqlc.arg(sex)::text = '' or p.sex = sqlc.arg(sex)::text)
+order by s.matricule
+limit sqlc.arg(row_limit);
 
 -- ---------- matriculation (A-13) ----------
 
@@ -171,8 +195,8 @@ select * from student_programme_history where tenant_id = $1 and student_id = $2
 -- name: InsertCandidate :exec
 insert into admission_candidates (id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex,
   nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, created_by,
-  version, created_at, updated_at)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $20);
+  version, created_at, updated_at, person_id)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $20, $21);
 
 -- name: GetCandidate :one
 select * from admission_candidates where tenant_id = $1 and id = $2;

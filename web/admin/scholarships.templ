@@ -1,0 +1,969 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/finance/fee"
+	"unisys/web"
+	c "unisys/web/components"
+	"unisys/web/dash"
+)
+
+// ---------- P2-11 · Scholarship schemes ----------
+
+func scholCrumbs(v web.View, more ...c.Crumb) []c.Crumb {
+	out := []c.Crumb{{Label: v.T("web.shell.money"), Href: "/admin/fees/structures"}, {Label: v.T("web.scholarships.crumb"), Href: scholPath}}
+	if len(more) == 0 {
+		out[1].Href = ""
+	}
+	return append(out, more...)
+}
+
+templ scholarshipsView(v web.View, shell c.ShellProps, p scholPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: v.T("web.scholarships.title"), Crumbs: scholCrumbs(v)}) {
+			if p.R.Decide || p.R.Nominate {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.scholarships.queue"), Href: scholPath + "/nominations", Variant: c.Secondary})
+			}
+			if p.R.Manage && !p.empty() {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.scholarships.new"), Href: scholPath + "/new"})
+			}
+		}
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash, Role: "status"})
+		}
+		if p.empty() {
+			@scholEmpty(v, p)
+		} else {
+			@c.Glance(scholGlance(v, p))
+			@c.TableCard(c.TableCardProps{Toolbar: scholToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Footer: scholFoot(v, p), Pager: c.Pager(p.Pager)}) {
+				@schemesTable(v, p)
+			}
+		}
+		if p.Form != nil {
+			@schemeDrawer(v, p.Form, scholPath)
+		}
+	}
+}
+
+func scholGlance(v web.View, p scholPage) c.GlanceProps {
+	return c.GlanceProps{Title: v.T("web.scholarships.glance"), Meta: strconvReplace(v.T("web.scholarships.glance_meta"), "{year}", p.YearCode),
+		Hide: v.T("web.home.glance.hide"), Show: v.T("web.home.glance.show"),
+		Figures: []c.Figure{
+			{Label: v.T("web.scholarships.fig.budgeted"), Value: dash.Number(v, int64(p.List.Budgeted)), Unit: "XAF",
+				Note: count(v.T(plural(p.List.Counts[fee.SchemeActive], "web.scholarships.fig.active_one", "web.scholarships.fig.active")), p.List.Counts[fee.SchemeActive])},
+			{Label: v.T("web.scholarships.fig.at_cap"), Value: strconv.Itoa(p.List.AtCap), Note: v.T("web.scholarships.fig.at_cap_note"), NoteTone: atCapTone(p.List.AtCap)},
+			{Label: v.T("web.scholarships.fig.waiting"), Value: strconv.Itoa(p.List.Waiting), Note: v.T("web.scholarships.fig.waiting_note")},
+		}}
+}
+
+func atCapTone(n int) c.Tone {
+	if n > 0 {
+		return c.Warning
+	}
+	return ""
+}
+
+// scholFoot is "1 scheme at its budget cap · 1 waiting for the Vice-Chancellor".
+func scholFoot(v web.View, p scholPage) string {
+	return join(" · ", count(v.T(plural(p.List.AtCap, "web.scholarships.foot.at_cap_one", "web.scholarships.foot.at_cap")), p.List.AtCap),
+		count(v.T(plural(p.List.Waiting, "web.scholarships.foot.waiting_one", "web.scholarships.foot.waiting")), p.List.Waiting))
+}
+
+templ scholToolbar(v web.View, p scholPage) {
+	@c.FilterTabs(v.T("web.scholarships.tabs"), p.Tabs)
+	@c.Search(p.Search)
+}
+
+templ schemesTable(v web.View, p scholPage) {
+	if len(p.Rows) == 0 {
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.scholarships.empty.tab"), Body: v.T("web.scholarships.empty.tab_body")})
+	} else {
+		<table class="c-table x-schol">
+			<thead>
+				<tr>
+					<th>{ v.T("web.scholarships.col.scheme") }</th>
+					<th>{ v.T("web.scholarships.col.type") }</th>
+					<th class="c-num">{ v.T("web.scholarships.col.value") }</th>
+					<th class="c-num">{ v.T("web.scholarships.col.recipients") }</th>
+					<th>{ v.T("web.scholarships.col.budget") }</th>
+					<th>{ v.T("web.scholarships.col.funded") }</th>
+					<th>{ v.T("web.scholarships.col.status") }</th>
+					if p.Tab == fee.SchemePending && p.R.Approve {
+						<th><span class="x-sr">{ v.T("web.scholarships.col.actions") }</span></th>
+					}
+				</tr>
+			</thead>
+			<tbody>
+				for _, s := range p.Rows {
+					<tr class={ onlyIf("x-schol__atcap", s.AtCap && s.Status == fee.SchemeActive) }>
+						<td>
+							<div class="c-cell__text">
+								<a class="c-cell__title" href={ templ.SafeURL(scholPath + "/" + s.ID.String()) }>{ s.Name }</a>
+								<span class="c-cell__sub"><span class="c-mono">{ s.Code }</span> · { schemeSub(v, s.Scheme) }</span>
+							</div>
+						</td>
+						<td>
+							@c.Tag(v.T("web.scholarships.type."+string(s.Type)), typeTag(s.Type))
+						</td>
+						<td class="c-num">{ schemeValue(v, s.Scheme) }</td>
+						<td class="c-num">
+							if s.Status == fee.SchemeDraft {
+								—
+							} else {
+								{ strconv.Itoa(s.Recipients) }
+							}
+						</td>
+						<td>
+							@budgetMeter(v, s)
+						</td>
+						<td>
+							<div class="c-cell__text">
+								<span>{ fundedText(v, s.Scheme) }</span>
+								if s.FundedBy != "" {
+									<span class="c-cell__sub">{ v.T("web.scholarships.sponsor_pays") }</span>
+								}
+							</div>
+						</td>
+						<td>
+							{{ label, tone := schemeStatus(v, s) }}
+							@c.Status(label, tone)
+						</td>
+						if p.Tab == fee.SchemePending && p.R.Approve {
+							<td class="x-actions">
+								if s.CanApprove {
+									<form method="post" action={ templ.SafeURL(scholPath + "/" + s.ID.String() + "/approve") } class="x-inline">
+										@web.CSRFField(v)
+										<input type="hidden" name="version" value={ strconv.Itoa(s.Version) }/>
+										<input type="hidden" name="from" value="list"/>
+										@c.Button(c.ButtonProps{Label: v.T("web.scholarships.approve"), Size: c.Small, Variant: c.Secondary})
+									</form>
+									<a class="x-rowlink" href={ templ.SafeURL(scholPath + "/" + s.ID.String() + "?return=1") }>{ v.T("web.scholarships.return") }</a>
+								} else {
+									<span class="x-muted">{ v.T("web.scholarships.you_submitted") }</span>
+								}
+							</td>
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}
+
+templ budgetMeter(v web.View, s fee.SchemeView) {
+	<div class={ scholClasses("x-schol-budget", onlyIf("x-schol-budget--full", s.AtCap)) }>
+		<span>{ budgetText(v, s) }</span>
+		if s.BudgetCap > 0 {
+			<progress class="x-schol-meter" max="100" value={ strconv.Itoa(budgetPct(s)) } aria-label={ v.T("web.scholarships.col.budget") }></progress>
+		}
+	</div>
+}
+
+// scholEmpty is P2-11 "Empty state · first scheme".
+templ scholEmpty(v web.View, p scholPage) {
+	<section class="x-schol-empty">
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconBook, Title: v.T("web.scholarships.empty.title"), Body: v.T("web.scholarships.empty.body")}) {
+			if p.R.Manage {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.scholarships.empty.create"), Href: scholPath + "/new"})
+			}
+		}
+		if p.R.Manage {
+			<p class="x-schol-empty__or">{ v.T("web.scholarships.empty.or") }</p>
+			<div class="x-schol-presets">
+				for _, k := range []string{"merit", "staff", "sponsor"} {
+					<a class="x-schol-preset" href={ templ.SafeURL(scholPath + "/new?preset=" + k) }>
+						<span class="x-schol-preset__head">
+							@c.Tag(v.T("web.scholarships.preset."+k+"_tag"), map[string]string{"merit": "blue", "staff": "lilac", "sponsor": "teal"}[k])
+							<span class="x-schol-preset__use">{ v.T("web.scholarships.preset.use") }</span>
+						</span>
+						<strong>{ v.T("web.scholarships.preset." + k) }</strong>
+						<span class="x-muted">{ v.T("web.scholarships.preset." + k + "_body") }</span>
+					</a>
+				}
+			</div>
+		}
+	</section>
+}
+
+// scholNoAccessView is P2-11 "No access (lecturer) + who can do what".
+templ scholNoAccessView(v web.View, shell c.ShellProps) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: v.T("web.scholarships.title"), Crumbs: scholCrumbs(v)})
+		<section class="x-schol-empty">
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconLock, Title: v.T("web.scholarships.locked.title"), Body: v.T("web.scholarships.locked.body")}) {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.access.locked.home"), Href: "/home", Variant: c.Secondary})
+			}
+			<table class="c-table x-schol-who">
+				<thead>
+					<tr>
+						<th>{ v.T("web.scholarships.who.title") }</th>
+						for _, role := range []string{"bursar", "dean", "vc", "lecturer"} {
+							<th>{ v.T("web.scholarships.who." + role) }</th>
+						}
+					</tr>
+				</thead>
+				<tbody>
+					for _, row := range scholWho {
+						<tr>
+							<td>{ v.T("web.scholarships.who.row." + row.key) }</td>
+							for _, cell := range row.cells {
+								<td class={ "x-schol-who--" + cell }>{ v.T("web.scholarships.who.cell." + cell) }</td>
+							}
+						</tr>
+					}
+				</tbody>
+			</table>
+		</section>
+	}
+}
+
+// scholWho is the "who can do what" table: per action, the Bursar, a Dean, the VC, a lecturer.
+var scholWho = []struct {
+	key   string
+	cells []string
+}{
+	{"create", []string{"drafts", "view", "approves", "no"}},
+	{"nominate", []string{"no", "own_faculty", "no", "no"}},
+	{"approve", []string{"yes", "no", "no", "no"}},
+	{"revoke", []string{"approves", "requests", "no", "no"}},
+	{"see", []string{"all", "own_faculty", "all", "no"}},
+}
+
+// ---------- the scheme drawer ----------
+
+func condOps(field string) []c.Option {
+	switch field {
+	case "level":
+		return []c.Option{{Value: "ge", Label: "≥"}, {Value: "le", Label: "≤"}, {Value: "eq", Label: "="}}
+	case "cgpa":
+		return []c.Option{{Value: "ge", Label: "≥"}}
+	}
+	return []c.Option{{Value: "eq", Label: "="}}
+}
+
+func scholLevelOptions() []c.Option {
+	var out []c.Option
+	for l := 100; l <= 900; l += 100 {
+		out = append(out, c.Option{Value: strconv.Itoa(l), Label: strconv.Itoa(l)})
+	}
+	return out
+}
+
+func condID(i int, part string) string { return "cond-" + strconv.Itoa(i) + "-" + part }
+func condName(i int, part string) string { return "cond." + strconv.Itoa(i) + "." + part }
+
+func drawerTitle(v web.View, f *schemeForm) string {
+	if f.ID.String() != "00000000-0000-0000-0000-000000000000" {
+		return v.T("web.scholarships.edit_title")
+	}
+	return v.T("web.scholarships.new_title")
+}
+
+func drawerAction(f *schemeForm) string {
+	if f.ID.String() != "00000000-0000-0000-0000-000000000000" {
+		return scholPath + "/" + f.ID.String() + "/save"
+	}
+	return scholPath
+}
+
+templ schemeDrawerFoot(v web.View, close string) {
+	<span>{ v.T("web.scholarships.drawer_foot") }</span>
+	<div class="c-dialog__actions">
+		@c.Button(c.ButtonProps{Label: v.T("web.scholarships.save_draft"), Variant: c.Secondary, Name: "do", Value: "save", Attrs: templ.Attributes{"form": "scheme-form"}})
+		@c.Button(c.ButtonProps{Label: v.T("web.scholarships.submit"), Name: "do", Value: "submit", Attrs: templ.Attributes{"form": "scheme-form"}})
+	</div>
+}
+
+templ schemeDrawer(v web.View, f *schemeForm, close string) {
+	@c.Drawer(c.DrawerProps{ID: "scheme-drawer", Title: drawerTitle(v, f), Sub: v.T("web.scholarships.drawer_sub"), CloseURL: close, CloseLbl: v.T("web.close"),
+		Footer: schemeDrawerFoot(v, close)}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		if f.Return != "" {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.scholarships.returned_title"), Body: f.Return})
+		}
+		<form id="scheme-form" method="post" action={ templ.SafeURL(drawerAction(f)) } class="x-assignform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(f.Version) }/>
+			<input type="hidden" name="conds" value={ strconv.Itoa(len(f.Conds)) }/>
+			@c.Field(c.FieldProps{ID: "name", Label: v.T("web.scholarships.f.name"), Error: f.Errs["name"]}) {
+				@c.TextInput(c.InputProps{ID: "name", Name: "name", Value: f.Name, Required: true, MaxLength: 120, Invalid: f.Errs["name"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "code", Label: v.T("web.scholarships.f.code"), Error: f.Errs["code"], Hint: v.T("web.scholarships.f.code_hint")}) {
+				@c.TextInput(c.InputProps{ID: "code", Name: "code", Value: f.Code, Mono: true, Required: true, MaxLength: 20, Invalid: f.Errs["code"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "type", Label: v.T("web.scholarships.f.type"), Error: f.Errs["type"]}) {
+				@c.Segmented(c.SegmentedProps{ID: "type", Name: "type", Selected: f.Type, Options: []c.Option{
+					{Value: string(fee.SchemePercent), Label: v.T("web.scholarships.type.percent")},
+					{Value: string(fee.SchemeFixed), Label: v.T("web.scholarships.type.fixed")},
+					{Value: string(fee.SchemeFull), Label: v.T("web.scholarships.type.full")}}})
+			}
+			@c.Field(c.FieldProps{ID: "value", Label: v.T("web.scholarships.f.value"), Error: f.Errs["value"], Hint: v.T("web.scholarships.f.value_hint")}) {
+				@c.TextInput(c.InputProps{ID: "value", Name: "value", Value: f.Value, Mono: true, Invalid: f.Errs["value"] != "", Attrs: templ.Attributes{"inputmode": "decimal"}})
+			}
+			<fieldset class="x-schol-fieldset">
+				<legend class="c-field__label">{ v.T("web.scholarships.f.items") }</legend>
+				<div class="x-schol-items">
+					for _, it := range append(append([]string{}, fee.ItemCodes...), "penalty") {
+						<label class="x-schol-check">
+							<input type="checkbox" name="items" value={ it } checked?={ f.has(it) }/>
+							<span>{ itemLabel(v, it) }</span>
+						</label>
+					}
+				</div>
+				if f.Errs["items"] != "" {
+					<p class="c-field__error" role="alert">{ f.Errs["items"] }</p>
+				}
+			</fieldset>
+			<fieldset class="x-schol-fieldset">
+				<legend class="c-field__label x-schol-legend">
+					<span>{ v.T("web.scholarships.f.eligible") }</span>
+					<span class="x-muted">{ v.T("web.scholarships.f.all_true") }</span>
+				</legend>
+				<div class="x-schol-conds">
+					for i, row := range f.Conds {
+						@condRowView(v, f, i, row)
+					}
+					<div class="x-schol-conds__foot">
+						<span class="x-schol-add">
+							<label class="x-sr" for="add-cond">{ v.T("web.scholarships.f.add_field") }</label>
+							@c.Select(c.SelectProps{ID: "add-cond", Name: "add", Options: condFieldOptions(v)})
+							@c.Button(c.ButtonProps{Label: v.T("web.scholarships.f.add"), Variant: c.Ghost, Size: c.Small, Name: "do", Value: "add"})
+						</span>
+						<span class="x-schol-match">
+							if f.Match != nil {
+								@c.Status(count(v.T(plural(*f.Match, "web.scholarships.f.match_one", "web.scholarships.f.match")), *f.Match), c.Success)
+							}
+							@c.Button(c.ButtonProps{Label: v.T("web.scholarships.f.check"), Variant: c.Secondary, Size: c.Small, Name: "do", Value: "check"})
+						</span>
+					</div>
+				</div>
+				if f.Errs["conds"] != "" {
+					<p class="c-field__error" role="alert">{ f.Errs["conds"] }</p>
+				}
+				<p class="x-muted">
+					if f.hasCGPA() {
+						{ v.T("web.scholarships.f.cgpa_note") }
+					} else {
+						{ v.T("web.scholarships.f.conds_note") }
+					}
+				</p>
+			</fieldset>
+			@c.Field(c.FieldProps{ID: "renewal", Label: v.T("web.scholarships.f.renewal"), Error: f.Errs["renewal"]}) {
+				@c.Select(c.SelectProps{ID: "renewal", Name: "renewal", Selected: f.Renewal, Options: []c.Option{
+					{Value: string(fee.RenewalNone), Label: v.T("web.scholarships.renewal.none")},
+					{Value: string(fee.RenewalYearly), Label: v.T("web.scholarships.renewal.yearly")},
+					{Value: string(fee.RenewalYearlyCGPA), Label: v.T("web.scholarships.renewal.yearly_cgpa")}}})
+			}
+			<div class="x-schol-pair">
+				@c.Field(c.FieldProps{ID: "cap", Label: v.T("web.scholarships.f.cap"), Optional: v.T("web.optional"), Error: f.Errs["cap"], Hint: v.T("web.scholarships.f.cap_hint")}) {
+					@c.TextInput(c.InputProps{ID: "cap", Name: "cap", Value: f.Cap, Mono: true, Invalid: f.Errs["cap"] != "", Attrs: templ.Attributes{"inputmode": "numeric"}})
+				}
+				@c.Field(c.FieldProps{ID: "funded", Label: v.T("web.scholarships.f.funded"), Hint: v.T("web.scholarships.f.funded_hint")}) {
+					@c.Select(c.SelectProps{ID: "funded", Name: "funded", Selected: f.Funded, Options: []c.Option{
+						{Value: "university", Label: v.T("web.scholarships.funded.university_budget")},
+						{Value: "sponsor", Label: v.T("web.scholarships.funded.sponsor")}}})
+				}
+			</div>
+			@c.Field(c.FieldProps{ID: "sponsor", Label: v.T("web.scholarships.f.sponsor"), Optional: v.T("web.scholarships.f.sponsor_when"), Error: f.Errs["sponsor"]}) {
+				@c.TextInput(c.InputProps{ID: "sponsor", Name: "sponsor", Value: f.Sponsor, MaxLength: 120, Invalid: f.Errs["sponsor"] != ""})
+			}
+		</form>
+	}
+}
+
+func condFieldOptions(v web.View) []c.Option {
+	var out []c.Option
+	for _, k := range condFields {
+		out = append(out, c.Option{Value: k, Label: v.T("web.scholarships.cond." + k)})
+	}
+	return out
+}
+
+templ condRowView(v web.View, f *schemeForm, i int, row condRow) {
+	<div class={ scholClasses("x-schol-cond", onlyIf("x-schol-cond--error", f.Errs["cond."+strconv.Itoa(i)] != "")) }>
+		<span class="x-schol-cond__join">
+			if i == 0 {
+				{ v.T("web.scholarships.f.where") }
+			} else {
+				{ v.T("web.scholarships.f.and") }
+			}
+		</span>
+		<input type="hidden" name={ condName(i, "field") } value={ row.Field }/>
+		<span class="x-schol-cond__field">{ v.T("web.scholarships.cond." + row.Field) }</span>
+		<label class="x-sr" for={ condID(i, "op") }>{ v.T("web.scholarships.f.op") }</label>
+		@c.Select(c.SelectProps{ID: condID(i, "op"), Name: condName(i, "op"), Selected: row.Op, Options: condOps(row.Field)})
+		<label class="x-sr" for={ condID(i, "value") }>{ v.T("web.scholarships.cond." + row.Field) }</label>
+		switch row.Field {
+			case "level":
+				@c.Select(c.SelectProps{ID: condID(i, "value"), Name: condName(i, "value"), Selected: row.Value, Options: scholLevelOptions()})
+			case "faculty":
+				@c.Select(c.SelectProps{ID: condID(i, "value"), Name: condName(i, "value"), Selected: row.Value, Options: f.Faculties})
+			case "programme":
+				@c.Select(c.SelectProps{ID: condID(i, "value"), Name: condName(i, "value"), Selected: row.Value, Options: f.Programmes})
+			case "category":
+				@c.Select(c.SelectProps{ID: condID(i, "value"), Name: condName(i, "value"), Selected: row.Value, Options: f.Categories})
+			case "sex":
+				@c.Select(c.SelectProps{ID: condID(i, "value"), Name: condName(i, "value"), Selected: row.Value, Options: []c.Option{
+					{Value: "female", Label: v.T("web.scholarships.sex.female")}, {Value: "male", Label: v.T("web.scholarships.sex.male")}}})
+			default:
+				@c.TextInput(c.InputProps{ID: condID(i, "value"), Name: condName(i, "value"), Value: row.Value, Mono: true, Placeholder: "3.00",
+					Invalid: f.Errs["cond."+strconv.Itoa(i)] != "", Attrs: templ.Attributes{"inputmode": "decimal"}})
+		}
+		<button class="c-iconbtn" type="submit" name="do" value={ "remove:" + strconv.Itoa(i) } aria-label={ v.T("web.scholarships.f.remove") }>
+			@c.Icon(c.IconClose, 14)
+		</button>
+	</div>
+}
+
+// ---------- P2-11 · Scheme record ----------
+
+templ schemeRecordView(v web.View, shell c.ShellProps, p schemeRecord) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: p.S.Name, Crumbs: scholCrumbs(v, c.Crumb{Label: p.S.Name})}) {
+			@schemeActions(v, p)
+		}
+		<div class="x-moneymeta">
+			@c.Tag(p.S.Code, "")
+			{{ label, tone := schemeStatus(v, p.S) }}
+			@c.Status(label, tone)
+			@c.Tag(v.T("web.scholarships.type."+string(p.S.Type)), typeTag(p.S.Type))
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash, Role: "status"})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.S.Status == fee.SchemeDraft && p.S.ReturnReason != "" {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.scholarships.returned_title"), Body: p.S.ReturnReason})
+		}
+		if p.S.Status == fee.SchemePending && p.S.CanApprove {
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.scholarships.pending_vc"), Body: v.T("web.scholarships.pending_vc_body")})
+		}
+		@schemeSettings(v, p)
+		<section class="x-schol-section">
+			<h2 class="x-schol-h2">{ v.T("web.scholarships.recipients") }</h2>
+			@c.TableCard(c.TableCardProps{Toolbar: recipientsToolbar(v, p), Footer: recipientsFoot(v, p), Pager: c.Pager(p.Pager)}) {
+				@recipientsTableView(v, p)
+			}
+		</section>
+		@schemeTrailView(v, p)
+		if p.Edit != nil {
+			@schemeDrawer(v, p.Edit, p.here())
+		}
+		if p.Return != nil {
+			@returnSchemeDialog(v, p)
+		}
+		if p.Revoke != nil {
+			@revokeAwardDialog(v, p)
+		}
+	}
+}
+
+templ schemeActions(v web.View, p schemeRecord) {
+	if p.S.CanManage {
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.scholarships.edit"), Href: scholPath + "/" + p.S.ID.String() + "?edit=1", Variant: c.Secondary})
+		@stepButton(v, p, "submit", v.T("web.scholarships.submit"), c.Primary)
+	}
+	if p.S.CanApprove {
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.scholarships.return"), Href: scholPath + "/" + p.S.ID.String() + "?return=1", Variant: c.Secondary})
+		@stepButton(v, p, "approve", v.T("web.scholarships.approve"), c.Primary)
+	}
+	if p.R.Manage && (p.S.Status == fee.SchemeActive || p.S.Status == fee.SchemeDraft) {
+		@stepButton(v, p, "archive", v.T("web.scholarships.archive"), c.Secondary)
+	}
+	if p.S.CanNominate {
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.scholarships.award"), Href: scholPath + "/" + p.S.ID.String() + "/nominate"})
+	}
+}
+
+templ stepButton(v web.View, p schemeRecord, verb, label string, variant c.Variant) {
+	<form method="post" action={ templ.SafeURL(scholPath + "/" + p.S.ID.String() + "/" + verb) } class="x-inline">
+		@web.CSRFField(v)
+		<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
+		@c.Button(c.ButtonProps{Label: label, Variant: variant})
+	</form>
+}
+
+templ schemeSettings(v web.View, p schemeRecord) {
+	<section class="c-card x-schol-settings">
+		<header class="x-schol-settings__head">
+			<h2 class="x-schol-h2">{ v.T("web.scholarships.settings") }</h2>
+			if p.S.ApprovedAt != nil {
+				<span class="x-muted">{ strconvReplace(v.T("web.scholarships.approved_on"), "{date}", schemeDate(v, p.S.ApprovedAt)) }</span>
+			}
+			if p.YearCode != "" {
+				<span class="x-muted x-schol-settings__year">{ p.YearCode }</span>
+			}
+		</header>
+		<div class="x-schol-grid">
+			<div class="x-schol-box">
+				<p class="x-schol-box__label">{ v.T("web.scholarships.box.type") }</p>
+				<p class="x-schol-box__value">{ v.T("web.scholarships.type." + string(p.S.Type)) } · { schemeValue(v, p.S.Scheme) }</p>
+			</div>
+			<div class="x-schol-box">
+				<p class="x-schol-box__label">{ v.T("web.scholarships.box.items") }</p>
+				<p class="x-schol-chips">
+					for _, it := range p.S.Items {
+						@c.Tag(itemLabel(v, it), "sage")
+					}
+				</p>
+			</div>
+			<div class="x-schol-box">
+				<p class="x-schol-box__label">{ strconvReplace(v.T("web.scholarships.box.budget"), "{year}", p.YearCode) }</p>
+				@budgetMeter(v, p.S)
+				if p.S.Left != nil {
+					<p class="x-muted">{ strconvReplace(v.T("web.scholarships.left"), "{amount}", xaf(v, *p.S.Left)) }</p>
+				}
+				if p.S.Pending > 0 {
+					<p class="x-muted">{ strconvReplace(v.T("web.scholarships.pending_amount"), "{amount}", xaf(v, p.S.Pending)) }</p>
+				}
+			</div>
+			<div class="x-schol-box">
+				<p class="x-schol-box__label">{ v.T("web.scholarships.box.eligible") }</p>
+				<p class="x-schol-chips">
+					for i, chip := range conditionChips(v, p.S.Eligibility, p.Faculties, p.Programmes) {
+						if i > 0 {
+							<span class="x-schol-and">{ v.T("web.scholarships.f.and") }</span>
+						}
+						@c.Tag(chip, "cobalt")
+					}
+					if len(conditionChips(v, p.S.Eligibility, p.Faculties, p.Programmes)) == 0 {
+						<span>{ v.T("web.scholarships.everyone") }</span>
+					}
+				</p>
+				if p.Match != nil {
+					<p class="x-muted">{ count(v.T(plural(*p.Match, "web.scholarships.match_today_one", "web.scholarships.match_today")), *p.Match) }</p>
+				}
+			</div>
+			<div class="x-schol-box">
+				<p class="x-schol-box__label">{ v.T("web.scholarships.box.renewal") }</p>
+				<p class="x-schol-box__value">{ renewalText(v, p.S.Scheme) }</p>
+				if p.S.Renewal == fee.RenewalYearlyCGPA || p.S.Eligibility.MinCGPA != nil {
+					<p class="x-muted">{ v.T("web.scholarships.cgpa_after") }</p>
+				}
+			</div>
+			<div class="x-schol-box">
+				<p class="x-schol-box__label">{ v.T("web.scholarships.box.funded") }</p>
+				<p class="x-schol-box__value">{ fundedText(v, p.S.Scheme) }</p>
+				<p class="x-muted">{ v.T("web.scholarships.flow") }</p>
+			</div>
+		</div>
+	</section>
+}
+
+templ recipientsToolbar(v web.View, p schemeRecord) {
+	@c.FilterTabs(v.T("web.scholarships.recipients"), p.Tabs)
+	@c.Search(p.Search)
+}
+
+func recipientsFoot(v web.View, p schemeRecord) string {
+	n := 0
+	for _, a := range p.All {
+		if a.Status == fee.AwardApproved {
+			n++
+		}
+	}
+	return strconvReplace(v.T(plural(n, "web.scholarships.recipients_foot_one", "web.scholarships.recipients_foot")), "{n}", strconv.Itoa(n), "{amount}", xaf(v, p.awardedTotal()))
+}
+
+templ studentCell(name, sub string) {
+	<div class="c-cell__text">
+		<span class="c-cell__title">{ name }</span>
+		if sub != "" {
+			<span class="c-cell__sub">{ sub }</span>
+		}
+	</div>
+}
+
+templ recipientsTableView(v web.View, p schemeRecord) {
+	if len(p.Awards) == 0 {
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconStudents, Title: v.T("web.scholarships.empty.recipients"), Body: v.T("web.scholarships.empty.recipients_body")})
+	} else {
+		<table class="c-table x-schol-recipients">
+			<thead>
+				<tr>
+					<th>{ v.T("web.scholarships.col.student") }</th>
+					<th>{ v.T("web.scholarships.col.matricule") }</th>
+					<th class="c-num">{ v.T("web.scholarships.col.level") }</th>
+					<th class="c-num">{ v.T("web.scholarships.col.discount") }</th>
+					<th>{ v.T("web.scholarships.col.status") }</th>
+					<th>{ v.T("web.scholarships.col.awarded_on") }</th>
+					<th><span class="x-sr">{ v.T("web.scholarships.col.actions") }</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, a := range p.Awards {
+					<tr class={ onlyIf("x-schol__atcap", a.RevokeRequestedBy != nil && a.Status == fee.AwardApproved) }>
+						<td>
+							@studentCell(a.Student.Name, join(" · ", p.Programmes[a.Student.ProgrammeID], a.Student.Category))
+						</td>
+						<td class="c-mono">{ a.Student.Matricule }</td>
+						<td class="c-num">{ strconv.Itoa(a.Student.Level) }</td>
+						<td class="c-num">
+							{ xaf(v, a.Amount) }
+							if a.OverBudget && a.Status == fee.AwardNominated {
+								<span class="c-cell__sub">{ v.T("web.scholarships.over_budget") }</span>
+							}
+						</td>
+						<td>
+							{{ label, tone := awardStatus(v, a) }}
+							@c.Status(label, tone)
+							if a.RevokeReason != "" {
+								<span class="c-cell__sub">{ a.RevokeReason }</span>
+							} else if a.RejectReason != "" {
+								<span class="c-cell__sub">{ a.RejectReason }</span>
+							}
+						</td>
+						<td>{ schemeDate(v, a.DecidedAt) }</td>
+						<td class="x-actions">
+							if p.canRevoke(a) {
+								<a class="x-rowlink x-rowlink--danger" href={ templ.SafeURL(p.T.Href("revoke", a.ID.String(), "page", strconv.Itoa(p.T.Page))) }>{ v.T("web.scholarships.revoke") }</a>
+							} else if p.canAskRevoke(a) {
+								<a class="x-rowlink x-rowlink--danger" href={ templ.SafeURL(p.T.Href("revoke", a.ID.String(), "page", strconv.Itoa(p.T.Page))) }>{ v.T("web.scholarships.ask_revoke") }</a>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}
+
+templ schemeTrailView(v web.View, p schemeRecord) {
+	<section class="c-card x-schol-trail">
+		<h2 class="x-schol-h2">{ v.T("web.scholarships.trail") }</h2>
+		<ol class="x-schol-steps">
+			for _, s := range schemeTrail(v, p.S.Scheme) {
+				<li class={ onlyIf("x-schol-steps--done", s.Done) }>
+					<span>{ s.Label }</span>
+					if s.Done {
+						<span class="x-muted">{ dash.ShortDate(v, s.When) }</span>
+					} else {
+						<span class="x-muted">{ v.T("web.scholarships.trail.not_yet") }</span>
+					}
+				</li>
+			}
+		</ol>
+	</section>
+}
+
+templ returnSchemeDialog(v web.View, p schemeRecord) {
+	@c.Dialog(c.DialogProps{ID: "return-scheme", CloseURL: p.here(), Title: strconvReplace(v.T("web.scholarships.return_title"), "{name}", p.S.Name),
+		Body: v.T("web.scholarships.return_body")}) {
+		if p.Return.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Return.Alert, Role: "alert"})
+		}
+		<form method="post" action={ templ.SafeURL(scholPath + "/" + p.S.ID.String() + "/return") } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
+			@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.scholarships.reason"), Error: p.Return.Errs["reason"]}) {
+				@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Return.Reason, MaxLength: 500, Rows: 3, Invalid: p.Return.Errs["reason"] != ""})
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: p.here(), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.scholarships.return")})
+			</div>
+		</form>
+	}
+}
+
+func revokeTitle(v web.View, f *revokeForm) string {
+	return strconvReplace(v.T("web.scholarships.revoke_title"), "{name}", f.Award.Student.Name)
+}
+
+func revokeBody(v web.View, f *revokeForm) string {
+	if f.Ask {
+		return v.T("web.scholarships.revoke_ask_body")
+	}
+	return strconvReplace(v.T("web.scholarships.revoke_body"), "{amount}", xaf(v, f.Award.Amount))
+}
+
+templ revokeAwardDialog(v web.View, p schemeRecord) {
+	@c.Dialog(c.DialogProps{ID: "revoke-award", Danger: true, CloseURL: p.here(), Title: revokeTitle(v, p.Revoke), Body: revokeBody(v, p.Revoke)}) {
+		<p class="x-muted">{ join(" · ", p.S.Name, p.Revoke.Award.Student.Matricule, p.Programmes[p.Revoke.Award.Student.ProgrammeID], levelLabel(v, p.Revoke.Award.Student.Level)) }</p>
+		if p.Revoke.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Revoke.Alert, Role: "alert"})
+		}
+		if !p.Revoke.Ask && p.Revoke.Award.RevokeReason != "" {
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.scholarships.dean_asked"), Body: p.Revoke.Award.RevokeReason})
+		}
+		<form method="post" action={ templ.SafeURL(scholPath + "/" + p.S.ID.String() + "/" + revokeVerb(p.Revoke)) } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="award" value={ p.Revoke.Award.ID.String() }/>
+			<input type="hidden" name="version" value={ strconv.Itoa(p.Revoke.Award.Version) }/>
+			@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.scholarships.reason"), Optional: revokeOptional(v, p.Revoke), Error: p.Revoke.Errs["reason"]}) {
+				@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Revoke.Reason, MaxLength: 500, Rows: 3, Invalid: p.Revoke.Errs["reason"] != ""})
+			}
+			if p.Revoke.Ask {
+				@c.Note(v.T("web.scholarships.revoke_ask_note"))
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: p.here(), Variant: c.Secondary})
+				if p.Revoke.Ask {
+					@c.Button(c.ButtonProps{Label: v.T("web.scholarships.ask_revoke_submit"), Variant: c.Destructive})
+				} else {
+					@c.Button(c.ButtonProps{Label: v.T("web.scholarships.revoke_submit"), Variant: c.Destructive})
+				}
+			</div>
+		</form>
+	}
+}
+
+func revokeVerb(f *revokeForm) string {
+	if f.Ask {
+		return "request-revoke"
+	}
+	return "revoke"
+}
+
+func revokeOptional(v web.View, f *revokeForm) string {
+	if !f.Ask && f.Award.RevokeRequestedBy != nil {
+		return v.T("web.optional")
+	}
+	return v.T("web.scholarships.required")
+}
+
+// ---------- P2-11 · Award students (the Dean nominates) ----------
+
+templ nominateView(v web.View, shell c.ShellProps, p nominatePage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: v.T("web.scholarships.nominate.title"),
+			Crumbs: scholCrumbs(v, c.Crumb{Label: p.S.Name, Href: scholPath + "/" + p.S.ID.String()}, c.Crumb{Label: v.T("web.scholarships.nominate.title")})}) {
+			if p.S.Left != nil {
+				<div class="x-schol-left">
+					<span class="x-muted">{ v.T("web.scholarships.nominate.left") }</span>
+					<strong>{ xaf(v, p.left()) }</strong>
+				</div>
+			}
+		}
+		<div class="x-moneymeta">
+			@c.Tag(p.S.Code, "")
+			@c.Tag(v.T("web.scholarships.nominate.you"), "lilac")
+		</div>
+		@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.scholarships.nominate.info"), Body: v.T("web.scholarships.nominate.info_body")})
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.Fits >= 0 && p.Counts["eligible"] > p.Fits {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: strconvReplace(v.T(plural(p.Fits, "web.scholarships.nominate.over_title_one", "web.scholarships.nominate.over_title")), "{n}", strconv.Itoa(p.Fits), "{left}", xaf(v, p.left())),
+				Body: v.T("web.scholarships.nominate.over_body")})
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: nominateToolbar(v, p), Footer: v.T("web.scholarships.nominate.foot"), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
+			@eligibleTable(v, p)
+		}
+	}
+}
+
+templ nominateToolbar(v web.View, p nominatePage) {
+	@c.FilterTabs(v.T("web.scholarships.nominate.title"), p.Tabs)
+	@c.Search(p.Search)
+}
+
+templ eligibleTable(v web.View, p nominatePage) {
+	if len(p.Rows) == 0 {
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconStudents, Title: v.T("web.scholarships.nominate.empty"), Body: v.T("web.scholarships.nominate.empty_body")})
+	} else {
+		<table class="c-table">
+			<thead>
+				<tr>
+					if p.Bulk != nil {
+						<th class="c-bulkcol">
+							@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+						</th>
+					}
+					<th>{ v.T("web.scholarships.col.student") }</th>
+					<th>{ v.T("web.scholarships.col.matricule") }</th>
+					<th class="c-num">{ v.T("web.scholarships.col.level") }</th>
+					<th class="c-num">{ v.T("web.scholarships.col.waives") }</th>
+					<th>{ v.T("web.scholarships.col.other") }</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, e := range p.Rows {
+					<tr>
+						if p.Bulk != nil {
+							<td class="c-bulkcol">
+								@c.BulkCheck(p.Bulk.Form, c.BulkValue(e.ID.String(), 0), strconvReplace(v.T("web.table.select_row"), "{name}", e.Name), false)
+							</td>
+						}
+						<td>
+							@studentCell(e.Name, join(" · ", programmeOf(p.Programmes, e.ProgrammeID), e.Category))
+						</td>
+						<td class="c-mono">{ e.Matricule }</td>
+						<td class="c-num">{ strconv.Itoa(e.Level) }</td>
+						<td class="c-num">
+							{ xaf(v, e.Estimate) }
+							if estimateNote(v, e) != "" {
+								<span class="c-cell__sub">{ estimateNote(v, e) }</span>
+							}
+						</td>
+						<td>
+							if len(e.Others) == 0 {
+								<span class="x-muted">{ v.T("web.scholarships.none") }</span>
+							} else {
+								for _, o := range e.Others {
+									@c.Tag(o, "peach")
+								}
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}
+
+// ---------- the Bursar's queue ----------
+
+templ nomQueueView(v web.View, shell c.ShellProps, p nomQueuePage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: v.T("web.scholarships.queue"), Sub: v.T("web.scholarships.queue_sub"),
+			Crumbs: scholCrumbs(v, c.Crumb{Label: v.T("web.scholarships.queue")})})
+		@c.TableCard(c.TableCardProps{Count: count(v.T(plural(len(p.Items), "web.scholarships.queue_n_one", "web.scholarships.queue_n")), len(p.Items))}) {
+			if len(p.Items) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.scholarships.queue_empty"), Body: v.T("web.scholarships.queue_empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.scholarships.col.scheme") }</th>
+							<th>{ v.T("web.scholarships.col.faculty") }</th>
+							<th>{ v.T("web.scholarships.col.sent") }</th>
+							<th class="c-num">{ v.T("web.scholarships.col.waiting") }</th>
+							<th class="c-num">{ v.T("web.scholarships.col.needed") }</th>
+							<th class="c-num">{ v.T("web.scholarships.col.left") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, n := range p.Items {
+							<tr class={ onlyIf("x-schol__atcap", n.BudgetLeft != nil && n.Needed > *n.BudgetLeft) }>
+								<td>
+									<div class="c-cell__text">
+										<a class="c-cell__title" href={ templ.SafeURL(scholPath + "/nominations/" + n.ID.String()) }>{ n.SchemeName }</a>
+										<span class="c-cell__sub c-mono">{ n.SchemeCode }</span>
+									</div>
+								</td>
+								<td>{ p.Faculties[n.FacultyID] }</td>
+								<td>{ nominatedOn(v, n) }</td>
+								<td class="c-num">{ strconv.Itoa(n.Waiting) }</td>
+								<td class="c-num">{ xaf(v, n.Needed) }</td>
+								<td class="c-num">
+									if n.BudgetLeft != nil {
+										{ xaf(v, *n.BudgetLeft) }
+									} else {
+										{ v.T("web.scholarships.no_cap") }
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+// ---------- P2-11 · Bursar approves nominations ----------
+
+templ nominationView(v web.View, shell c.ShellProps, p nominationPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconMoney, Title: v.T("web.scholarships.batch.title"),
+			Crumbs: scholCrumbs(v, c.Crumb{Label: p.N.SchemeName, Href: scholPath + "/" + p.N.SchemeID.String()}, c.Crumb{Label: v.T("web.scholarships.batch.crumb")})}) {
+			if p.N.BudgetLeft != nil {
+				<div class="x-schol-left">
+					<span class="x-muted">{ v.T("web.scholarships.nominate.left") }</span>
+					<strong>{ xaf(v, *p.N.BudgetLeft) }</strong>
+				</div>
+			}
+		}
+		<div class="x-moneymeta">
+			@c.Tag(p.N.SchemeCode, "")
+			if p.N.Waiting > 0 && p.R.Decide {
+				@c.Status(v.T("web.scholarships.batch.waiting_you"), c.Warning)
+			}
+		</div>
+		@c.Alert(c.AlertProps{Tone: alertTone(p.overBudget()), Title: strconvReplace(v.T(plural(len(p.N.Awards), "web.scholarships.batch.from_one", "web.scholarships.batch.from")),
+			"{n}", strconv.Itoa(len(p.N.Awards)), "{faculty}", p.Faculty), Body: join(" · ", nominatedOn(v, p.N), p.budgetLine(v))})
+		if p.N.Note != "" {
+			@c.Note(strconvReplace(v.T("web.scholarships.batch.note"), "{note}", p.N.Note))
+		}
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: c.FilterTabs(v.T("web.scholarships.batch.title"), p.Tabs), Footer: v.T("web.scholarships.batch.foot"), Bulk: c.BulkBarOf(p.Bulk)}) {
+			@batchTable(v, p)
+		}
+	}
+}
+
+func alertTone(over bool) c.Tone {
+	if over {
+		return c.Warning
+	}
+	return c.Info
+}
+
+templ batchTable(v web.View, p nominationPage) {
+	if len(p.Rows) == 0 {
+		@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.scholarships.batch.empty"), Body: v.T("web.scholarships.batch.empty_body")})
+	} else {
+		<table class="c-table">
+			<thead>
+				<tr>
+					if p.Bulk != nil {
+						<th class="c-bulkcol">
+							@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+						</th>
+					}
+					<th>{ v.T("web.scholarships.col.student") }</th>
+					<th>{ v.T("web.scholarships.col.matricule") }</th>
+					<th class="c-num">{ v.T("web.scholarships.col.level") }</th>
+					<th class="c-num">{ v.T("web.scholarships.col.waives") }</th>
+					<th>{ v.T("web.scholarships.col.other") }</th>
+					<th>{ v.T("web.scholarships.col.status") }</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, a := range p.Rows {
+					<tr>
+						if p.Bulk != nil {
+							<td class="c-bulkcol">
+								if a.Status == fee.AwardNominated {
+									@c.BulkCheck(p.Bulk.Form, c.BulkValue(a.ID.String(), a.Version), strconvReplace(v.T("web.table.select_row"), "{name}", a.Student.Name), false)
+								}
+							</td>
+						}
+						<td>
+							@studentCell(a.Student.Name, join(" · ", p.Programmes[a.Student.ProgrammeID], a.Student.Category))
+						</td>
+						<td class="c-mono">{ a.Student.Matricule }</td>
+						<td class="c-num">{ strconv.Itoa(a.Student.Level) }</td>
+						<td class="c-num">
+							{ xaf(v, a.Amount) }
+							if a.OverBudget && a.Status == fee.AwardNominated {
+								<span class="c-cell__sub">{ v.T("web.scholarships.over_budget") }</span>
+							}
+						</td>
+						<td>
+							if len(a.OtherAwards) == 0 {
+								<span class="x-muted">{ v.T("web.scholarships.none") }</span>
+							} else {
+								for _, o := range a.OtherAwards {
+									@c.Tag(o, "lilac")
+								}
+							}
+						</td>
+						<td>
+							{{ label, tone := awardStatus(v, a) }}
+							@c.Status(label, tone)
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}

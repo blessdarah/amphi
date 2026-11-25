@@ -127,7 +127,7 @@ func TestCatalogueCoversTheUnitScopedPositions(t *testing.T) {
 		"dvc_research": ScopeInstitution, "dvc_internal_control": ScopeInstitution, "registrar": ScopeInstitution,
 		"director_academic_affairs": ScopeInstitution, "director_student_affairs": ScopeInstitution,
 		"bursar": ScopeInstitution, "director_hr": ScopeInstitution, "internal_auditor": ScopeInstitution,
-		"cashier": ScopeInstitution, "dean": ScopeFaculty, "vice_dean_programmes": ScopeFaculty,
+		"cashier": ScopeInstitution, "admissions_officer": ScopeInstitution, "dean": ScopeFaculty, "vice_dean_programmes": ScopeFaculty,
 		"vice_dean_research": ScopeFaculty, "vice_dean_student_records": ScopeFaculty, "faculty_officer": ScopeFaculty,
 		"faculty_exams_officer": ScopeFaculty, "hod": ScopeDepartment, "department_secretary": ScopeDepartment,
 	}
@@ -147,10 +147,11 @@ func TestCatalogueCoversTheUnitScopedPositions(t *testing.T) {
 }
 
 // Every role the access policy grants is one that can be held: appointed from the catalogue,
-// or given by a record (a student by enrolment, an adviser by an adviser link). A typo in
+// or given by a record (a student by enrolment, an adviser by an adviser link, an applicant by sign-up). A typo in
 // Policy would otherwise deny everyone quietly.
 func TestPolicyRolesExist(t *testing.T) {
-	fromRecords := map[access.Role]bool{access.RoleStudent: true, access.RoleAdviser: true}
+	// an applicant by signing up to apply (M05)
+	fromRecords := map[access.Role]bool{access.RoleStudent: true, access.RoleAdviser: true, access.RoleApplicant: true}
 	for action, grants := range access.Policy {
 		for _, g := range grants {
 			if _, ok := Lookup(string(g.Role)); !ok && !fromRecords[g.Role] {

@@ -56,6 +56,10 @@ var Matrix = []Area{
 		VerbApprove: acts(AcademicRulesApprove)}},
 	{Key: "marks", Group: "academics", Module: "M13", Cells: map[Verb]Cell{
 		VerbView: acts(MarksRead), VerbApprove: acts(MarksApproveDepartment, MarksApproveFaculty)}},
+	{Key: "admissions", Group: "students", Module: "M05", Cells: map[Verb]Cell{
+		VerbView: acts(AdmissionApplicationRead), VerbCreate: acts(AdmissionIntakeManage, AdmissionApply),
+		VerbEdit: acts(AdmissionIntakeManage, AdmissionApplicationVet, AdmissionApply), VerbApprove: acts(AdmissionListApprove),
+		VerbPublish: acts(AdmissionListSend, AdmissionOfferManage)}},
 	{Key: "records", Group: "students", Module: "M06", Cells: map[Verb]Cell{
 		VerbView: acts(StudentProfileRead), VerbCreate: acts(StudentDocumentUpload, StudentMatriculate, StudentStatusRequest),
 		VerbEdit:    acts(StudentProfileUpdateContact, StudentStatusRecord),
@@ -66,8 +70,15 @@ var Matrix = []Area{
 	{Key: "communications", Group: "students", Module: "M28", Cells: map[Verb]Cell{
 		VerbCreate: acts(AnnouncementSend), VerbEdit: acts(AnnouncementSend)}},
 	{Key: "fees", Group: "money", Module: "M17", Cells: map[Verb]Cell{
-		VerbView: acts(FeeInvoiceRead, FeeStructureRead, PaymentRead), VerbCreate: acts(PaymentInitiate), VerbEdit: acts(PaymentSlipConfirm),
+		VerbView: acts(FeeInvoiceRead, FeeStructureRead, PaymentRead), VerbCreate: acts(PaymentInitiate, FeeInvoiceIssue), VerbEdit: acts(PaymentSlipConfirm),
 		VerbApprove: acts(PaymentApprove), VerbConfigure: acts(FeeStructureManage)}},
+	// finance/fee, second slice: scholarships and waivers (P2-11)
+	{Key: "scholarships", Group: "money", Module: "M17", Cells: map[Verb]Cell{
+		VerbView: acts(FeeSchemeRead), VerbCreate: acts(FeeSchemeManage, FeeWaiverRequest, FeeAwardNominate),
+		VerbEdit: acts(FeeSchemeManage), VerbApprove: acts(FeeSchemeApprove, FeeWaiverApprove, FeeAwardApprove)}},
+	// finance/hold (M17 second slice)
+	{Key: "holds", Group: "money", Module: "M17", Cells: map[Verb]Cell{
+		VerbView: acts(HoldRead), VerbCreate: acts(HoldPlace), VerbEdit: acts(HoldLift)}},
 	{Key: "staff", Group: "staff", Module: "M04", Cells: map[Verb]Cell{
 		VerbView: acts(StaffRead), VerbCreate: acts(StaffManage), VerbEdit: acts(StaffManage)}},
 	{Key: "roles", Group: "setup", Module: "M04", Cells: map[Verb]Cell{
@@ -133,7 +144,12 @@ var Duties = []Duty{
 	{Key: "own_curriculum", Rule: "BR-ACCESS-018", Area: "programmes", Enforced: true},
 	{Key: "own_rules", Rule: "BR-ACCESS-019", Area: "academic_rules", Enforced: true},
 	{Key: "marks_approve", Rule: "BR-ACCESS-001", Area: "marks", Enforced: true},
+	{Key: "own_admission_list", Rule: "BR-ACCESS-020", Area: "admissions", Enforced: true},
 	{Key: "marks_publish", Rule: "BR-ACCESS-002", Area: "courses"},
 	{Key: "payment_approve", Rule: "BR-ACCESS-003", Area: "fees"},
+	// finance/fee, second slice (proposed rule numbers)
+	{Key: "own_waiver", Rule: "BR-ACCESS-021", Area: "scholarships", Enforced: true},
+	{Key: "own_scheme", Rule: "BR-ACCESS-022", Area: "scholarships", Enforced: true},
+	{Key: "own_nomination", Rule: "BR-ACCESS-023", Area: "scholarships", Enforced: true},
 	{Key: "claim_approve", Rule: "BR-ACCESS-006", Area: "staff"},
 }

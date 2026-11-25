@@ -7,6 +7,7 @@ import (
 
 	"unisys/internal/comms/notification"
 	"unisys/internal/finance/fee"
+	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/files"
@@ -31,6 +32,7 @@ type Deps struct {
 	Notifications *notification.Service // S-26: the inbox
 	Uploads       *http.Client          // PUTs slip photos and documents to their presigned URL; nil: http.DefaultClient
 	Clock         clock.Clock
+	Holds         *hold.Service // the student's holds (M17): banners on Home and Fees, /holds
 }
 
 type handlers struct{ d Deps }
@@ -56,6 +58,8 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /fees/slips", web.RequireUser(h.submitSlip))
 		mux.HandleFunc("GET /fees/slips/{id}", web.RequireUser(h.editSlip))
 		mux.HandleFunc("POST /fees/slips/{id}", web.RequireUser(h.submitSlip))
+		// M17: the student's holds, what each blocks and what lifts it
+		mux.HandleFunc("GET /holds", web.RequireUser(h.holds))
 		// Courses → Registration (S-10, S-11): registration.go
 		mux.HandleFunc("GET /courses/registration", web.RequireUser(h.registration))
 		mux.HandleFunc("POST /courses/registration/lines", web.RequireUser(h.addLine))

@@ -24,8 +24,8 @@ import (
 //	GetProfile       API GET /v1/students/{id} · web GET /admin/students/corrections ·
 //	                   web GET /admin/students/status-requests · web GET /admin/students/{id} ·
 //	                   web POST /admin/students/corrections/bulk ·
-//	                   web POST /admin/students/corrections/{id}/decide ·
-//	                   web POST /admin/students/status-requests/bulk ·
+//	                   web POST /admin/students/corrections/{id}/decide · web POST /admin/students/holds/place ·
+//	                   web POST /admin/students/holds/{id}/lift · web POST /admin/students/status-requests/bulk ·
 //	                   web POST /admin/students/status-requests/{id}/decide ·
 //	                   web POST /admin/students/status-requests/{id}/record ·
 //	                   web POST /admin/students/{id}/status-requests

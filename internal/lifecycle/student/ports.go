@@ -26,6 +26,7 @@ type Store interface {
 	FindExisting(ctx context.Context, email, family, given string, dob time.Time) (uuid.UUID, bool, error)
 	InsertAccount(ctx context.Context, a Account, by uuid.UUID, now, inviteExpires time.Time) error
 	UserOfPerson(ctx context.Context, person uuid.UUID) (user uuid.UUID, subject string, err error)
+	GrantStudent(ctx context.Context, user, by uuid.UUID, now time.Time) error // the Student role for an existing user
 	InsertHistory(ctx context.Context, h History) error
 	History(ctx context.Context, student uuid.UUID) ([]History, error)
 
@@ -78,6 +79,8 @@ type Store interface {
 	EnrolledPage(ctx context.Context, yearID uuid.UUID, q EnrolledQuery) ([]Row, error)
 	EnrolledTally(ctx context.Context, yearID uuid.UUID, q EnrolledQuery, started []uuid.UUID) ([]EnrolledCount, error)
 	Rows(ctx context.Context, ids []uuid.UUID) ([]Row, error)
+	Profiles(ctx context.Context, ids []uuid.UUID) ([]ProfileRow, error)
+	Matching(ctx context.Context, yearID uuid.UUID, q MatchQuery) ([]ProfileRow, error)
 	CountCurrentByFaculty(ctx context.Context) (map[uuid.UUID]int, error)
 	CountInProgrammes(ctx context.Context, programmes []uuid.UUID) (int, error)
 }

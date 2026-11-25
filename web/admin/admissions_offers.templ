@@ -1,0 +1,362 @@
+package admin
+
+import (
+	"strconv"
+	"strings"
+
+	"unisys/internal/lifecycle/admission"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- decision letters (Paper P3-12 "Decision letters · preview and send") ----------
+
+templ admLettersView(v web.View, shell c.ShellProps, p admLettersPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.letters.title"), Sub: v.T("web.admissions.letters.sub"),
+			Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.letters.title")})}) {
+			if p.CanSend {
+				@c.LinkButton(c.LinkButtonProps{Label: lettersButton(v, p), Href: p.In.Href("letters?confirm=1")})
+			}
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.In.Code }</span>
+			<span class="x-muted">{ strconvReplace(v.T("web.admissions.letters.accept_by"), "{date}", admDate(v, p.In.AcceptBy)) }</span>
+		</div>
+		@admPageTabs(v, p.In, "letters")
+		@admFlash("", p.Alert)
+		if p.Report != nil {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: v.T("web.admissions.letters.sent_title"), Body: lettersReport(v, *p.Report),
+				Action: v.T("web.admissions.letters.to_offers"), Href: p.In.Href("offers")})
+		}
+		if len(p.Ready) == 0 {
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.admissions.letters.none_ready"), Body: v.T("web.admissions.letters.none_ready_body"),
+				Action: v.T("web.admissions.lists.title"), Href: p.In.Href("lists")})
+		}
+		<div class="x-letters">
+			<div class="x-letters__side">
+				@c.Card(c.CardProps{Title: v.T("web.admissions.letters.what")}) {
+					<dl class="x-facts">
+						<div><dt>{ v.T("web.admissions.letters.ready") }</dt><dd>{ orDash(strings.Join(p.Ready, ", ")) }</dd></div>
+						if len(p.Sent) > 0 {
+							<div><dt>{ v.T("web.admissions.letters.already") }</dt><dd>{ strings.Join(p.Sent, ", ") }</dd></div>
+						}
+						if len(p.Waiting) > 0 {
+							<div><dt>{ v.T("web.admissions.letters.not_yet") }</dt><dd>{ strings.Join(p.Waiting, ", ") }</dd></div>
+						}
+					</dl>
+					<table class="c-table">
+						<thead>
+							<tr>
+								<th>{ v.T("web.admissions.lists.col.programme") }</th>
+								<th class="c-num">{ v.T("web.admissions.letters.col.offers") }</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, l := range p.Lines {
+								<tr>
+									<td>
+										<span class="c-cell__title">{ l.Name }</span>
+										<span class="c-cell__sub c-mono">{ l.Code }</span>
+									</td>
+									<td class="c-num">{ strconv.Itoa(l.Offers) }</td>
+								</tr>
+							}
+							<tr class="x-totalrow">
+								<td>{ v.T("web.admissions.letters.kind.waitlist") }</td>
+								<td class="c-num">{ strconv.Itoa(p.Waitlisted) }</td>
+							</tr>
+							<tr class="x-totalrow">
+								<td>{ v.T("web.admissions.letters.kind.not_admitted") }</td>
+								<td class="c-num">{ strconv.Itoa(p.NotAdmitted) }</td>
+							</tr>
+						</tbody>
+					</table>
+					<p class="x-muted">{ strconvReplace(v.T("web.admissions.letters.deadline_note"), "{date}", admDate(v, p.In.AcceptBy)) }</p>
+				}
+				@c.Note(v.T("web.admissions.letters.logged"))
+			</div>
+			<section class="c-card x-letters__preview">
+				<div class="x-cardhead">
+					<h2 class="c-card__title">{ v.T("web.admissions.letters.preview") }</h2>
+					<span class="x-muted">{ v.T("web.admissions.letters.preview_note") }</span>
+				</div>
+				@c.FilterTabs(v.T("web.admissions.letters.kinds"), p.Kinds)
+				<div class="x-letters__langs">
+					for _, t := range p.Preview {
+						<article class="x-letter" lang={ strings.ToLower(t.Lang) }>
+							<span class="c-tag">{ t.Lang }</span>
+							<h3 class="x-letter__title">{ t.Title }</h3>
+							<p>{ t.Body }</p>
+							if t.Extra != "" {
+								<p>{ t.Extra }</p>
+							}
+						</article>
+					}
+				</div>
+			</section>
+		</div>
+		if p.Confirm {
+			@c.Dialog(c.DialogProps{ID: "send-letters", CloseURL: p.In.Href("letters"), Title: lettersButton(v, p) + "?",
+				Body: strconvReplace(v.T("web.admissions.letters.confirm"), "{offers}", strconv.Itoa(p.Offers),
+					"{waitlisted}", strconv.Itoa(p.Waitlisted), "{not}", strconv.Itoa(p.NotAdmitted), "{faculties}", strings.Join(p.Ready, ", "))}) {
+				<form method="post" action={ templ.SafeURL(p.In.Href("letters")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: p.In.Href("letters"), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.admissions.letters.send_now")})
+					</div>
+				</form>
+			}
+		}
+	}
+}
+
+
+// ---------- the offers board (Paper P3b-27 "Offers overview") ----------
+
+templ admOffersView(v web.View, shell c.ShellProps, p admOffersPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.offers.title"), Sub: v.T("web.admissions.offers.sub"),
+			Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.offers.title")})}) {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.offers.open_waitlist"), Href: p.In.Href("waitlist"), Variant: c.Secondary})
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.In.Code }</span>
+		</div>
+		@admPageTabs(v, p.In, "offers")
+		@admFlash("", p.Alert)
+		if p.Paid != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: strconvReplace(v.T("web.admissions.offers.paid_title"), "{name}", p.Paid),
+				Body: v.T("web.admissions.offers.paid_body"), Action: v.T("web.admissions.offers.to_ready"), Href: "/admin/matriculation"})
+		}
+		if p.DaysLeft >= 0 && p.Total.Offered > 0 {
+			@c.Banner(c.BannerProps{Tone: c.Warning, Title: strconvReplace(count(v.T(plural(p.DaysLeft, "web.admissions.offers.deadline_one", "web.admissions.offers.deadline")), p.DaysLeft), "{date}", admDate(v, p.In.AcceptBy)),
+				Body: strconvReplace(v.T("web.admissions.offers.deadline_body"), "{open}", strconv.Itoa(p.Open), "{unpaid}", strconv.Itoa(p.Unpaid))})
+		} else if p.Total.Offered > 0 {
+			@c.Banner(c.BannerProps{Tone: c.Neutral, Title: strconvReplace(v.T("web.admissions.offers.closed"), "{date}", admDate(v, p.In.AcceptBy))})
+		}
+		@c.TableCard(c.TableCardProps{Footer: boardFooter(v, p)}) {
+			if len(p.Board) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admissions.offers.empty"), Body: v.T("web.admissions.offers.empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.admissions.lists.col.programme") }</th>
+							<th class="c-num">{ v.T("web.admissions.lists.col.places") }</th>
+							<th class="c-num">{ v.T("web.admissions.offers.col.offered") }</th>
+							<th class="c-num">{ v.T("web.admissions.offers.tab.accepted") }</th>
+							<th class="c-num">{ v.T("web.admissions.offers.tab.paid") }</th>
+							<th class="c-num">{ v.T("web.admissions.offers.tab.declined") }</th>
+							<th class="c-num">{ v.T("web.admissions.offers.tab.lapsed") }</th>
+							<th class="c-num">{ v.T("web.admissions.offers.col.free") }</th>
+							<th class="c-num">{ v.T("web.admissions.lists.col.waitlist") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, b := range p.Board {
+							<tr>
+								<td>
+									<div class="c-cell__text">
+										if p.Listed {
+											<a class="c-cell__title" href={ templ.SafeURL(p.Table.Href("programme", b.ProgrammeID.String())) }>{ b.Name }</a>
+										} else {
+											<span class="c-cell__title">{ b.Name }</span>
+										}
+										<span class="c-cell__sub c-mono">{ b.Code }</span>
+									</div>
+								</td>
+								<td class="c-num">{ strconv.Itoa(b.Places) }</td>
+								<td class="c-num">{ strconv.Itoa(b.Offered) }</td>
+								<td class="c-num">{ strconv.Itoa(b.Accepted) }</td>
+								<td class="c-num">{ strconv.Itoa(b.Paid) }</td>
+								<td class="c-num">{ strconv.Itoa(b.Declined) }</td>
+								<td class="c-num">{ strconv.Itoa(b.Lapsed) }</td>
+								<td class={ "c-num", templ.KV("x-warn", b.Free > 0) }>{ strconv.Itoa(b.Free) }</td>
+								<td class="c-num">{ strconv.Itoa(b.Waitlisted) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Listed {
+			@admOffersList(v, p)
+		} else {
+			@c.Note(v.T("web.admissions.offers.board_only"))
+		}
+		if p.Pay != nil {
+			@admPayDialog(v, p)
+		}
+	}
+}
+
+func boardFooter(v web.View, p admOffersPage) string {
+	t := p.Total
+	return strconvReplace(v.T("web.admissions.offers.footer"), "{offered}", strconv.Itoa(t.Offered), "{accepted}", strconv.Itoa(t.Accepted),
+		"{paid}", strconv.Itoa(t.Paid), "{declined}", strconv.Itoa(t.Declined), "{lapsed}", strconv.Itoa(t.Lapsed), "{free}", strconv.Itoa(t.Free))
+}
+
+templ admOffersList(v web.View, p admOffersPage) {
+	@c.TableCard(c.TableCardProps{Toolbar: admTabsOnly(v.T("web.admissions.offers.tabs"), p.Tabs), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+		if len(p.Rows) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admissions.offers.none"), Body: v.T("web.admissions.offers.none_body")})
+		} else {
+			<table class="c-table">
+				<thead>
+					<tr>
+						<th>{ v.T("web.admissions.lists.col.applicant") }</th>
+						<th>{ v.T("web.admissions.lists.col.code") }</th>
+						<th>{ v.T("web.admissions.offers.col.kind") }</th>
+						<th>{ v.T("web.admissions.offers.col.state") }</th>
+						<th>{ v.T("web.admissions.offers.col.deadline") }</th>
+						<th>{ v.T("web.admissions.offers.col.fee") }</th>
+						<th><span class="x-sr">{ v.T("web.admissions.lists.col.actions") }</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, x := range p.Rows {
+						<tr>
+							@admApplicantCell(x.ApplicationID.String(), x.Name, x.Number)
+							<td class="c-mono">{ x.Code }</td>
+							<td>{ v.T("web.admissions.offers.kind." + string(x.Kind)) }</td>
+							<td>
+								@c.Status(offerRowStatus(v, x))
+							</td>
+							<td class="x-nowrap">{ admTime(ctx, v, x.Deadline) }</td>
+							<td>
+								if x.Status == admission.OfferPaid {
+									<span class="c-cell__title">{ x.FeeRef }</span>
+									if x.PaidOn != nil {
+										<span class="c-cell__sub">{ admDate(v, *x.PaidOn) }</span>
+									}
+								} else {
+									<span class="x-muted">—</span>
+								}
+							</td>
+							<td>
+								if p.CanManage && x.Status == admission.OfferAccepted {
+									@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.offers.pay.open"), Href: p.Table.Href("pay", x.ID.String(), "page", strconv.Itoa(p.Table.Page)),
+										Variant: c.Secondary, Size: c.Small, Attrs: templ.Attributes{"aria-label": v.T("web.admissions.offers.pay.open") + " · " + x.Name}})
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+templ admPayDialog(v web.View, p admOffersPage) {
+	@c.Dialog(c.DialogProps{ID: "pay", CloseURL: p.Pay.Back, Title: strconvReplace(v.T("web.admissions.offers.pay.title"), "{name}", p.Pay.Row.Name),
+		Body: strconvReplace(v.T("web.admissions.offers.pay.body"), "{fee}", admXAF(v, int64(p.In.AcceptanceFee)))}) {
+		<form method="post" action={ templ.SafeURL(p.In.Href("offers/" + p.Pay.Row.ID.String() + "/fee")) } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.Pay.Row.Version) }/>
+			<input type="hidden" name="name" value={ p.Pay.Row.Name }/>
+			<input type="hidden" name="back" value={ p.Pay.Back }/>
+			@c.Field(c.FieldProps{ID: "reference", Label: v.T("web.admissions.offers.pay.reference"), Hint: v.T("web.admissions.offers.pay.reference_hint"), Error: p.Pay.Errs["reference"]}) {
+				@c.TextInput(c.InputProps{ID: "reference", Name: "reference", Value: p.Pay.Ref, Mono: true, MaxLength: 60, Invalid: p.Pay.Errs["reference"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "paid_on", Label: v.T("web.admissions.offers.pay.paid_on"), Error: p.Pay.Errs["paid_on"]}) {
+				@c.TextInput(c.InputProps{ID: "paid_on", Name: "paid_on", Type: "date", Value: p.Pay.Date, Invalid: p.Pay.Errs["paid_on"] != ""})
+			}
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: p.Pay.Back, Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.admissions.offers.pay.record")})
+			</div>
+		</form>
+	}
+}
+
+// ---------- the waitlist (Paper P3-12 "Waitlist management") ----------
+
+templ admWaitView(v web.View, shell c.ShellProps, p admWaitPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.offers.waitlist.title"), Sub: v.T("web.admissions.offers.waitlist.sub"),
+			Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.offers.waitlist.title")})}) {
+			<span class="x-hours">
+				@c.Icon(c.IconClock, 16)
+				{ count(v.T("web.admissions.offers.waitlist.hours"), p.Hours) }
+			</span>
+			if p.CanManage && p.Offerable > 0 {
+				@c.LinkButton(c.LinkButtonProps{Label: offerButton(v, p.Offerable), Href: p.In.Href("waitlist?confirm=1")})
+			}
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.In.Code }</span>
+			<span class="x-muted">{ strconvReplace(v.T("web.admissions.letters.accept_by"), "{date}", admDate(v, p.In.AcceptBy)) }</span>
+		</div>
+		@admPageTabs(v, p.In, "waitlist")
+		@admFlash("", p.Alert)
+		if p.Flash {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: count(v.T(plural(p.Done, "web.admissions.offers.waitlist.done_one", "web.admissions.offers.waitlist.done")), p.Done),
+				Body: count(v.T("web.admissions.offers.waitlist.done_body"), p.Hours)})
+		}
+		if p.Free > 0 {
+			@c.Banner(c.BannerProps{Tone: c.Info, Title: count(v.T(plural(p.Free, "web.admissions.offers.waitlist.released_one", "web.admissions.offers.waitlist.released")), p.Free),
+				Body: releasedBody(v, p)})
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: admTabsOnly(v.T("web.admissions.offers.waitlist.tabs"), p.Tabs), Filters: c.FilterBar(p.FilterBar),
+			Footer: v.T("web.admissions.offers.waitlist.ranked"), Pager: c.Pager(p.Pager)}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admissions.offers.waitlist.empty"), Body: v.T("web.admissions.offers.waitlist.empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th class="c-num">{ v.T("web.admissions.lists.col.rank") }</th>
+							<th>{ v.T("web.admissions.lists.col.applicant") }</th>
+							<th>{ v.T("web.admissions.lists.col.code") }</th>
+							<th class="c-num">{ v.T("web.admissions.lists.col.score") }</th>
+							<th>{ v.T("web.admissions.offers.col.state") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, x := range p.Rows {
+							<tr>
+								<td class="c-num">{ strconv.Itoa(x.Rank) }</td>
+								@admApplicantCell(x.ID.String(), x.Name, x.Number)
+								<td class="c-mono">{ x.Code }</td>
+								<td class="c-num">{ x.Score }</td>
+								<td>
+									@c.Status(x.State, x.Tone)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Confirm {
+			@c.Dialog(c.DialogProps{ID: "offer-waitlist", CloseURL: p.In.Href("waitlist"), Title: offerButton(v, p.Offerable) + "?",
+				Body: count(v.T("web.admissions.offers.waitlist.confirm"), p.Hours)}) {
+				<ul class="x-releases">
+					for _, rel := range p.Released {
+						<li>
+							<span class="c-mono">{ rel.Code }</span>
+							<span class="x-muted x-grow">{ strconvReplace(v.T("web.admissions.offers.waitlist.released_counts"), "{free}", strconv.Itoa(rel.Free), "{waiting}", strconv.Itoa(rel.Waiting)) }</span>
+							if rel.Offer > 0 {
+								<form method="post" action={ templ.SafeURL(p.In.Href("waitlist")) } class="x-inline">
+									@web.CSRFField(v)
+									<input type="hidden" name="programme" value={ rel.ProgrammeID.String() }/>
+									@c.Button(c.ButtonProps{Label: offerButton(v, rel.Offer), Variant: c.Secondary, Size: c.Small,
+										Attrs: templ.Attributes{"aria-label": offerButton(v, rel.Offer) + " · " + rel.Code}})
+								</form>
+							}
+						</li>
+					}
+				</ul>
+				<form method="post" action={ templ.SafeURL(p.In.Href("waitlist")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: p.In.Href("waitlist"), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: offerButton(v, p.Offerable)})
+					</div>
+				</form>
+			}
+		}
+	}
+}

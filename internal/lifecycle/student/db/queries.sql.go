@@ -588,7 +588,7 @@ func (q *Queries) FindExistingStudent(ctx context.Context, arg FindExistingStude
 }
 
 const getCandidate = `-- name: GetCandidate :one
-select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at from admission_candidates where tenant_id = $1 and id = $2
+select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at, person_id from admission_candidates where tenant_id = $1 and id = $2
 `
 
 type GetCandidateParams struct {
@@ -624,12 +624,13 @@ func (q *Queries) GetCandidate(ctx context.Context, arg GetCandidateParams) (Adm
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PersonID,
 	)
 	return i, err
 }
 
 const getCandidateForUpdate = `-- name: GetCandidateForUpdate :one
-select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at from admission_candidates where tenant_id = $1 and id = $2 for update
+select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at, person_id from admission_candidates where tenant_id = $1 and id = $2 for update
 `
 
 type GetCandidateForUpdateParams struct {
@@ -665,6 +666,7 @@ func (q *Queries) GetCandidateForUpdate(ctx context.Context, arg GetCandidateFor
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PersonID,
 	)
 	return i, err
 }
@@ -1058,8 +1060,8 @@ func (q *Queries) GrantStudentRole(ctx context.Context, arg GrantStudentRolePara
 const insertCandidate = `-- name: InsertCandidate :exec
 insert into admission_candidates (id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex,
   nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, created_by,
-  version, created_at, updated_at)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $20)
+  version, created_at, updated_at, person_id)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $20, $21)
 `
 
 type InsertCandidateParams struct {
@@ -1083,6 +1085,7 @@ type InsertCandidateParams struct {
 	CreatedBy           uuid.UUID
 	Version             int32
 	CreatedAt           time.Time
+	PersonID            *uuid.UUID
 }
 
 func (q *Queries) InsertCandidate(ctx context.Context, arg InsertCandidateParams) error {
@@ -1107,6 +1110,7 @@ func (q *Queries) InsertCandidate(ctx context.Context, arg InsertCandidateParams
 		arg.CreatedBy,
 		arg.Version,
 		arg.CreatedAt,
+		arg.PersonID,
 	)
 	return err
 }
@@ -1424,7 +1428,7 @@ func (q *Queries) IsEnrolledFor(ctx context.Context, arg IsEnrolledForParams) (b
 }
 
 const listCandidates = `-- name: ListCandidates :many
-select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at from admission_candidates
+select id, tenant_id, reference, family_name, given_names, date_of_birth, place_of_birth, sex, nationality, email, phone, programme_id, curriculum_version_id, level, category, entry_year, status, matricule, student_id, last_error, created_by, version, created_at, updated_at, person_id from admission_candidates
 where tenant_id = $1
   and ($2::text is null or status = $2)
   and ($3::uuid is null or programme_id = $3)
@@ -1487,6 +1491,7 @@ func (q *Queries) ListCandidates(ctx context.Context, arg ListCandidatesParams) 
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PersonID,
 		); err != nil {
 			return nil, err
 		}
@@ -2036,6 +2041,90 @@ func (q *Queries) ListSubmissionsOf(ctx context.Context, arg ListSubmissionsOfPa
 	return items, nil
 }
 
+const matchingStudents = `-- name: MatchingStudents :many
+select s.id, s.matricule, s.programme_id, s.faculty_id, s.level, s.category, coalesce(p.sex, '')::text as sex, s.status,
+       p.family_name, p.given_names
+from students s
+join student_year_enrolments e on e.tenant_id = s.tenant_id and e.student_id = s.id
+join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and e.academic_year_id = $2 and s.status = 'active'
+  and ($3::int is null or s.level >= $3)
+  and ($4::int is null or s.level <= $4)
+  and (cardinality($5::uuid[]) = 0 or s.faculty_id = any($5::uuid[]))
+  and (cardinality($6::uuid[]) = 0 or s.programme_id = any($6::uuid[]))
+  and (cardinality($7::text[]) = 0 or s.category = any($7::text[]))
+  and ($8::text = '' or p.sex = $8::text)
+order by s.matricule
+limit $9
+`
+
+type MatchingStudentsParams struct {
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+	MinLevel       *int32
+	MaxLevel       *int32
+	Faculties      []uuid.UUID
+	Programmes     []uuid.UUID
+	Categories     []string
+	Sex            string
+	RowLimit       int32
+}
+
+type MatchingStudentsRow struct {
+	ID          uuid.UUID
+	Matricule   string
+	ProgrammeID uuid.UUID
+	FacultyID   uuid.UUID
+	Level       int32
+	Category    string
+	Sex         string
+	Status      string
+	FamilyName  string
+	GivenNames  string
+}
+
+// Active students enrolled in the year who meet every condition given (scholarship eligibility, M17).
+func (q *Queries) MatchingStudents(ctx context.Context, arg MatchingStudentsParams) ([]MatchingStudentsRow, error) {
+	rows, err := q.db.Query(ctx, matchingStudents,
+		arg.TenantID,
+		arg.AcademicYearID,
+		arg.MinLevel,
+		arg.MaxLevel,
+		arg.Faculties,
+		arg.Programmes,
+		arg.Categories,
+		arg.Sex,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MatchingStudentsRow
+	for rows.Next() {
+		var i MatchingStudentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Matricule,
+			&i.ProgrammeID,
+			&i.FacultyID,
+			&i.Level,
+			&i.Category,
+			&i.Sex,
+			&i.Status,
+			&i.FamilyName,
+			&i.GivenNames,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const matriculeTaken = `-- name: MatriculeTaken :one
 select (exists (select 1 from students s where s.tenant_id = $1 and s.matricule = $2)
     or exists (select 1 from admission_candidates c where c.tenant_id = $1 and c.matricule = $2::text and c.status = 'ready'))::boolean
@@ -2118,8 +2207,65 @@ func (q *Queries) ProgrammesWithStudents(ctx context.Context, tenantID uuid.UUID
 	return items, nil
 }
 
+const studentProfiles = `-- name: StudentProfiles :many
+select s.id, s.matricule, s.programme_id, s.faculty_id, s.level, s.category, coalesce(p.sex, '')::text as sex, s.status,
+       p.family_name, p.given_names
+from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
+where s.tenant_id = $1 and s.id = any($2::uuid[])
+`
+
+type StudentProfilesParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+type StudentProfilesRow struct {
+	ID          uuid.UUID
+	Matricule   string
+	ProgrammeID uuid.UUID
+	FacultyID   uuid.UUID
+	Level       int32
+	Category    string
+	Sex         string
+	Status      string
+	FamilyName  string
+	GivenNames  string
+}
+
+// What finance reads about students: eligibility for scholarships, fee lists (M17).
+func (q *Queries) StudentProfiles(ctx context.Context, arg StudentProfilesParams) ([]StudentProfilesRow, error) {
+	rows, err := q.db.Query(ctx, studentProfiles, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StudentProfilesRow
+	for rows.Next() {
+		var i StudentProfilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Matricule,
+			&i.ProgrammeID,
+			&i.FacultyID,
+			&i.Level,
+			&i.Category,
+			&i.Sex,
+			&i.Status,
+			&i.FamilyName,
+			&i.GivenNames,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const studentRows = `-- name: StudentRows :many
-select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names
+select s.id, s.matricule, s.programme_id, s.level, p.family_name, p.given_names, s.faculty_id
 from students s join persons p on p.tenant_id = s.tenant_id and p.id = s.person_id
 where s.tenant_id = $1 and s.id = any($2::uuid[])
 `
@@ -2136,6 +2282,7 @@ type StudentRowsRow struct {
 	Level       int32
 	FamilyName  string
 	GivenNames  string
+	FacultyID   uuid.UUID
 }
 
 func (q *Queries) StudentRows(ctx context.Context, arg StudentRowsParams) ([]StudentRowsRow, error) {
@@ -2154,6 +2301,7 @@ func (q *Queries) StudentRows(ctx context.Context, arg StudentRowsParams) ([]Stu
 			&i.Level,
 			&i.FamilyName,
 			&i.GivenNames,
+			&i.FacultyID,
 		); err != nil {
 			return nil, err
 		}

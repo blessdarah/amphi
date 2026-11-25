@@ -12,6 +12,96 @@ import (
 	"github.com/google/uuid"
 )
 
+const creditBalance = `-- name: CreditBalance :one
+select coalesce(sum(amount), 0)::bigint from student_credits where tenant_id = $1 and student_id = $2
+`
+
+type CreditBalanceParams struct {
+	TenantID  uuid.UUID
+	StudentID uuid.UUID
+}
+
+func (q *Queries) CreditBalance(ctx context.Context, arg CreditBalanceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, creditBalance, arg.TenantID, arg.StudentID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const creditBalances = `-- name: CreditBalances :many
+select student_id, sum(amount)::bigint as balance from student_credits
+where tenant_id = $1 and student_id = any($2::uuid[])
+group by student_id
+`
+
+type CreditBalancesParams struct {
+	TenantID   uuid.UUID
+	StudentIds []uuid.UUID
+}
+
+type CreditBalancesRow struct {
+	StudentID uuid.UUID
+	Balance   int64
+}
+
+func (q *Queries) CreditBalances(ctx context.Context, arg CreditBalancesParams) ([]CreditBalancesRow, error) {
+	rows, err := q.db.Query(ctx, creditBalances, arg.TenantID, arg.StudentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CreditBalancesRow
+	for rows.Next() {
+		var i CreditBalancesRow
+		if err := rows.Scan(&i.StudentID, &i.Balance); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const creditEntries = `-- name: CreditEntries :many
+select id, tenant_id, student_id, amount, kind, source_ref, invoice_id, created_at from student_credits where tenant_id = $1 and student_id = $2 order by created_at, id
+`
+
+type CreditEntriesParams struct {
+	TenantID  uuid.UUID
+	StudentID uuid.UUID
+}
+
+func (q *Queries) CreditEntries(ctx context.Context, arg CreditEntriesParams) ([]StudentCredit, error) {
+	rows, err := q.db.Query(ctx, creditEntries, arg.TenantID, arg.StudentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StudentCredit
+	for rows.Next() {
+		var i StudentCredit
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.Amount,
+			&i.Kind,
+			&i.SourceRef,
+			&i.InvoiceID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteDraftStructure = `-- name: DeleteDraftStructure :execrows
 delete from fee_structures
 where tenant_id = $1 and id = $2 and row_version = $3 and status = 'draft'
@@ -29,6 +119,21 @@ func (q *Queries) DeleteDraftStructure(ctx context.Context, arg DeleteDraftStruc
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteGap = `-- name: DeleteGap :exec
+delete from fee_invoice_gaps where tenant_id = $1 and student_id = $2 and academic_year_id = $3
+`
+
+type DeleteGapParams struct {
+	TenantID       uuid.UUID
+	StudentID      uuid.UUID
+	AcademicYearID uuid.UUID
+}
+
+func (q *Queries) DeleteGap(ctx context.Context, arg DeleteGapParams) error {
+	_, err := q.db.Exec(ctx, deleteGap, arg.TenantID, arg.StudentID, arg.AcademicYearID)
+	return err
 }
 
 const deleteStructureInstalments = `-- name: DeleteStructureInstalments :exec
@@ -59,10 +164,125 @@ func (q *Queries) DeleteStructureItems(ctx context.Context, arg DeleteStructureI
 	return err
 }
 
-const getInvoiceForUpdate = `-- name: GetInvoiceForUpdate :one
+const getAward = `-- name: GetAward :one
+select id, tenant_id, scheme_id, nomination_id, academic_year_id, student_id, amount, over_budget, status, nominated_by, decided_by, decided_at, reject_reason, revoke_requested_by, revoke_requested_at, revoke_reason, revoked_by, revoked_at, invoice_id, version, created_at from scholarship_awards where tenant_id = $1 and id = $2
+`
 
-select id, student_id, academic_year_id, structure_id, status, total, version
-from invoices where tenant_id = $1 and id = $2 for update
+type GetAwardParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetAward(ctx context.Context, arg GetAwardParams) (ScholarshipAward, error) {
+	row := q.db.QueryRow(ctx, getAward, arg.TenantID, arg.ID)
+	var i ScholarshipAward
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.SchemeID,
+		&i.NominationID,
+		&i.AcademicYearID,
+		&i.StudentID,
+		&i.Amount,
+		&i.OverBudget,
+		&i.Status,
+		&i.NominatedBy,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.RejectReason,
+		&i.RevokeRequestedBy,
+		&i.RevokeRequestedAt,
+		&i.RevokeReason,
+		&i.RevokedBy,
+		&i.RevokedAt,
+		&i.InvoiceID,
+		&i.Version,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getAwardForUpdate = `-- name: GetAwardForUpdate :one
+select id, tenant_id, scheme_id, nomination_id, academic_year_id, student_id, amount, over_budget, status, nominated_by, decided_by, decided_at, reject_reason, revoke_requested_by, revoke_requested_at, revoke_reason, revoked_by, revoked_at, invoice_id, version, created_at from scholarship_awards where tenant_id = $1 and id = $2 for update
+`
+
+type GetAwardForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetAwardForUpdate(ctx context.Context, arg GetAwardForUpdateParams) (ScholarshipAward, error) {
+	row := q.db.QueryRow(ctx, getAwardForUpdate, arg.TenantID, arg.ID)
+	var i ScholarshipAward
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.SchemeID,
+		&i.NominationID,
+		&i.AcademicYearID,
+		&i.StudentID,
+		&i.Amount,
+		&i.OverBudget,
+		&i.Status,
+		&i.NominatedBy,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.RejectReason,
+		&i.RevokeRequestedBy,
+		&i.RevokeRequestedAt,
+		&i.RevokeReason,
+		&i.RevokedBy,
+		&i.RevokedAt,
+		&i.InvoiceID,
+		&i.Version,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getInvoice = `-- name: GetInvoice :one
+
+select id, tenant_id, student_id, academic_year_id, kind, structure_id, status, total, version, issued_at, penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap, hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons, credited, updated_at from invoices where tenant_id = $1 and id = $2
+`
+
+type GetInvoiceParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// ---------- allocation (M18) ----------
+func (q *Queries) GetInvoice(ctx context.Context, arg GetInvoiceParams) (Invoice, error) {
+	row := q.db.QueryRow(ctx, getInvoice, arg.TenantID, arg.ID)
+	var i Invoice
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.StudentID,
+		&i.AcademicYearID,
+		&i.Kind,
+		&i.StructureID,
+		&i.Status,
+		&i.Total,
+		&i.Version,
+		&i.IssuedAt,
+		&i.PenaltyAmount,
+		&i.PenaltyType,
+		&i.PenaltyAfterDays,
+		&i.PenaltyMode,
+		&i.PenaltyCap,
+		&i.HoldGraceDays,
+		&i.HoldIgnoreBelow,
+		&i.HoldBlocks,
+		&i.HoldLiftRoles,
+		&i.HoldReasons,
+		&i.Credited,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getInvoiceForUpdate = `-- name: GetInvoiceForUpdate :one
+select id, tenant_id, student_id, academic_year_id, kind, structure_id, status, total, version, issued_at, penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap, hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons, credited, updated_at from invoices where tenant_id = $1 and id = $2 for update
 `
 
 type GetInvoiceForUpdateParams struct {
@@ -70,35 +290,38 @@ type GetInvoiceForUpdateParams struct {
 	ID       uuid.UUID
 }
 
-type GetInvoiceForUpdateRow struct {
-	ID             uuid.UUID
-	StudentID      uuid.UUID
-	AcademicYearID uuid.UUID
-	StructureID    uuid.UUID
-	Status         string
-	Total          int64
-	Version        int32
-}
-
-// ---------- allocation (M18) ----------
-func (q *Queries) GetInvoiceForUpdate(ctx context.Context, arg GetInvoiceForUpdateParams) (GetInvoiceForUpdateRow, error) {
+func (q *Queries) GetInvoiceForUpdate(ctx context.Context, arg GetInvoiceForUpdateParams) (Invoice, error) {
 	row := q.db.QueryRow(ctx, getInvoiceForUpdate, arg.TenantID, arg.ID)
-	var i GetInvoiceForUpdateRow
+	var i Invoice
 	err := row.Scan(
 		&i.ID,
+		&i.TenantID,
 		&i.StudentID,
 		&i.AcademicYearID,
+		&i.Kind,
 		&i.StructureID,
 		&i.Status,
 		&i.Total,
 		&i.Version,
+		&i.IssuedAt,
+		&i.PenaltyAmount,
+		&i.PenaltyType,
+		&i.PenaltyAfterDays,
+		&i.PenaltyMode,
+		&i.PenaltyCap,
+		&i.HoldGraceDays,
+		&i.HoldIgnoreBelow,
+		&i.HoldBlocks,
+		&i.HoldLiftRoles,
+		&i.HoldReasons,
+		&i.Credited,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getInvoiceForYear = `-- name: GetInvoiceForYear :one
-select id, student_id, academic_year_id, structure_id, status, total, version
-from invoices
+select id, tenant_id, student_id, academic_year_id, kind, structure_id, status, total, version, issued_at, penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap, hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons, credited, updated_at from invoices
 where tenant_id = $1 and student_id = $2 and academic_year_id = $3 and kind = 'tuition'
 `
 
@@ -108,35 +331,195 @@ type GetInvoiceForYearParams struct {
 	AcademicYearID uuid.UUID
 }
 
-type GetInvoiceForYearRow struct {
-	ID             uuid.UUID
-	StudentID      uuid.UUID
-	AcademicYearID uuid.UUID
-	StructureID    uuid.UUID
-	Status         string
-	Total          int64
-	Version        int32
-}
-
-func (q *Queries) GetInvoiceForYear(ctx context.Context, arg GetInvoiceForYearParams) (GetInvoiceForYearRow, error) {
+func (q *Queries) GetInvoiceForYear(ctx context.Context, arg GetInvoiceForYearParams) (Invoice, error) {
 	row := q.db.QueryRow(ctx, getInvoiceForYear, arg.TenantID, arg.StudentID, arg.AcademicYearID)
-	var i GetInvoiceForYearRow
+	var i Invoice
 	err := row.Scan(
 		&i.ID,
+		&i.TenantID,
 		&i.StudentID,
 		&i.AcademicYearID,
+		&i.Kind,
 		&i.StructureID,
 		&i.Status,
 		&i.Total,
 		&i.Version,
+		&i.IssuedAt,
+		&i.PenaltyAmount,
+		&i.PenaltyType,
+		&i.PenaltyAfterDays,
+		&i.PenaltyMode,
+		&i.PenaltyCap,
+		&i.HoldGraceDays,
+		&i.HoldIgnoreBelow,
+		&i.HoldBlocks,
+		&i.HoldLiftRoles,
+		&i.HoldReasons,
+		&i.Credited,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getInvoiceForYearForUpdate = `-- name: GetInvoiceForYearForUpdate :one
+select id, tenant_id, student_id, academic_year_id, kind, structure_id, status, total, version, issued_at, penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap, hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons, credited, updated_at from invoices
+where tenant_id = $1 and student_id = $2 and academic_year_id = $3 and kind = 'tuition'
+for update
+`
+
+type GetInvoiceForYearForUpdateParams struct {
+	TenantID       uuid.UUID
+	StudentID      uuid.UUID
+	AcademicYearID uuid.UUID
+}
+
+func (q *Queries) GetInvoiceForYearForUpdate(ctx context.Context, arg GetInvoiceForYearForUpdateParams) (Invoice, error) {
+	row := q.db.QueryRow(ctx, getInvoiceForYearForUpdate, arg.TenantID, arg.StudentID, arg.AcademicYearID)
+	var i Invoice
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.StudentID,
+		&i.AcademicYearID,
+		&i.Kind,
+		&i.StructureID,
+		&i.Status,
+		&i.Total,
+		&i.Version,
+		&i.IssuedAt,
+		&i.PenaltyAmount,
+		&i.PenaltyType,
+		&i.PenaltyAfterDays,
+		&i.PenaltyMode,
+		&i.PenaltyCap,
+		&i.HoldGraceDays,
+		&i.HoldIgnoreBelow,
+		&i.HoldBlocks,
+		&i.HoldLiftRoles,
+		&i.HoldReasons,
+		&i.Credited,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getNomination = `-- name: GetNomination :one
+select id, tenant_id, scheme_id, academic_year_id, faculty_id, note, nominated_by, nominated_at from scholarship_nominations where tenant_id = $1 and id = $2
+`
+
+type GetNominationParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetNomination(ctx context.Context, arg GetNominationParams) (ScholarshipNomination, error) {
+	row := q.db.QueryRow(ctx, getNomination, arg.TenantID, arg.ID)
+	var i ScholarshipNomination
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.SchemeID,
+		&i.AcademicYearID,
+		&i.FacultyID,
+		&i.Note,
+		&i.NominatedBy,
+		&i.NominatedAt,
+	)
+	return i, err
+}
+
+const getScheme = `-- name: GetScheme :one
+select id, tenant_id, code, name, type, value, items, min_level, max_level, faculty_ids, programme_ids, categories, sex, min_cgpa, renewal, budget_cap, funded_by, status, return_reason, created_by, submitted_by, submitted_at, approved_by, approved_at, archived_at, version, created_at, updated_at from scholarship_schemes where tenant_id = $1 and id = $2
+`
+
+type GetSchemeParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetScheme(ctx context.Context, arg GetSchemeParams) (ScholarshipScheme, error) {
+	row := q.db.QueryRow(ctx, getScheme, arg.TenantID, arg.ID)
+	var i ScholarshipScheme
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Code,
+		&i.Name,
+		&i.Type,
+		&i.Value,
+		&i.Items,
+		&i.MinLevel,
+		&i.MaxLevel,
+		&i.FacultyIds,
+		&i.ProgrammeIds,
+		&i.Categories,
+		&i.Sex,
+		&i.MinCgpa,
+		&i.Renewal,
+		&i.BudgetCap,
+		&i.FundedBy,
+		&i.Status,
+		&i.ReturnReason,
+		&i.CreatedBy,
+		&i.SubmittedBy,
+		&i.SubmittedAt,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.ArchivedAt,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getSchemeForUpdate = `-- name: GetSchemeForUpdate :one
+select id, tenant_id, code, name, type, value, items, min_level, max_level, faculty_ids, programme_ids, categories, sex, min_cgpa, renewal, budget_cap, funded_by, status, return_reason, created_by, submitted_by, submitted_at, approved_by, approved_at, archived_at, version, created_at, updated_at from scholarship_schemes where tenant_id = $1 and id = $2 for update
+`
+
+type GetSchemeForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetSchemeForUpdate(ctx context.Context, arg GetSchemeForUpdateParams) (ScholarshipScheme, error) {
+	row := q.db.QueryRow(ctx, getSchemeForUpdate, arg.TenantID, arg.ID)
+	var i ScholarshipScheme
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Code,
+		&i.Name,
+		&i.Type,
+		&i.Value,
+		&i.Items,
+		&i.MinLevel,
+		&i.MaxLevel,
+		&i.FacultyIds,
+		&i.ProgrammeIds,
+		&i.Categories,
+		&i.Sex,
+		&i.MinCgpa,
+		&i.Renewal,
+		&i.BudgetCap,
+		&i.FundedBy,
+		&i.Status,
+		&i.ReturnReason,
+		&i.CreatedBy,
+		&i.SubmittedBy,
+		&i.SubmittedAt,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.ArchivedAt,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getStructure = `-- name: GetStructure :one
-select id, academic_year_id, programme_id, level, category, version, status, published_at, published_by,
-       row_version, created_at, updated_at
-from fee_structures where tenant_id = $1 and id = $2
+select id, tenant_id, academic_year_id, programme_id, level, category, version, status, published_at, row_version, created_at, updated_at, published_by, penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap, hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons from fee_structures where tenant_id = $1 and id = $2
 `
 
 type GetStructureParams struct {
@@ -144,26 +527,12 @@ type GetStructureParams struct {
 	ID       uuid.UUID
 }
 
-type GetStructureRow struct {
-	ID             uuid.UUID
-	AcademicYearID uuid.UUID
-	ProgrammeID    uuid.UUID
-	Level          int32
-	Category       string
-	Version        int32
-	Status         string
-	PublishedAt    *time.Time
-	PublishedBy    *uuid.UUID
-	RowVersion     int32
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-}
-
-func (q *Queries) GetStructure(ctx context.Context, arg GetStructureParams) (GetStructureRow, error) {
+func (q *Queries) GetStructure(ctx context.Context, arg GetStructureParams) (FeeStructure, error) {
 	row := q.db.QueryRow(ctx, getStructure, arg.TenantID, arg.ID)
-	var i GetStructureRow
+	var i FeeStructure
 	err := row.Scan(
 		&i.ID,
+		&i.TenantID,
 		&i.AcademicYearID,
 		&i.ProgrammeID,
 		&i.Level,
@@ -171,18 +540,26 @@ func (q *Queries) GetStructure(ctx context.Context, arg GetStructureParams) (Get
 		&i.Version,
 		&i.Status,
 		&i.PublishedAt,
-		&i.PublishedBy,
 		&i.RowVersion,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublishedBy,
+		&i.PenaltyAmount,
+		&i.PenaltyType,
+		&i.PenaltyAfterDays,
+		&i.PenaltyMode,
+		&i.PenaltyCap,
+		&i.HoldGraceDays,
+		&i.HoldIgnoreBelow,
+		&i.HoldBlocks,
+		&i.HoldLiftRoles,
+		&i.HoldReasons,
 	)
 	return i, err
 }
 
 const getStructureForUpdate = `-- name: GetStructureForUpdate :one
-select id, academic_year_id, programme_id, level, category, version, status, published_at, published_by,
-       row_version, created_at, updated_at
-from fee_structures where tenant_id = $1 and id = $2 for update
+select id, tenant_id, academic_year_id, programme_id, level, category, version, status, published_at, row_version, created_at, updated_at, published_by, penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap, hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons from fee_structures where tenant_id = $1 and id = $2 for update
 `
 
 type GetStructureForUpdateParams struct {
@@ -190,26 +567,12 @@ type GetStructureForUpdateParams struct {
 	ID       uuid.UUID
 }
 
-type GetStructureForUpdateRow struct {
-	ID             uuid.UUID
-	AcademicYearID uuid.UUID
-	ProgrammeID    uuid.UUID
-	Level          int32
-	Category       string
-	Version        int32
-	Status         string
-	PublishedAt    *time.Time
-	PublishedBy    *uuid.UUID
-	RowVersion     int32
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-}
-
-func (q *Queries) GetStructureForUpdate(ctx context.Context, arg GetStructureForUpdateParams) (GetStructureForUpdateRow, error) {
+func (q *Queries) GetStructureForUpdate(ctx context.Context, arg GetStructureForUpdateParams) (FeeStructure, error) {
 	row := q.db.QueryRow(ctx, getStructureForUpdate, arg.TenantID, arg.ID)
-	var i GetStructureForUpdateRow
+	var i FeeStructure
 	err := row.Scan(
 		&i.ID,
+		&i.TenantID,
 		&i.AcademicYearID,
 		&i.ProgrammeID,
 		&i.Level,
@@ -217,17 +580,95 @@ func (q *Queries) GetStructureForUpdate(ctx context.Context, arg GetStructureFor
 		&i.Version,
 		&i.Status,
 		&i.PublishedAt,
-		&i.PublishedBy,
 		&i.RowVersion,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublishedBy,
+		&i.PenaltyAmount,
+		&i.PenaltyType,
+		&i.PenaltyAfterDays,
+		&i.PenaltyMode,
+		&i.PenaltyCap,
+		&i.HoldGraceDays,
+		&i.HoldIgnoreBelow,
+		&i.HoldBlocks,
+		&i.HoldLiftRoles,
+		&i.HoldReasons,
+	)
+	return i, err
+}
+
+const getWaiver = `-- name: GetWaiver :one
+select id, tenant_id, invoice_id, sponsor, reason, amount, status, requested_by, approved_by, student_id, lines, percent_bp, requested_at, decided_by, decided_at, reject_reason, version from waivers where tenant_id = $1 and id = $2
+`
+
+type GetWaiverParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetWaiver(ctx context.Context, arg GetWaiverParams) (Waiver, error) {
+	row := q.db.QueryRow(ctx, getWaiver, arg.TenantID, arg.ID)
+	var i Waiver
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.InvoiceID,
+		&i.Sponsor,
+		&i.Reason,
+		&i.Amount,
+		&i.Status,
+		&i.RequestedBy,
+		&i.ApprovedBy,
+		&i.StudentID,
+		&i.Lines,
+		&i.PercentBp,
+		&i.RequestedAt,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.RejectReason,
+		&i.Version,
+	)
+	return i, err
+}
+
+const getWaiverForUpdate = `-- name: GetWaiverForUpdate :one
+select id, tenant_id, invoice_id, sponsor, reason, amount, status, requested_by, approved_by, student_id, lines, percent_bp, requested_at, decided_by, decided_at, reject_reason, version from waivers where tenant_id = $1 and id = $2 for update
+`
+
+type GetWaiverForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetWaiverForUpdate(ctx context.Context, arg GetWaiverForUpdateParams) (Waiver, error) {
+	row := q.db.QueryRow(ctx, getWaiverForUpdate, arg.TenantID, arg.ID)
+	var i Waiver
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.InvoiceID,
+		&i.Sponsor,
+		&i.Reason,
+		&i.Amount,
+		&i.Status,
+		&i.RequestedBy,
+		&i.ApprovedBy,
+		&i.StudentID,
+		&i.Lines,
+		&i.PercentBp,
+		&i.RequestedAt,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.RejectReason,
+		&i.Version,
 	)
 	return i, err
 }
 
 const insertAllocation = `-- name: InsertAllocation :exec
-insert into invoice_allocations (tenant_id, invoice_id, payment_id, seq, amount, allocated_at)
-values ($1, $2, $3, $4, $5, $6)
+insert into invoice_allocations (tenant_id, invoice_id, payment_id, seq, amount, allocated_at, source)
+values ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertAllocationParams struct {
@@ -237,6 +678,7 @@ type InsertAllocationParams struct {
 	Seq         int32
 	Amount      int64
 	AllocatedAt time.Time
+	Source      string
 }
 
 func (q *Queries) InsertAllocation(ctx context.Context, arg InsertAllocationParams) error {
@@ -247,6 +689,286 @@ func (q *Queries) InsertAllocation(ctx context.Context, arg InsertAllocationPara
 		arg.Seq,
 		arg.Amount,
 		arg.AllocatedAt,
+		arg.Source,
+	)
+	return err
+}
+
+const insertAward = `-- name: InsertAward :exec
+insert into scholarship_awards (id, tenant_id, scheme_id, nomination_id, academic_year_id, student_id, amount, over_budget,
+                                status, nominated_by, version, created_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+`
+
+type InsertAwardParams struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	SchemeID       uuid.UUID
+	NominationID   uuid.UUID
+	AcademicYearID uuid.UUID
+	StudentID      uuid.UUID
+	Amount         int64
+	OverBudget     bool
+	Status         string
+	NominatedBy    uuid.UUID
+	Version        int32
+	CreatedAt      time.Time
+}
+
+func (q *Queries) InsertAward(ctx context.Context, arg InsertAwardParams) error {
+	_, err := q.db.Exec(ctx, insertAward,
+		arg.ID,
+		arg.TenantID,
+		arg.SchemeID,
+		arg.NominationID,
+		arg.AcademicYearID,
+		arg.StudentID,
+		arg.Amount,
+		arg.OverBudget,
+		arg.Status,
+		arg.NominatedBy,
+		arg.Version,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertCredit = `-- name: InsertCredit :execrows
+insert into student_credits (id, tenant_id, student_id, amount, kind, source_ref, invoice_id, created_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
+on conflict (tenant_id, kind, source_ref) do nothing
+`
+
+type InsertCreditParams struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	StudentID uuid.UUID
+	Amount    int64
+	Kind      string
+	SourceRef string
+	InvoiceID *uuid.UUID
+	CreatedAt time.Time
+}
+
+func (q *Queries) InsertCredit(ctx context.Context, arg InsertCreditParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertCredit,
+		arg.ID,
+		arg.TenantID,
+		arg.StudentID,
+		arg.Amount,
+		arg.Kind,
+		arg.SourceRef,
+		arg.InvoiceID,
+		arg.CreatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const insertInvoice = `-- name: InsertInvoice :exec
+insert into invoices (id, tenant_id, student_id, academic_year_id, kind, structure_id, status, total, version, issued_at,
+                      penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap,
+                      hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons, credited, updated_at)
+values ($1, $2, $3, $4, 'tuition', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $9)
+`
+
+type InsertInvoiceParams struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	StudentID        uuid.UUID
+	AcademicYearID   uuid.UUID
+	StructureID      uuid.UUID
+	Status           string
+	Total            int64
+	Version          int32
+	IssuedAt         time.Time
+	PenaltyAmount    *int64
+	PenaltyType      *string
+	PenaltyAfterDays *int32
+	PenaltyMode      *string
+	PenaltyCap       *int64
+	HoldGraceDays    int32
+	HoldIgnoreBelow  int64
+	HoldBlocks       []string
+	HoldLiftRoles    []string
+	HoldReasons      []string
+	Credited         int64
+}
+
+func (q *Queries) InsertInvoice(ctx context.Context, arg InsertInvoiceParams) error {
+	_, err := q.db.Exec(ctx, insertInvoice,
+		arg.ID,
+		arg.TenantID,
+		arg.StudentID,
+		arg.AcademicYearID,
+		arg.StructureID,
+		arg.Status,
+		arg.Total,
+		arg.Version,
+		arg.IssuedAt,
+		arg.PenaltyAmount,
+		arg.PenaltyType,
+		arg.PenaltyAfterDays,
+		arg.PenaltyMode,
+		arg.PenaltyCap,
+		arg.HoldGraceDays,
+		arg.HoldIgnoreBelow,
+		arg.HoldBlocks,
+		arg.HoldLiftRoles,
+		arg.HoldReasons,
+		arg.Credited,
+	)
+	return err
+}
+
+const insertInvoiceInstalment = `-- name: InsertInvoiceInstalment :exec
+insert into invoice_instalments (tenant_id, invoice_id, seq, amount, due_on, blocks_registration)
+values ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertInvoiceInstalmentParams struct {
+	TenantID           uuid.UUID
+	InvoiceID          uuid.UUID
+	Seq                int32
+	Amount             int64
+	DueOn              time.Time
+	BlocksRegistration bool
+}
+
+func (q *Queries) InsertInvoiceInstalment(ctx context.Context, arg InsertInvoiceInstalmentParams) error {
+	_, err := q.db.Exec(ctx, insertInvoiceInstalment,
+		arg.TenantID,
+		arg.InvoiceID,
+		arg.Seq,
+		arg.Amount,
+		arg.DueOn,
+		arg.BlocksRegistration,
+	)
+	return err
+}
+
+const insertInvoiceLine = `-- name: InsertInvoiceLine :exec
+insert into invoice_lines (tenant_id, invoice_id, item_code, amount, kind, label, seq, ref_id, added_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+`
+
+type InsertInvoiceLineParams struct {
+	TenantID  uuid.UUID
+	InvoiceID uuid.UUID
+	ItemCode  string
+	Amount    int64
+	Kind      string
+	Label     string
+	Seq       *int32
+	RefID     *uuid.UUID
+	AddedAt   *time.Time
+}
+
+func (q *Queries) InsertInvoiceLine(ctx context.Context, arg InsertInvoiceLineParams) error {
+	_, err := q.db.Exec(ctx, insertInvoiceLine,
+		arg.TenantID,
+		arg.InvoiceID,
+		arg.ItemCode,
+		arg.Amount,
+		arg.Kind,
+		arg.Label,
+		arg.Seq,
+		arg.RefID,
+		arg.AddedAt,
+	)
+	return err
+}
+
+const insertNomination = `-- name: InsertNomination :exec
+
+insert into scholarship_nominations (id, tenant_id, scheme_id, academic_year_id, faculty_id, note, nominated_by, nominated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertNominationParams struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	SchemeID       uuid.UUID
+	AcademicYearID uuid.UUID
+	FacultyID      uuid.UUID
+	Note           string
+	NominatedBy    uuid.UUID
+	NominatedAt    time.Time
+}
+
+// ---------- nominations and awards ----------
+func (q *Queries) InsertNomination(ctx context.Context, arg InsertNominationParams) error {
+	_, err := q.db.Exec(ctx, insertNomination,
+		arg.ID,
+		arg.TenantID,
+		arg.SchemeID,
+		arg.AcademicYearID,
+		arg.FacultyID,
+		arg.Note,
+		arg.NominatedBy,
+		arg.NominatedAt,
+	)
+	return err
+}
+
+const insertScheme = `-- name: InsertScheme :exec
+
+insert into scholarship_schemes (id, tenant_id, code, name, type, value, items, min_level, max_level, faculty_ids,
+                                 programme_ids, categories, sex, min_cgpa, renewal, budget_cap, funded_by, status,
+                                 created_by, version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $21)
+`
+
+type InsertSchemeParams struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	Code         string
+	Name         string
+	Type         string
+	Value        int64
+	Items        []string
+	MinLevel     *int32
+	MaxLevel     *int32
+	FacultyIds   []uuid.UUID
+	ProgrammeIds []uuid.UUID
+	Categories   []string
+	Sex          string
+	MinCgpa      *int32
+	Renewal      string
+	BudgetCap    *int64
+	FundedBy     string
+	Status       string
+	CreatedBy    uuid.UUID
+	Version      int32
+	CreatedAt    time.Time
+}
+
+// ---------- scholarship schemes ----------
+func (q *Queries) InsertScheme(ctx context.Context, arg InsertSchemeParams) error {
+	_, err := q.db.Exec(ctx, insertScheme,
+		arg.ID,
+		arg.TenantID,
+		arg.Code,
+		arg.Name,
+		arg.Type,
+		arg.Value,
+		arg.Items,
+		arg.MinLevel,
+		arg.MaxLevel,
+		arg.FacultyIds,
+		arg.ProgrammeIds,
+		arg.Categories,
+		arg.Sex,
+		arg.MinCgpa,
+		arg.Renewal,
+		arg.BudgetCap,
+		arg.FundedBy,
+		arg.Status,
+		arg.CreatedBy,
+		arg.Version,
+		arg.CreatedAt,
 	)
 	return err
 }
@@ -254,21 +976,33 @@ func (q *Queries) InsertAllocation(ctx context.Context, arg InsertAllocationPara
 const insertStructure = `-- name: InsertStructure :exec
 
 insert into fee_structures (id, tenant_id, academic_year_id, programme_id, level, category, version, status,
-                            row_version, created_at, updated_at)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+                            row_version, created_at, updated_at,
+                            penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap,
+                            hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 `
 
 type InsertStructureParams struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	AcademicYearID uuid.UUID
-	ProgrammeID    uuid.UUID
-	Level          int32
-	Category       string
-	Version        int32
-	Status         string
-	RowVersion     int32
-	CreatedAt      time.Time
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	AcademicYearID   uuid.UUID
+	ProgrammeID      uuid.UUID
+	Level            int32
+	Category         string
+	Version          int32
+	Status           string
+	RowVersion       int32
+	CreatedAt        time.Time
+	PenaltyAmount    *int64
+	PenaltyType      *string
+	PenaltyAfterDays *int32
+	PenaltyMode      *string
+	PenaltyCap       *int64
+	HoldGraceDays    int32
+	HoldIgnoreBelow  int64
+	HoldBlocks       []string
+	HoldLiftRoles    []string
+	HoldReasons      []string
 }
 
 // ---------- fee structures (A-09) ----------
@@ -284,6 +1018,16 @@ func (q *Queries) InsertStructure(ctx context.Context, arg InsertStructureParams
 		arg.Status,
 		arg.RowVersion,
 		arg.CreatedAt,
+		arg.PenaltyAmount,
+		arg.PenaltyType,
+		arg.PenaltyAfterDays,
+		arg.PenaltyMode,
+		arg.PenaltyCap,
+		arg.HoldGraceDays,
+		arg.HoldIgnoreBelow,
+		arg.HoldBlocks,
+		arg.HoldLiftRoles,
+		arg.HoldReasons,
 	)
 	return err
 }
@@ -336,25 +1080,70 @@ func (q *Queries) InsertStructureItem(ctx context.Context, arg InsertStructureIt
 	return err
 }
 
+const insertWaiver = `-- name: InsertWaiver :exec
+
+insert into waivers (id, tenant_id, invoice_id, student_id, sponsor, reason, amount, status, requested_by, requested_at,
+                     lines, percent_bp, version)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+`
+
+type InsertWaiverParams struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	InvoiceID   uuid.UUID
+	StudentID   *uuid.UUID
+	Sponsor     string
+	Reason      string
+	Amount      int64
+	Status      string
+	RequestedBy uuid.UUID
+	RequestedAt time.Time
+	Lines       []string
+	PercentBp   *int32
+	Version     int32
+}
+
+// ---------- waivers ----------
+func (q *Queries) InsertWaiver(ctx context.Context, arg InsertWaiverParams) error {
+	_, err := q.db.Exec(ctx, insertWaiver,
+		arg.ID,
+		arg.TenantID,
+		arg.InvoiceID,
+		arg.StudentID,
+		arg.Sponsor,
+		arg.Reason,
+		arg.Amount,
+		arg.Status,
+		arg.RequestedBy,
+		arg.RequestedAt,
+		arg.Lines,
+		arg.PercentBp,
+		arg.Version,
+	)
+	return err
+}
+
 const listApprovedWaivers = `-- name: ListApprovedWaivers :many
-select id, sponsor, amount from waivers
-where tenant_id = $1 and invoice_id = $2 and status = 'approved'
-order by id
+select invoice_id, id, sponsor, amount, lines from waivers
+where tenant_id = $1 and invoice_id = any($2::uuid[]) and status = 'approved'
+order by invoice_id, decided_at nulls first, id
 `
 
 type ListApprovedWaiversParams struct {
-	TenantID  uuid.UUID
-	InvoiceID uuid.UUID
+	TenantID   uuid.UUID
+	InvoiceIds []uuid.UUID
 }
 
 type ListApprovedWaiversRow struct {
-	ID      uuid.UUID
-	Sponsor string
-	Amount  int64
+	InvoiceID uuid.UUID
+	ID        uuid.UUID
+	Sponsor   string
+	Amount    int64
+	Lines     []string
 }
 
 func (q *Queries) ListApprovedWaivers(ctx context.Context, arg ListApprovedWaiversParams) ([]ListApprovedWaiversRow, error) {
-	rows, err := q.db.Query(ctx, listApprovedWaivers, arg.TenantID, arg.InvoiceID)
+	rows, err := q.db.Query(ctx, listApprovedWaivers, arg.TenantID, arg.InvoiceIds)
 	if err != nil {
 		return nil, err
 	}
@@ -362,7 +1151,123 @@ func (q *Queries) ListApprovedWaivers(ctx context.Context, arg ListApprovedWaive
 	var items []ListApprovedWaiversRow
 	for rows.Next() {
 		var i ListApprovedWaiversRow
-		if err := rows.Scan(&i.ID, &i.Sponsor, &i.Amount); err != nil {
+		if err := rows.Scan(
+			&i.InvoiceID,
+			&i.ID,
+			&i.Sponsor,
+			&i.Amount,
+			&i.Lines,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAwards = `-- name: ListAwards :many
+select id, tenant_id, scheme_id, nomination_id, academic_year_id, student_id, amount, over_budget, status, nominated_by, decided_by, decided_at, reject_reason, revoke_requested_by, revoke_requested_at, revoke_reason, revoked_by, revoked_at, invoice_id, version, created_at from scholarship_awards
+where tenant_id = $1
+  and ($2::uuid is null or scheme_id = $2)
+  and ($3::uuid is null or nomination_id = $3)
+  and ($4::uuid is null or academic_year_id = $4)
+  and ($5::uuid is null or student_id = $5)
+  and (cardinality($6::text[]) = 0 or status = any($6::text[]))
+order by created_at, id
+limit $7
+`
+
+type ListAwardsParams struct {
+	TenantID       uuid.UUID
+	SchemeID       *uuid.UUID
+	NominationID   *uuid.UUID
+	AcademicYearID *uuid.UUID
+	StudentID      *uuid.UUID
+	Statuses       []string
+	RowLimit       int32
+}
+
+func (q *Queries) ListAwards(ctx context.Context, arg ListAwardsParams) ([]ScholarshipAward, error) {
+	rows, err := q.db.Query(ctx, listAwards,
+		arg.TenantID,
+		arg.SchemeID,
+		arg.NominationID,
+		arg.AcademicYearID,
+		arg.StudentID,
+		arg.Statuses,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ScholarshipAward
+	for rows.Next() {
+		var i ScholarshipAward
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.SchemeID,
+			&i.NominationID,
+			&i.AcademicYearID,
+			&i.StudentID,
+			&i.Amount,
+			&i.OverBudget,
+			&i.Status,
+			&i.NominatedBy,
+			&i.DecidedBy,
+			&i.DecidedAt,
+			&i.RejectReason,
+			&i.RevokeRequestedBy,
+			&i.RevokeRequestedAt,
+			&i.RevokeReason,
+			&i.RevokedBy,
+			&i.RevokedAt,
+			&i.InvoiceID,
+			&i.Version,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGaps = `-- name: ListGaps :many
+select tenant_id, student_id, academic_year_id, programme_id, level, category, reason, recorded_at from fee_invoice_gaps where tenant_id = $1 and academic_year_id = $2 order by recorded_at, student_id
+`
+
+type ListGapsParams struct {
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+}
+
+func (q *Queries) ListGaps(ctx context.Context, arg ListGapsParams) ([]FeeInvoiceGap, error) {
+	rows, err := q.db.Query(ctx, listGaps, arg.TenantID, arg.AcademicYearID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FeeInvoiceGap
+	for rows.Next() {
+		var i FeeInvoiceGap
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.StudentID,
+			&i.AcademicYearID,
+			&i.ProgrammeID,
+			&i.Level,
+			&i.Category,
+			&i.Reason,
+			&i.RecordedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -374,25 +1279,27 @@ func (q *Queries) ListApprovedWaivers(ctx context.Context, arg ListApprovedWaive
 }
 
 const listInvoiceAllocations = `-- name: ListInvoiceAllocations :many
-select payment_id, seq, amount, allocated_at from invoice_allocations
-where tenant_id = $1 and invoice_id = $2
-order by allocated_at, seq
+select invoice_id, payment_id, seq, amount, allocated_at, source from invoice_allocations
+where tenant_id = $1 and invoice_id = any($2::uuid[])
+order by invoice_id, allocated_at, seq
 `
 
 type ListInvoiceAllocationsParams struct {
-	TenantID  uuid.UUID
-	InvoiceID uuid.UUID
+	TenantID   uuid.UUID
+	InvoiceIds []uuid.UUID
 }
 
 type ListInvoiceAllocationsRow struct {
+	InvoiceID   uuid.UUID
 	PaymentID   uuid.UUID
 	Seq         int32
 	Amount      int64
 	AllocatedAt time.Time
+	Source      string
 }
 
 func (q *Queries) ListInvoiceAllocations(ctx context.Context, arg ListInvoiceAllocationsParams) ([]ListInvoiceAllocationsRow, error) {
-	rows, err := q.db.Query(ctx, listInvoiceAllocations, arg.TenantID, arg.InvoiceID)
+	rows, err := q.db.Query(ctx, listInvoiceAllocations, arg.TenantID, arg.InvoiceIds)
 	if err != nil {
 		return nil, err
 	}
@@ -401,10 +1308,12 @@ func (q *Queries) ListInvoiceAllocations(ctx context.Context, arg ListInvoiceAll
 	for rows.Next() {
 		var i ListInvoiceAllocationsRow
 		if err := rows.Scan(
+			&i.InvoiceID,
 			&i.PaymentID,
 			&i.Seq,
 			&i.Amount,
 			&i.AllocatedAt,
+			&i.Source,
 		); err != nil {
 			return nil, err
 		}
@@ -417,25 +1326,27 @@ func (q *Queries) ListInvoiceAllocations(ctx context.Context, arg ListInvoiceAll
 }
 
 const listInvoiceInstalments = `-- name: ListInvoiceInstalments :many
-select seq, amount, due_on, blocks_registration from invoice_instalments
-where tenant_id = $1 and invoice_id = $2
-order by seq
+select invoice_id, seq, amount, due_on, blocks_registration, overdue_at from invoice_instalments
+where tenant_id = $1 and invoice_id = any($2::uuid[])
+order by invoice_id, seq
 `
 
 type ListInvoiceInstalmentsParams struct {
-	TenantID  uuid.UUID
-	InvoiceID uuid.UUID
+	TenantID   uuid.UUID
+	InvoiceIds []uuid.UUID
 }
 
 type ListInvoiceInstalmentsRow struct {
+	InvoiceID          uuid.UUID
 	Seq                int32
 	Amount             int64
 	DueOn              time.Time
 	BlocksRegistration bool
+	OverdueAt          *time.Time
 }
 
 func (q *Queries) ListInvoiceInstalments(ctx context.Context, arg ListInvoiceInstalmentsParams) ([]ListInvoiceInstalmentsRow, error) {
-	rows, err := q.db.Query(ctx, listInvoiceInstalments, arg.TenantID, arg.InvoiceID)
+	rows, err := q.db.Query(ctx, listInvoiceInstalments, arg.TenantID, arg.InvoiceIds)
 	if err != nil {
 		return nil, err
 	}
@@ -444,10 +1355,12 @@ func (q *Queries) ListInvoiceInstalments(ctx context.Context, arg ListInvoiceIns
 	for rows.Next() {
 		var i ListInvoiceInstalmentsRow
 		if err := rows.Scan(
+			&i.InvoiceID,
 			&i.Seq,
 			&i.Amount,
 			&i.DueOn,
 			&i.BlocksRegistration,
+			&i.OverdueAt,
 		); err != nil {
 			return nil, err
 		}
@@ -460,23 +1373,29 @@ func (q *Queries) ListInvoiceInstalments(ctx context.Context, arg ListInvoiceIns
 }
 
 const listInvoiceLines = `-- name: ListInvoiceLines :many
-select item_code, amount from invoice_lines
-where tenant_id = $1 and invoice_id = $2
-order by amount desc, item_code
+select invoice_id, item_code, amount, kind, label, seq, ref_id, added_at from invoice_lines
+where tenant_id = $1 and invoice_id = any($2::uuid[])
+order by invoice_id, added_at nulls first, amount desc, item_code
 `
 
 type ListInvoiceLinesParams struct {
-	TenantID  uuid.UUID
-	InvoiceID uuid.UUID
+	TenantID   uuid.UUID
+	InvoiceIds []uuid.UUID
 }
 
 type ListInvoiceLinesRow struct {
-	ItemCode string
-	Amount   int64
+	InvoiceID uuid.UUID
+	ItemCode  string
+	Amount    int64
+	Kind      string
+	Label     string
+	Seq       *int32
+	RefID     *uuid.UUID
+	AddedAt   *time.Time
 }
 
 func (q *Queries) ListInvoiceLines(ctx context.Context, arg ListInvoiceLinesParams) ([]ListInvoiceLinesRow, error) {
-	rows, err := q.db.Query(ctx, listInvoiceLines, arg.TenantID, arg.InvoiceID)
+	rows, err := q.db.Query(ctx, listInvoiceLines, arg.TenantID, arg.InvoiceIds)
 	if err != nil {
 		return nil, err
 	}
@@ -484,7 +1403,114 @@ func (q *Queries) ListInvoiceLines(ctx context.Context, arg ListInvoiceLinesPara
 	var items []ListInvoiceLinesRow
 	for rows.Next() {
 		var i ListInvoiceLinesRow
-		if err := rows.Scan(&i.ItemCode, &i.Amount); err != nil {
+		if err := rows.Scan(
+			&i.InvoiceID,
+			&i.ItemCode,
+			&i.Amount,
+			&i.Kind,
+			&i.Label,
+			&i.Seq,
+			&i.RefID,
+			&i.AddedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNominations = `-- name: ListNominations :many
+select id, tenant_id, scheme_id, academic_year_id, faculty_id, note, nominated_by, nominated_at from scholarship_nominations where tenant_id = $1 and id = any($2::uuid[]) order by nominated_at, id
+`
+
+type ListNominationsParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+func (q *Queries) ListNominations(ctx context.Context, arg ListNominationsParams) ([]ScholarshipNomination, error) {
+	rows, err := q.db.Query(ctx, listNominations, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ScholarshipNomination
+	for rows.Next() {
+		var i ScholarshipNomination
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.SchemeID,
+			&i.AcademicYearID,
+			&i.FacultyID,
+			&i.Note,
+			&i.NominatedBy,
+			&i.NominatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSchemes = `-- name: ListSchemes :many
+select id, tenant_id, code, name, type, value, items, min_level, max_level, faculty_ids, programme_ids, categories, sex, min_cgpa, renewal, budget_cap, funded_by, status, return_reason, created_by, submitted_by, submitted_at, approved_by, approved_at, archived_at, version, created_at, updated_at from scholarship_schemes
+where tenant_id = $1 and ($2::text is null or status = $2)
+order by name, code
+`
+
+type ListSchemesParams struct {
+	TenantID uuid.UUID
+	Status   *string
+}
+
+func (q *Queries) ListSchemes(ctx context.Context, arg ListSchemesParams) ([]ScholarshipScheme, error) {
+	rows, err := q.db.Query(ctx, listSchemes, arg.TenantID, arg.Status)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ScholarshipScheme
+	for rows.Next() {
+		var i ScholarshipScheme
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Code,
+			&i.Name,
+			&i.Type,
+			&i.Value,
+			&i.Items,
+			&i.MinLevel,
+			&i.MaxLevel,
+			&i.FacultyIds,
+			&i.ProgrammeIds,
+			&i.Categories,
+			&i.Sex,
+			&i.MinCgpa,
+			&i.Renewal,
+			&i.BudgetCap,
+			&i.FundedBy,
+			&i.Status,
+			&i.ReturnReason,
+			&i.CreatedBy,
+			&i.SubmittedBy,
+			&i.SubmittedAt,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.ArchivedAt,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -579,9 +1605,7 @@ func (q *Queries) ListStructureItems(ctx context.Context, arg ListStructureItems
 }
 
 const listStructures = `-- name: ListStructures :many
-select id, academic_year_id, programme_id, level, category, version, status, published_at, published_by,
-       row_version, created_at, updated_at
-from fee_structures
+select id, tenant_id, academic_year_id, programme_id, level, category, version, status, published_at, row_version, created_at, updated_at, published_by, penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap, hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons from fee_structures
 where tenant_id = $1
   and ($2::uuid is null or academic_year_id = $2)
   and ($3::uuid is null or programme_id = $3)
@@ -602,22 +1626,7 @@ type ListStructuresParams struct {
 	RowLimit       int32
 }
 
-type ListStructuresRow struct {
-	ID             uuid.UUID
-	AcademicYearID uuid.UUID
-	ProgrammeID    uuid.UUID
-	Level          int32
-	Category       string
-	Version        int32
-	Status         string
-	PublishedAt    *time.Time
-	PublishedBy    *uuid.UUID
-	RowVersion     int32
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-}
-
-func (q *Queries) ListStructures(ctx context.Context, arg ListStructuresParams) ([]ListStructuresRow, error) {
+func (q *Queries) ListStructures(ctx context.Context, arg ListStructuresParams) ([]FeeStructure, error) {
 	rows, err := q.db.Query(ctx, listStructures,
 		arg.TenantID,
 		arg.AcademicYearID,
@@ -631,11 +1640,12 @@ func (q *Queries) ListStructures(ctx context.Context, arg ListStructuresParams) 
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListStructuresRow
+	var items []FeeStructure
 	for rows.Next() {
-		var i ListStructuresRow
+		var i FeeStructure
 		if err := rows.Scan(
 			&i.ID,
+			&i.TenantID,
 			&i.AcademicYearID,
 			&i.ProgrammeID,
 			&i.Level,
@@ -643,10 +1653,20 @@ func (q *Queries) ListStructures(ctx context.Context, arg ListStructuresParams) 
 			&i.Version,
 			&i.Status,
 			&i.PublishedAt,
-			&i.PublishedBy,
 			&i.RowVersion,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PublishedBy,
+			&i.PenaltyAmount,
+			&i.PenaltyType,
+			&i.PenaltyAfterDays,
+			&i.PenaltyMode,
+			&i.PenaltyCap,
+			&i.HoldGraceDays,
+			&i.HoldIgnoreBelow,
+			&i.HoldBlocks,
+			&i.HoldLiftRoles,
+			&i.HoldReasons,
 		); err != nil {
 			return nil, err
 		}
@@ -656,6 +1676,167 @@ func (q *Queries) ListStructures(ctx context.Context, arg ListStructuresParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const listWaivers = `-- name: ListWaivers :many
+select id, tenant_id, invoice_id, sponsor, reason, amount, status, requested_by, approved_by, student_id, lines, percent_bp, requested_at, decided_by, decided_at, reject_reason, version from waivers
+where tenant_id = $1
+  and ($2::text is null or status = $2)
+  and ($3::uuid is null or invoice_id = $3)
+  and ($4::uuid is null or student_id = $4)
+order by requested_at desc, id
+limit $5
+`
+
+type ListWaiversParams struct {
+	TenantID  uuid.UUID
+	Status    *string
+	InvoiceID *uuid.UUID
+	StudentID *uuid.UUID
+	RowLimit  int32
+}
+
+func (q *Queries) ListWaivers(ctx context.Context, arg ListWaiversParams) ([]Waiver, error) {
+	rows, err := q.db.Query(ctx, listWaivers,
+		arg.TenantID,
+		arg.Status,
+		arg.InvoiceID,
+		arg.StudentID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Waiver
+	for rows.Next() {
+		var i Waiver
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.InvoiceID,
+			&i.Sponsor,
+			&i.Reason,
+			&i.Amount,
+			&i.Status,
+			&i.RequestedBy,
+			&i.ApprovedBy,
+			&i.StudentID,
+			&i.Lines,
+			&i.PercentBp,
+			&i.RequestedAt,
+			&i.DecidedBy,
+			&i.DecidedAt,
+			&i.RejectReason,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listYearInvoices = `-- name: ListYearInvoices :many
+select i.id, i.tenant_id, i.student_id, i.academic_year_id, i.kind, i.structure_id, i.status, i.total, i.version, i.issued_at, i.penalty_amount, i.penalty_type, i.penalty_after_days, i.penalty_mode, i.penalty_cap, i.hold_grace_days, i.hold_ignore_below, i.hold_blocks, i.hold_lift_roles, i.hold_reasons, i.credited, i.updated_at, s.programme_id, s.level, s.category
+from invoices i
+join fee_structures s on s.tenant_id = i.tenant_id and s.id = i.structure_id
+where i.tenant_id = $1 and i.academic_year_id = $2 and i.kind = 'tuition'
+order by i.issued_at, i.id
+`
+
+type ListYearInvoicesParams struct {
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+}
+
+type ListYearInvoicesRow struct {
+	Invoice     Invoice
+	ProgrammeID uuid.UUID
+	Level       int32
+	Category    string
+}
+
+func (q *Queries) ListYearInvoices(ctx context.Context, arg ListYearInvoicesParams) ([]ListYearInvoicesRow, error) {
+	rows, err := q.db.Query(ctx, listYearInvoices, arg.TenantID, arg.AcademicYearID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListYearInvoicesRow
+	for rows.Next() {
+		var i ListYearInvoicesRow
+		if err := rows.Scan(
+			&i.Invoice.ID,
+			&i.Invoice.TenantID,
+			&i.Invoice.StudentID,
+			&i.Invoice.AcademicYearID,
+			&i.Invoice.Kind,
+			&i.Invoice.StructureID,
+			&i.Invoice.Status,
+			&i.Invoice.Total,
+			&i.Invoice.Version,
+			&i.Invoice.IssuedAt,
+			&i.Invoice.PenaltyAmount,
+			&i.Invoice.PenaltyType,
+			&i.Invoice.PenaltyAfterDays,
+			&i.Invoice.PenaltyMode,
+			&i.Invoice.PenaltyCap,
+			&i.Invoice.HoldGraceDays,
+			&i.Invoice.HoldIgnoreBelow,
+			&i.Invoice.HoldBlocks,
+			&i.Invoice.HoldLiftRoles,
+			&i.Invoice.HoldReasons,
+			&i.Invoice.Credited,
+			&i.Invoice.UpdatedAt,
+			&i.ProgrammeID,
+			&i.Level,
+			&i.Category,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockStudentCredit = `-- name: LockStudentCredit :exec
+
+select pg_advisory_xact_lock(hashtextextended('student_credit:' || $1::uuid::text, 0))
+`
+
+// ---------- credit ----------
+func (q *Queries) LockStudentCredit(ctx context.Context, studentID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockStudentCredit, studentID)
+	return err
+}
+
+const markInstalmentOverdue = `-- name: MarkInstalmentOverdue :exec
+update invoice_instalments set overdue_at = $4
+where tenant_id = $1 and invoice_id = $2 and seq = $3 and overdue_at is null
+`
+
+type MarkInstalmentOverdueParams struct {
+	TenantID  uuid.UUID
+	InvoiceID uuid.UUID
+	Seq       int32
+	OverdueAt *time.Time
+}
+
+func (q *Queries) MarkInstalmentOverdue(ctx context.Context, arg MarkInstalmentOverdueParams) error {
+	_, err := q.db.Exec(ctx, markInstalmentOverdue,
+		arg.TenantID,
+		arg.InvoiceID,
+		arg.Seq,
+		arg.OverdueAt,
+	)
+	return err
 }
 
 const nextStructureNumber = `-- name: NextStructureNumber :one
@@ -684,10 +1865,92 @@ func (q *Queries) NextStructureNumber(ctx context.Context, arg NextStructureNumb
 	return next, err
 }
 
+const overdueCandidates = `-- name: OverdueCandidates :many
+select distinct i.id from invoices i
+join invoice_instalments n on n.tenant_id = i.tenant_id and n.invoice_id = i.id
+where i.tenant_id = $1 and i.status in ('issued', 'partially_paid') and n.due_on < $2::date
+order by i.id
+`
+
+type OverdueCandidatesParams struct {
+	TenantID uuid.UUID
+	Today    time.Time
+}
+
+// Open invoices with an instalment due before today: the daily job looks at each.
+func (q *Queries) OverdueCandidates(ctx context.Context, arg OverdueCandidatesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, overdueCandidates, arg.TenantID, arg.Today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const publishedStructure = `-- name: PublishedStructure :one
+select id, tenant_id, academic_year_id, programme_id, level, category, version, status, published_at, row_version, created_at, updated_at, published_by, penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap, hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons from fee_structures
+where tenant_id = $1 and academic_year_id = $2 and programme_id = $3 and level = $4 and category = $5
+  and status = 'published'
+`
+
+type PublishedStructureParams struct {
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          int32
+	Category       string
+}
+
+func (q *Queries) PublishedStructure(ctx context.Context, arg PublishedStructureParams) (FeeStructure, error) {
+	row := q.db.QueryRow(ctx, publishedStructure,
+		arg.TenantID,
+		arg.AcademicYearID,
+		arg.ProgrammeID,
+		arg.Level,
+		arg.Category,
+	)
+	var i FeeStructure
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.AcademicYearID,
+		&i.ProgrammeID,
+		&i.Level,
+		&i.Category,
+		&i.Version,
+		&i.Status,
+		&i.PublishedAt,
+		&i.RowVersion,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PublishedBy,
+		&i.PenaltyAmount,
+		&i.PenaltyType,
+		&i.PenaltyAfterDays,
+		&i.PenaltyMode,
+		&i.PenaltyCap,
+		&i.HoldGraceDays,
+		&i.HoldIgnoreBelow,
+		&i.HoldBlocks,
+		&i.HoldLiftRoles,
+		&i.HoldReasons,
+	)
+	return i, err
+}
+
 const publishedStructureForUpdate = `-- name: PublishedStructureForUpdate :one
-select id, academic_year_id, programme_id, level, category, version, status, published_at, published_by,
-       row_version, created_at, updated_at
-from fee_structures
+select id, tenant_id, academic_year_id, programme_id, level, category, version, status, published_at, row_version, created_at, updated_at, published_by, penalty_amount, penalty_type, penalty_after_days, penalty_mode, penalty_cap, hold_grace_days, hold_ignore_below, hold_blocks, hold_lift_roles, hold_reasons from fee_structures
 where tenant_id = $1 and academic_year_id = $2 and programme_id = $3 and level = $4 and category = $5
   and status = 'published'
 for update
@@ -701,22 +1964,7 @@ type PublishedStructureForUpdateParams struct {
 	Category       string
 }
 
-type PublishedStructureForUpdateRow struct {
-	ID             uuid.UUID
-	AcademicYearID uuid.UUID
-	ProgrammeID    uuid.UUID
-	Level          int32
-	Category       string
-	Version        int32
-	Status         string
-	PublishedAt    *time.Time
-	PublishedBy    *uuid.UUID
-	RowVersion     int32
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-}
-
-func (q *Queries) PublishedStructureForUpdate(ctx context.Context, arg PublishedStructureForUpdateParams) (PublishedStructureForUpdateRow, error) {
+func (q *Queries) PublishedStructureForUpdate(ctx context.Context, arg PublishedStructureForUpdateParams) (FeeStructure, error) {
 	row := q.db.QueryRow(ctx, publishedStructureForUpdate,
 		arg.TenantID,
 		arg.AcademicYearID,
@@ -724,9 +1972,10 @@ func (q *Queries) PublishedStructureForUpdate(ctx context.Context, arg Published
 		arg.Level,
 		arg.Category,
 	)
-	var i PublishedStructureForUpdateRow
+	var i FeeStructure
 	err := row.Scan(
 		&i.ID,
+		&i.TenantID,
 		&i.AcademicYearID,
 		&i.ProgrammeID,
 		&i.Level,
@@ -734,30 +1983,259 @@ func (q *Queries) PublishedStructureForUpdate(ctx context.Context, arg Published
 		&i.Version,
 		&i.Status,
 		&i.PublishedAt,
-		&i.PublishedBy,
 		&i.RowVersion,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublishedBy,
+		&i.PenaltyAmount,
+		&i.PenaltyType,
+		&i.PenaltyAfterDays,
+		&i.PenaltyMode,
+		&i.PenaltyCap,
+		&i.HoldGraceDays,
+		&i.HoldIgnoreBelow,
+		&i.HoldBlocks,
+		&i.HoldLiftRoles,
+		&i.HoldReasons,
 	)
 	return i, err
 }
 
-const updateInvoiceStatus = `-- name: UpdateInvoiceStatus :execrows
-update invoices set status = $1, version = $2
-where tenant_id = $3 and id = $4 and version = $2::int - 1
+const recordGap = `-- name: RecordGap :exec
+
+insert into fee_invoice_gaps (tenant_id, student_id, academic_year_id, programme_id, level, category, reason, recorded_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
+on conflict (tenant_id, student_id, academic_year_id) do update
+set programme_id = excluded.programme_id, level = excluded.level, category = excluded.category,
+    reason = excluded.reason, recorded_at = excluded.recorded_at
 `
 
-type UpdateInvoiceStatusParams struct {
-	Status   string
-	Version  int32
-	TenantID uuid.UUID
-	ID       uuid.UUID
+type RecordGapParams struct {
+	TenantID       uuid.UUID
+	StudentID      uuid.UUID
+	AcademicYearID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          int32
+	Category       string
+	Reason         string
+	RecordedAt     time.Time
 }
 
-func (q *Queries) UpdateInvoiceStatus(ctx context.Context, arg UpdateInvoiceStatusParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateInvoiceStatus,
+// ---------- students without an invoice ----------
+func (q *Queries) RecordGap(ctx context.Context, arg RecordGapParams) error {
+	_, err := q.db.Exec(ctx, recordGap,
+		arg.TenantID,
+		arg.StudentID,
+		arg.AcademicYearID,
+		arg.ProgrammeID,
+		arg.Level,
+		arg.Category,
+		arg.Reason,
+		arg.RecordedAt,
+	)
+	return err
+}
+
+const schemeSpend = `-- name: SchemeSpend :many
+select scheme_id,
+       coalesce(sum(amount) filter (where status = 'approved'), 0)::bigint as spent,
+       coalesce(sum(amount) filter (where status = 'nominated'), 0)::bigint as pending,
+       count(*) filter (where status = 'approved')::int as recipients,
+       count(*) filter (where status = 'nominated')::int as nominated
+from scholarship_awards
+where tenant_id = $1 and academic_year_id = $2
+group by scheme_id
+`
+
+type SchemeSpendParams struct {
+	TenantID       uuid.UUID
+	AcademicYearID uuid.UUID
+}
+
+type SchemeSpendRow struct {
+	SchemeID   uuid.UUID
+	Spent      int64
+	Pending    int64
+	Recipients int32
+	Nominated  int32
+}
+
+func (q *Queries) SchemeSpend(ctx context.Context, arg SchemeSpendParams) ([]SchemeSpendRow, error) {
+	rows, err := q.db.Query(ctx, schemeSpend, arg.TenantID, arg.AcademicYearID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SchemeSpendRow
+	for rows.Next() {
+		var i SchemeSpendRow
+		if err := rows.Scan(
+			&i.SchemeID,
+			&i.Spent,
+			&i.Pending,
+			&i.Recipients,
+			&i.Nominated,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateAward = `-- name: UpdateAward :execrows
+update scholarship_awards
+set amount = $1, status = $2, decided_by = $3, decided_at = $4,
+    reject_reason = $5, revoke_requested_by = $6,
+    revoke_requested_at = $7, revoke_reason = $8,
+    revoked_by = $9, revoked_at = $10, invoice_id = $11,
+    version = $12
+where tenant_id = $13 and id = $14 and version = $12::int - 1
+`
+
+type UpdateAwardParams struct {
+	Amount            int64
+	Status            string
+	DecidedBy         *uuid.UUID
+	DecidedAt         *time.Time
+	RejectReason      string
+	RevokeRequestedBy *uuid.UUID
+	RevokeRequestedAt *time.Time
+	RevokeReason      string
+	RevokedBy         *uuid.UUID
+	RevokedAt         *time.Time
+	InvoiceID         *uuid.UUID
+	Version           int32
+	TenantID          uuid.UUID
+	ID                uuid.UUID
+}
+
+func (q *Queries) UpdateAward(ctx context.Context, arg UpdateAwardParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateAward,
+		arg.Amount,
+		arg.Status,
+		arg.DecidedBy,
+		arg.DecidedAt,
+		arg.RejectReason,
+		arg.RevokeRequestedBy,
+		arg.RevokeRequestedAt,
+		arg.RevokeReason,
+		arg.RevokedBy,
+		arg.RevokedAt,
+		arg.InvoiceID,
+		arg.Version,
+		arg.TenantID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateInvoice = `-- name: UpdateInvoice :execrows
+update invoices set status = $1, version = $2, total = $3,
+                    credited = $4, updated_at = now()
+where tenant_id = $5 and id = $6 and version = $7
+`
+
+type UpdateInvoiceParams struct {
+	Status      string
+	Version     int32
+	Total       int64
+	Credited    int64
+	TenantID    uuid.UUID
+	ID          uuid.UUID
+	PrevVersion int32
+}
+
+func (q *Queries) UpdateInvoice(ctx context.Context, arg UpdateInvoiceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateInvoice,
 		arg.Status,
 		arg.Version,
+		arg.Total,
+		arg.Credited,
+		arg.TenantID,
+		arg.ID,
+		arg.PrevVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateScheme = `-- name: UpdateScheme :execrows
+update scholarship_schemes
+set code = $1, name = $2, type = $3, value = $4, items = $5,
+    min_level = $6, max_level = $7, faculty_ids = $8,
+    programme_ids = $9, categories = $10, sex = $11,
+    min_cgpa = $12, renewal = $13, budget_cap = $14,
+    funded_by = $15, status = $16, return_reason = $17,
+    submitted_by = $18, submitted_at = $19, approved_by = $20,
+    approved_at = $21, archived_at = $22, version = $23,
+    updated_at = $24
+where tenant_id = $25 and id = $26 and version = $23::int - 1
+`
+
+type UpdateSchemeParams struct {
+	Code         string
+	Name         string
+	Type         string
+	Value        int64
+	Items        []string
+	MinLevel     *int32
+	MaxLevel     *int32
+	FacultyIds   []uuid.UUID
+	ProgrammeIds []uuid.UUID
+	Categories   []string
+	Sex          string
+	MinCgpa      *int32
+	Renewal      string
+	BudgetCap    *int64
+	FundedBy     string
+	Status       string
+	ReturnReason string
+	SubmittedBy  *uuid.UUID
+	SubmittedAt  *time.Time
+	ApprovedBy   *uuid.UUID
+	ApprovedAt   *time.Time
+	ArchivedAt   *time.Time
+	Version      int32
+	UpdatedAt    time.Time
+	TenantID     uuid.UUID
+	ID           uuid.UUID
+}
+
+func (q *Queries) UpdateScheme(ctx context.Context, arg UpdateSchemeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateScheme,
+		arg.Code,
+		arg.Name,
+		arg.Type,
+		arg.Value,
+		arg.Items,
+		arg.MinLevel,
+		arg.MaxLevel,
+		arg.FacultyIds,
+		arg.ProgrammeIds,
+		arg.Categories,
+		arg.Sex,
+		arg.MinCgpa,
+		arg.Renewal,
+		arg.BudgetCap,
+		arg.FundedBy,
+		arg.Status,
+		arg.ReturnReason,
+		arg.SubmittedBy,
+		arg.SubmittedAt,
+		arg.ApprovedBy,
+		arg.ApprovedAt,
+		arg.ArchivedAt,
+		arg.Version,
+		arg.UpdatedAt,
 		arg.TenantID,
 		arg.ID,
 	)
@@ -770,18 +2248,33 @@ func (q *Queries) UpdateInvoiceStatus(ctx context.Context, arg UpdateInvoiceStat
 const updateStructure = `-- name: UpdateStructure :execrows
 update fee_structures
 set status = $1, published_at = $2, published_by = $3,
-    row_version = $4, updated_at = $5
-where tenant_id = $6 and id = $7 and row_version = $4::int - 1
+    row_version = $4, updated_at = $5,
+    penalty_amount = $6, penalty_type = $7,
+    penalty_after_days = $8, penalty_mode = $9,
+    penalty_cap = $10, hold_grace_days = $11,
+    hold_ignore_below = $12, hold_blocks = $13,
+    hold_lift_roles = $14, hold_reasons = $15
+where tenant_id = $16 and id = $17 and row_version = $4::int - 1
 `
 
 type UpdateStructureParams struct {
-	Status      string
-	PublishedAt *time.Time
-	PublishedBy *uuid.UUID
-	RowVersion  int32
-	UpdatedAt   time.Time
-	TenantID    uuid.UUID
-	ID          uuid.UUID
+	Status           string
+	PublishedAt      *time.Time
+	PublishedBy      *uuid.UUID
+	RowVersion       int32
+	UpdatedAt        time.Time
+	PenaltyAmount    *int64
+	PenaltyType      *string
+	PenaltyAfterDays *int32
+	PenaltyMode      *string
+	PenaltyCap       *int64
+	HoldGraceDays    int32
+	HoldIgnoreBelow  int64
+	HoldBlocks       []string
+	HoldLiftRoles    []string
+	HoldReasons      []string
+	TenantID         uuid.UUID
+	ID               uuid.UUID
 }
 
 // Optimistic lock: only if the row is still at the version before this change.
@@ -792,6 +2285,50 @@ func (q *Queries) UpdateStructure(ctx context.Context, arg UpdateStructureParams
 		arg.PublishedBy,
 		arg.RowVersion,
 		arg.UpdatedAt,
+		arg.PenaltyAmount,
+		arg.PenaltyType,
+		arg.PenaltyAfterDays,
+		arg.PenaltyMode,
+		arg.PenaltyCap,
+		arg.HoldGraceDays,
+		arg.HoldIgnoreBelow,
+		arg.HoldBlocks,
+		arg.HoldLiftRoles,
+		arg.HoldReasons,
+		arg.TenantID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateWaiver = `-- name: UpdateWaiver :execrows
+update waivers set status = $1, approved_by = $2, decided_by = $3,
+                   decided_at = $4, reject_reason = $5, version = $6
+where tenant_id = $7 and id = $8 and version = $6::int - 1
+`
+
+type UpdateWaiverParams struct {
+	Status       string
+	ApprovedBy   *uuid.UUID
+	DecidedBy    *uuid.UUID
+	DecidedAt    *time.Time
+	RejectReason string
+	Version      int32
+	TenantID     uuid.UUID
+	ID           uuid.UUID
+}
+
+func (q *Queries) UpdateWaiver(ctx context.Context, arg UpdateWaiverParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateWaiver,
+		arg.Status,
+		arg.ApprovedBy,
+		arg.DecidedBy,
+		arg.DecidedAt,
+		arg.RejectReason,
+		arg.Version,
 		arg.TenantID,
 		arg.ID,
 	)

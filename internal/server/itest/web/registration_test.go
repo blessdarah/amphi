@@ -149,8 +149,8 @@ func newRegWebSchool(t *testing.T, a *App) regWebSchool {
 						return err
 					}
 				}
-				return exec(`insert into holds (id, tenant_id, student_id, kind, source_type, source_ref, status, placed_at)
-					values ($1,$2,$3,'registration','invoice_instalment','x:1','active',now())`, uuid.New(), tid, seedID(slug, "student:stu3"))
+				return exec(`insert into holds (id, tenant_id, student_id, kind, blocks, lift_roles, reason, source_type, source_ref, status, placed_at)
+					values ($1,$2,$3,'fee', '{registration}', '{bursar}', 'unpaid_instalment', 'invoice_instalment','x:1','active',now())`, uuid.New(), tid, seedID(slug, "student:stu3"))
 			},
 		}
 		for _, st := range steps {

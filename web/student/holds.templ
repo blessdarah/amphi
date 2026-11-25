@@ -1,0 +1,74 @@
+package student
+
+import (
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// holdsView is /holds: each hold in force with what it stops and what lifts it, then the ones
+// lifted, folded away (M17; the cards follow Paper S02-04 "While the hold is on").
+templ holdsView(v web.View, p holdsPage) {
+	@studentFrame(v, p.Frame) {
+		@backLink("/fees", v.T("web.student.fees.title"))
+		@moneyHead(v.T("web.student.fees.title"), v.T("web.student.holds.page_title"), holdsSummary(v, p))
+		if len(p.Active) == 0 {
+			<div class="x-sh__dashed">
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.student.holds.none"), Body: v.T("web.student.holds.none_body")})
+			</div>
+		}
+		for _, x := range p.Active {
+			<section class="x-sh__card x-hold">
+				<header class="x-hold__head">
+					<span class="c-task__icon c-task__icon--rose" aria-hidden="true">
+						@c.Icon(c.IconLock, 18)
+					</span>
+					<div>
+						<h2 class="x-hold__title">{ x.Title }</h2>
+						<p class="x-muted">{ join(x.Kind, x.Since) }</p>
+					</div>
+				</header>
+				<p class="x-hold__reason">{ x.Reason }</p>
+				<h3 class="x-hold__label">{ v.T("web.student.holds.while") }</h3>
+				<ul class="x-checks">
+					for _, b := range x.Blocks {
+						<li class="x-checks__item">
+							@c.Icon(c.IconLock, 14)
+							{ b }
+						</li>
+					}
+				</ul>
+				<p class="x-muted">{ x.How }</p>
+				if x.Action != "" {
+					@c.LinkButton(c.LinkButtonProps{Label: x.Action, Href: x.Href})
+				}
+			</section>
+		}
+		if len(p.Lifted) > 0 {
+			<details class="x-sh__card x-hold__lifted">
+				<summary>{ count(v.T(liftedKey(len(p.Lifted))), len(p.Lifted)) }</summary>
+				<ul>
+					for _, x := range p.Lifted {
+						<li>
+							<strong>{ x.Kind }</strong> · { x.Reason }
+							<span class="x-muted">{ join(x.Since, x.Lifted) }</span>
+						</li>
+					}
+				</ul>
+			</details>
+		}
+	}
+}
+
+func holdsSummary(v web.View, p holdsPage) string {
+	if len(p.Active) == 0 {
+		return ""
+	}
+	return v.T("web.student.holds.summary")
+}
+
+func liftedKey(n int) string {
+	if n == 1 {
+		return "web.student.holds.lifted_one"
+	}
+	return "web.student.holds.lifted"
+}

@@ -16,10 +16,18 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	SetLocale  API PATCH /v1/me · web POST /me/language
-//	Get        API GET /v1/me · web GET /admin/announcements · web GET /admin/announcements/new ·
-//	             web GET /admin/courses · web GET /admin/courses/{id} · web GET /admin/fees/structures ·
-//	             web GET /admin/fees/structures/{id} · web GET /admin/inbox · web GET /admin/marks ·
+//	SetLocale  API PATCH /v1/me · web POST /apply/language · web POST /me/language
+//	Get        API GET /v1/me · web GET /admin/admissions · web GET /admin/admissions/applications/{id} ·
+//	             web GET /admin/admissions/new · web GET /admin/admissions/{intake} ·
+//	             web GET /admin/admissions/{intake}/{page} ·
+//	             web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/announcements ·
+//	             web GET /admin/announcements/new · web GET /admin/courses · web GET /admin/courses/{id} ·
+//	             web GET /admin/fees/invoices · web GET /admin/fees/invoices/missing ·
+//	             web GET /admin/fees/scholarships · web GET /admin/fees/scholarships/new ·
+//	             web GET /admin/fees/scholarships/nominations · web GET /admin/fees/scholarships/{id} ·
+//	             web GET /admin/fees/scholarships/{id}/{page} · web GET /admin/fees/structures ·
+//	             web GET /admin/fees/structures/{id} · web GET /admin/fees/students/{id} ·
+//	             web GET /admin/fees/waivers · web GET /admin/inbox · web GET /admin/marks ·
 //	             web GET /admin/marks/{id} · web GET /admin/matriculation ·
 //	             web GET /admin/matriculation/import · web GET /admin/matriculation/migrate ·
 //	             web GET /admin/offerings · web GET /admin/offerings/{id}/class-list ·
@@ -33,27 +41,43 @@ import (
 //	             web GET /admin/structure · web GET /admin/structure/import ·
 //	             web GET /admin/structure/{id} · web GET /admin/students ·
 //	             web GET /admin/students/corrections · web GET /admin/students/documents ·
-//	             web GET /admin/students/status-requests · web GET /admin/students/{id} ·
-//	             web GET /courses/registration · web GET /courses/registration/change ·
+//	             web GET /admin/students/holds · web GET /admin/students/status-requests ·
+//	             web GET /admin/students/{id} · web GET /apply · web GET /apply/applications/{id} ·
+//	             web GET /apply/applications/{id}/answers · web GET /apply/applications/{id}/choices ·
+//	             web GET /apply/applications/{id}/decision · web GET /apply/applications/{id}/documents ·
+//	             web GET /apply/applications/{id}/documents/{key}/file ·
+//	             web GET /apply/applications/{id}/exam · web GET /apply/applications/{id}/personal ·
+//	             web GET /apply/applications/{id}/review · web GET /apply/contact · web GET /apply/notices ·
+//	             web GET /apply/{$} · web GET /courses/registration · web GET /courses/registration/change ·
 //	             web GET /courses/registration/change/review · web GET /courses/registration/done ·
 //	             web GET /courses/registration/requests · web GET /courses/registration/review ·
 //	             web GET /documents · web GET /fees · web GET /fees/pay · web GET /fees/payments ·
 //	             web GET /fees/payments/{id} · web GET /fees/receipts/{id} ·
 //	             web GET /fees/receipts/{id}/pdf · web GET /fees/slips · web GET /fees/slips/new ·
-//	             web GET /fees/slips/{id} · web GET /home · web GET /inbox ·
+//	             web GET /fees/slips/{id} · web GET /holds · web GET /home · web GET /inbox ·
 //	             web GET /inbox/announcements/{id} · web GET /inbox/preferences · web GET /profile ·
 //	             web GET /requests · web GET /requests/correction · web GET /requests/status ·
-//	             web GET /{$} · web POST /admin/announcements · web POST /admin/announcements/bulk ·
-//	             web POST /admin/announcements/{id}/retract · web POST /admin/courses ·
-//	             web POST /admin/courses/{id}/delete · web POST /admin/courses/{id}/edit ·
-//	             web POST /admin/courses/{id}/retire · web POST /admin/curricula/{id}/add ·
-//	             web POST /admin/curricula/{id}/details · web POST /admin/curricula/{id}/groups ·
-//	             web POST /admin/curricula/{id}/groups/remove · web POST /admin/curricula/{id}/remove ·
-//	             web POST /admin/curricula/{id}/{verb} · web POST /admin/fees/structures ·
+//	             web GET /{$} · web POST /admin/admissions/applications/{id}/documents/{key}/{verb} ·
+//	             web POST /admin/admissions/applications/{id}/{verb} · web POST /admin/admissions/new ·
+//	             web POST /admin/admissions/{intake}/{page} ·
+//	             web POST /admin/admissions/{intake}/{page}/{item} ·
+//	             web POST /admin/admissions/{intake}/{page}/{item}/{verb} · web POST /admin/announcements ·
+//	             web POST /admin/announcements/bulk · web POST /admin/announcements/{id}/retract ·
+//	             web POST /admin/courses · web POST /admin/courses/{id}/delete ·
+//	             web POST /admin/courses/{id}/edit · web POST /admin/courses/{id}/retire ·
+//	             web POST /admin/curricula/{id}/add · web POST /admin/curricula/{id}/details ·
+//	             web POST /admin/curricula/{id}/groups · web POST /admin/curricula/{id}/groups/remove ·
+//	             web POST /admin/curricula/{id}/remove · web POST /admin/curricula/{id}/{verb} ·
+//	             web POST /admin/fees/invoices/missing/bulk · web POST /admin/fees/invoices/missing/issue ·
+//	             web POST /admin/fees/invoices/missing/issue-all · web POST /admin/fees/scholarships ·
+//	             web POST /admin/fees/scholarships/{id}/{verb} · web POST /admin/fees/structures ·
 //	             web POST /admin/fees/structures/bulk · web POST /admin/fees/structures/copy ·
 //	             web POST /admin/fees/structures/{id} · web POST /admin/fees/structures/{id}/delete ·
 //	             web POST /admin/fees/structures/{id}/new-version ·
-//	             web POST /admin/fees/structures/{id}/publish · web POST /admin/marks/{id}/approve ·
+//	             web POST /admin/fees/structures/{id}/publish · web POST /admin/fees/structures/{id}/rules ·
+//	             web POST /admin/fees/students/{id}/issue · web POST /admin/fees/students/{id}/waivers ·
+//	             web POST /admin/fees/waivers/bulk · web POST /admin/fees/waivers/{id}/approve ·
+//	             web POST /admin/fees/waivers/{id}/reject · web POST /admin/marks/{id}/approve ·
 //	             web POST /admin/marks/{id}/items · web POST /admin/marks/{id}/marks ·
 //	             web POST /admin/marks/{id}/return · web POST /admin/marks/{id}/submit ·
 //	             web POST /admin/matriculation/batch · web POST /admin/matriculation/import ·
@@ -84,11 +108,19 @@ import (
 //	             web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
 //	             web POST /admin/structure/{id}/refuse · web POST /admin/students/corrections/bulk ·
 //	             web POST /admin/students/corrections/{id}/decide · web POST /admin/students/documents/bulk ·
-//	             web POST /admin/students/documents/{id}/review ·
+//	             web POST /admin/students/documents/{id}/review · web POST /admin/students/holds/bulk ·
+//	             web POST /admin/students/holds/place · web POST /admin/students/holds/{id}/lift ·
 //	             web POST /admin/students/status-requests/bulk ·
 //	             web POST /admin/students/status-requests/{id}/decide ·
 //	             web POST /admin/students/status-requests/{id}/record ·
-//	             web POST /admin/students/{id}/status-requests · web POST /courses/registration/change ·
+//	             web POST /admin/students/{id}/status-requests · web POST /apply/applications/{id}/choices ·
+//	             web POST /apply/applications/{id}/documents/{key} ·
+//	             web POST /apply/applications/{id}/documents/{key}/remove ·
+//	             web POST /apply/applications/{id}/exam · web POST /apply/applications/{id}/personal ·
+//	             web POST /apply/applications/{id}/submit · web POST /apply/applications/{id}/withdraw ·
+//	             web POST /apply/contact · web POST /apply/intakes/{intake}/start ·
+//	             web POST /apply/notices/{id}/open · web POST /apply/offers/{offer}/accept ·
+//	             web POST /apply/offers/{offer}/decline · web POST /courses/registration/change ·
 //	             web POST /courses/registration/lines · web POST /courses/registration/lines/remove ·
 //	             web POST /courses/registration/requests · web POST /courses/registration/submit ·
 //	             web POST /documents/{requirement} · web POST /fees/pay · web POST /fees/slips ·

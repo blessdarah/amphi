@@ -35,6 +35,10 @@ func (h *handlers) studentsHref(ctx context.Context) string {
 		return "/admin/students"
 	case h.d.Registration != nil && h.d.Registration.CanFollowWindow(ctx):
 		return "/admin/registration"
+	case h.readsAdmissions(ctx):
+		return admissionsPath
+	case h.d.Holds != nil && h.d.Holds.CanRead(ctx): // the Bursar and cashiers: Records → Holds
+		return holdsPath
 	}
 	return ""
 }
@@ -110,7 +114,7 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 		h.moneyPanel(ctx, v, &p, active)
 	case "students":
 		p.Title, p.Tag, p.Footnote = v.T("web.shell.students"), "", v.T("web.admin.rail.students_note")
-		p.Groups = studentsPanel(v, item)
+		p.Groups = h.studentsPanel(ctx, v, item)
 	case "comms":
 		p.Title, p.Tag, p.Footnote = v.T("web.admin.rail.comms"), "", v.T("web.admin.rail.comms_note")
 		p.Groups = commsPanel(v, item)

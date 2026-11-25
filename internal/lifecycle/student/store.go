@@ -300,6 +300,15 @@ func (PGStore) InsertAccount(ctx context.Context, a Account, by uuid.UUID, now, 
 	return q.GrantStudentRole(ctx, db.GrantStudentRoleParams{ID: ids.New(), TenantID: tid, UserID: a.UserID, ValidFrom: now, GrantedBy: by})
 }
 
+// GrantStudent gives an existing user (an applicant admitted through M05) the Student role.
+func (PGStore) GrantStudent(ctx context.Context, user, by uuid.UUID, now time.Time) error {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return err
+	}
+	return db.New(database.Conn(ctx)).GrantStudentRole(ctx, db.GrantStudentRoleParams{ID: ids.New(), TenantID: tid, UserID: user, ValidFrom: now, GrantedBy: by})
+}
+
 func (PGStore) UserOfPerson(ctx context.Context, person uuid.UUID) (uuid.UUID, string, error) {
 	tid, err := database.TenantID(ctx)
 	if err != nil {
@@ -347,7 +356,7 @@ func candidateFrom(r db.AdmissionCandidate) Candidate {
 	return Candidate{ID: r.ID, CandidateInput: CandidateInput{Reference: r.Reference, FamilyName: r.FamilyName, GivenNames: r.GivenNames,
 		DateOfBirth: r.DateOfBirth, PlaceOfBirth: r.PlaceOfBirth, Sex: r.Sex, Nationality: r.Nationality, Email: r.Email, Phone: r.Phone,
 		ProgrammeID: r.ProgrammeID, CurriculumVersionID: &cv, Level: int(r.Level), Category: r.Category, EntryYear: int(r.EntryYear)},
-		Status: CandidateStatus(r.Status), Matricule: str(r.Matricule), StudentID: r.StudentID, LastError: r.LastError, CreatedBy: r.CreatedBy,
+		Status: CandidateStatus(r.Status), PersonID: r.PersonID, Matricule: str(r.Matricule), StudentID: r.StudentID, LastError: r.LastError, CreatedBy: r.CreatedBy,
 		Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
@@ -375,7 +384,7 @@ func (PGStore) InsertCandidate(ctx context.Context, c Candidate) error {
 		FamilyName: c.FamilyName, GivenNames: c.GivenNames, DateOfBirth: c.DateOfBirth, PlaceOfBirth: c.PlaceOfBirth, Sex: c.Sex,
 		Nationality: c.Nationality, Email: c.Email, Phone: c.Phone, ProgrammeID: c.ProgrammeID, CurriculumVersionID: *c.CurriculumVersionID,
 		Level: int32(c.Level), Category: c.Category, EntryYear: int32(c.EntryYear), Status: string(c.Status), CreatedBy: c.CreatedBy,
-		Version: int32(c.Version), CreatedAt: c.CreatedAt}))
+		Version: int32(c.Version), CreatedAt: c.CreatedAt, PersonID: c.PersonID}))
 }
 
 func (PGStore) GetCandidate(ctx context.Context, id uuid.UUID, lock bool) (Candidate, error) {
@@ -975,7 +984,61 @@ func (PGStore) Rows(ctx context.Context, ids []uuid.UUID) ([]Row, error) {
 	}
 	out := make([]Row, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Row{ID: r.ID, Matricule: r.Matricule, Name: r.GivenNames + " " + r.FamilyName, ProgrammeID: r.ProgrammeID, Level: int(r.Level)})
+		out = append(out, Row{ID: r.ID, Matricule: r.Matricule, Name: r.GivenNames + " " + r.FamilyName, ProgrammeID: r.ProgrammeID,
+			Level: int(r.Level), FacultyID: r.FacultyID})
+	}
+	return out, nil
+}
+
+func (PGStore) Profiles(ctx context.Context, ids []uuid.UUID) ([]ProfileRow, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.New(database.Conn(ctx)).StudentProfiles(ctx, db.StudentProfilesParams{TenantID: tid, Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ProfileRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ProfileRow{ID: r.ID, ProgrammeID: r.ProgrammeID, FacultyID: r.FacultyID, Matricule: r.Matricule,
+			Name: r.GivenNames + " " + r.FamilyName, Level: int(r.Level), Category: r.Category, Sex: r.Sex, Status: Status(r.Status)})
+	}
+	return out, nil
+}
+
+func (PGStore) Matching(ctx context.Context, yearID uuid.UUID, q MatchQuery) ([]ProfileRow, error) {
+	tid, err := database.TenantID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p := db.MatchingStudentsParams{TenantID: tid, AcademicYearID: yearID, Faculties: q.Faculties, Programmes: q.Programmes,
+		Categories: q.Categories, Sex: q.Sex, RowLimit: int32(q.Limit)}
+	if p.Faculties == nil {
+		p.Faculties = []uuid.UUID{}
+	}
+	if p.Programmes == nil {
+		p.Programmes = []uuid.UUID{}
+	}
+	if p.Categories == nil {
+		p.Categories = []string{}
+	}
+	if q.MinLevel != nil {
+		l := int32(*q.MinLevel)
+		p.MinLevel = &l
+	}
+	if q.MaxLevel != nil {
+		l := int32(*q.MaxLevel)
+		p.MaxLevel = &l
+	}
+	rows, err := db.New(database.Conn(ctx)).MatchingStudents(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ProfileRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ProfileRow{ID: r.ID, ProgrammeID: r.ProgrammeID, FacultyID: r.FacultyID, Matricule: r.Matricule,
+			Name: r.GivenNames + " " + r.FamilyName, Level: int(r.Level), Category: r.Category, Sex: r.Sex, Status: Status(r.Status)})
 	}
 	return out, nil
 }

@@ -591,7 +591,7 @@ func homeView(v web.View, p homePage) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			for _, hd := range p.Holds {
-				templ_7745c5c3_Err = c.Alert(c.AlertProps{Tone: c.Danger, Title: hd.Title, Body: hd.Body, Role: "alert"}).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = c.Alert(c.AlertProps{Tone: c.Danger, Title: hd.Title, Body: hd.Body, Action: hd.Action, Href: hd.Href, Role: "alert"}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

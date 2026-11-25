@@ -43,7 +43,11 @@ func (h *handlers) frame(w http.ResponseWriter, r *http.Request, section string)
 		return homePage{}, false
 	}
 	if m.Student == nil {
-		redirect(w, r, "/home")
+		to := "/home"
+		if dash.OnlyApplicant(m) { // an applicant's portal is /apply (M05)
+			to = "/apply"
+		}
+		redirect(w, r, to)
 		return homePage{}, false
 	}
 	name := strings.TrimSpace(m.GivenNames + " " + m.FamilyName)
@@ -215,6 +219,8 @@ func linkHref(it notification.Item) string {
 		return "/fees/slips/" + seg("slipId")
 	case notification.ScreenRegistration:
 		return "/courses/registration"
+	case notification.ScreenApplication: // M05: the applicant portal
+		return "/apply/applications/" + seg("applicationId")
 	case notification.ScreenAnnouncement:
 		id := p["announcementId"]
 		if id == "" {

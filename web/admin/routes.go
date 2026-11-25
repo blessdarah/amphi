@@ -7,10 +7,14 @@
 package admin
 
 import (
+	"context"
 	"net/http"
+
+	"github.com/google/uuid"
 
 	"unisys/internal/comms/notification"
 	"unisys/internal/finance/fee"
+	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
@@ -24,6 +28,7 @@ import (
 	"unisys/internal/foundation/roles"
 	"unisys/internal/foundation/rules"
 	"unisys/internal/foundation/setup"
+	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 	"unisys/internal/platform/clock"
@@ -54,6 +59,17 @@ type Deps struct {
 	Courses       *course.Service
 	Rules         *rules.Service      // Academics → Academic rules (A-08)
 	Curricula     *curriculum.Service // Academics → Programmes: curriculum versions and their approval (A-07)
+	Admissions    *admission.Service  // Students → Admissions (M05)
+
+	// Students → Records → Holds (M17, P3-14): the holds list, the drawers, the record's panel
+	Holds      *hold.Service
+	HoldCounts HoldCounter // the All students list's Holds column
+}
+
+// HoldCounter is how many holds in force each student has (hold.Directory.ActiveCounts, in a
+// read transaction of its own).
+type HoldCounter interface {
+	ActiveCounts(ctx context.Context, students []uuid.UUID) (map[uuid.UUID]int, error)
 }
 
 type handlers struct{ d Deps }
@@ -180,7 +196,35 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/reconciliation/import", web.RequireUser(h.importStatement))
 		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/assign", web.RequireUser(h.assignLine))
 		mux.HandleFunc("POST /admin/reconciliation/lines/{id}/close", web.RequireUser(h.closeLine))
+
+		// Money → Scholarships (M17, Paper P2-11). /{id}/{page} and /{id}/{verb} also carry a
+		// nomination (/nominations/{id}), so they don't overlap with /{id}/nominate.
+		mux.HandleFunc("GET /admin/fees/scholarships", web.RequireUser(h.scholarships))
+		mux.HandleFunc("POST /admin/fees/scholarships", web.RequireUser(h.createScheme))
+		mux.HandleFunc("GET /admin/fees/scholarships/new", web.RequireUser(h.newScheme))
+		mux.HandleFunc("GET /admin/fees/scholarships/nominations", web.RequireUser(h.nominationQueue))
+		mux.HandleFunc("GET /admin/fees/scholarships/{id}", web.RequireUser(h.schemeRecordPage))
+		mux.HandleFunc("GET /admin/fees/scholarships/{id}/{page}", web.RequireUser(h.schemeGet))
+		mux.HandleFunc("POST /admin/fees/scholarships/{id}/{verb}", web.RequireUser(h.schemePost))
+
+		// Money → Invoices, a student's fees, waivers, and a fee structure's penalty and hold
+		// settings (M17 second slice, Paper P2-09, P2-11)
+		mux.HandleFunc("POST /admin/fees/structures/{id}/rules", web.RequireUser(h.saveStructureRules))
+		mux.HandleFunc("GET /admin/fees/invoices", web.RequireUser(h.invoices))
+		mux.HandleFunc("GET /admin/fees/invoices/missing", web.RequireUser(h.missingInvoices))
+		mux.HandleFunc("POST /admin/fees/invoices/missing/issue", web.RequireUser(h.issueMissing))
+		mux.HandleFunc("POST /admin/fees/invoices/missing/issue-all", web.RequireUser(h.issueAllMissing))
+		mux.HandleFunc("POST /admin/fees/invoices/missing/bulk", web.RequireUser(h.bulkMissing))
+		mux.HandleFunc("GET /admin/fees/students/{id}", web.RequireUser(h.studentFees))
+		mux.HandleFunc("POST /admin/fees/students/{id}/waivers", web.RequireUser(h.requestWaiver))
+		mux.HandleFunc("POST /admin/fees/students/{id}/issue", web.RequireUser(h.issueStudentInvoice))
+		mux.HandleFunc("GET /admin/fees/waivers", web.RequireUser(h.waivers))
+		mux.HandleFunc("POST /admin/fees/waivers/bulk", web.RequireUser(h.bulkWaivers))
+		mux.HandleFunc("POST /admin/fees/waivers/{id}/approve", web.RequireUser(h.approveWaiver))
+		mux.HandleFunc("POST /admin/fees/waivers/{id}/reject", web.RequireUser(h.rejectWaiver))
 		h.studentRoutes(mux)
+		h.admissionIntakeRoutes(mux)
+		h.holdRoutes(mux)
 	}
 }
 
@@ -237,4 +281,22 @@ func (h *handlers) studentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/students/{id}", web.RequireUser(h.studentRecord))
 	mux.HandleFunc("POST /admin/students/{id}/status-requests", web.RequireUser(h.requestStatusChange))
 	mux.HandleFunc("GET /admin/students/{id}/files/{file}", web.RequireUser(h.studentFile))
+
+	// Students → Admissions, part 2 (M05, Paper P3-12, P3b-27): admission lists and the Dean's
+	// approval (lists, lists/{faculty}), decision letters (letters), the offers board (offers) and
+	// the waitlist (waitlist). The page is a path value (admissionsPage) so that these routes
+	// stay less specific than /admin/admissions/applications/{id} and never clash with it.
+	mux.HandleFunc("GET /admin/admissions/{intake}/{page}", web.RequireUser(h.admissionsPage))
+	mux.HandleFunc("POST /admin/admissions/{intake}/{page}", web.RequireUser(h.admissionsPost))
+	mux.HandleFunc("GET /admin/admissions/{intake}/{page}/{item}", web.RequireUser(h.admissionsItem))
+	mux.HandleFunc("POST /admin/admissions/{intake}/{page}/{item}/{verb}", web.RequireUser(h.admissionsItemPost))
+}
+
+// holdRoutes are Students → Records → Holds (M17, Paper P3-14 · Place hold drawer): the list with
+// its tabs, filters and bulk lift, the place and lift drawers' posts (from the list or a record).
+func (h *handlers) holdRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /admin/students/holds", web.RequireUser(h.holdsList))
+	mux.HandleFunc("POST /admin/students/holds/place", web.RequireUser(h.placeHold))
+	mux.HandleFunc("POST /admin/students/holds/bulk", web.RequireUser(h.bulkHolds))
+	mux.HandleFunc("POST /admin/students/holds/{id}/lift", web.RequireUser(h.liftHold))
 }

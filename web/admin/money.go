@@ -53,15 +53,17 @@ func (h *handlers) moneyPanel(ctx context.Context, v web.View, p *c.ShellProps, 
 			}
 		}
 	}
+	invoices, invoiceCount, waivers, waiverCount, scholarships := h.moneyDaily(ctx)
 	p.Groups = []c.NavGroup{
 		{Items: []c.NavItem{item("overview", v.T("web.shell.overview"), c.IconGrid, "", "")}},
 		{Label: v.T("web.admin.rail.money_setup"), Items: []c.NavItem{
 			item("structures", v.T("web.admin.rail.money_structures"), c.IconList, fees, ""),
 			item("channels", v.T("web.admin.rail.money_channels"), c.IconLink, "", ""),
-			item("scholarships", v.T("web.admin.rail.money_scholarships"), c.IconBook, "", ""),
+			item("scholarships", v.T("web.admin.rail.money_scholarships"), c.IconBook, scholarships, ""),
 		}},
 		{Label: v.T("web.admin.rail.money_daily"), Items: []c.NavItem{
-			item("invoices", v.T("web.admin.rail.money_invoices"), c.IconList, "", ""),
+			item("invoices", v.T("web.admin.rail.money_invoices"), c.IconList, invoices, invoiceCount),
+			item("waivers", v.T("web.fees.waivers.nav"), c.IconCheck, waivers, waiverCount),
 			item("payments", v.T("web.admin.rail.money_payments"), c.IconDownload, "", ""),
 			item("reconciliation", v.T("web.admin.rail.money_reconciliation"), c.IconUpDown, recon, queue),
 		}},

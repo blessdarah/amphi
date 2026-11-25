@@ -25,6 +25,7 @@ type FeesView struct {
 	Lines          []FeeLine        `json:"lines"`
 	Waivers        []WaiverView     `json:"waivers"`
 	Holds          []HoldView       `json:"holds"`
+	Credit         int64            `json:"credit" doc:"Account credit in whole XAF francs: overpayments, used by the next invoice"`
 	AsOf           time.Time        `json:"asOf" doc:"Drives the offline \"Last updated\" label (ADR-010)"`
 }
 
@@ -35,6 +36,10 @@ type FeesSummary struct {
 	Waived   int64  `json:"waived" doc:"Whole XAF francs"`
 	Balance  int64  `json:"balance" doc:"Whole XAF francs, never below 0"`
 	Currency string `json:"currency" enum:"XAF"`
+	// The total broken down: the structure's items, scholarship discounts (≤ 0), late penalties.
+	Charges   int64 `json:"charges"`
+	Discounts int64 `json:"discounts" doc:"0 or less"`
+	Penalties int64 `json:"penalties"`
 }
 
 type NextInstalment struct {
@@ -46,17 +51,21 @@ type NextInstalment struct {
 }
 
 type InstalmentView struct {
-	Seq    int    `json:"seq"`
-	Amount int64  `json:"amount" doc:"Whole XAF francs"`
-	DueOn  string `json:"dueOn" format:"date" example:"2026-10-15"`
-	Paid   int64  `json:"paid" doc:"Whole XAF francs"`
-	Status string `json:"status" enum:"paid,due,overdue"`
+	Seq       int    `json:"seq"`
+	Amount    int64  `json:"amount" doc:"Whole XAF francs: its share plus its penalties"`
+	DueOn     string `json:"dueOn" format:"date" example:"2026-10-15"`
+	Paid      int64  `json:"paid" doc:"Whole XAF francs"`
+	Remaining int64  `json:"remaining" doc:"Left to pay, after discounts and waivers (they come off the oldest instalment first)"`
+	Status    string `json:"status" enum:"paid,due,overdue"`
+	Blocking  bool   `json:"blocking" doc:"BR-FIN-001: going overdue on it puts the student on a fee hold"`
 }
 
 type FeeLine struct {
-	Item   string `json:"item" example:"tuition"`
-	Label  string `json:"label" doc:"Localised (EN/FR)"`
-	Amount int64  `json:"amount" doc:"Whole XAF francs"`
+	Item   string `json:"item" example:"tuition" doc:"A fee item, penalty:<seq>, penalty, scholarship:<awardId> or scholarship_reversal:<awardId>"`
+	Label  string `json:"label" doc:"Localised (EN/FR); a discount shows its scheme's name"`
+	Amount int64  `json:"amount" doc:"Whole XAF francs; a discount is negative"`
+	Kind   string `json:"kind" enum:"charge,discount,reversal,penalty"`
+	Seq    int    `json:"seq,omitempty" doc:"A penalty's instalment"`
 }
 
 type WaiverView struct {
@@ -104,8 +113,10 @@ func toFeesView(v fee.FeesView) FeesView {
 		AcademicYear: v.AcademicYear,
 		Summary: FeesSummary{
 			Total: int64(v.Summary.Total), Paid: int64(v.Summary.Paid), Waived: int64(v.Summary.Waived),
-			Balance: int64(v.Summary.Balance), Currency: "XAF",
+			Balance: int64(v.Summary.Balance), Currency: "XAF", Charges: int64(v.Summary.Charges),
+			Discounts: int64(v.Summary.Discounts), Penalties: int64(v.Summary.Penalties),
 		},
+		Credit:      int64(v.Credit),
 		Instalments: make([]InstalmentView, 0, len(v.Instalments)),
 		Lines:       make([]FeeLine, 0, len(v.Lines)),
 		Waivers:     make([]WaiverView, 0, len(v.Waivers)),
@@ -116,13 +127,8 @@ func toFeesView(v fee.FeesView) FeesView {
 		out.NextInstalment = &NextInstalment{Seq: n.Seq, Amount: int64(n.Amount),
 			DueOn: n.DueOn.Format(dateOnly), Overdue: n.Overdue, Payable: n.Payable}
 	}
-	for _, in := range v.Instalments {
-		out.Instalments = append(out.Instalments, InstalmentView{Seq: in.Seq, Amount: int64(in.Amount),
-			DueOn: in.DueOn.Format(dateOnly), Paid: int64(in.Paid), Status: string(in.Status)})
-	}
-	for _, l := range v.Lines {
-		out.Lines = append(out.Lines, FeeLine{Item: l.Item, Label: l.Label, Amount: int64(l.Amount)})
-	}
+	out.Instalments = toInstalments(v.Instalments)
+	out.Lines = toLines(v.Lines)
 	for _, w := range v.Waivers {
 		out.Waivers = append(out.Waivers, WaiverView{Sponsor: w.Sponsor, Amount: int64(w.Amount)})
 	}
@@ -130,4 +136,30 @@ func toFeesView(v fee.FeesView) FeesView {
 		out.Holds = append(out.Holds, HoldView{Kind: h.Kind, Since: h.Since.UTC(), Gate: h.Gate})
 	}
 	return out
+}
+
+func toInstalments(ins []fee.InstalmentView) []InstalmentView {
+	out := make([]InstalmentView, 0, len(ins))
+	for _, in := range ins {
+		out = append(out, InstalmentView{Seq: in.Seq, Amount: int64(in.Amount), DueOn: in.DueOn.Format(dateOnly), Paid: int64(in.Paid),
+			Remaining: int64(in.Remaining), Status: string(in.Status), Blocking: in.Blocking})
+	}
+	return out
+}
+
+func toLines(ls []fee.LineView) []FeeLine {
+	out := make([]FeeLine, 0, len(ls))
+	for _, l := range ls {
+		kind := string(l.Kind)
+		if kind == "" {
+			kind = string(fee.LineCharge)
+		}
+		out = append(out, FeeLine{Item: l.Item, Label: l.Label, Amount: int64(l.Amount), Kind: kind, Seq: l.Seq})
+	}
+	return out
+}
+
+func toSummary(s fee.Summary) FeesSummary {
+	return FeesSummary{Total: int64(s.Total), Paid: int64(s.Paid), Waived: int64(s.Waived), Balance: int64(s.Balance), Currency: "XAF",
+		Charges: int64(s.Charges), Discounts: int64(s.Discounts), Penalties: int64(s.Penalties)}
 }

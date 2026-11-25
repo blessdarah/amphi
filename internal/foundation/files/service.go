@@ -18,15 +18,16 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	RequestUpload  API POST /v1/files · web POST /documents/{requirement} · web POST /requests/correction ·
+//	RequestUpload  API POST /v1/files · web POST /apply/applications/{id}/documents/{key} ·
+//	                 web POST /documents/{requirement} · web POST /requests/correction ·
 //	                 web POST /requests/correction/{id}/reply · web POST /requests/status
-//	Confirm        API POST /v1/files/{fileId}/confirm · web POST /documents/{requirement} ·
-//	                 web POST /requests/correction · web POST /requests/correction/{id}/reply ·
-//	                 web POST /requests/status
+//	Confirm        API POST /v1/files/{fileId}/confirm · web POST /apply/applications/{id}/documents/{key} ·
+//	                 web POST /documents/{requirement} · web POST /requests/correction ·
+//	                 web POST /requests/correction/{id}/reply · web POST /requests/status
 //	MyDownload     API GET /v1/files/{fileId}/url
-//	UsableBy       port student.Files
+//	UsableBy       port admission.Files · port student.Files
 //	IsClean        —
-//	DownloadURL    port student.Files
+//	DownloadURL    port admission.Files · port student.Files
 //
 // End of service index.
 

@@ -1,19 +1,24 @@
 package server
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
 
+	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
 	"unisys/internal/identity"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/config"
 	"unisys/internal/platform/httpx"
 	"unisys/internal/platform/telemetry"
+	"unisys/internal/server/lifecyclehttp"
 	"unisys/internal/tenancy"
 	"unisys/web"
 	"unisys/web/admin"
+	"unisys/web/applicant"
 	"unisys/web/student"
 )
 
@@ -37,6 +42,11 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 		// TODO: httpx.Idempotent(db) on x-idempotent routes
 	))
 
+	// M05's sign-up and open intakes: a school's host, no login (the operations are marked public)
+	for _, pattern := range lifecyclehttp.PublicAdmissionPaths {
+		mux.Handle(pattern, httpx.Chain(telemetry.Routed(api), tenancy.Middleware(inf.tenants), RateLimit(), Locale()))
+	}
+
 	// API contract and browsable docs, only outside staging and production.
 	if cfg.Env == "local" || cfg.Env == "test" {
 		mux.Handle("GET /openapi.yaml", specHandler(spec))
@@ -52,9 +62,13 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 
 	// web app (templ + htmx, ADR-003 §9) on the same services, on each school's host. Signed in
 	// through the school's realm (identity.Web), a page runs as the user, like /v1.
-	mux.Handle("/", httpx.Chain(web.Routes(web.Deps{Version: cfg.Version},
-		inf.webAuth.Register, student.Pages(studentDeps(a)), admin.Pages(withInbox(adminDeps(a), a))),
-		tenancy.Middleware(inf.tenants), Locale(), inf.webAuth.Session))
+	webApp := web.Routes(web.Deps{Version: cfg.Version},
+		inf.webAuth.Register, student.Pages(studentDeps(a)), admin.Pages(withInbox(adminDeps(a), a)), applicant.Pages(applicantDeps(a, cfg)))
+	mux.Handle("/", httpx.Chain(webApp, tenancy.Middleware(inf.tenants), Locale(), inf.webAuth.Session))
+
+	// M05 applicant portal: signing up is the one web form posted without a session, so it skips
+	// the session middleware (which refuses that) and checks its own double-submit token.
+	mux.Handle("POST "+applicant.SignUpPath, httpx.Chain(webApp, tenancy.Middleware(inf.tenants), RateLimit(), Locale()))
 
 	return httpx.Chain(mux,
 		httpx.Recover(), httpx.RequestID(), httpx.RealIP(cfg.HTTP.TrustedProxies),
@@ -104,7 +118,8 @@ const docsPage = `<!doctype html>
 // studentDeps are the services the student area of the web app calls.
 func studentDeps(a *App) student.Deps {
 	return student.Deps{Me: a.me, Fees: a.fee, Calendar: a.calendar, Programmes: a.programme, Payments: a.payment,
-		Registration: a.registration, Students: a.student, Files: a.files, Notifications: a.notification, Clock: a.inf.clock}
+		Registration: a.registration, Students: a.student, Files: a.files, Notifications: a.notification, Clock: a.inf.clock,
+		Holds: a.hold}
 }
 
 // adminDeps are the services the admin area of the web app calls.
@@ -113,5 +128,31 @@ func adminDeps(a *App) admin.Deps {
 		Roles: a.roles, Units: a.orgunit, Me: a.me, Calendar: a.calendar, Clock: a.inf.clock,
 		Fees: a.fee, Payments: a.payment,
 		Students: a.student, Registration: a.registration, Notifications: a.notification, Programmes: a.programme, Courses: a.course,
-		Rules: a.rules, Curricula: a.curriculum}
+		Rules: a.rules, Curricula: a.curriculum, Admissions: a.admission,
+		Holds: a.hold, HoldCounts: holdCounts{db: a.inf.db, d: a.holdDir}}
+}
+
+// holdCounts reads hold.Directory.ActiveCounts in a read transaction of its own, for the All
+// students list's Holds column (the page shows it only to hold readers).
+type holdCounts struct {
+	db interface {
+		ReadTx(ctx context.Context, fn func(context.Context) error) error
+	}
+	d *hold.Directory
+}
+
+func (c holdCounts) ActiveCounts(ctx context.Context, students []uuid.UUID) (map[uuid.UUID]int, error) {
+	var out map[uuid.UUID]int
+	err := c.db.ReadTx(ctx, func(ctx context.Context) error {
+		var err error
+		out, err = c.d.ActiveCounts(ctx, students)
+		return err
+	})
+	return out, err
+}
+
+// applicantDeps are the services the applicant portal (M05, /apply) calls.
+func applicantDeps(a *App, cfg config.Config) applicant.Deps {
+	return applicant.Deps{Admissions: a.admission, Me: a.me, Files: a.files, Notifications: a.notification, Clock: a.inf.clock,
+		Secure: cfg.Env == "staging" || cfg.Env == "production"}
 }

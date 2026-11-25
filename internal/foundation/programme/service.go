@@ -30,21 +30,36 @@ import (
 //	            web POST /admin/curricula/{id}/groups/remove · web POST /admin/curricula/{id}/remove ·
 //	            web POST /admin/curricula/{id}/{verb} · web POST /admin/programmes/{id}/curricula ·
 //	            web POST /admin/programmes/{id}/edit · web POST /admin/programmes/{id}/{verb} ·
+//	            web POST /admin/students/holds/place · web POST /admin/students/holds/{id}/lift ·
 //	            web POST /admin/students/{id}/status-requests · web POST /profile/contact
-//	List      API GET /v1/programmes · web GET /admin/announcements · web GET /admin/announcements/new ·
+//	List      API GET /v1/programmes · web GET /admin/admissions/new ·
+//	            web GET /admin/admissions/{intake}/{page} ·
+//	            web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/announcements ·
+//	            web GET /admin/announcements/new · web GET /admin/fees/invoices ·
+//	            web GET /admin/fees/invoices/missing · web GET /admin/fees/scholarships/new ·
+//	            web GET /admin/fees/scholarships/nominations · web GET /admin/fees/scholarships/{id} ·
+//	            web GET /admin/fees/scholarships/{id}/{page} · web GET /admin/fees/students/{id} ·
 //	            web GET /admin/matriculation · web GET /admin/programmes · web GET /admin/structure/{id} ·
 //	            web GET /admin/students · web GET /admin/students/documents ·
-//	            web GET /admin/students/{id} · web POST /admin/announcements ·
+//	            web GET /admin/students/holds · web GET /admin/students/{id} ·
+//	            web POST /admin/admissions/new · web POST /admin/admissions/{intake}/{page} ·
+//	            web POST /admin/admissions/{intake}/{page}/{item} ·
+//	            web POST /admin/admissions/{intake}/{page}/{item}/{verb} · web POST /admin/announcements ·
 //	            web POST /admin/announcements/bulk · web POST /admin/announcements/{id}/retract ·
-//	            web POST /admin/matriculation/batch · web POST /admin/matriculation/preview ·
-//	            web POST /admin/programmes · web POST /admin/structure/appointments/{id}/{verb} ·
+//	            web POST /admin/fees/invoices/missing/bulk · web POST /admin/fees/invoices/missing/issue ·
+//	            web POST /admin/fees/invoices/missing/issue-all · web POST /admin/fees/scholarships ·
+//	            web POST /admin/fees/scholarships/{id}/{verb} · web POST /admin/fees/students/{id}/issue ·
+//	            web POST /admin/fees/students/{id}/waivers · web POST /admin/matriculation/batch ·
+//	            web POST /admin/matriculation/preview · web POST /admin/programmes ·
+//	            web POST /admin/structure/appointments/{id}/{verb} ·
 //	            web POST /admin/structure/departments/{id}/archive ·
 //	            web POST /admin/structure/departments/{id}/edit ·
 //	            web POST /admin/structure/departments/{id}/move · web POST /admin/structure/heads ·
 //	            web POST /admin/structure/{id}/archive · web POST /admin/structure/{id}/bulk ·
 //	            web POST /admin/structure/{id}/departments · web POST /admin/structure/{id}/edit ·
 //	            web POST /admin/structure/{id}/refuse · web POST /admin/students/documents/bulk ·
-//	            web POST /admin/students/documents/{id}/review ·
+//	            web POST /admin/students/documents/{id}/review · web POST /admin/students/holds/bulk ·
+//	            web POST /admin/students/holds/place · web POST /admin/students/holds/{id}/lift ·
 //	            web POST /admin/students/{id}/status-requests
 //	Update    API PATCH /v1/programmes/{programmeId} · web POST /admin/programmes/{id}/edit
 //	Activate  API POST /v1/programmes/{programmeId}/activate · web POST /admin/programmes/{id}/{verb}

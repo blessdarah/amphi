@@ -255,7 +255,8 @@ type Candidate struct {
 	ID uuid.UUID
 	CandidateInput
 	Status    CandidateStatus
-	Matricule string // reserved at the first attempt, so a retry keeps it
+	PersonID  *uuid.UUID // set when admissions (M05) sent them: matriculation reuses this person and their user
+	Matricule string     // reserved at the first attempt, so a retry keeps it
 	StudentID *uuid.UUID
 	LastError string
 	CreatedBy uuid.UUID

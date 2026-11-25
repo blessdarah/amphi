@@ -15,6 +15,12 @@ const (
 	tagOfferings          = "Course offerings"
 	tagRegistration       = "Course registration"
 	tagRegistrationWindow = "Registration window"
+
+	tagIntakes      = "Admission intakes"
+	tagApplications = "Applications"
+	tagLists        = "Admission lists"
+	tagOffers       = "Offers"
+	tagApplicants   = "Applicants"
 )
 
 // Tags lists this module's resources, in the order the docs show them.
@@ -29,5 +35,10 @@ func Tags() []*huma.Tag {
 		{Name: tagOfferings, Description: "Which courses run in a semester, in which groups, for how many, taught by whom; HOD drafts, Dean approves (A-15)."},
 		{Name: tagRegistration, Description: "A student's course registration, final on submit, and add/drop (S-10, S-11)."},
 		{Name: tagRegistrationWindow, Description: "Following the window: progress, who hasn't registered, late and over-credit requests (A-17)."},
+		{Name: tagIntakes, Description: "Admission campaigns: programmes, places, fees, dates and documents; open, close, archive (A-12)."},
+		{Name: tagApplications, Description: "The review queue and vetting: form fee, documents, scores, flags and decisions (A-25)."},
+		{Name: tagLists, Description: "Each faculty's admission list: the officer sends it, the Dean of the faculty approves or returns it."},
+		{Name: tagOffers, Description: "Letters, offers, the waitlist and acceptance fees (A-27); paid offers go to the ready list (S-01)."},
+		{Name: tagApplicants, Description: "Signing up, applying, uploading, submitting and answering the offer (applicant P0-P3)."},
 	}
 }

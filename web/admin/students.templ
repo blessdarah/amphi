@@ -32,6 +32,9 @@ templ studentsView(v web.View, shell c.ShellProps, p studentsPage) {
 							<th>{ v.T("web.admin.window.col.programme") }</th>
 							<th class="c-num">{ v.T("web.admin.window.col.level") }</th>
 							<th>{ v.T("web.admin.window.col.status") }</th>
+							if p.Holds != nil {
+								<th>{ v.T("web.holds.title") }</th>
+							}
 						</tr>
 					</thead>
 					<tbody>
@@ -51,6 +54,11 @@ templ studentsView(v web.View, shell c.ShellProps, p studentsPage) {
 								<td>
 									@c.Status(studentStatus(v, s.Status))
 								</td>
+								if p.Holds != nil {
+									<td>
+										@holdsCell(v, s.ID, p.Holds[s.ID])
+									</td>
+								}
 							</tr>
 						}
 					</tbody>
@@ -84,6 +92,9 @@ templ recordView(v web.View, shell c.ShellProps, p recordPage) {
 				<span class="x-muted">{ p.Programme }</span>
 			}
 			<span class="x-muted">· { levelText(v, p.P.Student.Level) }</span>
+			if p.Fees {
+				<a class="x-rowlink" href={ templ.SafeURL("/admin/fees/students/" + p.P.Student.ID.String()) }>{ v.T("web.fees.student.record_link") }</a>
+			}
 		</div>
 		if p.Notice != "" {
 			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
@@ -108,6 +119,7 @@ templ recordView(v web.View, shell c.ShellProps, p recordPage) {
 				@requestsTable(v, p.Requests)
 			}
 		}
+		@holdsPanelView(v, p.Holds)
 		if len(p.P.History) > 0 {
 			@c.Card(c.CardProps{Title: v.T("web.admin.students.history")}) {
 				<ul class="x-steps">

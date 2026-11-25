@@ -1,0 +1,291 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/lifecycle/admission"
+	"unisys/internal/platform/i18n"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- Students → Admissions (M05, Paper P3-12) ----------
+
+func admCrumbs(v web.View, more ...c.Crumb) []c.Crumb {
+	out := []c.Crumb{{Label: v.T("web.shell.students"), Href: admissionsPath}, {Label: v.T("web.admin.rail.students_admissions"), Href: admissionsPath}}
+	return append(out, more...)
+}
+
+func intakeCrumbs(v web.View, in admission.IntakeView, more ...c.Crumb) []c.Crumb {
+	return admCrumbs(v, append([]c.Crumb{{Label: intakeName(v, in.Intake), Href: intakePath(in.ID)}}, more...)...)
+}
+
+// intakeMeta is the line under an intake's title: its code and its status.
+templ intakeMeta(v web.View, in admission.IntakeView) {
+	<div class="x-facultymeta">
+		<span class="c-tag c-mono">{ in.Code }</span>
+		@c.Status(intakeStatus(v, in.Status))
+		<span class="x-muted">{ dateRange(v, in.OpensOn, in.ClosesOn) }</span>
+	</div>
+}
+
+templ intakesView(v web.View, shell c.ShellProps, p intakesPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.title"), Sub: v.T("web.admissions.sub"), Crumbs: admCrumbs(v)}) {
+			if p.Manage && p.Any {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.open_intake"), Href: admissionsPath + "/new"})
+			}
+		}
+		if p.Notice != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
+		}
+		if !p.Manage {
+			@c.Banner(c.BannerProps{Tone: c.Info, Title: v.T("web.admissions.view_only"), Body: v.T("web.admissions.view_only_body")})
+		}
+		if !p.Any {
+			<section class="c-card">
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconPlus, Title: v.T("web.admissions.empty.title"), Body: v.T("web.admissions.empty.body")}) {
+					if p.Manage {
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.open_intake"), Href: admissionsPath + "/new"})
+					}
+				}
+			</section>
+		} else {
+			@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admissions.filter"), p.Tabs, p.Search), Pager: c.Pager(p.Pager)}) {
+				if len(p.Rows) == 0 {
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admissions.none"), Body: v.T("web.admissions.none_body")})
+				} else {
+					<table class="c-table">
+						<thead>
+							<tr>
+								<th>{ v.T("web.admissions.col.intake") }</th>
+								<th>{ v.T("web.admissions.col.dates") }</th>
+								<th class="c-num">{ v.T("web.admissions.col.programmes") }</th>
+								<th class="c-num">{ v.T("web.admissions.col.places") }</th>
+								<th>{ v.T("web.admissions.col.status") }</th>
+								<th><span class="x-sr">{ v.T("web.structure.col.actions") }</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, row := range p.Rows {
+								<tr>
+									<td>
+										<div class="c-cell__text">
+											<a class="c-cell__title" href={ templ.SafeURL(intakePath(row.In.ID)) }>{ intakeName(v, row.In.Intake) }</a>
+											<span class="c-cell__sub c-mono">{ row.In.Code }</span>
+										</div>
+									</td>
+									<td class="x-muted">{ dateRange(v, row.In.OpensOn, row.In.ClosesOn) }</td>
+									<td class="c-num">{ strconv.Itoa(len(row.In.Programmes)) }</td>
+									<td class="c-num">{ web.Number(v, places(row.In.Intake)) }</td>
+									<td>
+										@c.Status(intakeStatus(v, row.In.Status))
+									</td>
+									<td class="x-actions">
+										<span class="x-rowlinks">
+											if row.In.Status == admission.IntakeDraft && p.Manage {
+												<a href={ templ.SafeURL(setupHref(row.In.ID, stepDates)) }>{ v.T("web.admissions.continue_setup") }</a>
+											} else if row.In.Status != admission.IntakeDraft {
+												<a href={ templ.SafeURL(intakePath(row.In.ID, "/queue")) }>{ v.T("web.admissions.nav.queue") }</a>
+											}
+											for _, d := range row.Dean {
+												<a href={ templ.SafeURL(d.Href) }>{ d.Label }</a>
+											}
+										</span>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				}
+			}
+		}
+	}
+}
+
+// intakeOverviewView is an intake at a glance: dates, programmes and places, applications by
+// status, and what the caller may do with it.
+templ intakeOverviewView(v web.View, shell c.ShellProps, p intakeOverviewPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: intakeName(v, p.In.Intake), Crumbs: admCrumbs(v, c.Crumb{Label: intakeName(v, p.In.Intake)})}) {
+			if p.Manage {
+				switch p.In.Status {
+					case admission.IntakeDraft:
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.discard"), Href: intakePath(p.In.ID, "?confirm=discard"), Variant: c.Ghost})
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.continue_setup"), Href: setupHref(p.In.ID, stepDates)})
+					case admission.IntakeOpen:
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.change_dates"), Href: setupHref(p.In.ID, stepDates), Variant: c.Secondary})
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.close"), Href: intakePath(p.In.ID, "?confirm=close"), Variant: c.Secondary})
+					case admission.IntakeClosed:
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.archive"), Href: intakePath(p.In.ID, "?confirm=archive"), Variant: c.Secondary})
+				}
+			}
+			if p.In.Status != admission.IntakeDraft {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.nav.queue"), Href: intakePath(p.In.ID, "/queue")})
+			}
+		}
+		@intakeMeta(v, p.In)
+		if p.Notice != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if !p.Manage && !p.Vet {
+			@c.Banner(c.BannerProps{Tone: c.Info, Title: v.T("web.admissions.view_only"), Body: v.T("web.admissions.view_only_body")})
+		}
+		if p.In.Status != admission.IntakeDraft {
+			@c.Glance(c.GlanceProps{Title: v.T("web.admissions.overview.glance"), Hide: v.T("web.home.glance.hide"), Show: v.T("web.home.glance.show"),
+				Figures: []c.Figure{
+					{Label: v.T("web.admissions.overview.applications"), Value: web.Number(v, p.Total)},
+					{Label: v.T("web.admissions.queue.tab.review"), Value: web.Number(v, toReview(p.Counts))},
+					{Label: v.T("web.admissions.queue.tab.shortlisted"), Value: web.Number(v, p.Counts[admission.StatusShortlisted]+p.Counts[admission.StatusAdmitted]), Unit: strconvReplace(v.T("web.admissions.overview.of_places"), "{n}", web.Number(v, places(p.In.Intake)))},
+					{Label: v.T("web.admissions.queue.tab.waitlisted"), Value: web.Number(v, p.Counts[admission.StatusWaitlisted])},
+					{Label: v.T("web.admissions.queue.tab.not_admitted"), Value: web.Number(v, p.Counts[admission.StatusNotAdmitted])},
+				}})
+			<nav class="x-adm-links" aria-label={ v.T("web.admissions.overview.pages") }>
+				<a href={ templ.SafeURL(intakePath(p.In.ID, "/queue")) }>{ v.T("web.admissions.nav.queue") }</a>
+				if p.Vet {
+					<a href={ templ.SafeURL(intakePath(p.In.ID, "/scores")) }>{ v.T("web.admissions.scores.title") }</a>
+					<a href={ templ.SafeURL(intakePath(p.In.ID, "/lists")) }>{ v.T("web.admissions.nav.lists") }</a>
+				}
+				for _, d := range p.Dean {
+					<a href={ templ.SafeURL(d.Href) }>{ d.Label }</a>
+				}
+				if p.Offers {
+					<a href={ templ.SafeURL(intakePath(p.In.ID, "/letters")) }>{ v.T("web.admissions.nav.letters") }</a>
+					<a href={ templ.SafeURL(intakePath(p.In.ID, "/offers")) }>{ v.T("web.admissions.nav.offers") }</a>
+					<a href={ templ.SafeURL(intakePath(p.In.ID, "/waitlist")) }>{ v.T("web.admissions.nav.waitlist") }</a>
+				}
+			</nav>
+		}
+		@c.Card(c.CardProps{Title: v.T("web.admissions.overview.dates")}) {
+			<dl class="x-facts">
+				<div><dt>{ v.T("web.admissions.field.opensOn") }</dt><dd>{ dayText(v, p.In.OpensOn) }</dd></div>
+				<div><dt>{ v.T("web.admissions.field.closesOn") }</dt><dd>{ dayText(v, p.In.ClosesOn) }</dd></div>
+				<div><dt>{ v.T("web.admissions.field.listDueOn") }</dt><dd>{ dayText(v, p.In.ListDueOn) }</dd></div>
+				<div><dt>{ v.T("web.admissions.field.lettersBy") }</dt><dd>{ dayText(v, p.In.LettersBy) }</dd></div>
+				<div><dt>{ v.T("web.admissions.field.acceptBy") }</dt><dd>{ dayText(v, p.In.AcceptBy) }</dd></div>
+				<div><dt>{ v.T("web.admissions.field.formFee") }</dt><dd>{ xaf(v, p.In.FormFee) }</dd></div>
+				<div><dt>{ v.T("web.admissions.field.acceptanceFee") }</dt><dd>{ xaf(v, p.In.AcceptanceFee) }</dd></div>
+				<div><dt>{ v.T("web.admissions.field.maxChoices") }</dt><dd>{ strconv.Itoa(p.In.MaxChoices) }</dd></div>
+			</dl>
+		}
+		@c.TableCard(c.TableCardProps{Count: strconvReplace(v.T("web.admissions.setup.progs_summary"), "{n}", strconv.Itoa(len(p.In.Programmes)), "{places}", web.Number(v, places(p.In.Intake)))}) {
+			if len(p.In.Programmes) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconAcademics, Title: v.T("web.admissions.overview.no_programmes"), Body: v.T("admission.no_programmes")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.admissions.col.programme") }</th>
+							<th>{ v.T("web.admissions.col.route") }</th>
+							<th class="c-num">{ v.T("web.admissions.col.places") }</th>
+							<th class="c-num">{ v.T("web.admissions.queue.tab.shortlisted") }</th>
+							<th class="c-num">{ v.T("web.admissions.queue.tab.waitlisted") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, ip := range p.In.Programmes {
+							<tr>
+								<td>
+									<div class="c-cell__text">
+										<span class="c-cell__title">{ programmeName(v, p.In.Info[ip.ProgrammeID]) }</span>
+										<span class="c-cell__sub c-mono">{ p.In.Info[ip.ProgrammeID].Code } · { p.In.Info[ip.ProgrammeID].FacultyCode }</span>
+									</div>
+								</td>
+								<td>{ routeText(v, ip.Route) }</td>
+								<td class="c-num">{ web.Number(v, ip.Places) }</td>
+								<td class="c-num">{ web.Number(v, p.Lines[ip.ProgrammeID].Admit) }</td>
+								<td class="c-num">{ web.Number(v, p.Lines[ip.ProgrammeID].Waitlist) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Confirm != "" {
+			@c.Dialog(c.DialogProps{ID: "confirm", Danger: p.Confirm != "close", CloseURL: intakePath(p.In.ID),
+				Title: v.T("web.admissions.confirm." + p.Confirm + "_title"), Body: v.T("web.admissions.confirm." + p.Confirm + "_body")}) {
+				<form method="post" action={ templ.SafeURL(intakePath(p.In.ID, "/", confirmVerb(p.Confirm))) } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.In.Version) }/>
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: intakePath(p.In.ID), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.admissions.confirm." + p.Confirm), Variant: confirmVariant(p.Confirm)})
+					</div>
+				</form>
+			}
+		}
+	}
+}
+
+func confirmVerb(ask string) string {
+	if ask == "discard" {
+		return "delete"
+	}
+	return ask
+}
+
+func confirmVariant(ask string) c.Variant {
+	if ask == "close" {
+		return c.Primary
+	}
+	return c.Destructive
+}
+
+// previewView is the application form as applicants will see it, read-only, in either language.
+templ previewView(v web.View, shell c.ShellProps, p formPreviewPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.preview.title"), Sub: v.T("web.admissions.preview.sub"),
+			Crumbs: intakeCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.preview.title")})}) {
+			@c.FilterTabs(v.T("web.admissions.preview.lang"), []c.Tab{
+				{Label: "EN", Href: intakePath(p.In.ID, "/preview?lang=en"), Active: p.Lang == "en"},
+				{Label: "FR", Href: intakePath(p.In.ID, "/preview?lang=fr"), Active: p.Lang == "fr"},
+			})
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.preview.back"), Href: setupHref(p.In.ID, stepReview), Variant: c.Secondary})
+		}
+		<section class="c-card x-adm-preview" lang={ p.Lang }>
+			<h2>{ p.name() }</h2>
+			<p class="x-muted">{ i18n.T(p.Lang, "web.admissions.preview.intro") }</p>
+			<h3>{ i18n.T(p.Lang, "web.admissions.preview.personal") }</h3>
+			<ul class="x-adm-preview__list">
+				for _, k := range []string{"family_name", "given_names", "dob", "place_of_birth", "sex", "nationality", "email", "phone"} {
+					<li>{ i18n.T(p.Lang, "web.admissions.preview.f." + k) }</li>
+				}
+			</ul>
+			<h3>{ strconvReplace(i18n.T(p.Lang, "web.admissions.preview.choices"), "{n}", strconv.Itoa(p.In.MaxChoices)) }</h3>
+			<ul class="x-adm-preview__list">
+				for _, ip := range p.In.Programmes {
+					<li>
+						<strong>{ p.prog(ip.ProgrammeID) }</strong>
+						<span class="x-muted">· { i18n.T(p.Lang, "web.admissions.route." + string(ip.Route)) }</span>
+						if p.req(ip) != "" {
+							<span class="x-muted">· { p.req(ip) }</span>
+						}
+					</li>
+				}
+			</ul>
+			<h3>{ i18n.T(p.Lang, "web.admissions.preview.exam") }</h3>
+			<p class="x-muted">{ i18n.T(p.Lang, "web.admissions.preview.exam_body") }</p>
+			<h3>{ i18n.T(p.Lang, "web.admissions.preview.documents") }</h3>
+			<ul class="x-adm-preview__list">
+				for _, d := range p.In.Documents {
+					<li>
+						{ p.doc(d) }
+						<span class="x-muted">· { i18n.T(p.Lang, requiredKey(d.Required)) }</span>
+					</li>
+				}
+			</ul>
+			<h3>{ i18n.T(p.Lang, "web.admissions.preview.fee") }</h3>
+			<p>{ xafIn(p.Lang, int64(p.In.FormFee)) }</p>
+		</section>
+	}
+}
+
+func requiredKey(req bool) string {
+	if req {
+		return "web.admissions.required"
+	}
+	return "web.admissions.optional"
+}

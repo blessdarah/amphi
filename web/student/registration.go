@@ -405,6 +405,8 @@ func gateFrom(v web.View, g apperr.Gate, mv m07.MyView, status string) gateView 
 			gv.Action, gv.Href = v.T("web.student.registration.gate.pay"), "/fees"
 		case "request_late_registration":
 			gv.Action, gv.Href = v.T("web.student.registration.gate.ask_late"), regPath+"/requests#late"
+		case "see_hold": // a hold placed by an office (M17): /holds says what lifts it
+			gv.Body, gv.Action, gv.Href = v.T("web.student.holds.gate_body"), v.T("web.student.holds.see"), "/holds"
 		}
 	}
 	return gv

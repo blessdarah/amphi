@@ -2,6 +2,7 @@ package fee
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -15,6 +16,7 @@ import (
 //
 //	CurrentInvoice     internal/server/adapter
 //	PayableInstalment  internal/server/adapter
+//	OverdueBlocking    internal/server/adapter
 //
 // End of service index.
 
@@ -73,4 +75,40 @@ func (d *Directory) current(ctx context.Context, studentID uuid.UUID) (*Invoice,
 		return nil, err
 	}
 	return d.invoices.CurrentForStudent(ctx, studentID, year.ID)
+}
+
+// OverdueItem is one instalment that puts its student on a fee hold today, with the invoice's
+// hold settings: exactly what the daily job announces as InstalmentOverdue (LLD M17 §10.3).
+type OverdueItem struct {
+	InvoiceID, StudentID uuid.UUID
+	Seq                  int
+	DueOn                time.Time
+	Remaining            money.XAF
+	Blocks, LiftRoles    []string
+}
+
+// OverdueBlocking lists every instalment that blocks today (Invoice.OverdueBlocking), for the
+// hold module's nightly reconcile (a read-only transaction: nothing is locked).
+func (d *Directory) OverdueBlocking(ctx context.Context) ([]OverdueItem, error) {
+	today := d.calendar.Today(ctx)
+	ids, err := d.invoices.OverdueCandidates(ctx, today)
+	if err != nil {
+		return nil, err
+	}
+	var out []OverdueItem
+	for _, id := range ids {
+		inv, err := d.invoices.Invoice(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, seq := range inv.OverdueBlocking(today) {
+			for _, in := range inv.Instalments {
+				if in.Seq == seq {
+					out = append(out, OverdueItem{InvoiceID: inv.ID, StudentID: inv.StudentID, Seq: seq, DueOn: in.DueOn,
+						Remaining: inv.InstalmentRemaining(seq), Blocks: inv.Rules.Holds.Blocks, LiftRoles: inv.Rules.Holds.LiftRoles})
+				}
+			}
+		}
+	}
+	return out, nil
 }

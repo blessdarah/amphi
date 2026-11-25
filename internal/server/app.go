@@ -35,6 +35,7 @@ import (
 	"unisys/internal/foundation/setup"
 	"unisys/internal/foundation/staff"
 	"unisys/internal/gate"
+	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
 	"unisys/internal/outbox"
@@ -95,6 +96,7 @@ type App struct {
 	notification *notification.Service
 	registration *registration.Service
 	marks        *marks.Service
+	admission    *admission.Service
 }
 
 func (a *App) onClose(f func() error) { a.closers = append(a.closers, f) }

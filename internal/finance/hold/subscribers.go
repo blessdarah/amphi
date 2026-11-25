@@ -5,13 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 
 	"github.com/google/uuid"
 
-	"unisys/internal/audit"
 	"unisys/internal/outbox"
+	"unisys/internal/platform/ids"
 )
 
 // Service index: who calls each method from outside the package.
@@ -19,26 +17,55 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	OnBalanceChanged  server
+//	OnInstalmentOverdue  server
+//	OnBalanceChanged     server
 //
 // End of service index.
 
-// Consumed events, registered in server/worker.go. Each must be idempotent (inbox dedupe).
-const SubscriberLiftOnPayment = "finance.hold.lift_on_payment"
+// Consumed events, registered in server/worker.go. Each must be idempotent (inbox dedupe, and
+// the one-active-hold-per-source index for places).
+const (
+	SubscriberLiftOnPayment  = "finance.hold.lift_on_payment"
+	SubscriberPlaceOnOverdue = "finance.hold.place_on_overdue"
+)
 
-// AuditLift is the audit action of a hold the system lifted.
-const AuditLift audit.Action = "hold.lift"
+// instalmentOverdue is the part of fee's InstalmentOverdue that holds use (LLD M17 § 10.3):
+// invoiceId, studentId, seq, dueOn, remaining, blocks[], liftRoles[]. Unknown fields are ignored.
+type instalmentOverdue struct {
+	InvoiceID uuid.UUID `json:"invoiceId"`
+	StudentID uuid.UUID `json:"studentId"`
+	Seq       int       `json:"seq"`
+	Blocks    []Block   `json:"blocks"`
+	LiftRoles []string  `json:"liftRoles"`
+}
+
+// OnInstalmentOverdue places a system fee hold for the instalment, once: delivered again, or
+// with the hold already placed by the reconcile, it changes nothing.
+func (s *Service) OnInstalmentOverdue(ctx context.Context, e outbox.Envelope) error {
+	var ev instalmentOverdue
+	if err := json.Unmarshal(e.Payload, &ev); err != nil {
+		return fmt.Errorf("hold: decode %s: %w", e.Type, err)
+	}
+	if ev.StudentID == uuid.Nil || ev.InvoiceID == uuid.Nil {
+		return fmt.Errorf("hold: %s without a student or invoice", e.Type)
+	}
+	h := PlaceForInstalment(ids.New(), ev.StudentID, ev.InvoiceID, ev.Seq, ev.Blocks, ev.LiftRoles, s.d.Clock.Now())
+	_, err := s.placeBySystem(ctx, h, AuditPlace, "instalment overdue")
+	return err
+}
 
 // balanceChanged is the part of fee's InvoiceBalanceChanged that holds use: hold re-derives from
-// the event and never reads invoices (LLD M17 §5).
+// the event and never reads invoices (LLD M17 § 5). It also comes after waivers, awards, penalties
+// and credit, with no paymentId.
 type balanceChanged struct {
 	InvoiceID       uuid.UUID `json:"invoiceId"`
 	StudentID       uuid.UUID `json:"studentId"`
 	OverdueBlocking []int     `json:"overdueBlocking"`
 }
 
-// OnBalanceChanged lifts every hold from this invoice whose instalment is no longer overdue.
-// It runs in the dispatcher's transaction for this subscriber.
+// OnBalanceChanged lifts every system fee hold from this invoice whose instalment is no longer
+// overdue. It runs in the dispatcher's transaction for this subscriber, so a student who just
+// paid sees the hold gone when the success screen asks again (ADR-008).
 func (s *Service) OnBalanceChanged(ctx context.Context, e outbox.Envelope) error {
 	var ev balanceChanged
 	if err := json.Unmarshal(e.Payload, &ev); err != nil {
@@ -48,37 +75,20 @@ func (s *Service) OnBalanceChanged(ctx context.Context, e outbox.Envelope) error
 	if err != nil {
 		return err
 	}
-	now := s.d.Clock.Now()
 	for _, h := range holds {
-		if !cleared(h.SourceRef, ev.OverdueBlocking) {
+		if h.Kind != KindFee || !cleared(h, ev.OverdueBlocking) {
 			continue
 		}
-		lifted, err := s.d.Store.Lift(ctx, h.ID, now)
-		if err != nil {
-			return err
-		}
-		if !lifted {
-			continue
-		}
-		after := h
-		after.Status, after.LiftedAt = StatusLifted, &now
-		if err := audit.Record(ctx, AuditLift, "hold", h.ID, h, after, "instalment paid"); err != nil {
-			return err
-		}
-		if err := outbox.Publish(ctx, Lifted{HoldID: h.ID, StudentID: h.StudentID, Kind: h.Kind, SourceRef: h.SourceRef}, 2); err != nil {
+		if _, err := s.liftBySystem(ctx, h, AuditLift, LiftInstalmentPaid); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// cleared: the instalment in a hold's source ref ('<invoiceId>:<seq>') is not overdue any more.
-// A ref that can't be read is left alone.
-func cleared(sourceRef string, overdue []int) bool {
-	_, seqStr, ok := strings.Cut(sourceRef, ":")
-	if !ok {
-		return false
-	}
-	seq, err := strconv.Atoi(seqStr)
-	return err == nil && !slices.Contains(overdue, seq)
+// cleared: the instalment of a system fee hold is not overdue any more. A ref that can't be read
+// is left alone.
+func cleared(h Hold, overdue []int) bool {
+	_, seq, ok := h.Instalment()
+	return ok && !slices.Contains(overdue, seq)
 }

@@ -1,0 +1,297 @@
+package admin
+
+import (
+	"strconv"
+	"strings"
+
+	"unisys/internal/lifecycle/admission"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- Students → Admissions: the admission lists (M05, Paper P3-12) ----------
+
+// admPageTabs links the intake's pages this part builds: Lists, Letters, Offers, Waitlist.
+templ admPageTabs(v web.View, in admIntake, active string) {
+	@c.UnderlineTabs(v.T("web.admissions.lists.pages"), []c.Tab{
+		{Label: v.T("web.admissions.lists.title"), Href: in.Href("lists"), Active: active == "lists"},
+		{Label: v.T("web.admissions.letters.title"), Href: in.Href("letters"), Active: active == "letters"},
+		{Label: v.T("web.admissions.offers.title"), Href: in.Href("offers"), Active: active == "offers"},
+		{Label: v.T("web.admissions.offers.waitlist.title"), Href: in.Href("waitlist"), Active: active == "waitlist"},
+	})
+}
+
+templ admTabsOnly(label string, tabs []c.Tab) {
+	@c.FilterTabs(label, tabs)
+}
+
+templ admFlash(flash, alert string) {
+	if flash != "" {
+		@c.Alert(c.AlertProps{Tone: c.Success, Title: flash})
+	}
+	if alert != "" {
+		@c.Alert(c.AlertProps{Tone: c.Danger, Title: alert, Role: "alert"})
+	}
+}
+
+templ admListsView(v web.View, shell c.ShellProps, p admListsPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admissions.lists.title"), Sub: v.T("web.admissions.lists.sub"),
+			Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.lists.title")})}) {
+			if p.Ready > 0 {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.letters.open"), Href: p.In.Href("letters")})
+			}
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.In.Code }</span>
+			<span class="x-muted">{ strconvReplace(v.T("web.admissions.lists.due"), "{date}", admDate(v, p.In.ListDueOn)) }</span>
+		</div>
+		@admPageTabs(v, p.In, "lists")
+		@admFlash(p.Flash, p.Alert)
+		if p.Ready > 0 {
+			@c.Banner(c.BannerProps{Tone: c.Success, Title: count(v.T(plural(p.Ready, "web.admissions.lists.ready_one", "web.admissions.lists.ready")), p.Ready),
+				Body: v.T("web.admissions.lists.ready_body")})
+		}
+		@c.TableCard(c.TableCardProps{Footer: v.T("web.admissions.lists.footnote")}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admissions.lists.empty"), Body: v.T("web.admissions.lists.empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.admissions.lists.col.faculty") }</th>
+							<th>{ v.T("web.admissions.lists.col.status") }</th>
+							<th class="c-num">{ v.T("web.admissions.lists.col.places") }</th>
+							<th class="c-num">{ v.T("web.admissions.lists.col.admit") }</th>
+							<th class="c-num">{ v.T("web.admissions.lists.col.waitlist") }</th>
+							<th class="c-num">{ v.T("web.admissions.lists.col.not_admitted") }</th>
+							<th class="c-num">{ v.T("web.admissions.lists.col.lowest") }</th>
+							<th class="c-num">{ v.T("web.admissions.lists.col.unfilled") }</th>
+							<th>{ v.T("web.admissions.lists.col.programmes") }</th>
+							<th><span class="x-sr">{ v.T("web.admissions.lists.col.actions") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, x := range p.Rows {
+							<tr>
+								<td>
+									<div class="c-cell__text">
+										<a class="c-cell__title" href={ templ.SafeURL(p.In.Href("lists/" + x.FacultyID.String())) }>{ x.Name }</a>
+										if x.Label != "" {
+											<span class="c-cell__sub c-mono">{ x.Label }</span>
+										}
+									</div>
+								</td>
+								<td>
+									@c.Status(listStatus(v, x.FacultyList))
+									if x.Status == admission.ListReturned && x.List != nil && x.List.Comment != "" {
+										<p class="x-muted">{ x.List.Comment }</p>
+									}
+								</td>
+								<td class="c-num">{ strconv.Itoa(x.Places) }</td>
+								<td class="c-num">{ strconv.Itoa(x.Admit) }</td>
+								<td class="c-num">{ strconv.Itoa(x.Waitlist) }</td>
+								<td class="c-num">{ strconv.Itoa(x.NotAdmitted) }</td>
+								<td class="c-num">{ lowestText(x.Lowest) }</td>
+								<td class={ "c-num", templ.KV("x-warn", x.Unfilled > 0) }>{ strconv.Itoa(x.Unfilled) }</td>
+								<td class="c-mono">{ strings.Join(x.Codes, ", ") }</td>
+								<td>
+									<div class="x-rowlinks">
+										if p.CanSend && sendable(x.FacultyList) {
+											if x.Open > 0 {
+												<a class="x-rowlink x-rowlink--danger" href={ templ.SafeURL(p.In.Href("queue")) }>
+													{ count(v.T(plural(x.Open, "web.admissions.lists.blocked_one", "web.admissions.lists.blocked")), x.Open) }
+												</a>
+											} else {
+												<form method="post" action={ templ.SafeURL(p.In.Href("lists/" + x.FacultyID.String() + "/send")) } class="x-inline">
+													@web.CSRFField(v)
+													@c.Button(c.ButtonProps{Label: v.T("web.admissions.lists.send"), Size: c.Small,
+														Attrs: templ.Attributes{"aria-label": v.T("web.admissions.lists.send") + " · " + x.Name}})
+												</form>
+											}
+										}
+										@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.lists.open"), Href: p.In.Href("lists/" + x.FacultyID.String()),
+											Variant: c.Secondary, Size: c.Small, Attrs: templ.Attributes{"aria-label": v.T("web.admissions.lists.open") + " · " + x.Name}})
+									</div>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+// ---------- one faculty's list: the Dean approves or returns it ----------
+
+templ admListView(v web.View, shell c.ShellProps, p admListPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: strconvReplace(v.T("web.admissions.lists.list_title"), "{faculty}", p.Name),
+			Crumbs: listCrumbs(v, p.In, c.Crumb{Label: v.T("web.admissions.lists.title"), Href: p.In.Href("lists")}, c.Crumb{Label: p.Name})}) {
+			if p.CanApprove {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.lists.return"), Href: p.Href("?return=1"), Variant: c.Secondary})
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.admissions.lists.approve"), Href: p.Href("?approve=1")})
+			}
+			if p.CanSend && p.FL.Open == 0 {
+				<form method="post" action={ templ.SafeURL(p.Href("/send")) } class="x-inline">
+					@web.CSRFField(v)
+					<input type="hidden" name="from" value="list"/>
+					@c.Button(c.ButtonProps{Label: v.T("web.admissions.lists.send")})
+				</form>
+			}
+		}
+		<div class="x-moneymeta">
+			if p.Label != "" {
+				<span class="c-tag c-mono">{ p.Label }</span>
+			}
+			@c.Status(listStatus(v, p.FL))
+		</div>
+		@admFlash(p.Flash, p.Alert)
+		@admListBanner(v, p)
+		@c.TableCard(c.TableCardProps{Toolbar: admTabsOnly(v.T("web.admissions.lists.tabs"), p.Tabs), Footer: listFooter(v, p.FL), Pager: admPager(p)}) {
+			if p.Tab == "" {
+				@admLinesTable(v, p)
+			} else if len(p.Apps) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.admissions.lists.none"), Body: v.T("web.admissions.lists.none_body")})
+			} else {
+				@admAppsTable(v, p)
+			}
+		}
+		@admTrail(v, p.Trail)
+		if p.Dialog == "approve" {
+			@c.Dialog(c.DialogProps{ID: "approve", CloseURL: p.Href(""), Title: approveTitle(v, p.FL), Body: approveBody(v, p.FL)}) {
+				<form method="post" action={ templ.SafeURL(p.Href("/approve")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.FL.List.Version) }/>
+					@c.Field(c.FieldProps{ID: "comment", Label: v.T("web.admissions.lists.comment"), Optional: v.T("web.admissions.lists.optional")}) {
+						@c.Textarea(c.TextareaProps{ID: "comment", Name: "comment", Value: p.Comment, MaxLength: 1000})
+					}
+					<div class="c-dialog__actions">
+						if p.Signed != "" {
+							<span class="x-muted x-grow">{ strconvReplace(v.T("web.admissions.lists.signed_as"), "{name}", p.Signed) }</span>
+						}
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: p.Href(""), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.admissions.lists.approve_short")})
+					</div>
+				</form>
+			}
+		}
+		if p.Dialog == "return" {
+			@c.Dialog(c.DialogProps{ID: "return", Danger: true, CloseURL: p.Href(""), Title: v.T("web.admissions.lists.return.title"), Body: v.T("web.admissions.lists.return.body")}) {
+				<form method="post" action={ templ.SafeURL(p.Href("/return")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.FL.List.Version) }/>
+					@c.Field(c.FieldProps{ID: "comment", Label: v.T("web.admissions.lists.comment"), Error: p.CommentErr}) {
+						@c.Textarea(c.TextareaProps{ID: "comment", Name: "comment", Value: p.Comment, MaxLength: 1000, Invalid: p.CommentErr != ""})
+					}
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: p.Href(""), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.admissions.lists.return"), Variant: c.Destructive})
+					</div>
+				</form>
+			}
+		}
+	}
+}
+
+func admPager(p admListPage) templ.Component {
+	if p.Tab == "" {
+		return nil
+	}
+	return c.Pager(p.Pager)
+}
+
+templ admListBanner(v web.View, p admListPage) {
+	if tone, title, body := listBanner(v, p); title != "" {
+		@c.Alert(c.AlertProps{Tone: tone, Title: title, Body: body})
+	}
+}
+
+templ admLinesTable(v web.View, p admListPage) {
+	<table class="c-table">
+		<thead>
+			<tr>
+				<th>{ v.T("web.admissions.lists.col.programme") }</th>
+				<th>{ v.T("web.admissions.lists.col.code") }</th>
+				<th class="c-num">{ v.T("web.admissions.lists.col.places") }</th>
+				<th class="c-num">{ v.T("web.admissions.lists.col.admit") }</th>
+				<th class="c-num">{ v.T("web.admissions.lists.col.waitlist") }</th>
+				<th class="c-num">{ v.T("web.admissions.lists.col.lowest") }</th>
+			</tr>
+		</thead>
+		<tbody>
+			for _, l := range p.Lines {
+				<tr class={ templ.KV("x-unfilled", unfilled(l.ProgrammeLine) > 0) }>
+					<td><span class="c-cell__title">{ l.Name }</span></td>
+					<td class="c-mono">{ l.Code }</td>
+					<td class="c-num">{ strconv.Itoa(l.Places) }</td>
+					<td class="c-num">
+						{ strconv.Itoa(l.Admit) }
+						if n := unfilled(l.ProgrammeLine); n > 0 {
+							<span class="x-warn x-block">{ count(v.T("web.admissions.lists.n_unfilled"), n) }</span>
+						}
+					</td>
+					<td class="c-num">{ strconv.Itoa(l.Waitlist) }</td>
+					<td class="c-num">{ lowestText(l.LowestAdmitted) }</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+templ admAppsTable(v web.View, p admListPage) {
+	<table class="c-table">
+		<thead>
+			<tr>
+				if p.Tab == "waitlist" {
+					<th class="c-num">{ v.T("web.admissions.lists.col.rank") }</th>
+				}
+				<th>{ v.T("web.admissions.lists.col.applicant") }</th>
+				<th>{ v.T("web.admissions.lists.col.code") }</th>
+				<th class="c-num">{ v.T("web.admissions.lists.col.score") }</th>
+			</tr>
+		</thead>
+		<tbody>
+			for _, a := range p.Apps {
+				<tr>
+					if p.Tab == "waitlist" {
+						<td class="c-num">{ strconv.Itoa(a.Rank) }</td>
+					}
+					@admApplicantCell(a.ID.String(), a.Name, a.Number)
+					<td class="c-mono">{ a.Code }</td>
+					<td class="c-num">{ a.Score }</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+// admApplicantCell is an applicant's name (to their application record) and number.
+templ admApplicantCell(id, name, number string) {
+	<td>
+		<div class="c-cell">
+			@c.Avatar(c.AvatarProps{Initials: initialsOf(name), Size: "sm"})
+			<div class="c-cell__text">
+				<a class="c-cell__title" href={ templ.SafeURL("/admin/admissions/applications/" + id) }>{ name }</a>
+				<span class="c-cell__sub c-mono">{ number }</span>
+			</div>
+		</div>
+	</td>
+}
+
+// admTrail is the approval trail: one step per stage, a dot in its tone (never colour alone:
+// each step says what happened).
+templ admTrail(v web.View, steps []admStep) {
+	<section class="c-card">
+		<h2 class="c-card__title">{ v.T("web.admissions.lists.trail.title") }</h2>
+		<ol class="x-trail">
+			for _, s := range steps {
+				<li class={ "x-trail__step", "x-trail__step--" + string(s.Tone) }>
+					<span class="x-trail__title">{ s.Title }</span>
+					<span class="x-muted">{ s.Sub }</span>
+				</li>
+			}
+		</ol>
+	</section>
+}
