@@ -38,7 +38,7 @@ templ coursesView(v web.View, shell c.ShellProps, p coursesPage) {
 				}
 			</section>
 		} else {
-			@c.TableCard(c.TableCardProps{Toolbar: coursesToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager),
+			@c.TableCard(c.TableCardProps{Toolbar: coursesToolbar(v, p), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager),
 				Footer: v.T("web.courses.foot")}) {
 				if len(p.Rows) == 0 {
 					@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.courses.none"), Body: v.T("web.courses.none_body")})

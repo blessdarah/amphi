@@ -333,7 +333,8 @@ func TestWebMoney(t *testing.T) {
 		t.Fatalf("versions: %d", st)
 	}
 	st, body, _ = bursar.get("/admin/fees/structures?view=versions&programme=" + programme.String() + "&year=" + year.String())
-	if st != 200 || !strings.Contains(body, "BSC-CSC") || strings.Contains(body, "BSC-OLD") || !strings.Contains(body, "1 structure matches") ||
+	if st != 200 || !strings.Contains(body, "BSC-CSC") || strings.Count(body, "BSC-OLD") != 1 || !strings.Contains(body, `<span class="c-menu__label">BSC-OLD</span>`) ||
+		!strings.Contains(body, "1 structure matches") ||
 		!strings.Contains(body, `aria-label="Remove filter: Programme is BSC-CSC"`) {
 		t.Fatalf("versions, one programme: %d", st)
 	}

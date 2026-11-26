@@ -36,7 +36,7 @@ templ scholarshipsView(v web.View, shell c.ShellProps, p scholPage) {
 			@scholEmpty(v, p)
 		} else {
 			@c.Glance(scholGlance(v, p))
-			@c.TableCard(c.TableCardProps{Toolbar: scholToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Footer: scholFoot(v, p), Pager: c.Pager(p.Pager)}) {
+			@c.TableCard(c.TableCardProps{Toolbar: scholToolbar(v, p), Filters: c.Filters(p.FilterBar), Footer: scholFoot(v, p), Pager: c.Pager(p.Pager)}) {
 				@schemesTable(v, p)
 			}
 		}

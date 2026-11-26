@@ -91,20 +91,48 @@ func TestFilters(t *testing.T) {
 		p.Chips[0].Remove != "/admin/students?status=active" || p.Match != "412 students match" {
 		t.Fatalf("%+v", p)
 	}
-	if len(p.Add) != 1 || p.Add[0].Options[0].Href != "/admin/students?faculty=f1&level=300&status=active" || p.Add[0].Options[0].Count != "1,204" {
+	// Both fields stay in the Filter menu: the applied level ticked (choosing it again removes it).
+	if len(p.Add) != 2 || !p.Add[0].Options[1].Active || p.Add[0].Options[1].Href != "/admin/students?status=active" ||
+		p.Add[0].Options[0].Active || p.Add[1].Options[0].Href != "/admin/students?faculty=f1&level=300&status=active" ||
+		p.Add[1].Options[0].Count != "1,204" {
 		t.Fatalf("%+v", p.Add)
 	}
 	var b bytes.Buffer
-	card := c.TableCard(c.TableCardProps{Filters: c.FilterBar(p), Pager: c.Pager(tb.Pager(v, 412, 25))})
+	card := c.TableCard(c.TableCardProps{Filters: c.Filters(p), Pager: c.Pager(tb.Pager(v, 412, 25))})
 	if err := card.Render(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
 	got := b.String()
 	for _, want := range []string{`class="c-filterbar"`, `href="/admin/students?status=active"`, `aria-label="Remove filter: Level is 300"`,
-		"+ Filter", `class="c-pager"`, "26–50 of 412", `href="/admin/students?level=300&amp;status=active"`, `aria-label="Next page"`,
+		`class="c-dropdown c-filterbtn"`, ">Filter<", `<span class="c-filterbtn__count">1</span>`, `class="c-pager"`, "26–50 of 412", `href="/admin/students?level=300&amp;status=active"`, `aria-label="Next page"`,
 		`href="/admin/students?level=300&amp;rows=50&amp;status=active"`, `href="/admin/students?level=300&amp;page=3&amp;status=active"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in\n%s", want, got)
 		}
+	}
+}
+
+// TestFilterButtonBesideSearch: with no filter applied the row under the toolbar has only the
+// match count, the Filter button sits after the search, and from 8 options up its menu has a search.
+func TestFilterButtonBesideSearch(t *testing.T) {
+	v := View{Locale: "en"}
+	tb := tableAt(t, "/admin/students")
+	opts := []FilterValue{}
+	for _, l := range []string{"100", "200", "300", "400", "500", "600", "700", "800"} {
+		opts = append(opts, FilterValue{Value: l, Label: l})
+	}
+	p := tb.Filters(v, "{n} students match", 9, Filter{Key: "level", Label: "Level", Options: opts})
+	var b bytes.Buffer
+	if err := c.TableCard(c.TableCardProps{Toolbar: c.Search(c.SearchProps{Action: "/admin/students"}), Filters: c.Filters(p)}).Render(context.Background(), &b); err != nil {
+		t.Fatal(err)
+	}
+	got := b.String()
+	if strings.Contains(got, `class="c-chip"`) || !strings.Contains(got, "9 students match") || strings.Contains(got, "c-filterbtn__count") ||
+		strings.Contains(got, "c-chip--add") {
+		t.Errorf("no chips or count badge without a filter, and no + Filter in the row:\n%s", got)
+	}
+	search, button := strings.Index(got, `class="c-search"`), strings.Index(got, `class="c-dropdown c-filterbtn"`)
+	if search < 0 || button < search || !strings.Contains(got, `data-menu-search="on"`) || !strings.Contains(got, `placeholder="Search filters"`) {
+		t.Errorf("Filter button after the search, with a search in its menu:\n%s", got)
 	}
 }

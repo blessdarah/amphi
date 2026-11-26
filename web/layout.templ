@@ -25,9 +25,12 @@ templ page(v View, content templ.Component) {
 			<link rel="stylesheet" href={ v.asset("app.css") }/>
 			<script src={ v.asset("htmx.min.js") } defer></script>
 			<script src={ v.asset("table.js") } defer></script>
+			<script src={ v.asset("select.js") } defer></script>
 		</head>
 		<body
 			hx-boost="true"
+			data-select-search={ v.T("web.select.search") }
+			data-select-none={ v.T("web.select.none") }
 			if v.CSRF != "" {
 				hx-headers={ v.csrfHeaders() }
 			}

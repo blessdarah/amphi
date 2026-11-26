@@ -28,7 +28,7 @@ import (
 
 // The records table pages in SQL (a school has thousands of students): CountStudents tallies the
 // search per status, faculty, programme and level, so one query gives the tabs' counts, the
-// "+ Filter" options with their counts and the total, all in the caller's scope.
+// Filter menu options with their counts and the total, all in the caller's scope.
 
 type studentsPage struct {
 	Rows       []student.Listed

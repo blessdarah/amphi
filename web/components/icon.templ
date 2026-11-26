@@ -18,6 +18,7 @@ const (
 	IconCampus      IconName = "campus"
 	IconBuilding    IconName = "building"
 	IconSearch       IconName = "search"
+	IconFilter       IconName = "filter"
 	IconHome         IconName = "home"
 	IconInbox        IconName = "inbox"
 	IconAcademics    IconName = "academics"
@@ -88,6 +89,8 @@ templ Icon(name IconName, size int) {
 				<path d="M7 10h4M7 14h10"></path>
 			case IconCampus:
 				<path d="M3 10 12 4l9 6M5 10v9h14v-9M10 19v-5h4v5"></path>
+			case IconFilter:
+				<path d="M4 6h16M7 12h10M10 18h4"></path>
 			case IconSearch:
 				<circle cx="11" cy="11" r="7"></circle>
 				<path d="m20 20-3.5-3.5"></path>

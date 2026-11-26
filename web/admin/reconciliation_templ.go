@@ -424,7 +424,7 @@ func reconToolbar(v web.View, p reconPage) templ.Component {
 // reconCard is a queue's table card: tabs and search, the filters, the bulk bar and the pager
 // in the footer.
 func reconCard(v web.View, p reconPage, foot string) c.TableCardProps {
-	return c.TableCardProps{Toolbar: reconToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Footer: foot, Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}
+	return c.TableCardProps{Toolbar: reconToolbar(v, p), Filters: c.Filters(p.FilterBar), Footer: foot, Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}
 }
 
 // reconBulkHead is the tick-all header cell, when the tab has a bulk bar.

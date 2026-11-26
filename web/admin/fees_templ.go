@@ -341,7 +341,7 @@ func feesToolbar(v web.View, p feesPage) templ.Component {
 func feesCard(v web.View, p feesPage) c.TableCardProps {
 	props := c.TableCardProps{Toolbar: feesToolbar(v, p), Footer: v.T("web.admin.fees.foot")}
 	if p.View == "versions" {
-		props.Filters, props.Pager, props.Bulk = c.FilterBar(p.FilterBar), c.Pager(p.Pager), c.BulkBarOf(p.Bulk)
+		props.Filters, props.Pager, props.Bulk = c.Filters(p.FilterBar), c.Pager(p.Pager), c.BulkBarOf(p.Bulk)
 	}
 	return props
 }

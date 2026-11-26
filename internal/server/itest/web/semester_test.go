@@ -327,7 +327,7 @@ func TestWebOfferingsAndWindow(t *testing.T) {
 		t.Fatalf("approve: %d %s", st, to)
 	}
 	_, body, _ = hod.get(s.page("show", "approved"))
-	contains(t, "approved", body, "Approved", "Class list", "Withdraw", "4 offerings match", "1–4 of 4", "+ Filter", "Tuesday")
+	contains(t, "approved", body, "Approved", "Class list", "Withdraw", "4 offerings match", "1–4 of 4", `class="c-dropdown c-filterbtn"`, "Tuesday")
 	// The records table: a day filter is a chip; the tabs and the search keep it.
 	_, body, _ = hod.get(s.page("show", "approved", "day", "2"))
 	contains(t, "day filter", body, "Day is", "Tuesday", "1 offering matches", "CSC211", "1–1 of 1",
@@ -476,7 +476,7 @@ func TestWebAnnouncements(t *testing.T) {
 		t.Fatalf("retract: %d %s", st, to)
 	}
 	_, body, _ = hod.get("/admin/announcements")
-	contains(t, "retracted", body, "Retracted", "1 announcement matches", "1–1 of 1", "+ Filter")
+	contains(t, "retracted", body, "Retracted", "1 announcement matches", "1–1 of 1", `class="c-dropdown c-filterbtn"`)
 	_, body, _ = hod.get("/admin/announcements?status=published")
 	contains(t, "published tab", body, "No announcement matches")
 	_, body, _ = hod.get("/admin/announcements?status=retracted&audience=department&q=lab")

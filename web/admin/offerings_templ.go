@@ -1004,7 +1004,7 @@ func offeringsTable(v web.View, p offeringsPage) templ.Component {
 			return nil
 		})
 		templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.offerings.filter"), p.Tabs, p.Search), Footer: readyLine(v, p.All),
-			Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var14), templ_7745c5c3_Buffer)
+			Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var14), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1975,7 +1975,7 @@ func classListView(v web.View, shell c.ShellProps, p classListPage) templ.Compon
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: c.Search(p.Search), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager),
+			templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: c.Search(p.Search), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager),
 				Footer: seatsText(v, p.O)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var77), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

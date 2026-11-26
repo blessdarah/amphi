@@ -36,7 +36,7 @@ templ queueView(v web.View, shell c.ShellProps, p queuePage) {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconInbox, Title: v.T("web.admissions.queue.empty"), Body: v.T("web.admissions.queue.empty_body")})
 			</section>
 		} else {
-			@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admissions.queue.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar),
+			@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.admissions.queue.filter"), p.Tabs, p.Search), Filters: c.Filters(p.FilterBar),
 				Footer: p.Footer, Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 				if len(p.Rows) == 0 {
 					@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admissions.queue.none"), Body: v.T("web.admissions.queue.none_body")})

@@ -29,7 +29,7 @@ templ holdsView(v web.View, shell c.ShellProps, p holdsPage) {
 		if p.Report != nil {
 			@c.BulkReport(*p.Report)
 		}
-		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.holds.filter"), p.Tabs, p.Search), Filters: c.FilterBar(p.FilterBar),
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.holds.filter"), p.Tabs, p.Search), Filters: c.Filters(p.FilterBar),
 			Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconLock, Title: v.T("web.holds.none"), Body: v.T("web.holds.none_body")})

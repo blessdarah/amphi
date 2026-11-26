@@ -137,7 +137,7 @@ templ notRegisteredView(v web.View, shell c.ShellProps, p notRegisteredPage) {
 		@c.PageHeader(c.PageHeaderProps{Icon: c.IconStudents, Title: v.T("web.admin.window.not_registered"),
 			Sub: join(" · ", p.Code, levelIf(v, p.Level)), Crumbs: windowCrumbs(v, p.Sem, v.T("web.admin.window.not_registered"))})
 		@c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.window.state_filter"), p.Tabs, p.Search),
-			Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+			Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager)}) {
 			if len(p.Rows) == 0 && p.Filtered {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.window.no_student_matches"), Body: v.T("web.structure.none_body")})
 			} else if len(p.Rows) == 0 {
@@ -205,7 +205,7 @@ templ exceptionsView(v web.View, shell c.ShellProps, p exceptionsPage) {
 			@c.BulkReport(*p.Report)
 		}
 		@c.TableCard(c.TableCardProps{Toolbar: termToolbar(v.T("web.admin.window.filter"), p.Tabs, p.Search),
-			Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
+			Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
 			if len(p.Rows) == 0 && p.Filtered {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.admin.window.no_request_matches"), Body: v.T("web.structure.none_body")})
 			} else if len(p.Rows) == 0 {

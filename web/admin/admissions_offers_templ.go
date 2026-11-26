@@ -1350,7 +1350,7 @@ func admOffersList(v web.View, p admOffersPage) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: admTabsOnly(v.T("web.admissions.offers.tabs"), p.Tabs), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var61), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: admTabsOnly(v.T("web.admissions.offers.tabs"), p.Tabs), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var61), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1817,7 +1817,7 @@ func admWaitView(v web.View, shell c.ShellProps, p admWaitPage) templ.Component 
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: admTabsOnly(v.T("web.admissions.offers.waitlist.tabs"), p.Tabs), Filters: c.FilterBar(p.FilterBar),
+			templ_7745c5c3_Err = c.TableCard(c.TableCardProps{Toolbar: admTabsOnly(v.T("web.admissions.offers.waitlist.tabs"), p.Tabs), Filters: c.Filters(p.FilterBar),
 				Footer: v.T("web.admissions.offers.waitlist.ranked"), Pager: c.Pager(p.Pager)}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var88), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

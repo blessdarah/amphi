@@ -61,7 +61,7 @@ templ invoicesView(v web.View, shell c.ShellProps, p invoicesPage) {
 		}
 		@c.UnderlineTabs(v.T("web.fees.invoices.years"), p.Years)
 		@c.Glance(invoicesGlance(v, p))
-		@c.TableCard(c.TableCardProps{Toolbar: invoicesToolbar(v, p), Filters: c.FilterBar(p.FilterBar), Pager: c.Pager(p.Pager)}) {
+		@c.TableCard(c.TableCardProps{Toolbar: invoicesToolbar(v, p), Filters: c.Filters(p.FilterBar), Pager: c.Pager(p.Pager)}) {
 			if len(p.L.Items) == 0 {
 				if p.L.Counts.All == 0 {
 					@c.EmptyState(c.EmptyStateProps{Icon: c.IconList, Title: v.T("web.fees.invoices.empty"), Body: v.T("web.fees.invoices.empty_body")})

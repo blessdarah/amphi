@@ -41,8 +41,8 @@ func get(t *testing.T, path, locale string, headers map[string]string) *httptest
 func TestFullPage(t *testing.T) {
 	rec := get(t, "/hello", "fr", nil)
 	body := rec.Body.String()
-	if rec.Code != 200 || !strings.HasPrefix(body, "<!doctype html>") || !strings.Contains(body, `<html lang="fr">`) ||
-		!strings.Contains(body, "Page introuvable · UBA") || !strings.Contains(body, `/static/htmx.min.js?v=`+assetVersion) ||
+	if rec.Code != 200 || !strings.HasPrefix(body, "<!doctype html>") || !strings.Contains(body, `<html lang="fr">`) || !strings.Contains(body, `data-select-search="Rechercher"`) ||
+		!strings.Contains(body, "Page introuvable · UBA") || !strings.Contains(body, `/static/htmx.min.js?v=`+assetVersion) || !strings.Contains(body, `/static/select.js?v=`+assetVersion) ||
 		!strings.Contains(body, "<p>hello</p>") {
 		t.Fatalf("%d %s", rec.Code, body)
 	}
