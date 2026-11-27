@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"unisys/internal/server/assessmenthttp"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -55,6 +56,10 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 
 	// provider callbacks: signature-verified, no user auth
 	mux.Handle("POST /v1/payment-callbacks/{provider}", httpx.Chain(payment.CallbackHandler(a.payment), RateLimit()))
+
+	// public document verification behind the QR code: transcripts and attestations (BR-LIFE-006)
+	mux.Handle("GET /v1/verify/documents/{code}", httpx.Chain(assessmenthttp.VerifyHandler(a.transcript),
+		tenancy.Middleware(inf.tenants), RateLimit()))
 
 	// public receipt verification behind the QR code: a school's host, no login (ADR-012)
 	mux.Handle("GET /v1/verify/receipts/{code}", httpx.Chain(payment.VerifyHandler(a.payment),

@@ -149,6 +149,8 @@ func (g resultsGrading) Policy(ctx context.Context, faculty, semester uuid.UUID)
 		MinGPA:     in.Pass.MinGPA,
 		MaxCourses: in.Pass.MaxCourses,
 		RoundGPA:   results.RoundTo(in.Standing.Decimals, in.Standing.Rounding == rules.RoundTruncate),
+		ResitFee:   resitFee(in),
+		ResitCap:   resitCap(in),
 	}, true, nil
 }
 
@@ -198,4 +200,18 @@ func (s resultsStaff) Active(ctx context.Context, user uuid.UUID) (bool, error) 
 		return false, err
 	}
 	return m.Status == staff.StatusActive, nil
+}
+
+func resitFee(r rules.Rules) int64 {
+	if r.Resits == nil {
+		return 0
+	}
+	return r.Resits.Fee
+}
+
+func resitCap(r rules.Rules) string {
+	if r.Resits == nil {
+		return ""
+	}
+	return r.Resits.Cap
 }

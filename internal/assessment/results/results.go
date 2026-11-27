@@ -243,6 +243,8 @@ type Policy struct {
 	MinGPA     float64
 	MaxCourses int // courses that may be compensated in a semester; 0: none
 	RoundGPA   func(float64) float64
+	ResitFee   int64  // per course, in the school's currency (BR-ASSESS-005)
+	ResitCap   string // the highest grade a resit gives; "": no cap
 }
 
 // Student is a cohort member.

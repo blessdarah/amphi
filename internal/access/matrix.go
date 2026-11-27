@@ -58,6 +58,8 @@ var Matrix = []Area{
 		VerbView: acts(MarksRead), VerbApprove: acts(MarksApproveDepartment, MarksApproveFaculty)}},
 	{Key: "results", Group: "academics", Module: "M15", Cells: map[Verb]Cell{
 		VerbView: acts(ResultsRead), VerbCreate: acts(ResultsConvene), VerbPublish: acts(ResultsPublish)}},
+	{Key: "transcripts", Group: "academics", Module: "M16", Cells: map[Verb]Cell{
+		VerbView: acts(TranscriptRead), VerbCreate: acts(TranscriptIssue), VerbPublish: acts(TranscriptIssue)}},
 	{Key: "admissions", Group: "students", Module: "M05", Cells: map[Verb]Cell{
 		VerbView: acts(AdmissionApplicationRead), VerbCreate: acts(AdmissionIntakeManage, AdmissionApply),
 		VerbEdit: acts(AdmissionIntakeManage, AdmissionApplicationVet, AdmissionApply), VerbApprove: acts(AdmissionListApprove),

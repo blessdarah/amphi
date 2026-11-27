@@ -47,6 +47,7 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 	foundationhttp.RegisterInbox(api, a.newInbox(), schoolZone)
 	assessmenthttp.RegisterMarks(api, a.marks)
 	assessmenthttp.RegisterResults(api, a.results)
+	assessmenthttp.RegisterTranscripts(api, a.transcript, a.results)
 	foundationhttp.Register(api, a.course)
 	foundationhttp.RegisterImports(api, a.orgunit, a.course, a.programme)
 	financehttp.Register(api, a.fee)

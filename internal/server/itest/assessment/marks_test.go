@@ -18,7 +18,7 @@ import (
 // marksSchool is a throwaway school: faculty SC with department CSC (HOD "hod", Dean "dean"),
 // a published year and semester, CSC301 (CA 30 / exam 70) with an approved offering G1 taught
 // by "lect", three students registered on it, and the academic rules approved (LMD defaults).
-// Marks (M13) and deliberations (M15) are on.
+// Marks (M13), deliberations (M15), transcripts (M16) and holds (M17) are on.
 type marksSchool struct {
 	slug                         string
 	semester, offering           string
@@ -45,7 +45,7 @@ func newMarksSchool(t *testing.T, hodTeaches bool) (*marksSchool, *server.App) {
 		}
 		steps := []func() error{
 			func() error {
-				return exec(`update tenants set licensed_modules = '{M06,M07,M13,M15}', enabled_modules = '{M06,M07,M13,M15}' where id = $1`, tid)
+				return exec(`update tenants set licensed_modules = '{M06,M07,M13,M15,M16,M17}', enabled_modules = '{M06,M07,M13,M15,M16,M17}' where id = $1`, tid)
 			},
 			func() error {
 				return exec(`insert into academic_years (id, tenant_id, code, starts_on, ends_on, status, version, published_at)

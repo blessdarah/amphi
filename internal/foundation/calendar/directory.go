@@ -23,6 +23,7 @@ import (
 //	Year              internal/server/adapter
 //	YearOfSemester    internal/server/adapter
 //	CurrentCalendar   internal/server/adapter
+//	Semester          internal/server/adapter
 //
 // End of service index.
 
@@ -93,4 +94,23 @@ func (s *Directory) CurrentCalendar(ctx context.Context) (Year, error) {
 		return Year{}, ErrNoCurrentYear
 	}
 	return full, nil
+}
+
+// Semester is a semester with its academic year (a transcript names each semester it lists,
+// M16). ErrYearNotFound. Call inside a Tx.
+func (s *Directory) Semester(ctx context.Context, id uuid.UUID) (Semester, AcademicYear, error) {
+	y, err := s.store.YearOfSemester(ctx, id)
+	if err != nil {
+		return Semester{}, AcademicYear{}, err
+	}
+	full, err := s.store.LoadYear(ctx, y.ID, false)
+	if err != nil {
+		return Semester{}, AcademicYear{}, err
+	}
+	for _, sem := range full.Semesters {
+		if sem.ID == id {
+			return sem, y, nil
+		}
+	}
+	return Semester{}, AcademicYear{}, ErrYearNotFound
 }

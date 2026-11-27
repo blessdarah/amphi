@@ -16,6 +16,7 @@ import (
 
 	"unisys/internal/assessment/marks"
 	"unisys/internal/assessment/results"
+	"unisys/internal/assessment/transcript"
 	"unisys/internal/comms/notification"
 	"unisys/internal/database"
 	"unisys/internal/finance/fee"
@@ -98,6 +99,7 @@ type App struct {
 	registration *registration.Service
 	marks        *marks.Service
 	results      *results.Service
+	transcript   *transcript.Service
 	admission    *admission.Service
 }
 

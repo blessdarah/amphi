@@ -38,17 +38,17 @@ func changed(typ string, d Deliberation) Changed {
 		Level: d.Level, Status: d.Status, Version: d.Version}
 }
 
-// Published tells one student their results are out. Never a grade or a GPA in it.
-type Published struct {
+// ResultOut tells one student their results are out. Never a grade or a GPA in it.
+type ResultOut struct {
 	StudentID      uuid.UUID `json:"studentId"`
 	DeliberationID uuid.UUID `json:"deliberationId"`
 	SemesterID     uuid.UUID `json:"semesterId"`
 }
 
-func (e Published) EventType() string { return EventResult }
+func (e ResultOut) EventType() string { return EventResult }
 
 // AggregateID is the student's result in this deliberation: published once.
-func (e Published) AggregateID() uuid.UUID {
+func (e ResultOut) AggregateID() uuid.UUID {
 	return uuid.NewSHA1(e.DeliberationID, e.StudentID[:])
 }
 

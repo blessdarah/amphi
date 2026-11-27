@@ -2127,6 +2127,36 @@ components:
         - nameEn
         - nameFr
       type: object
+    CreateDocumentRequestInputBody:
+      additionalProperties: false
+      properties:
+        copies:
+          format: int64
+          maximum: 10
+          minimum: 1
+          type: integer
+        kind:
+          enum:
+            - transcript
+            - attestation
+          type: string
+        language:
+          enum:
+            - en
+            - fr
+          type: string
+        note:
+          maxLength: 500
+          type: string
+        studentId:
+          format: uuid
+          type: string
+      required:
+        - studentId
+        - kind
+        - copies
+        - language
+      type: object
     CreateFacultyInputBody:
       additionalProperties: false
       properties:
@@ -3361,6 +3391,233 @@ components:
         - version
         - updatedAt
       type: object
+    DocumentContent:
+      additionalProperties: false
+      properties:
+        attempted:
+          format: int64
+          type: integer
+        cgpa:
+          format: double
+          type: number
+        earned:
+          format: int64
+          type: integer
+        language:
+          enum:
+            - en
+            - fr
+          type: string
+        level:
+          format: int64
+          type: integer
+        matricule:
+          type: string
+        name:
+          type: string
+        programme:
+          type: string
+        programmeCode:
+          type: string
+        semesters:
+          description: "Transcripts: every published semester, as signed"
+          items:
+            $ref: "#/components/schemas/DocumentSemester"
+          type: array
+        status:
+          type: string
+      required:
+        - name
+        - matricule
+        - programmeCode
+        - programme
+        - level
+        - status
+        - language
+      type: object
+    DocumentCourse:
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        credits:
+          format: int64
+          type: integer
+        grade:
+          type: string
+        outcome:
+          enum:
+            - passed
+            - compensated
+            - failed
+            - deferred
+          type: string
+        point:
+          format: double
+          type: number
+        title:
+          type: string
+        total:
+          type: string
+      required:
+        - code
+        - title
+        - credits
+        - outcome
+      type: object
+    DocumentReasonInputBody:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 500
+          minLength: 1
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - reason
+      type: object
+    DocumentRequest:
+      additionalProperties: false
+      properties:
+        cancelReason:
+          type: string
+        content:
+          $ref: "#/components/schemas/DocumentContent"
+          description: What it would say if issued now; once issued, what it says
+        copies:
+          format: int64
+          type: integer
+        decidedAt:
+          format: date-time
+          type: string
+        documents:
+          description: "Newest first: the one in force, then those it replaced"
+          items:
+            $ref: "#/components/schemas/OfficialDocument"
+          type: array
+        held:
+          description: A hold blocks the student's transcripts now (BR-FIN-002)
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - transcript
+            - attestation
+          type: string
+        language:
+          enum:
+            - en
+            - fr
+          type: string
+        note:
+          type: string
+        reference:
+          examples:
+            - TR-2027-000418
+          type: string
+        requestedAt:
+          format: date-time
+          type: string
+        requestedBy:
+          format: uuid
+          type: string
+        rights:
+          $ref: "#/components/schemas/DocumentRights"
+        status:
+          enum:
+            - requested
+            - issued
+            - cancelled
+          type: string
+        student:
+          $ref: "#/components/schemas/TranscriptStudent"
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - reference
+        - kind
+        - copies
+        - language
+        - status
+        - student
+        - held
+        - requestedAt
+        - requestedBy
+        - version
+      type: object
+    DocumentRequestsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/DocumentRequest"
+          type: array
+      required:
+        - items
+      type: object
+    DocumentRights:
+      additionalProperties: false
+      properties:
+        cancel:
+          type: boolean
+        issue:
+          description: No hold blocks the student's transcripts, and a transcript has published results to show
+          type: boolean
+        reissue:
+          type: boolean
+      required:
+        - issue
+        - cancel
+        - reissue
+      type: object
+    DocumentSemester:
+      additionalProperties: false
+      properties:
+        attempted:
+          format: int64
+          type: integer
+        courses:
+          items:
+            $ref: "#/components/schemas/DocumentCourse"
+          type: array
+        earned:
+          format: int64
+          type: integer
+        gpa:
+          format: double
+          type: number
+        level:
+          format: int64
+          type: integer
+        name:
+          type: string
+        outcome:
+          type: string
+        semesterId:
+          format: uuid
+          type: string
+        year:
+          examples:
+            - 2026/27
+          type: string
+      required:
+        - semesterId
+        - name
+        - year
+        - level
+        - attempted
+        - earned
+        - outcome
+        - courses
+      type: object
     DocumentSpecWire:
       additionalProperties: false
       properties:
@@ -3384,6 +3641,16 @@ components:
         - labelEn
         - labelFr
         - required
+      type: object
+    DocumentVersionInputBody:
+      additionalProperties: false
+      properties:
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
       type: object
     EditCampusInputBody:
       additionalProperties: false
@@ -5362,6 +5629,7 @@ components:
             - slip_approval
             - marks_sheet
             - deliberation
+            - document_request
           type: string
         reference:
           description: "A code people quote: a matricule, a unit code, a slip reference"
@@ -7749,6 +8017,43 @@ components:
       required:
         - items
       type: object
+    OfficialDocument:
+      additionalProperties: false
+      properties:
+        code:
+          description: Checked without login at /v1/verify/documents/{code} (BR-LIFE-006)
+          examples:
+            - 7K3Q-92PD-X4MT
+          type: string
+        id:
+          format: uuid
+          type: string
+        issuedAt:
+          format: date-time
+          type: string
+        issuedBy:
+          format: uuid
+          type: string
+        replacedBy:
+          format: uuid
+          type: string
+        revokeReason:
+          type: string
+        revokedAt:
+          format: date-time
+          type: string
+        status:
+          enum:
+            - valid
+            - revoked
+          type: string
+      required:
+        - id
+        - code
+        - status
+        - issuedAt
+        - issuedBy
+      type: object
     OpenWindowsOutputBody:
       additionalProperties: false
       properties:
@@ -8906,6 +9211,71 @@ components:
         - required
         - active
         - version
+      type: object
+    ResitCourseWire:
+      additionalProperties: false
+      properties:
+        cap:
+          description: The highest grade a resit gives
+          type: string
+        courseCode:
+          type: string
+        credits:
+          format: int64
+          type: integer
+        fee:
+          description: "Per student, from the academic rules; 0: free"
+          format: int64
+          type: integer
+        group:
+          type: string
+        offeringId:
+          format: uuid
+          type: string
+        students:
+          items:
+            $ref: "#/components/schemas/ResitStudentWire"
+          type: array
+        title:
+          type: string
+      required:
+        - offeringId
+        - courseCode
+        - group
+        - title
+        - credits
+        - fee
+        - students
+      type: object
+    ResitStudentWire:
+      additionalProperties: false
+      properties:
+        grade:
+          type: string
+        matricule:
+          type: string
+        name:
+          type: string
+        studentId:
+          format: uuid
+          type: string
+        total:
+          type: string
+      required:
+        - studentId
+        - matricule
+        - name
+        - grade
+      type: object
+    ResitsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ResitCourseWire"
+          type: array
+      required:
+        - items
       type: object
     ResubmitSlipInputBody:
       additionalProperties: false
@@ -11162,6 +11532,28 @@ components:
           type: string
       required:
         - enabled
+      type: object
+    TranscriptStudent:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        level:
+          format: int64
+          type: integer
+        matricule:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+      required:
+        - id
+        - matricule
+        - name
+        - level
+        - status
       type: object
     UnitCampusesOutputBody:
       additionalProperties: false
@@ -18930,6 +19322,372 @@ paths:
       summary: Move a department to another faculty while the school is being set up (registrar or system administrator)
       tags:
         - Departments
+  /v1/document-requests:
+    get:
+      operationId: listDocumentRequests
+      parameters:
+        - description: "open: waiting and not held"
+          explode: false
+          in: query
+          name: queue
+          schema:
+            description: "open: waiting and not held"
+            enum:
+              - open
+              - held
+              - issued
+              - cancelled
+            type: string
+        - explode: false
+          in: query
+          name: studentId
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequestsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Requests for transcripts and attestations, newest first (the Registrar)
+      tags:
+        - Transcripts
+    post:
+      operationId: createDocumentRequest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDocumentRequestInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequest"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Record a request for a transcript or an attestation (the Registrar)
+      tags:
+        - Transcripts
+  /v1/document-requests/{requestId}:
+    get:
+      operationId: getDocumentRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequest"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "One request: what it would say if issued now, or what it says, and its documents"
+      tags:
+        - Transcripts
+  /v1/document-requests/{requestId}/cancel:
+    post:
+      operationId: cancelDocumentRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentReasonInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequest"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Cancel a request that isn't issued, saying why
+      tags:
+        - Transcripts
+  /v1/document-requests/{requestId}/issue:
+    post:
+      description: "`transcripts.held` (409): a hold blocks the student's transcripts (BR-FIN-002). `transcripts.no_results` (409): a transcript needs published results."
+      operationId: issueDocument
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequest"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Issue the document: what it says is frozen, with a new verification code (BR-LIFE-006)"
+      tags:
+        - Transcripts
+  /v1/document-requests/{requestId}/reissue:
+    post:
+      description: The old code then checks as revoked. `transcripts.held` (409) as for issuing.
+      operationId: reissueDocument
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentReasonInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequest"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Reissue an issued document from the results as they are now; the old one is revoked (BR-LIFE-006)
+      tags:
+        - Transcripts
   /v1/document-requirements:
     get:
       operationId: listRequirements
@@ -21500,6 +22258,7 @@ paths:
               - slip_approval
               - marks_sheet
               - deliberation
+              - document_request
             type: string
         - description: In the subject, detail, reference or who asked
           explode: false
@@ -27222,6 +27981,64 @@ paths:
       summary: Approve or refuse a late or over-credit request (A-17)
       tags:
         - Registration window
+  /v1/resits:
+    get:
+      description: Only students whose semester the jury left at resit, and only courses whose grade may resit under the rules. The faculties whose results you read.
+      operationId: listResits
+      parameters:
+        - explode: false
+          in: query
+          name: semesterId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResitsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "A semester's resit list: each course a student failed and may resit, from the published results (BR-ASSESS-005)"
+      tags:
+        - Deliberations
   /v1/role-assignments:
     get:
       description: "Your own (`userId` = you) for anyone; everyone's with role.read (system administrator, registrar, Vice-Chancellor). Who heads a department now: `?scopeId=<department>&role=hod&state=active`."
@@ -30991,6 +31808,8 @@ tags:
     name: Applicants
   - description: "One marks sheet per offering: CA items, marks entry by its lecturers, submission, and the HOD and Dean's review (M13, A-19)."
     name: Marks sheets
+  - description: "Transcripts and attestations: requests, issuing once no hold blocks the student, verification codes and reissues; the resit list (M16, A-21)."
+    name: Transcripts
   - description: "A cohort's jury: convened once every sheet is approved, outcomes set apart from the rules' proposal with a reason, minutes signed by the president, results published by the Registrar (M15, A-20)."
     name: Deliberations
   - description: My notifications and the announcements that reach me, in one inbox (S-26).
@@ -31045,6 +31864,7 @@ x-tagGroups:
   - name: Assessment
     tags:
       - Marks sheets
+      - Transcripts
       - Deliberations
   - name: Communications
     tags:

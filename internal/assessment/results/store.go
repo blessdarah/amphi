@@ -210,3 +210,48 @@ func (PGStore) SetResults(ctx context.Context, d Deliberation) error {
 	}
 	return nil
 }
+
+func (PGStore) PublishedFor(ctx context.Context, student uuid.UUID) ([]Published, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := dbq.PublishedForStudent(ctx, db.PublishedForStudentParams{TenantID: tid, StudentID: student})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Published, 0, len(rows))
+	for _, r := range rows {
+		p := Published{SemesterID: r.SemesterID, ProgrammeID: r.ProgrammeID, FacultyID: r.FacultyID, Level: int(r.Level),
+			Attempted: int(r.Attempted), Earned: int(r.Earned), GPA: r.Gpa, Outcome: Outcome(r.Outcome)}
+		if r.PublishedAt != nil {
+			p.PublishedAt = *r.PublishedAt
+		}
+		if err := json.Unmarshal(r.Courses, &p.Courses); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+func (PGStore) PublishedIn(ctx context.Context, semester uuid.UUID) ([]PublishedLine, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := dbq.PublishedInSemester(ctx, db.PublishedInSemesterParams{TenantID: tid, SemesterID: semester})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]PublishedLine, 0, len(rows))
+	for _, r := range rows {
+		l := PublishedLine{DeliberationID: r.DeliberationID, ProgrammeID: r.ProgrammeID, FacultyID: r.FacultyID, Level: int(r.Level),
+			StudentID: r.StudentID, Outcome: Outcome(r.Outcome)}
+		if err := json.Unmarshal(r.Courses, &l.Courses); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, nil
+}

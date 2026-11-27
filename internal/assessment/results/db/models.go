@@ -473,6 +473,32 @@ type DeliberationResult struct {
 	Courses        []byte
 }
 
+type DocumentCounter struct {
+	TenantID  uuid.UUID
+	Prefix    string
+	Year      int32
+	NextValue int32
+}
+
+type DocumentRequest struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	StudentID    uuid.UUID
+	Kind         string
+	Copies       int32
+	Language     string
+	Reference    string
+	Status       string
+	Note         string
+	RequestedBy  uuid.UUID
+	RequestedAt  time.Time
+	DecidedBy    *uuid.UUID
+	DecidedAt    *time.Time
+	CancelReason string
+	DocumentID   *uuid.UUID
+	Version      int32
+}
+
 type DocumentRequirement struct {
 	ID        uuid.UUID
 	TenantID  uuid.UUID
@@ -837,6 +863,23 @@ type OfferingSlot struct {
 	Day        int32
 	StartsAt   pgtype.Time
 	EndsAt     pgtype.Time
+}
+
+type OfficialDocument struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	Kind         string
+	StudentID    uuid.UUID
+	RequestID    uuid.UUID
+	Code         string
+	Status       string
+	Content      []byte
+	IssuedBy     uuid.UUID
+	IssuedAt     time.Time
+	RevokedAt    *time.Time
+	RevokedBy    *uuid.UUID
+	RevokeReason string
+	ReplacedBy   *uuid.UUID
 }
 
 type OrgClosure struct {

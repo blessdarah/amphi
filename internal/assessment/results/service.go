@@ -519,7 +519,7 @@ func (s *Service) Publish(ctx context.Context, id uuid.UUID, version int) (View,
 			return err
 		}
 		for _, r := range d.Results {
-			if err := outbox.Publish(ctx, Published{StudentID: r.ID, DeliberationID: d.ID, SemesterID: d.SemesterID}, 1); err != nil {
+			if err := outbox.Publish(ctx, ResultOut{StudentID: r.ID, DeliberationID: d.ID, SemesterID: d.SemesterID}, 1); err != nil {
 				return err
 			}
 		}

@@ -59,6 +59,8 @@ const (
 	ResultsRead               Action = "results.read"                    // a faculty's cohorts, deliberations and results (A-20)
 	ResultsConvene            Action = "results.convene"                 // convene a cohort's jury once its sheets are approved (A-20)
 	ResultsPublish            Action = "results.publish"                 // publish signed results to the students (A-20)
+	TranscriptRead            Action = "transcripts.read"                // requests for transcripts and attestations, their documents (A-21)
+	TranscriptIssue           Action = "transcripts.issue"               // record, issue, cancel and reissue them (A-21)
 	AdmissionIntakeManage     Action = "admission.intake.manage"         // set up, open, close, archive intakes (M05)
 	AdmissionApplicationRead  Action = "admission.application.read"      // the review queue and applicant files (M05)
 	AdmissionApplicationVet   Action = "admission.application.vet"       // fees, documents, scores, flags, decisions (M05)

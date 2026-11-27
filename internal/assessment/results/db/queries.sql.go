@@ -464,6 +464,115 @@ func (q *Queries) MembersOf(ctx context.Context, arg MembersOfParams) ([]Deliber
 	return items, nil
 }
 
+const publishedForStudent = `-- name: PublishedForStudent :many
+select d.semester_id, d.programme_id, d.level, d.faculty_id, d.published_at, r.attempted, r.earned, r.gpa, r.outcome, r.courses
+from deliberation_results r
+join deliberations d on d.tenant_id = r.tenant_id and d.id = r.deliberation_id
+where r.tenant_id = $1 and r.student_id = $2 and d.status = 'published'
+order by d.published_at
+`
+
+type PublishedForStudentParams struct {
+	TenantID  uuid.UUID
+	StudentID uuid.UUID
+}
+
+type PublishedForStudentRow struct {
+	SemesterID  uuid.UUID
+	ProgrammeID uuid.UUID
+	Level       int32
+	FacultyID   uuid.UUID
+	PublishedAt *time.Time
+	Attempted   int32
+	Earned      int32
+	Gpa         *float64
+	Outcome     string
+	Courses     []byte
+}
+
+// A student's published results, oldest first (transcripts, M16).
+func (q *Queries) PublishedForStudent(ctx context.Context, arg PublishedForStudentParams) ([]PublishedForStudentRow, error) {
+	rows, err := q.db.Query(ctx, publishedForStudent, arg.TenantID, arg.StudentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PublishedForStudentRow
+	for rows.Next() {
+		var i PublishedForStudentRow
+		if err := rows.Scan(
+			&i.SemesterID,
+			&i.ProgrammeID,
+			&i.Level,
+			&i.FacultyID,
+			&i.PublishedAt,
+			&i.Attempted,
+			&i.Earned,
+			&i.Gpa,
+			&i.Outcome,
+			&i.Courses,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const publishedInSemester = `-- name: PublishedInSemester :many
+select d.id as deliberation_id, d.programme_id, d.level, d.faculty_id, r.student_id, r.outcome, r.courses
+from deliberations d
+join deliberation_results r on r.tenant_id = d.tenant_id and r.deliberation_id = d.id
+where d.tenant_id = $1 and d.semester_id = $2 and d.status = 'published'
+`
+
+type PublishedInSemesterParams struct {
+	TenantID   uuid.UUID
+	SemesterID uuid.UUID
+}
+
+type PublishedInSemesterRow struct {
+	DeliberationID uuid.UUID
+	ProgrammeID    uuid.UUID
+	Level          int32
+	FacultyID      uuid.UUID
+	StudentID      uuid.UUID
+	Outcome        string
+	Courses        []byte
+}
+
+// The published deliberations of a semester, with their results (the resit list, A-21).
+func (q *Queries) PublishedInSemester(ctx context.Context, arg PublishedInSemesterParams) ([]PublishedInSemesterRow, error) {
+	rows, err := q.db.Query(ctx, publishedInSemester, arg.TenantID, arg.SemesterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PublishedInSemesterRow
+	for rows.Next() {
+		var i PublishedInSemesterRow
+		if err := rows.Scan(
+			&i.DeliberationID,
+			&i.ProgrammeID,
+			&i.Level,
+			&i.FacultyID,
+			&i.StudentID,
+			&i.Outcome,
+			&i.Courses,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateDeliberation = `-- name: UpdateDeliberation :execrows
 update deliberations set status = $3, minutes = $4, signed_by = $5, signed_at = $6, published_by = $7, published_at = $8,
   version = version + 1, updated_at = $9

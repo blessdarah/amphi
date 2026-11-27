@@ -46,3 +46,18 @@ values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
 
 -- name: ListResults :many
 select * from deliberation_results where tenant_id = $1 and deliberation_id = $2;
+
+-- name: PublishedForStudent :many
+-- A student's published results, oldest first (transcripts, M16).
+select d.semester_id, d.programme_id, d.level, d.faculty_id, d.published_at, r.attempted, r.earned, r.gpa, r.outcome, r.courses
+from deliberation_results r
+join deliberations d on d.tenant_id = r.tenant_id and d.id = r.deliberation_id
+where r.tenant_id = $1 and r.student_id = $2 and d.status = 'published'
+order by d.published_at;
+
+-- name: PublishedInSemester :many
+-- The published deliberations of a semester, with their results (the resit list, A-21).
+select d.id as deliberation_id, d.programme_id, d.level, d.faculty_id, r.student_id, r.outcome, r.courses
+from deliberations d
+join deliberation_results r on r.tenant_id = d.tenant_id and r.deliberation_id = d.id
+where d.tenant_id = $1 and d.semester_id = $2 and d.status = 'published';

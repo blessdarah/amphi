@@ -22,6 +22,8 @@ type Store interface {
 	Update(ctx context.Context, d Deliberation) error                               // ErrStaleVersion unless still at d.Version-1
 	SetDecisions(ctx context.Context, d Deliberation) error                         // replace the decisions
 	SetResults(ctx context.Context, d Deliberation) error                           // write the frozen results
+	PublishedFor(ctx context.Context, student uuid.UUID) ([]Published, error)       // a student\'s, oldest first
+	PublishedIn(ctx context.Context, semester uuid.UUID) ([]PublishedLine, error)   // a semester\'s, every student
 }
 
 // Cohort is a semester's registered students of one programme and level (M07).

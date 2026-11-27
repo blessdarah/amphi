@@ -6,6 +6,7 @@ import (
 
 	"unisys/internal/assessment/marks"
 	"unisys/internal/assessment/results"
+	"unisys/internal/assessment/transcript"
 	"unisys/internal/comms/notification"
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
@@ -154,6 +155,12 @@ func buildModules(a *App, inf *infra) {
 		Grading: adapter.ResultsGrading(a.rulesDir, a.calendarDir), Programmes: adapter.ResultsProgrammes(a.programmeDir),
 		Staff: adapter.ResultsStaff(a.staffDir, a.rolesDir), Access: inf.access, Clock: inf.clock,
 	})
+	a.transcript = transcript.NewService(transcript.Deps{
+		Tx: inf.db, Store: transcript.NewStore(), Students: adapter.TranscriptStudents(a.studentDir),
+		Results: adapter.TranscriptResults(results.NewDirectory(results.NewStore())), Holds: adapter.TranscriptHolds(a.holdDir),
+		Calendar: adapter.TranscriptCalendar(a.calendarDir), Catalogue: adapter.TranscriptCatalogue(a.programmeDir, a.regDir),
+		Rules: adapter.TranscriptRules(a.rulesDir, a.calendarDir), Access: inf.access, Clock: inf.clock,
+	})
 }
 
 // newPayment builds the payment service around a gateway and file store (integration tests
@@ -207,7 +214,7 @@ func (a *App) newInbox() *inbox.Service {
 		Sources: adapter.InboxSources(adapter.InboxModules{
 			Tx: a.inf.db, Units: a.orgunit, UnitDir: a.orgunitDir, Roles: a.roles, Curricula: a.curriculum, ProgrammeDir: a.programmeDir,
 			Rules: a.rules, Students: a.student, StudentDir: a.studentDir, Registration: a.registration, CalendarDir: a.calendarDir,
-			Payments: a.payment, Marks: a.marks, Results: a.results,
+			Payments: a.payment, Marks: a.marks, Results: a.results, Transcripts: a.transcript,
 		}),
 		People: adapter.InboxPeople(a.inf.db, a.rolesDir),
 		Clock:  a.inf.clock,

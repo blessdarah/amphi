@@ -10,6 +10,7 @@ import (
 
 	"unisys/internal/assessment/marks"
 	"unisys/internal/assessment/results"
+	"unisys/internal/assessment/transcript"
 	"unisys/internal/finance/payment"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/curriculum"
@@ -43,6 +44,7 @@ type InboxModules struct {
 	Payments     *payment.Service
 	Marks        *marks.Service
 	Results      *results.Service
+	Transcripts  *transcript.Service
 }
 
 // ReadTx runs fn in a read transaction (database.DB).
@@ -68,6 +70,7 @@ func InboxSources(m InboxModules) []inbox.Source {
 		src(inbox.KindSlipApproval, m.slips(payment.SlipConfirmed, inbox.KindSlipApproval)),
 		src(inbox.KindMarksSheet, m.marksSheets),
 		src(inbox.KindDeliberation, m.deliberations),
+		src(inbox.KindDocumentRequest, m.documentRequests),
 	}
 }
 
@@ -499,6 +502,23 @@ func (m InboxModules) deliberations(ctx context.Context) ([]inbox.Item, error) {
 		out = append(out, inbox.Item{Kind: inbox.KindDeliberation, ID: w.ID, Version: w.Version,
 			Subject: name + " · L" + strconv.Itoa(w.Level), Detail: string(w.Step), Reference: w.Programme.Code, Scope: &faculty,
 			Semester: &sem, From: from, Since: w.Since, Href: "/admin/results/" + w.ID.String()})
+	}
+	return out, nil
+}
+
+// documentRequests: transcripts and attestations the Registrar can issue now (A-21).
+func (m InboxModules) documentRequests(ctx context.Context) ([]inbox.Item, error) {
+	if m.Transcripts == nil {
+		return nil, nil
+	}
+	rs, err := m.Transcripts.Waiting(ctx, inboxLimit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]inbox.Item, 0, len(rs))
+	for _, r := range rs { // the student asked: the Registrar only recorded it, so no From
+		out = append(out, inbox.Item{Kind: inbox.KindDocumentRequest, ID: r.ID, Version: r.Version, Subject: r.Student.Name,
+			Detail: string(r.Kind), Reference: r.Reference, Since: r.RequestedAt, Href: "/admin/transcripts/" + r.ID.String()})
 	}
 	return out, nil
 }

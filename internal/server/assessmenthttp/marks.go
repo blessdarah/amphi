@@ -20,6 +20,7 @@ const tagMarks = "Marks sheets"
 func Tags() []*huma.Tag {
 	return []*huma.Tag{
 		{Name: tagMarks, Description: "One marks sheet per offering: CA items, marks entry by its lecturers, submission, and the HOD and Dean's review (M13, A-19)."},
+		{Name: tagTranscripts, Description: "Transcripts and attestations: requests, issuing once no hold blocks the student, verification codes and reissues; the resit list (M16, A-21)."},
 		{Name: tagResults, Description: "A cohort's jury: convened once every sheet is approved, outcomes set apart from the rules' proposal with a reason, minutes signed by the president, results published by the Registrar (M15, A-20)."},
 	}
 }
