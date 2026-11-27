@@ -900,6 +900,41 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
 .x-jurylist li { display: flex; align-items: center; gap: 10px; font: 14px/18px var(--font-sans); }
 .x-jurylist li > span:nth-child(2) { flex: 1; }
 
+/* ---- M16 transcripts and attestations (Paper P5-21) ---- */
+.x-docq td { height: auto; padding-top: 10px; padding-bottom: 10px; }
+.x-docq__row--held td:first-child { box-shadow: inset 3px 0 0 var(--color-danger); }
+.x-docgrid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
+.x-docwho { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.x-docwho p { margin: 2px 0 0; }
+.x-doclist { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.x-doclist p { margin: 2px 0 0; font-size: 12px; }
+.x-doclist__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 500 13px/18px var(--font-mono); }
+.x-docpaper-wrap { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--sand-100); }
+.x-docpaper-wrap > p { margin: 0; font-size: 13px; }
+.x-docpaper { display: flex; flex-direction: column; gap: 18px; padding: 28px 32px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); color: var(--color-text); font: 12px/17px var(--font-sans); }
+.x-docpaper p { margin: 0; }
+.x-docpaper__head { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 14px; border-bottom: 1.5px solid var(--color-text); }
+.x-docpaper__school { font: 600 17px/22px var(--font-sans); letter-spacing: .02em; text-transform: uppercase; }
+.x-docpaper__kind { text-align: right; font-weight: 600; font-size: 13px; }
+.x-docpaper__who { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.x-docpaper__label { font: 600 10px/14px var(--font-sans); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--color-text-subtle); }
+.x-docpaper__name { font-weight: 600; font-size: 13px; }
+.x-docpaper__attest { font-size: 14px; line-height: 22px; padding: 8px 0; }
+.x-docpaper__sem { width: 100%; border-collapse: collapse; }
+.x-docpaper__sem caption { caption-side: top; padding: 6px 8px; background: var(--sand-100); font-weight: 600; text-align: left; }
+.x-docpaper__sem caption .x-muted { float: right; font-weight: 400; }
+.x-docpaper__sem th { padding: 5px 8px; font: 600 10px/14px var(--font-sans); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--color-text-subtle); text-align: left; border-bottom: 1px solid var(--color-border); }
+.x-docpaper__sem td { padding: 4px 8px; }
+.x-docpaper__sem .c-num { text-align: right; font-variant-numeric: tabular-nums; }
+.x-docpaper__total { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); font-size: 13px; }
+.x-docpaper__foot { display: flex; justify-content: space-between; gap: 24px; font-size: 11px; }
+.x-docpaper__code { margin-top: 4px; font-size: 13px; font-weight: 600; letter-spacing: .04em; }
+@media (max-width: 1100px) {
+  .x-docgrid { grid-template-columns: minmax(0, 1fr); }
+  .x-docpaper { padding: 20px 16px; }
+  .x-docpaper__who { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ---- A-08 academic rules (Paper P1-08) ---- */
 .x-rules { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 24px; align-items: start; }
 .x-rules__nav { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; }

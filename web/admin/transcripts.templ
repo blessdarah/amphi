@@ -1,0 +1,479 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/assessment/transcript"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- the queue (P5-21 transcript requests queue) ----------
+
+templ transcriptsView(v web.View, shell c.ShellProps, p transcriptsQueue) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.transcripts.title"),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.marks.title"), Href: "/admin/marks"},
+				{Label: v.T("web.results.view.transcripts")}}}) {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.transcripts.new"), Href: transcriptsPath + "?new=1", Variant: c.Secondary})
+		}
+		<div class="x-moneymeta">
+			@c.Status(strconvReplace(v.T("web.transcripts.ready_count"), "{n}", strconv.Itoa(p.Ready)), c.Info)
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		<div class="x-rules__tabsrow">
+			@c.FilterTabs(v.T("web.results.view"), p.ViewTabs)
+		</div>
+		@c.TableCard(c.TableCardProps{Toolbar: transcriptTabs(v, p), Footer: v.T("web.transcripts.foot")}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconBook, Title: v.T("web.transcripts.empty." + p.Queue), Body: v.T("web.transcripts.empty_body")})
+			} else {
+				<table class="c-table x-docq">
+					<thead>
+						<tr>
+							<th>{ v.T("web.transcripts.col.request") }</th>
+							<th>{ v.T("web.transcripts.col.student") }</th>
+							<th>{ v.T("web.transcripts.col.requested") }</th>
+							<th>{ v.T("web.transcripts.col.status") }</th>
+							<th><span class="x-rec__visually-hidden">{ v.T("web.results.col.action") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range p.Rows {
+							<tr class={ templ.KV("x-docq__row--held", row.Held && row.Status == transcript.StatusRequested) }>
+								<td>
+									<a class="c-cell__title" href={ templ.SafeURL(requestHref(row.ID, "")) }>{ documentKind(v, row.Kind) }</a>
+									<p class="x-muted"><span class="c-mono">{ row.Reference }</span>{ " · " + copiesText(v, row.Request) }</p>
+								</td>
+								<td>
+									<span class="c-cell__title">{ row.Student.Name }</span>
+									<p class="x-muted c-mono">{ row.Student.Matricule }</p>
+								</td>
+								<td>{ dateOf(v, &row.RequestedAt) }</td>
+								<td>
+									@c.Status(docRequestStatus(v, row.Request, row.Held))
+								</td>
+								<td class="x-delib__act">
+									<a href={ templ.SafeURL(requestHref(row.ID, "")) } aria-label={ v.T("web.results.open") + " · " + row.Reference }>
+										@c.Icon(c.IconChevronRight, 16)
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.New != nil {
+			@requestDrawer(v, p.New)
+		}
+	}
+}
+
+templ transcriptTabs(v web.View, p transcriptsQueue) {
+	@c.FilterTabs(v.T("web.transcripts.col.status"), p.Tabs)
+}
+
+// requestDrawer records a student's request (P5-21 new request): find the student, what they
+// asked for.
+templ requestDrawer(v web.View, f *requestForm) {
+	@c.Drawer(c.DrawerProps{ID: "new-request", Title: v.T("web.transcripts.new.title"), Sub: v.T("web.transcripts.new.sub"),
+		CloseURL: transcriptsPath, CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "request-form", transcriptsPath, v.T("web.transcripts.new.save"))}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		<form id="request-form" method="post" action="/admin/transcripts/new" class="x-assignform">
+			@web.CSRFField(v)
+			<fieldset class="x-jury">
+				<legend class="c-field__label">{ v.T("web.transcripts.col.student") }</legend>
+				if f.Student != "" && len(f.Found) == 0 {
+					<input type="hidden" name="student" value={ f.Student }/>
+					<input type="hidden" name="name" value={ f.Name }/>
+					<p class="x-person">
+						@c.Avatar(c.AvatarProps{Initials: initialsOf(f.Name), Size: "sm"})
+						<span>{ f.Name }</span>
+					</p>
+				}
+				<div class="x-searchrow">
+					@c.TextInput(c.InputProps{ID: "student-q", Name: "q", Value: f.Q, Placeholder: v.T("web.transcripts.new.search"),
+						Attrs: templ.Attributes{"autocomplete": "off", "aria-label": v.T("web.transcripts.new.search")}})
+					@c.Button(c.ButtonProps{Label: v.T("web.structure.find"), Variant: c.Secondary, Name: "do", Value: "search"})
+				</div>
+				if len(f.Found) > 0 {
+					<ul class="x-people">
+						for _, s := range f.Found {
+							<li>
+								<label class="x-person">
+									<input type="radio" name="student" value={ s.ID.String() } checked?={ f.Student == s.ID.String() }/>
+									@c.Avatar(c.AvatarProps{Initials: initialsOf(s.Name), Size: "sm"})
+									<span>{ s.Name } <span class="c-mono x-muted">{ s.Matricule + " · L" + strconv.Itoa(s.Level) }</span></span>
+								</label>
+							</li>
+						}
+					</ul>
+				} else if f.Searched {
+					<p class="x-muted">{ v.T("web.transcripts.new.nobody") }</p>
+				}
+				if e := f.Errs["student"]; e != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+				}
+			</fieldset>
+			<fieldset class="x-holdkinds">
+				<legend class="c-field__label">{ v.T("web.transcripts.new.kind") }</legend>
+				for _, k := range []transcript.Kind{transcript.KindTranscript, transcript.KindAttestation} {
+					<label class="x-person">
+						<input type="radio" name="kind" value={ string(k) } checked?={ f.Kind == string(k) }/>
+						<span>
+							{ documentKind(v, k) }
+							<span class="x-muted">{ " · " + v.T("web.transcripts.kind_hint." + string(k)) }</span>
+						</span>
+					</label>
+				}
+			</fieldset>
+			@c.Field(c.FieldProps{ID: "copies", Label: v.T("web.transcripts.new.copies"), Hint: v.T("web.transcripts.new.copies_hint"), Error: f.Errs["copies"]}) {
+				@c.TextInput(c.InputProps{ID: "copies", Name: "copies", Type: "number", Value: f.Copies, Invalid: f.Errs["copies"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "language", Label: v.T("web.transcripts.new.language")}) {
+				@c.Select(c.SelectProps{ID: "language", Name: "language", Selected: f.Language, Options: []c.Option{
+					{Value: "en", Label: v.T("web.transcripts.language.en")}, {Value: "fr", Label: v.T("web.transcripts.language.fr")}}})
+			}
+			@c.Field(c.FieldProps{ID: "note", Label: v.T("web.transcripts.new.note"), Hint: v.T("web.transcripts.new.note_hint")}) {
+				@c.Textarea(c.TextareaProps{ID: "note", Name: "note", Value: f.Note, MaxLength: 500})
+			}
+			@c.Note(v.T("web.transcripts.new.notice"))
+		</form>
+	}
+}
+
+// ---------- one request (P5-21 transcript preview, issue, fee hold) ----------
+
+templ requestView(v web.View, shell c.ShellProps, p requestPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: documentKind(v, p.R.Kind),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.marks.title"), Href: "/admin/marks"},
+				{Label: v.T("web.results.view.transcripts"), Href: transcriptsPath}, {Label: p.R.Student.Name}}}) {
+			if p.R.Rights.Cancel {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.transcripts.cancel"), Href: requestHref(p.R.ID, "?dialog=cancel"), Variant: c.Secondary})
+			}
+			if p.R.Rights.Reissue {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.transcripts.reissue"), Href: requestHref(p.R.ID, "?dialog=reissue"), Variant: c.Secondary})
+			}
+			if p.R.Rights.Issue {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.transcripts.issue"), Href: requestHref(p.R.ID, "?dialog=issue")})
+			}
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.R.Reference }</span>
+			@c.Status(docRequestStatus(v, p.R.Request, p.R.Held))
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.R.Held && p.R.Status == transcript.StatusRequested {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.transcripts.held.title"), Body: v.T("web.transcripts.held.body"),
+				Action: v.T("web.transcripts.held.open"), Href: holdsPath + "?student=" + p.R.StudentID.String(), Role: "alert"})
+		}
+		<div class="x-docgrid">
+			<aside class="x-feeside">
+				@c.Card(c.CardProps{}) {
+					<div class="x-docwho">
+						@c.Avatar(c.AvatarProps{Initials: initialsOf(p.R.Student.Name), Size: "sm"})
+						<div>
+							<a class="c-cell__title" href={ templ.SafeURL("/admin/students/" + p.R.StudentID.String()) }>{ p.R.Student.Name }</a>
+							<p class="x-muted c-mono">{ p.R.Student.Matricule + " · L" + strconv.Itoa(p.R.Student.Level) }</p>
+						</div>
+					</div>
+					<dl class="x-rulerows">
+						<div><dt>{ v.T("web.transcripts.new.copies") }</dt><dd>{ strconv.Itoa(p.R.Copies) }</dd></div>
+						<div><dt>{ v.T("web.transcripts.new.language") }</dt><dd>{ v.T("web.transcripts.language." + p.R.Language) }</dd></div>
+						<div><dt>{ v.T("web.transcripts.col.requested") }</dt><dd>{ dateOf(v, &p.R.RequestedAt) }</dd></div>
+						if p.R.DecidedAt != nil {
+							<div><dt>{ v.T("web.transcripts.decided." + string(p.R.Status)) }</dt><dd>{ dateOf(v, p.R.DecidedAt) }</dd></div>
+						}
+					</dl>
+					if p.R.Note != "" {
+						<p class="x-delib__minutes">{ p.R.Note }</p>
+					}
+					if p.R.CancelReason != "" {
+						<p class="x-delib__minutes">{ p.R.CancelReason }</p>
+					}
+				}
+				if len(p.Checks) > 0 {
+					@c.Card(c.CardProps{Title: v.T("web.transcripts.checks")}) {
+						<ul class="x-checks">
+							for _, chk := range p.Checks {
+								<li class={ "x-checks__item", templ.KV("x-checks__item--ok", chk.OK) }>
+									if chk.OK {
+										@c.Icon(c.IconCheck, 14)
+									} else {
+										@c.Icon(c.IconCross, 14)
+									}
+									<span>{ v.T("web.transcripts.check." + chk.Code) }</span>
+								</li>
+							}
+						</ul>
+					}
+				}
+				if len(p.R.Documents) > 0 {
+					@c.Card(c.CardProps{Title: v.T("web.transcripts.documents")}) {
+						<ul class="x-doclist">
+							for _, d := range p.R.Documents {
+								<li>
+									<div class="x-doclist__top">
+										<span class="c-mono">{ d.Code }</span>
+										@c.Status(issuedStatus(v, d))
+									</div>
+									<p class="x-muted">
+										{ strconvReplace(v.T("web.transcripts.issued_on"), "{date}", dateOf(v, &d.IssuedAt)) }
+										if d.RevokedAt != nil {
+											{ " · " + strconvReplace(v.T("web.transcripts.revoked_on"), "{date}", dateOf(v, d.RevokedAt)) }
+										}
+									</p>
+									if d.RevokeReason != "" {
+										<p class="x-muted">{ d.RevokeReason }</p>
+									}
+								</li>
+							}
+						</ul>
+						@c.Note(v.T("web.transcripts.verify_note"))
+					}
+				}
+			</aside>
+			<section class="x-docpaper-wrap" aria-label={ v.T("web.transcripts.preview") }>
+				<p class="x-muted">
+					if p.Current != nil {
+						{ v.T("web.transcripts.as_issued") }
+					} else {
+						{ v.T("web.transcripts.preview_note") }
+					}
+				</p>
+				@documentPaper(v, p.R.Kind, p.R.Reference, p.R.Content, p.Current)
+			</section>
+		</div>
+		switch p.Dialog {
+			case "issue":
+				@c.Dialog(c.DialogProps{ID: "issue", CloseURL: requestHref(p.R.ID, ""), Title: strconvReplace(v.T("web.transcripts.issue.title"), "{kind}", documentKind(v, p.R.Kind)),
+					Body: p.R.Student.Name + " · " + copiesText(v, p.R.Request) + " · " + p.R.Reference}) {
+					@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.transcripts.issue.notice"), Body: v.T("web.transcripts.issue.notice_body")})
+					<form method="post" action={ templ.SafeURL(requestHref(p.R.ID, "/issue")) } class="x-dialogform">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(p.R.Version) }/>
+						<div class="c-dialog__actions">
+							@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: requestHref(p.R.ID, ""), Variant: c.Secondary})
+							@c.Button(c.ButtonProps{Label: v.T("web.transcripts.issue")})
+						</div>
+					</form>
+				}
+			case "cancel", "reissue":
+				@c.Dialog(c.DialogProps{ID: p.Dialog, CloseURL: requestHref(p.R.ID, ""), Title: v.T("web.transcripts." + p.Dialog + ".title"),
+					Body: v.T("web.transcripts." + p.Dialog + ".body"), Danger: p.Dialog == "cancel"}) {
+					<form method="post" action={ templ.SafeURL(requestHref(p.R.ID, "/"+p.Dialog)) } class="x-dialogform">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(p.R.Version) }/>
+						@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.transcripts.reason"), Error: p.Err}) {
+							@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Reason, MaxLength: 500, Invalid: p.Err != ""})
+						}
+						<div class="c-dialog__actions">
+							@c.LinkButton(c.LinkButtonProps{Label: v.T("web.close"), Href: requestHref(p.R.ID, ""), Variant: c.Secondary})
+							@c.Button(c.ButtonProps{Label: v.T("web.transcripts." + p.Dialog)})
+						</div>
+					</form>
+				}
+		}
+	}
+}
+
+// documentPaper is the document as it would print (P5-21 transcript preview): the school, the
+// student, each published semester and the cumulative line; an attestation is the enrolment.
+templ documentPaper(v web.View, kind transcript.Kind, ref string, ct transcript.Content, doc *transcript.Document) {
+	<article class="x-docpaper">
+		<header class="x-docpaper__head">
+			<div>
+				<p class="x-docpaper__school">{ v.School }</p>
+				<p class="x-muted">{ v.T("web.transcripts.paper.office") }</p>
+			</div>
+			<div class="x-docpaper__kind">
+				<p>{ v.T("web.transcripts.paper." + string(kind)) }</p>
+				<p class="c-mono x-muted">{ ref }</p>
+			</div>
+		</header>
+		<div class="x-docpaper__who">
+			<div>
+				<p class="x-docpaper__label">{ v.T("web.transcripts.paper.student") }</p>
+				<p class="x-docpaper__name">{ ct.Name }</p>
+				<p class="x-muted c-mono">{ ct.Matricule }</p>
+			</div>
+			<div>
+				<p class="x-docpaper__label">{ v.T("web.transcripts.paper.programme") }</p>
+				<p class="x-docpaper__name">{ contentProgramme(v, ct) }</p>
+				<p class="x-muted">{ ct.ProgrammeCode + " · L" + strconv.Itoa(ct.Level) + " · " + v.T("web.transcripts.student_status." + ct.Status) }</p>
+			</div>
+		</div>
+		if kind == transcript.KindAttestation {
+			<p class="x-docpaper__attest">
+				{ strconvReplace(v.T("web.transcripts.paper.attests"), "{name}", ct.Name, "{matricule}", ct.Matricule, "{programme}", contentProgramme(v, ct), "{level}", strconv.Itoa(ct.Level)) }
+			</p>
+		} else if len(ct.Semesters) == 0 {
+			<p class="x-muted x-docpaper__attest">{ v.T("web.transcripts.paper.none") }</p>
+		} else {
+			for _, s := range ct.Semesters {
+				<table class="x-docpaper__sem">
+					<caption>
+						<span>{ semesterName(v, s) }</span>
+						<span class="x-muted">{ strconvReplace(v.T("web.transcripts.paper.sem_sum"), "{earned}", strconv.Itoa(s.Earned), "{attempted}", strconv.Itoa(s.Attempted), "{gpa}", resultGPA(s.GPA)) }</span>
+					</caption>
+					<thead>
+						<tr>
+							<th>{ v.T("web.transcripts.paper.code") }</th>
+							<th>{ v.T("web.transcripts.paper.course") }</th>
+							<th class="c-num">{ v.T("web.transcripts.paper.cr") }</th>
+							<th class="c-num">/100</th>
+							<th class="c-num">{ v.T("web.marks.grade") }</th>
+							<th class="c-num">{ v.T("web.transcripts.paper.gp") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, co := range s.Courses {
+							<tr>
+								<td class="c-mono">{ co.Code }</td>
+								<td>{ lineTitle(v, co) }</td>
+								<td class="c-num">{ strconv.Itoa(co.Credits) }</td>
+								<td class="c-num">{ lineMark(co) }</td>
+								<td class="c-num"><strong>{ lineLetter(co) }</strong></td>
+								<td class="c-num">{ linePoint(co) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+			<p class="x-docpaper__total">
+				<strong>{ counted(v, "web.transcripts.paper.cumulative", len(ct.Semesters)) }</strong>
+				<span>{ strconvReplace(v.T("web.transcripts.paper.cum_sum"), "{earned}", strconv.Itoa(ct.Earned), "{attempted}", strconv.Itoa(ct.Attempted), "{cgpa}", resultGPA(ct.CGPA)) }</span>
+			</p>
+		}
+		<footer class="x-docpaper__foot">
+			<div>
+				if kind == transcript.KindTranscript {
+					<p class="x-muted">{ v.T("web.transcripts.paper.key") }</p>
+				}
+				<p class="x-muted">{ v.T("web.transcripts.paper.verify") }</p>
+				if doc != nil {
+					<p class="c-mono x-docpaper__code">{ doc.Code }</p>
+				} else {
+					<p class="c-mono x-muted">{ v.T("web.transcripts.paper.code_on_issue") }</p>
+				}
+			</div>
+		</footer>
+	</article>
+}
+
+// ---------- the resit list (P5-21 resit list generated) ----------
+
+templ resitsView(v web.View, shell c.ShellProps, p resitsPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.resits.title"), Sub: p.Sem.Name(v.Locale),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.marks.title"), Href: "/admin/marks"},
+				{Label: v.T("web.results.view.resits")}}})
+		if p.Sem.Sel == nil {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.marks.no_semester"), Body: v.T("web.marks.no_semester_body")})
+		} else {
+			<div class="x-rules__tabsrow">
+				@c.FilterTabs(v.T("web.results.view"), p.ViewTabs)
+				if len(p.SemTabs) > 1 {
+					@c.FilterTabs(v.T("web.marks.semester"), p.SemTabs)
+				}
+			</div>
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.resits.banner"), Body: v.T("web.resits.banner_body")})
+			@c.TableCard(c.TableCardProps{Footer: resitsFoot(v, p), Count: counted(v, "web.resits.courses", len(p.Rows)) + " · " + counted(v, "web.resits.students", p.Students)}) {
+				if len(p.Rows) == 0 {
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.resits.empty"), Body: v.T("web.resits.empty_body")})
+				} else {
+					<table class="c-table x-delib">
+						<thead>
+							<tr>
+								<th>{ v.T("web.marks.col.course") }</th>
+								<th class="c-num">{ v.T("web.resits.col.students") }</th>
+								<th class="c-num">{ v.T("web.resits.col.fee") }</th>
+								<th class="c-num">{ v.T("web.resits.col.due") }</th>
+								<th>{ v.T("web.resits.col.cap") }</th>
+								<th><span class="x-rec__visually-hidden">{ v.T("web.results.col.action") }</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, rc := range p.Rows {
+								<tr>
+									<td>
+										<a class="c-cell__title" href={ templ.SafeURL("/admin/resits?semester=" + p.Sem.ID() + "&course=" + rc.OfferingID.String()) }>{ resitTitle(v, rc) }</a>
+										<p class="x-muted c-mono">{ rc.CourseCode + " · " + strconv.Itoa(rc.Credits) + " cr" }</p>
+									</td>
+									<td class="c-num">{ strconv.Itoa(len(rc.Students)) }</td>
+									<td class="c-num">{ resitFee(v, rc.Fee) }</td>
+									<td class="c-num">{ resitFee(v, rc.Fee*int64(len(rc.Students))) }</td>
+									<td>
+										if rc.Cap != "" {
+											@c.Tag(strconvReplace(v.T("web.resits.capped"), "{grade}", rc.Cap), "peach")
+										} else {
+											<span class="x-muted">{ v.T("web.resits.no_cap") }</span>
+										}
+									</td>
+									<td class="x-delib__act">
+										<a href={ templ.SafeURL("/admin/resits?semester=" + p.Sem.ID() + "&course=" + rc.OfferingID.String()) } aria-label={ v.T("web.results.open") + " · " + rc.CourseCode }>
+											@c.Icon(c.IconChevronRight, 16)
+										</a>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				}
+			}
+			if p.Open != nil {
+				@c.Drawer(c.DrawerProps{ID: "resit-course", Title: resitTitle(v, *p.Open), Sub: p.Open.CourseCode + " · " + counted(v, "web.resits.students", len(p.Open.Students)),
+					CloseURL: "/admin/resits?semester=" + p.Sem.ID(), CloseLbl: v.T("web.close")}) {
+					<table class="c-table">
+						<thead>
+							<tr>
+								<th>{ v.T("web.marks.col.student") }</th>
+								<th class="c-num">{ v.T("web.marks.total") }</th>
+								<th>{ v.T("web.marks.grade") }</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, s := range p.Open.Students {
+								<tr>
+									<td>
+										<span class="c-cell__title">{ s.Name }</span>
+										<p class="x-muted c-mono">{ s.Matricule }</p>
+									</td>
+									<td class="c-num">{ resitMark(s) }</td>
+									<td><span class="x-delib__mark x-delib__mark--failed">{ s.Letter }</span></td>
+								</tr>
+							}
+						</tbody>
+					</table>
+					@c.Note(v.T("web.resits.drawer_note"))
+				}
+			}
+		}
+	}
+}
+
+func resitFee(v web.View, n int64) string {
+	if n == 0 {
+		return v.T("web.resits.free")
+	}
+	return xafIn(v.Locale, n)
+}
+
+func resitsFoot(v web.View, p resitsPage) string {
+	if p.Due == 0 {
+		return v.T("web.resits.foot_free")
+	}
+	return strconvReplace(v.T("web.resits.foot"), "{total}", xafIn(v.Locale, p.Due))
+}

@@ -112,7 +112,7 @@ func (h *handlers) marksBoard(w http.ResponseWriter, r *http.Request) {
 		p.SemTabs = append(p.SemTabs, c.Tab{Label: name, Href: href(scope, p.Status, s.ID.String()), Active: p.Sem.Sel != nil && p.Sem.Sel.ID == s.ID})
 	}
 	if h.d.Results != nil {
-		p.ViewTabs = resultsViewTabs(v, false, p.Sem.ID())
+		p.ViewTabs = h.resultsTabs(v, "sheets", p.Sem.ID())
 	}
 	web.Render(w, r, http.StatusOK, v, marksBoardView(v, h.academicsShell(r, v, "results"), p))
 }

@@ -58,18 +58,6 @@ type conveneForm struct {
 	Alert     string
 }
 
-// resultsViewTabs switch between the marks sheets and the juries of Results.
-func resultsViewTabs(v web.View, juries bool, sem string) []c.Tab {
-	q := ""
-	if sem != "" {
-		q = "?semester=" + url.QueryEscape(sem)
-	}
-	return []c.Tab{
-		{Label: v.T("web.results.view.sheets"), Href: "/admin/marks" + q, Active: !juries},
-		{Label: v.T("web.results.view.juries"), Href: "/admin/results" + q, Active: juries},
-	}
-}
-
 func (h *handlers) juries(w http.ResponseWriter, r *http.Request) {
 	h.renderJuries(w, r, http.StatusOK, nil)
 }
@@ -94,7 +82,7 @@ func (h *handlers) renderJuries(w http.ResponseWriter, r *http.Request, status i
 		}
 		p.Rows = rows
 	}
-	p.ViewTabs = resultsViewTabs(v, true, p.Sem.ID())
+	p.ViewTabs = h.resultsTabs(v, "juries", p.Sem.ID())
 	for _, s := range p.Sem.List {
 		name := s.NameEN
 		if v.Locale == "fr" {
