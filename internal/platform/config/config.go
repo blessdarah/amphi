@@ -48,11 +48,14 @@ type DBConfig struct {
 }
 
 type StorageConfig struct {
-	Endpoint  string `env:"S3_ENDPOINT"`
-	Region    string `env:"S3_REGION" default:"us-east-1"`
-	Bucket    string `env:"S3_BUCKET" default:"unisys"`
-	AccessKey string `env:"S3_ACCESS_KEY" secret:"true"`
-	SecretKey string `env:"S3_SECRET_KEY" secret:"true"`
+	// AuditHotMonths is how many months the audit log keeps in the database before the worker
+	// archives them to the bucket (migration 00037); `migrate audit-prune` takes the same number.
+	AuditHotMonths int    `env:"AUDIT_HOT_MONTHS" default:"24" validate:"min=1,max=120"`
+	Endpoint       string `env:"S3_ENDPOINT"`
+	Region         string `env:"S3_REGION" default:"us-east-1"`
+	Bucket         string `env:"S3_BUCKET" default:"unisys"`
+	AccessKey      string `env:"S3_ACCESS_KEY" secret:"true"`
+	SecretKey      string `env:"S3_SECRET_KEY" secret:"true"`
 }
 
 // PaymentConfig is the mobile-money aggregator (ADR-007). With no URL, MoMo payments are refused

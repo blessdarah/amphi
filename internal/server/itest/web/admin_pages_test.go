@@ -3,10 +3,14 @@
 package web
 
 import (
+	"context"
 	"net/url"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"unisys/internal/foundation/staff"
 	adminweb "unisys/web/admin"
@@ -172,4 +176,29 @@ func TestWebStaffAndAuditLog(t *testing.T) {
 	if st, _, _ = bursar.post("/admin/audit/export", url.Values{"reason": {"x"}}); st != 403 {
 		t.Fatalf("bursar export: %d", st)
 	}
+}
+
+// Past 10,000 matching entries the Audit log stops counting ("10,000+"), and once months have
+// left the database for the archive, the whole-history view says so.
+func TestWebAuditLogAtScale(t *testing.T) {
+	a := integrationApp(t)
+	slug := throwawaySchool(t)
+	owner(t, a, slug, func(ctx context.Context, tx pgx.Tx, tid uuid.UUID) error {
+		if _, err := tx.Exec(ctx, `insert into audit_log (id, tenant_id, occurred_at, actor_kind, action, entity_type, entity_id)
+			select gen_random_uuid(), $1, now() - (g * interval '1 second'), 'system', 'staff.update', 'staff', gen_random_uuid()
+			from generate_series(1, 10050) g`, tid); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `insert into audit_archives (tenant_id, month, object_key, sha256, entries, bytes, pruned_at)
+			values ($1, '2024-02-01', 'audit/x/2024-02.jsonl.gz', 'x', 1, 1, now())`, tid)
+		return err
+	})
+	admin := webSession(t, a, slug, "sysadmin")
+	st, body, _ := admin.get("/admin/audit")
+	if st != 200 {
+		t.Fatalf("audit: %d", st)
+	}
+	contains(t, "capped", body, "More than 10,000 entries match", "10,000+")
+	_, body, _ = admin.get("/admin/audit?period=all")
+	contains(t, "archived", body, "Entries before March 2024 are in the archive.")
 }

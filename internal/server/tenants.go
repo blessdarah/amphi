@@ -37,3 +37,25 @@ func (m moduleTenants) WithModule(ctx context.Context, code string) ([]tenancy.T
 	}
 	return out, nil
 }
+
+// All is every school, whatever its status (the audit log's storage jobs: a suspended school's
+// log is kept too).
+func (m moduleTenants) All(ctx context.Context) ([]tenancy.Tenant, error) {
+	rows, err := m.db.Platform().Query(ctx, `select id from tenants order by slug`)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, err
+	}
+	out := make([]tenancy.Tenant, 0, len(ids))
+	for _, id := range ids {
+		t, err := m.tenants.ByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, nil
+}

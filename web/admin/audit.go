@@ -43,6 +43,7 @@ type auditPage struct {
 	Rows      []auditRow
 	Total     int
 	Foot      string // "1,284 entries in 7 days · times in WAT"
+	Archived  string // "Entries before March 2025 are in the archive." when months have left the database
 	CanExport bool
 	Entry     *auditEntry  // the drawer
 	Export    *auditExport // the export dialog
@@ -142,15 +143,19 @@ func (h *handlers) renderAudit(w http.ResponseWriter, r *http.Request, status in
 		p.Rows = append(p.Rows, auditRowOf(ctx, v, t, e, now))
 	}
 	p.Tabs = []c.Tab{
-		{Label: v.T("web.audit.tab.all"), Href: t.Href("view", ""), Count: web.Number(v, counts.All), Active: p.Tab == ""},
-		{Label: v.T("web.audit.tab.sensitive"), Href: t.Href("view", "sensitive"), Count: web.Number(v, counts.Sensitive),
+		{Label: v.T("web.audit.tab.all"), Href: t.Href("view", ""), Count: auditCount(v, counts.All), Active: p.Tab == ""},
+		{Label: v.T("web.audit.tab.sensitive"), Href: t.Href("view", "sensitive"), Count: auditCount(v, counts.Sensitive),
 			Tone: c.Danger, Active: p.Tab == "sensitive"},
-		{Label: v.T("web.audit.tab.exports"), Href: t.Href("view", "exports"), Count: web.Number(v, counts.Exports), Active: p.Tab == "exports"},
+		{Label: v.T("web.audit.tab.exports"), Href: t.Href("view", "exports"), Count: auditCount(v, counts.Exports), Active: p.Tab == "exports"},
 	}
 	if counts.Sensitive == 0 {
 		p.Tabs[1].Tone = ""
 	}
 	p.Search = c.SearchProps{Action: t.Path, Value: f.Query, Placeholder: v.T("web.audit.search"), Hidden: t.Keep("q")}
+	match := v.T(plural(page.Total, "web.audit.match_one", "web.audit.match"))
+	if page.Capped {
+		match = strings.ReplaceAll(v.T("web.audit.match_capped"), "{cap}", web.Number(v, auditlog.CountCap))
+	}
 	// The Date filter is always applied: with none chosen it is the last 7 days, shown as a chip
 	// like a chosen one. Its × switches between that default and All time.
 	dated := t
@@ -158,7 +163,7 @@ func (h *handlers) renderAudit(w http.ResponseWriter, r *http.Request, status in
 		dated.Query = cloneValues(t.Query)
 		dated.Query.Set("period", period)
 	}
-	p.FilterBar = dated.Filters(v, v.T(plural(page.Total, "web.audit.match_one", "web.audit.match")), page.Total,
+	p.FilterBar = dated.Filters(v, match, page.Total,
 		auditFilters(v, period, facets)...)
 	dateIs := strings.ReplaceAll(v.T("web.table.is"), "{field}", v.T("web.audit.filter.date"))
 	for i, ch := range p.FilterBar.Chips {
@@ -172,6 +177,20 @@ func (h *handlers) renderAudit(w http.ResponseWriter, r *http.Request, status in
 		}
 	}
 	p.Pager = t.Pager(v, page.Total, len(p.Rows))
+	if period == "all" || period == "year" {
+		if as, err := h.d.AuditLog.Archives(ctx); err == nil {
+			var last time.Time
+			for _, a := range as {
+				if a.PrunedAt != nil && a.Month.After(last) {
+					last = a.Month
+				}
+			}
+			if !last.IsZero() {
+				next := last.AddDate(0, 1, 0)
+				p.Archived = strings.ReplaceAll(v.T("web.audit.archived"), "{month}", dash.Month(v, next, false)+" "+strconv.Itoa(next.Year()))
+			}
+		}
+	}
 	p.Foot = strings.NewReplacer("{period}", v.T("web.audit.period_in."+period), "{zone}", zoneName(ctx, now)).
 		Replace(v.T("web.audit.foot"))
 
@@ -594,6 +613,14 @@ func cloneValues(q url.Values) url.Values {
 		out[k] = append([]string(nil), vs...)
 	}
 	return out
+}
+
+// auditCount is a tab's count, "10,000+" at the cap.
+func auditCount(v web.View, n int) string {
+	if n >= auditlog.CountCap {
+		return web.Number(v, auditlog.CountCap) + "+"
+	}
+	return web.Number(v, n)
 }
 
 // auditRef is how an entry is cited: AUD-7C3DFEBE0D1C. Ids are UUIDv7, whose first characters are

@@ -5464,5 +5464,9 @@
   "web.setup.invalid.locale": "Choose English, French or the default.",
   "audit.action.audit.export": "Exported the audit log",
   "web.staff.bulk.resent_one": "{n} invite sent again",
-  "web.staff.bulk.deactivated_one": "{n} account deactivated"
+  "web.staff.bulk.deactivated_one": "{n} account deactivated",
+  "web.audit.match_capped": "More than {cap} entries match. Narrow the dates or add a filter.",
+  "web.audit.archived": "Entries before {month} are in the archive.",
+  "web.audit.archived_body": "Older months are kept as files in the university's storage for 10 years. Ask a system administrator to read one.",
+  "audit.action.audit.archive": "Archived a month of the audit log"
 }
