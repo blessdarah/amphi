@@ -202,30 +202,63 @@ func dayDigest(ctx context.Context, day time.Time, prev string) (Digest, error) 
 	return Digest{Day: day, Entries: n, Hash: hex.EncodeToString(h.Sum(nil)), PrevHash: prev}, err
 }
 
-// Broken is a day whose entries no longer give the hash recorded for it.
+// Broken is a day the chain no longer vouches for.
 type Broken struct {
 	Day      time.Time
+	Why      string // changed: its entries give another hash; missing: no digest; unlinked: its link to the day before differs
 	Recorded string
 	Now      string
 }
 
-// Verify recomputes the school's digests between from and to (days still in the database) and
-// returns the days that no longer match: an entry changed, added or removed after it was hashed.
+// Why values of Broken.
+const (
+	BrokenChanged  = "changed"
+	BrokenMissing  = "missing"
+	BrokenUnlinked = "unlinked"
+)
+
+// Verify checks the school's chain between from and to (days still in the database). It reports
+//   - a day whose entries no longer give its hash (an entry changed, added or removed),
+//   - a day with no digest inside the chain (a day's entries and digest deleted together), and
+//   - a day whose recorded link isn't the previous day's hash, starting from the digest just
+//     before from (so a day can't be cut out of the chain at the edge of the range).
+//
+// The chain's first day must link to "". Days after the last digest aren't hashed yet and
+// aren't reported.
 func (j *Jobs) Verify(ctx context.Context, from, to time.Time) ([]Broken, error) {
 	var out []Broken
 	err := j.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
-		ds, err := digests(ctx, utcDay(from), utcDay(to))
+		from, to := utcDay(from), utcDay(to)
+		prev, err := digestBefore(ctx, from)
+		if err != nil {
+			return err
+		}
+		ds, err := digests(ctx, from, to)
 		if err != nil {
 			return err
 		}
 		for _, d := range ds {
+			wantLink := ""
+			if prev != nil {
+				for gap := prev.Day.AddDate(0, 0, 1); gap.Before(d.Day); gap = gap.AddDate(0, 0, 1) {
+					if !gap.Before(from) {
+						out = append(out, Broken{Day: gap, Why: BrokenMissing})
+					}
+				}
+				wantLink = prev.Hash
+			}
+			if d.PrevHash != wantLink {
+				out = append(out, Broken{Day: d.Day, Why: BrokenUnlinked, Recorded: d.PrevHash, Now: wantLink})
+			}
 			again, err := dayDigest(ctx, d.Day, d.PrevHash)
 			if err != nil {
 				return err
 			}
 			if again.Hash != d.Hash {
-				out = append(out, Broken{Day: d.Day, Recorded: d.Hash, Now: again.Hash})
+				out = append(out, Broken{Day: d.Day, Why: BrokenChanged, Recorded: d.Hash, Now: again.Hash})
 			}
+			d := d
+			prev = &d
 		}
 		return nil
 	})
@@ -249,12 +282,49 @@ func (j *Jobs) ArchiveOld(ctx context.Context) (int, error) {
 	}
 	done := 0
 	for _, m := range months {
+		// A month goes only once the chain covers it: archived and pruned before it is hashed, its
+		// entries would never be in the chain.
+		ok, err := j.digested(ctx, m)
+		if err != nil {
+			return done, err
+		}
+		if !ok {
+			continue // a later run, after Digest catches up
+		}
 		if err := j.archiveMonth(ctx, t, m); err != nil {
 			return done, fmt.Errorf("month %s: %w", m.Format("2006-01"), err)
 		}
 		done++
 	}
 	return done, nil
+}
+
+// digested is whether the school's chain covers the month: a digest for every day from the
+// month's start (or the chain's first day, when it starts inside the month and no entry comes
+// before it) to the month's end.
+func (j *Jobs) digested(ctx context.Context, month time.Time) (bool, error) {
+	ok := false
+	err := j.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		end := month.AddDate(0, 1, 0)
+		first, err := firstDigestDay(ctx)
+		if err != nil || first == nil {
+			return err
+		}
+		lo := month
+		if first.After(lo) {
+			if before, err := entriesBetween(ctx, month, *first); err != nil || before > 0 {
+				return err
+			}
+			lo = *first
+		}
+		if !lo.Before(end) {
+			return nil
+		}
+		n, err := digestDays(ctx, lo, end)
+		ok = n == int(end.Sub(lo).Hours()/24)
+		return err
+	})
+	return ok, err
 }
 
 // ArchiveKey is where a school's month goes: audit/<school>/<yyyy-mm>.jsonl.gz.

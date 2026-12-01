@@ -19,16 +19,17 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	CanRead    web GET /admin/audit · web GET /admin/staff/{id} · web POST /admin/audit/export ·
-//	             web POST /admin/staff/{id} · web POST /admin/staff/{id}/{do}
-//	CanExport  web GET /admin/audit · web POST /admin/audit/export
-//	List       web GET /admin/audit · web POST /admin/audit/export
-//	Counts     web GET /admin/audit · web POST /admin/audit/export
-//	Facets     web GET /admin/audit · web POST /admin/audit/export
-//	Get        web GET /admin/audit · web POST /admin/audit/export
-//	Related    web GET /admin/audit · web POST /admin/audit/export
-//	ByActor    web GET /admin/staff/{id} · web POST /admin/staff/{id} · web POST /admin/staff/{id}/{do}
-//	Export     web POST /admin/audit/export
+//	CanRead      web GET /admin/audit · web GET /admin/staff/{id} · web POST /admin/audit/export ·
+//	               web POST /admin/staff/{id} · web POST /admin/staff/{id}/{do}
+//	CanExport    web GET /admin/audit · web POST /admin/audit/export
+//	List         web GET /admin/audit · web POST /admin/audit/export
+//	Counts       web GET /admin/audit · web POST /admin/audit/export
+//	Facets       web GET /admin/audit · web POST /admin/audit/export
+//	Get          web GET /admin/audit · web POST /admin/audit/export
+//	Related      web GET /admin/audit · web POST /admin/audit/export
+//	ByActor      web GET /admin/staff/{id} · web POST /admin/staff/{id} · web POST /admin/staff/{id}/{do}
+//	ExportCount  web GET /admin/audit · web POST /admin/audit/export
+//	Export       web POST /admin/audit/export
 //
 // End of service index.
 
@@ -243,6 +244,20 @@ func (s *Service) Related(ctx context.Context, e Entry) ([]Entry, error) {
 // ByActor are the entries a person made, newest first (staff record → Activity).
 func (s *Service) ByActor(ctx context.Context, user uuid.UUID, offset, limit int) (Page, error) {
 	return s.List(ctx, Filter{Actor: &user}, offset, limit)
+}
+
+// ExportCount is how many entries an export of the filter would hold; over is set past MaxExport
+// (the export would be refused).
+func (s *Service) ExportCount(ctx context.Context, f Filter) (n int, over bool, err error) {
+	err = s.read(ctx, access.AuditExport, func(ctx context.Context) error {
+		where, args, err := conditions(ctx, f)
+		if err != nil {
+			return err
+		}
+		n, over, err = countUpTo(ctx, where, args, MaxExport)
+		return err
+	})
+	return n, over, err
 }
 
 // Exported is what an export holds.

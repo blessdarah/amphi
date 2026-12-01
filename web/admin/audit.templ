@@ -255,7 +255,9 @@ templ auditExportView(v web.View, x auditExport) {
 			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.audit.export.personal"), Body: v.T("web.audit.export.personal_body")})
 			<div class="c-dialog__actions">
 				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: x.Close, Variant: c.Secondary})
-				@c.Button(c.ButtonProps{Label: countText(v.T("web.audit.export.submit"), x.Count)})
+				if !x.Over {
+					@c.Button(c.ButtonProps{Label: countText(v.T("web.audit.export.submit"), x.Count)})
+				}
 			</div>
 		</form>
 	}

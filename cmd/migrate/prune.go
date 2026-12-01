@@ -142,12 +142,16 @@ func monthUnsafe(ctx context.Context, pool *pgxpool.Pool, store sizer, tenants [
 		var key string
 		var entries int
 		var bytes int64
-		var archived bool
+		var archived, digested bool
 		err := asTenant(ctx, pool, t, func(tx pgx.Tx) error {
 			if err := tx.QueryRow(ctx, fmt.Sprintf(`select count(*) from %s`, pgx.Identifier{p.name}.Sanitize())).Scan(&rows); err != nil {
 				return err
 			}
-			err := tx.QueryRow(ctx, `select object_key, entries, bytes from audit_archives where month = $1`, p.month).
+			var err error
+			if digested, err = monthDigested(ctx, tx, p.month); err != nil {
+				return err
+			}
+			err = tx.QueryRow(ctx, `select object_key, entries, bytes from audit_archives where month = $1`, p.month).
 				Scan(&key, &entries, &bytes)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
@@ -163,6 +167,8 @@ func monthUnsafe(ctx context.Context, pool *pgxpool.Pool, store sizer, tenants [
 			continue
 		case !archived:
 			return fmt.Sprintf("school %s has %d entries and no archive", t, rows), nil
+		case !digested:
+			return fmt.Sprintf("school %s: the daily digests don't cover the month yet", t), nil
 		case entries != rows:
 			return fmt.Sprintf("school %s: archive holds %d entries, the database %d", t, entries, rows), nil
 		case store == nil:
@@ -177,6 +183,35 @@ func monthUnsafe(ctx context.Context, pool *pgxpool.Pool, store sizer, tenants [
 		}
 	}
 	return "", nil
+}
+
+// monthDigested is whether the school's digest chain covers the month: a digest for every day
+// from the month's start (or the chain's first day, when the chain starts inside the month and no
+// entry of the month comes before it) to its end. Pruned before it is hashed, a month's entries
+// would never be in the chain.
+func monthDigested(ctx context.Context, tx pgx.Tx, month time.Time) (bool, error) {
+	end := month.AddDate(0, 1, 0)
+	var first *time.Time
+	if err := tx.QueryRow(ctx, `select min(day) from audit_digests`).Scan(&first); err != nil || first == nil {
+		return false, err
+	}
+	lo := month
+	if first.After(lo) {
+		var before int
+		if err := tx.QueryRow(ctx, `select count(*) from audit_log where occurred_at >= $1 and occurred_at < $2`, month, *first).
+			Scan(&before); err != nil || before > 0 {
+			return false, err
+		}
+		lo = *first
+	}
+	if !lo.Before(end) {
+		return false, nil
+	}
+	var n int
+	if err := tx.QueryRow(ctx, `select count(*) from audit_digests where day >= $1 and day < $2`, lo, end).Scan(&n); err != nil {
+		return false, err
+	}
+	return n == int(end.Sub(lo).Hours()/24), nil
 }
 
 // dropMonth detaches and drops the partition and marks every school's archive of it pruned.

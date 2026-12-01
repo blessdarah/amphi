@@ -99,6 +99,7 @@ type auditExport struct {
 	ReasonErr  string
 	Values, IP bool
 	Alert      string
+	Over       bool // more than the export limit: no Export button
 }
 
 func (h *handlers) auditList(w http.ResponseWriter, r *http.Request) {
@@ -115,17 +116,22 @@ func (h *handlers) renderAudit(w http.ResponseWriter, r *http.Request, status in
 	t := listTable(r, auditPath, "entry", "export")
 	f, period := auditFilter(ctx, h, t)
 	p := auditPage{Table: t, Tab: string(f.View), CanExport: h.d.AuditLog.CanExport(ctx)}
-	page, err := h.d.AuditLog.List(ctx, f, t.Offset(), t.Size)
+	// One row more than the page: whether a next page exists, even past the count's cap.
+	page, err := h.d.AuditLog.List(ctx, f, t.Offset(), t.Size+1)
 	if err != nil {
 		h.problem(w, r, err)
 		return
 	}
-	if t.Offset() >= page.Total && page.Total > 0 {
+	if !page.Capped && t.Offset() >= page.Total && page.Total > 0 {
 		fitPage(&t, page.Total)
-		if page, err = h.d.AuditLog.List(ctx, f, t.Offset(), t.Size); err != nil {
+		if page, err = h.d.AuditLog.List(ctx, f, t.Offset(), t.Size+1); err != nil {
 			h.problem(w, r, err)
 			return
 		}
+	}
+	more := len(page.Items) > t.Size
+	if more {
+		page.Items = page.Items[:t.Size]
 	}
 	p.Table, p.Total = t, page.Total
 	counts, err := h.d.AuditLog.Counts(ctx, f)
@@ -177,6 +183,19 @@ func (h *handlers) renderAudit(w http.ResponseWriter, r *http.Request, status in
 		}
 	}
 	p.Pager = t.Pager(v, page.Total, len(p.Rows))
+	if page.Capped {
+		// Past the cap the total isn't known: "10,001–10,025 of 10,000+", and Next while rows remain.
+		from, to := t.Offset()+1, t.Offset()+len(p.Rows)
+		if len(p.Rows) == 0 {
+			from = 0
+		}
+		p.Pager.Range = strings.NewReplacer("{from}", web.Number(v, from), "{to}", web.Number(v, to),
+			"{total}", auditCount(v, page.Total)).Replace(v.T("web.table.range"))
+		p.Pager.Next = ""
+		if more {
+			p.Pager.Next = t.Href("page", strconv.Itoa(t.Page+1))
+		}
+	}
 	if period == "all" || period == "year" {
 		if as, err := h.d.AuditLog.Archives(ctx); err == nil {
 			var last time.Time
@@ -207,7 +226,12 @@ func (h *handlers) renderAudit(w http.ResponseWriter, r *http.Request, status in
 	if export != nil {
 		p.Export = export
 	} else if r.URL.Query().Get("export") == "1" && p.CanExport {
-		p.Export = auditExportOf(v, t, period, page.Total, p.FilterBar)
+		n, over, err := h.d.AuditLog.ExportCount(ctx, f)
+		if err != nil {
+			h.problem(w, r, err)
+			return
+		}
+		p.Export = auditExportOf(v, t, period, n, over, p.FilterBar)
 	}
 	web.Render(w, r, status, v, auditView(v, h.shellFor(r, v, "audit"), p))
 }
@@ -441,9 +465,14 @@ func uuidField(e auditlog.Entry, name string) string {
 }
 
 // auditExportOf is the export dialog for the list as filtered.
-func auditExportOf(v web.View, t web.Table, period string, total int, fb c.FilterBarProps) *auditExport {
+// total is the export's own count (ExportCount); over: more than MaxExport, so it can't go.
+func auditExportOf(v web.View, t web.Table, period string, total int, over bool, fb c.FilterBarProps) *auditExport {
 	x := &auditExport{Count: web.Number(v, total), Period: v.T("web.audit.period." + period), Close: here(t), Back: here(t),
-		Hidden: t.Keep(""), Values: true}
+		Hidden: t.Keep(""), Values: true, Over: over}
+	if over {
+		x.Count = web.Number(v, auditlog.MaxExport) + "+"
+		x.Alert = strings.ReplaceAll(v.T("web.audit.export.too_many"), "{n}", web.Number(v, auditlog.MaxExport))
+	}
 	var chips []string
 	for _, ch := range fb.Chips {
 		if strings.HasPrefix(ch.Field, v.T("web.audit.filter.date")) {
@@ -488,8 +517,8 @@ func (h *handlers) auditExportPost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var ae *apperr.Error
 		if errors.As(err, &ae) && (ae.Code == "audit.export.reason" || ae.Code == "audit.export.too_many") {
-			page, _ := h.d.AuditLog.List(ctx, f, 0, 1)
-			x := auditExportOf(v, t, period, page.Total, t.Filters(v, "", page.Total))
+			n, over, _ := h.d.AuditLog.ExportCount(ctx, f)
+			x := auditExportOf(v, t, period, n, over, t.Filters(v, "", n))
 			x.Reason, x.Values, x.IP = r.PostFormValue("reason"), values, withIP
 			if ae.Code == "audit.export.reason" {
 				x.ReasonErr = v.T("web.audit.export.reason_needed")

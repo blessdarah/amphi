@@ -1500,9 +1500,11 @@ func auditExportView(v web.View, x auditExport) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = c.Button(c.ButtonProps{Label: countText(v.T("web.audit.export.submit"), x.Count)}).Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
+			if !x.Over {
+				templ_7745c5c3_Err = c.Button(c.ButtonProps{Label: countText(v.T("web.audit.export.submit"), x.Count)}).Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
 			}
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 126, "</div></form>")
 			if templ_7745c5c3_Err != nil {

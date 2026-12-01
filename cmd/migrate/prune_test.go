@@ -55,6 +55,9 @@ func TestAuditPrune(t *testing.T) {
 		if _, err := tx.Exec(ctx, `delete from audit_archives where month = $1`, month); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `delete from audit_digests where day >= $1 and day < $2`, month, cutoff); err != nil {
+			return err
+		}
 		for i := range 2 {
 			if _, err := tx.Exec(ctx, `insert into audit_log (id, tenant_id, occurred_at, actor_kind, action, entity_type, entity_id)
 				values ($1, $2, $3, 'system', 'test.prune', 'test', $4)`, uuid.New(), tid, month.Add(time.Duration(i)*time.Hour), uuid.New()); err != nil {
@@ -80,6 +83,18 @@ func TestAuditPrune(t *testing.T) {
 		_, err := tx.Exec(ctx, `insert into audit_archives (tenant_id, month, object_key, sha256, entries, bytes)
 			values ($1, $2, $3, 'x', 1, 10)`, tid, month, key)
 		return err
+	})
+	if got := run(fakeBucket{key: 10}, false); !strings.Contains(got, "the daily digests don't cover the month yet") {
+		t.Fatalf("not hashed: %s", got)
+	}
+	asSchool(func(tx pgx.Tx) error {
+		for d := month; d.Before(cutoff); d = d.AddDate(0, 0, 1) {
+			if _, err := tx.Exec(ctx, `insert into audit_digests (tenant_id, day, entries, hash, prev_hash) values ($1, $2, 0, 'h', 'p')`,
+				tid, d); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if got := run(fakeBucket{key: 10}, false); !strings.Contains(got, "archive holds 1 entries, the database 2") {
 		t.Fatalf("count mismatch: %s", got)
@@ -109,7 +124,10 @@ func TestAuditPrune(t *testing.T) {
 		if pruned == nil {
 			t.Error("archive not marked pruned")
 		}
-		_, err := tx.Exec(ctx, `delete from audit_archives where month = $1`, month)
+		if _, err := tx.Exec(ctx, `delete from audit_archives where month = $1`, month); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `delete from audit_digests where day >= $1 and day < $2`, month, cutoff)
 		return err
 	})
 }

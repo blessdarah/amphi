@@ -20,7 +20,10 @@ begin
   if to_regclass(name) is not null then
     return false;
   end if;
-  execute format('create table %I partition of audit_log for values from (%L) to (%L)', name, lo, hi);
+  -- Bounds are UTC midnights written with their offset, whatever the session's TimeZone: the
+  -- archive and audit-prune count months in UTC, so a partition must hold exactly that month.
+  execute format('create table %I partition of audit_log for values from (%L) to (%L)', name,
+                 to_char(lo, 'YYYY-MM-DD') || ' 00:00:00+00', to_char(hi, 'YYYY-MM-DD') || ' 00:00:00+00');
   perform enable_tenant_rls(name::regclass);
   execute format('revoke all on %I from unisys_app, unisys_platform', name);
   return true;
@@ -42,7 +45,7 @@ begin
   end if;
   for i in 0..months_ahead loop
     begin
-      if audit_log_partition((date_trunc('month', now()) + make_interval(months => i))::date) then
+      if audit_log_partition((date_trunc('month', now() at time zone 'UTC') + make_interval(months => i))::date) then
         n := n + 1;
       end if;
     exception when check_violation then
@@ -99,8 +102,8 @@ declare
   m date;
   t uuid;
 begin
-  for m in select generate_series(date_trunc('month', coalesce((select min(occurred_at) from audit_log_old), now())),
-                                  date_trunc('month', now()) + interval '3 months', interval '1 month')::date loop
+  for m in select generate_series(date_trunc('month', coalesce((select min(occurred_at) from audit_log_old), now()) at time zone 'UTC'),
+                                  date_trunc('month', now() at time zone 'UTC') + interval '3 months', interval '1 month')::date loop
     perform audit_log_partition(m);
   end loop;
   -- One school at a time, so every row passes the tenant policy.

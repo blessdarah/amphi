@@ -199,6 +199,17 @@ func TestWebAuditLogAtScale(t *testing.T) {
 		t.Fatalf("audit: %d", st)
 	}
 	contains(t, "capped", body, "More than 10,000 entries match", "10,000+")
+
+	// Past the cap the pages go on: page 401 (25 rows a page) has the next 25 and a next page,
+	// page 403 has none; the export dialog counts on its own.
+	_, body, _ = admin.get("/admin/audit?page=401")
+	contains(t, "page 401", body, "10,001–10,025 of 10,000+", `href="/admin/audit?page=402"`)
+	_, body, _ = admin.get("/admin/audit?page=403")
+	if strings.Contains(body, `href="/admin/audit?page=404"`) {
+		t.Error("a next page after the last")
+	}
+	_, body, _ = admin.get("/admin/audit?export=1")
+	contains(t, "export count", body, "Export 10,050 entries")
 	_, body, _ = admin.get("/admin/audit?period=all")
 	contains(t, "archived", body, "Entries before March 2024 are in the archive.")
 }

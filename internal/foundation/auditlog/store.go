@@ -50,11 +50,16 @@ const fromLog = ` from audit_log a
 
 // countCapped counts the rows under a where clause up to CountCap.
 func countCapped(ctx context.Context, where string, args []any) (int, bool, error) {
+	return countUpTo(ctx, where, args, CountCap)
+}
+
+// countUpTo counts the rows under a where clause, stopping past limit: limit and true then.
+func countUpTo(ctx context.Context, where string, args []any, limit int) (int, bool, error) {
 	var n int
 	err := database.Conn(ctx).QueryRow(ctx, `select count(*) from (select 1`+fromLog+where+
-		fmt.Sprintf(` limit %d) x`, CountCap+1), args...).Scan(&n)
-	if n > CountCap {
-		return CountCap, true, err
+		fmt.Sprintf(` limit %d) x`, limit+1), args...).Scan(&n)
+	if n > limit {
+		return limit, true, err
 	}
 	return n, false, err
 }
@@ -285,6 +290,41 @@ func insertDigest(ctx context.Context, d Digest) error {
 	_, err := database.Conn(ctx).Exec(ctx, `insert into audit_digests (tenant_id, day, entries, hash, prev_hash)
 	  values ($1, $2, $3, $4, $5)`, t.ID, d.Day, d.Entries, d.Hash, d.PrevHash)
 	return err
+}
+
+// digestBefore is the school's latest digest before day; nil when the chain starts on or after it.
+func digestBefore(ctx context.Context, day time.Time) (*Digest, error) {
+	var d Digest
+	err := database.Conn(ctx).QueryRow(ctx, `select day, entries, hash, prev_hash from audit_digests
+	  where day < $1 order by day desc limit 1`, day).Scan(&d.Day, &d.Entries, &d.Hash, &d.PrevHash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+// firstDigestDay is the first day of the school's chain; nil before any digest.
+func firstDigestDay(ctx context.Context) (*time.Time, error) {
+	var t *time.Time
+	err := database.Conn(ctx).QueryRow(ctx, `select min(day) from audit_digests`).Scan(&t)
+	return t, err
+}
+
+// entriesBetween counts the school's entries in [from, to).
+func entriesBetween(ctx context.Context, from, to time.Time) (int, error) {
+	var n int
+	err := database.Conn(ctx).QueryRow(ctx, `select count(*) from audit_log where occurred_at >= $1 and occurred_at < $2`, from, to).Scan(&n)
+	return n, err
+}
+
+// digestDays counts the school's digests in [from, to).
+func digestDays(ctx context.Context, from, to time.Time) (int, error) {
+	var n int
+	err := database.Conn(ctx).QueryRow(ctx, `select count(*) from audit_digests where day >= $1 and day < $2`, from, to).Scan(&n)
+	return n, err
 }
 
 func digests(ctx context.Context, from, to time.Time) ([]Digest, error) {

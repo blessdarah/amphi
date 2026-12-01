@@ -108,6 +108,11 @@ func TestAuditStorage(t *testing.T) {
 		t.Fatalf("no partition for %s", ahead.Format("2006-01"))
 	}
 
+	// Nothing is archived before the chain covers it.
+	if got, err := jobs.ArchiveOld(ctx); err != nil || got != 0 {
+		t.Fatalf("archived %d months before any digest: %v", got, err)
+	}
+
 	// Digests: every day from the first entry to yesterday, once (a long history over a few runs).
 	total := 0
 	for run := 0; run < 10; run++ {
@@ -173,8 +178,25 @@ func TestAuditStorage(t *testing.T) {
 		return err
 	})
 	broken, err := jobs.Verify(ctx, old1, now)
-	if err != nil || len(broken) != 1 || !broken[0].Day.Equal(utcDay(recent)) {
+	if err != nil || len(broken) != 1 || !broken[0].Day.Equal(utcDay(recent)) || broken[0].Why != auditlog.BrokenChanged {
 		t.Fatalf("after a rewrite: %v %+v", err, broken)
+	}
+
+	// A day cut out of the chain (its entries and digest deleted together) is missing, even when
+	// the range starts right after it; a digest whose link was rewritten is unlinked.
+	cut := utcDay(old2).AddDate(0, 0, 1)
+	owner(t, a, slug, func(ctx context.Context, tx pgx.Tx, _ uuid.UUID) error {
+		_, err := tx.Exec(ctx, `delete from audit_digests where day = $1`, cut)
+		return err
+	})
+	broken, err = jobs.Verify(ctx, cut.AddDate(0, 0, 1), cut.AddDate(0, 0, 3))
+	if err != nil || len(broken) != 1 || broken[0].Why != auditlog.BrokenUnlinked {
+		t.Fatalf("range after the cut: %v %+v", err, broken)
+	}
+	broken, err = jobs.Verify(ctx, cut.AddDate(0, 0, -3), cut.AddDate(0, 0, 3))
+	if err != nil || len(broken) != 2 || broken[0].Why != auditlog.BrokenMissing || !broken[0].Day.Equal(cut) ||
+		broken[1].Why != auditlog.BrokenUnlinked {
+		t.Fatalf("range over the cut: %v %+v", err, broken)
 	}
 }
 
