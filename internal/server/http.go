@@ -76,7 +76,7 @@ func newRouter(cfg config.Config, inf *infra, a *App) http.Handler {
 	mux.Handle("POST "+applicant.SignUpPath, httpx.Chain(webApp, tenancy.Middleware(inf.tenants), RateLimit(), Locale()))
 
 	return httpx.Chain(mux,
-		httpx.Recover(), httpx.RequestID(), httpx.RealIP(cfg.HTTP.TrustedProxies),
+		httpx.Recover(), httpx.RequestID(), httpx.RealIP(cfg.HTTP.TrustedProxies), httpx.ClientInfo(),
 		a.httpMetrics, // route, status and duration, scraped from the internal /metrics
 		httpx.SecurityHeaders(), httpx.Version(cfg.Version),
 	)
@@ -134,7 +134,8 @@ func adminDeps(a *App) admin.Deps {
 		Fees: a.fee, Payments: a.payment,
 		Students: a.student, Registration: a.registration, Notifications: a.notification, Programmes: a.programme, Courses: a.course,
 		Rules: a.rules, Curricula: a.curriculum, Admissions: a.admission,
-		Holds: a.hold, HoldCounts: holdCounts{db: a.inf.db, d: a.holdDir}}
+		Holds: a.hold, HoldCounts: holdCounts{db: a.inf.db, d: a.holdDir},
+		Staff: a.staff, AuditLog: a.auditlog}
 }
 
 // holdCounts reads hold.Directory.ActiveCounts in a read transaction of its own, for the All

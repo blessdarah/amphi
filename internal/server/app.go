@@ -22,6 +22,7 @@ import (
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
+	"unisys/internal/foundation/auditlog"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
@@ -87,6 +88,7 @@ type App struct {
 	rules        *rules.Service
 	roles        *roles.Service
 	staff        *staff.Service
+	auditlog     *auditlog.Service // Setup → Audit log (A-24)
 	institution  *institution.Service
 	setup        *setup.Service
 	student      *student.Service

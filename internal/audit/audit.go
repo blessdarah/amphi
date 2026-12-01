@@ -47,10 +47,13 @@ func Record(ctx context.Context, action Action, entityType string, entityID uuid
 	if err != nil {
 		return err
 	}
+	client := httpx.ClientFrom(ctx)
 	_, err = database.Conn(ctx).Exec(ctx,
-		`insert into audit_log (id, tenant_id, actor_id, actor_kind, action, entity_type, entity_id, before, after, request_id, reason)
-		 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,nullif($10,''),nullif($11,''))`,
-		ids.New(), t.ID, actorID, kind, string(action), entityType, entityID, b, af, httpx.RequestIDFrom(ctx), reason)
+		`insert into audit_log (id, tenant_id, actor_id, actor_kind, action, entity_type, entity_id, before, after, request_id, reason,
+		                        ip, user_agent)
+		 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,nullif($10,''),nullif($11,''),nullif($12,'')::inet,nullif($13,''))`,
+		ids.New(), t.ID, actorID, kind, string(action), entityType, entityID, b, af, httpx.RequestIDFrom(ctx), reason,
+		client.IP, client.UserAgent)
 	return err
 }
 

@@ -73,6 +73,12 @@ func (WebSessions) SaveSession(ctx context.Context, s Session) error {
 		`insert into web_sessions (id_hash, tenant_id, user_id, csrf_token, id_token, created_at, last_seen_at, expires_at)
 		 values ($1, $2, $3, $4, $5, $6, $7, $8)`,
 		s.IDHash, tenantID(ctx), s.UserID, s.CSRF, s.IDToken, s.CreatedAt, s.LastSeenAt, s.ExpiresAt)
+	if err != nil {
+		return err
+	}
+	// A new session is a sign-in: Staff accounts shows the last one.
+	_, err = database.Conn(ctx).Exec(ctx,
+		`update users set last_sign_in_at = $3 where tenant_id = $1 and id = $2`, tenantID(ctx), s.UserID, s.CreatedAt)
 	return err
 }
 
