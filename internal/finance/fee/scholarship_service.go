@@ -48,15 +48,17 @@ import (
 //	                    web GET /admin/programmes · web GET /admin/programmes/{id} ·
 //	                    web GET /admin/reconciliation · web GET /admin/registration ·
 //	                    web GET /admin/registration/exceptions · web GET /admin/registration/not-registered ·
-//	                    web GET /admin/results · web GET /admin/results/{id} · web GET /admin/roles ·
-//	                    web GET /admin/roles/duties · web GET /admin/roles/history · web GET /admin/roles/preview ·
-//	                    web GET /admin/roles/{key} · web GET /admin/rules · web GET /admin/rules/history ·
-//	                    web GET /admin/rules/{id} · web GET /admin/rules/{id}/sections/{section} ·
-//	                    web GET /admin/scopes · web GET /admin/structure · web GET /admin/structure/import ·
+//	                    web GET /admin/resits · web GET /admin/results · web GET /admin/results/{id} ·
+//	                    web GET /admin/roles · web GET /admin/roles/duties · web GET /admin/roles/history ·
+//	                    web GET /admin/roles/preview · web GET /admin/roles/{key} · web GET /admin/rules ·
+//	                    web GET /admin/rules/history · web GET /admin/rules/{id} ·
+//	                    web GET /admin/rules/{id}/sections/{section} · web GET /admin/scopes ·
+//	                    web GET /admin/structure · web GET /admin/structure/import ·
 //	                    web GET /admin/structure/{id} · web GET /admin/students ·
 //	                    web GET /admin/students/corrections · web GET /admin/students/documents ·
 //	                    web GET /admin/students/holds · web GET /admin/students/status-requests ·
-//	                    web GET /admin/students/{id} · web GET /home ·
+//	                    web GET /admin/students/{id} · web GET /admin/transcripts ·
+//	                    web GET /admin/transcripts/{id} · web GET /home ·
 //	                    web POST /admin/admissions/applications/{id}/documents/{key}/{verb} ·
 //	                    web POST /admin/admissions/applications/{id}/{verb} · web POST /admin/admissions/new ·
 //	                    web POST /admin/admissions/{intake}/{page} ·
@@ -115,7 +117,9 @@ import (
 //	                    web POST /admin/students/status-requests/bulk ·
 //	                    web POST /admin/students/status-requests/{id}/decide ·
 //	                    web POST /admin/students/status-requests/{id}/record ·
-//	                    web POST /admin/students/{id}/status-requests
+//	                    web POST /admin/students/{id}/status-requests · web POST /admin/transcripts/new ·
+//	                    web POST /admin/transcripts/{id}/cancel · web POST /admin/transcripts/{id}/issue ·
+//	                    web POST /admin/transcripts/{id}/reissue
 //	MatchCount        API (RegisterRelief) · web GET /admin/fees/scholarships/new ·
 //	                    web GET /admin/fees/scholarships/{id} · web POST /admin/fees/scholarships ·
 //	                    web POST /admin/fees/scholarships/{id}/{verb}

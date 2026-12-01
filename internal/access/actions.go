@@ -61,6 +61,8 @@ const (
 	ResultsPublish            Action = "results.publish"                 // publish signed results to the students (A-20)
 	TranscriptRead            Action = "transcripts.read"                // requests for transcripts and attestations, their documents (A-21)
 	TranscriptIssue           Action = "transcripts.issue"               // record, issue, cancel and reissue them (A-21)
+	AppealRecord              Action = "appeals.record"                  // record a student's grade appeal, send it to the Dean or decline it (A-21)
+	AppealDecide              Action = "appeals.decide"                  // ask a second marker, uphold or change the grade (A-21)
 	AdmissionIntakeManage     Action = "admission.intake.manage"         // set up, open, close, archive intakes (M05)
 	AdmissionApplicationRead  Action = "admission.application.read"      // the review queue and applicant files (M05)
 	AdmissionApplicationVet   Action = "admission.application.vet"       // fees, documents, scores, flags, decisions (M05)

@@ -174,6 +174,12 @@ type AnnouncementRead struct {
 	ReadAt         time.Time
 }
 
+type AppealCounter struct {
+	TenantID  uuid.UUID
+	Year      int32
+	NextValue int32
+}
+
 type Applicant struct {
 	TenantID  uuid.UUID
 	PersonID  uuid.UUID
@@ -592,6 +598,68 @@ type File struct {
 	Status      string
 	CreatedAt   time.Time
 	UploadedAt  *time.Time
+}
+
+type GradeAppeal struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	Reference      string
+	StudentID      uuid.UUID
+	DeliberationID uuid.UUID
+	SemesterID     uuid.UUID
+	FacultyID      uuid.UUID
+	OfferingID     uuid.UUID
+	SheetID        uuid.UUID
+	CourseCode     string
+	PublishedTotal int32
+	PublishedGrade string
+	Reason         string
+	Status         string
+	FiledBy        uuid.UUID
+	FiledAt        time.Time
+	SentBy         *uuid.UUID
+	SentAt         *time.Time
+	MarkerID       *uuid.UUID
+	MarkBy         *time.Time
+	Blind          bool
+	MarkerNote     string
+	AssignedBy     *uuid.UUID
+	AssignedAt     *time.Time
+	SecondExam     *int32
+	SecondTotal    *int32
+	MarkedAt       *time.Time
+	DecidedBy      *uuid.UUID
+	DecidedAt      *time.Time
+	NewTotal       *int32
+	NewGrade       string
+	Decision       string
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type GradeChange struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	StudentID      uuid.UUID
+	DeliberationID uuid.UUID
+	SemesterID     uuid.UUID
+	FacultyID      uuid.UUID
+	OfferingID     uuid.UUID
+	CourseCode     string
+	Kind           string
+	AppealID       *uuid.UUID
+	FromTotal      int32
+	FromGrade      string
+	ToTotal        int32
+	ToGrade        string
+	FromGpa        *float64
+	ToGpa          *float64
+	FromOutcome    string
+	ToOutcome      string
+	Reason         string
+	DecidedBy      uuid.UUID
+	DecidedAt      time.Time
 }
 
 type HeadAppointment struct {

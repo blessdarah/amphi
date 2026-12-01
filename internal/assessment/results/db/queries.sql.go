@@ -123,6 +123,110 @@ func (q *Queries) DeliberationsInStatus(ctx context.Context, arg DeliberationsIn
 	return items, nil
 }
 
+const getAppeal = `-- name: GetAppeal :one
+select id, tenant_id, reference, student_id, deliberation_id, semester_id, faculty_id, offering_id, sheet_id, course_code, published_total, published_grade, reason, status, filed_by, filed_at, sent_by, sent_at, marker_id, mark_by, blind, marker_note, assigned_by, assigned_at, second_exam, second_total, marked_at, decided_by, decided_at, new_total, new_grade, decision, version, created_at, updated_at from grade_appeals where tenant_id = $1 and id = $2
+`
+
+type GetAppealParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetAppeal(ctx context.Context, arg GetAppealParams) (GradeAppeal, error) {
+	row := q.db.QueryRow(ctx, getAppeal, arg.TenantID, arg.ID)
+	var i GradeAppeal
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Reference,
+		&i.StudentID,
+		&i.DeliberationID,
+		&i.SemesterID,
+		&i.FacultyID,
+		&i.OfferingID,
+		&i.SheetID,
+		&i.CourseCode,
+		&i.PublishedTotal,
+		&i.PublishedGrade,
+		&i.Reason,
+		&i.Status,
+		&i.FiledBy,
+		&i.FiledAt,
+		&i.SentBy,
+		&i.SentAt,
+		&i.MarkerID,
+		&i.MarkBy,
+		&i.Blind,
+		&i.MarkerNote,
+		&i.AssignedBy,
+		&i.AssignedAt,
+		&i.SecondExam,
+		&i.SecondTotal,
+		&i.MarkedAt,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.NewTotal,
+		&i.NewGrade,
+		&i.Decision,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getAppealForUpdate = `-- name: GetAppealForUpdate :one
+select id, tenant_id, reference, student_id, deliberation_id, semester_id, faculty_id, offering_id, sheet_id, course_code, published_total, published_grade, reason, status, filed_by, filed_at, sent_by, sent_at, marker_id, mark_by, blind, marker_note, assigned_by, assigned_at, second_exam, second_total, marked_at, decided_by, decided_at, new_total, new_grade, decision, version, created_at, updated_at from grade_appeals where tenant_id = $1 and id = $2 for update
+`
+
+type GetAppealForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetAppealForUpdate(ctx context.Context, arg GetAppealForUpdateParams) (GradeAppeal, error) {
+	row := q.db.QueryRow(ctx, getAppealForUpdate, arg.TenantID, arg.ID)
+	var i GradeAppeal
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Reference,
+		&i.StudentID,
+		&i.DeliberationID,
+		&i.SemesterID,
+		&i.FacultyID,
+		&i.OfferingID,
+		&i.SheetID,
+		&i.CourseCode,
+		&i.PublishedTotal,
+		&i.PublishedGrade,
+		&i.Reason,
+		&i.Status,
+		&i.FiledBy,
+		&i.FiledAt,
+		&i.SentBy,
+		&i.SentAt,
+		&i.MarkerID,
+		&i.MarkBy,
+		&i.Blind,
+		&i.MarkerNote,
+		&i.AssignedBy,
+		&i.AssignedAt,
+		&i.SecondExam,
+		&i.SecondTotal,
+		&i.MarkedAt,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.NewTotal,
+		&i.NewGrade,
+		&i.Decision,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getDeliberation = `-- name: GetDeliberation :one
 select id, tenant_id, semester_id, programme_id, level, faculty_id, status, ends_on, convened_by, convened_at, minutes, signed_by, signed_at, published_by, published_at, version, created_at, updated_at from deliberations where tenant_id = $1 and id = $2
 `
@@ -193,6 +297,107 @@ func (q *Queries) GetDeliberationForUpdate(ctx context.Context, arg GetDeliberat
 	return i, err
 }
 
+const gradeChangesInSemester = `-- name: GradeChangesInSemester :many
+select id, tenant_id, student_id, deliberation_id, semester_id, faculty_id, offering_id, course_code, kind, appeal_id, from_total, from_grade, to_total, to_grade, from_gpa, to_gpa, from_outcome, to_outcome, reason, decided_by, decided_at from grade_changes where tenant_id = $1 and semester_id = $2 order by decided_at desc limit $3
+`
+
+type GradeChangesInSemesterParams struct {
+	TenantID   uuid.UUID
+	SemesterID uuid.UUID
+	Limit      int32
+}
+
+func (q *Queries) GradeChangesInSemester(ctx context.Context, arg GradeChangesInSemesterParams) ([]GradeChange, error) {
+	rows, err := q.db.Query(ctx, gradeChangesInSemester, arg.TenantID, arg.SemesterID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GradeChange
+	for rows.Next() {
+		var i GradeChange
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.DeliberationID,
+			&i.SemesterID,
+			&i.FacultyID,
+			&i.OfferingID,
+			&i.CourseCode,
+			&i.Kind,
+			&i.AppealID,
+			&i.FromTotal,
+			&i.FromGrade,
+			&i.ToTotal,
+			&i.ToGrade,
+			&i.FromGpa,
+			&i.ToGpa,
+			&i.FromOutcome,
+			&i.ToOutcome,
+			&i.Reason,
+			&i.DecidedBy,
+			&i.DecidedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const insertAppeal = `-- name: InsertAppeal :exec
+insert into grade_appeals (id, tenant_id, reference, student_id, deliberation_id, semester_id, faculty_id, offering_id, sheet_id,
+  course_code, published_total, published_grade, reason, status, filed_by, filed_at, version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $16, $16)
+`
+
+type InsertAppealParams struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	Reference      string
+	StudentID      uuid.UUID
+	DeliberationID uuid.UUID
+	SemesterID     uuid.UUID
+	FacultyID      uuid.UUID
+	OfferingID     uuid.UUID
+	SheetID        uuid.UUID
+	CourseCode     string
+	PublishedTotal int32
+	PublishedGrade string
+	Reason         string
+	Status         string
+	FiledBy        uuid.UUID
+	FiledAt        time.Time
+	Version        int32
+}
+
+func (q *Queries) InsertAppeal(ctx context.Context, arg InsertAppealParams) error {
+	_, err := q.db.Exec(ctx, insertAppeal,
+		arg.ID,
+		arg.TenantID,
+		arg.Reference,
+		arg.StudentID,
+		arg.DeliberationID,
+		arg.SemesterID,
+		arg.FacultyID,
+		arg.OfferingID,
+		arg.SheetID,
+		arg.CourseCode,
+		arg.PublishedTotal,
+		arg.PublishedGrade,
+		arg.Reason,
+		arg.Status,
+		arg.FiledBy,
+		arg.FiledAt,
+		arg.Version,
+	)
+	return err
+}
+
 const insertDecision = `-- name: InsertDecision :exec
 insert into deliberation_decisions (tenant_id, deliberation_id, student_id, outcome, reason, decided_by, decided_at)
 values ($1, $2, $3, $4, $5, $6, $7)
@@ -260,6 +465,63 @@ func (q *Queries) InsertDeliberation(ctx context.Context, arg InsertDeliberation
 	return err
 }
 
+const insertGradeChange = `-- name: InsertGradeChange :exec
+insert into grade_changes (id, tenant_id, student_id, deliberation_id, semester_id, faculty_id, offering_id, course_code, kind,
+  appeal_id, from_total, from_grade, to_total, to_grade, from_gpa, to_gpa, from_outcome, to_outcome, reason, decided_by, decided_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+`
+
+type InsertGradeChangeParams struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	StudentID      uuid.UUID
+	DeliberationID uuid.UUID
+	SemesterID     uuid.UUID
+	FacultyID      uuid.UUID
+	OfferingID     uuid.UUID
+	CourseCode     string
+	Kind           string
+	AppealID       *uuid.UUID
+	FromTotal      int32
+	FromGrade      string
+	ToTotal        int32
+	ToGrade        string
+	FromGpa        *float64
+	ToGpa          *float64
+	FromOutcome    string
+	ToOutcome      string
+	Reason         string
+	DecidedBy      uuid.UUID
+	DecidedAt      time.Time
+}
+
+func (q *Queries) InsertGradeChange(ctx context.Context, arg InsertGradeChangeParams) error {
+	_, err := q.db.Exec(ctx, insertGradeChange,
+		arg.ID,
+		arg.TenantID,
+		arg.StudentID,
+		arg.DeliberationID,
+		arg.SemesterID,
+		arg.FacultyID,
+		arg.OfferingID,
+		arg.CourseCode,
+		arg.Kind,
+		arg.AppealID,
+		arg.FromTotal,
+		arg.FromGrade,
+		arg.ToTotal,
+		arg.ToGrade,
+		arg.FromGpa,
+		arg.ToGpa,
+		arg.FromOutcome,
+		arg.ToOutcome,
+		arg.Reason,
+		arg.DecidedBy,
+		arg.DecidedAt,
+	)
+	return err
+}
+
 const insertMember = `-- name: InsertMember :exec
 insert into deliberation_members (tenant_id, deliberation_id, user_id, president) values ($1, $2, $3, $4)
 `
@@ -316,6 +578,86 @@ func (q *Queries) InsertResult(ctx context.Context, arg InsertResultParams) erro
 		arg.Courses,
 	)
 	return err
+}
+
+const listAppeals = `-- name: ListAppeals :many
+select id, tenant_id, reference, student_id, deliberation_id, semester_id, faculty_id, offering_id, sheet_id, course_code, published_total, published_grade, reason, status, filed_by, filed_at, sent_by, sent_at, marker_id, mark_by, blind, marker_note, assigned_by, assigned_at, second_exam, second_total, marked_at, decided_by, decided_at, new_total, new_grade, decision, version, created_at, updated_at from grade_appeals
+where tenant_id = $1
+  and ($3::uuid is null or semester_id = $3)
+  and ($4::text is null or status = $4)
+  and ($5::uuid is null or marker_id = $5)
+order by filed_at desc
+limit $2
+`
+
+type ListAppealsParams struct {
+	TenantID   uuid.UUID
+	Limit      int32
+	SemesterID *uuid.UUID
+	Status     *string
+	MarkerID   *uuid.UUID
+}
+
+func (q *Queries) ListAppeals(ctx context.Context, arg ListAppealsParams) ([]GradeAppeal, error) {
+	rows, err := q.db.Query(ctx, listAppeals,
+		arg.TenantID,
+		arg.Limit,
+		arg.SemesterID,
+		arg.Status,
+		arg.MarkerID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GradeAppeal
+	for rows.Next() {
+		var i GradeAppeal
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Reference,
+			&i.StudentID,
+			&i.DeliberationID,
+			&i.SemesterID,
+			&i.FacultyID,
+			&i.OfferingID,
+			&i.SheetID,
+			&i.CourseCode,
+			&i.PublishedTotal,
+			&i.PublishedGrade,
+			&i.Reason,
+			&i.Status,
+			&i.FiledBy,
+			&i.FiledAt,
+			&i.SentBy,
+			&i.SentAt,
+			&i.MarkerID,
+			&i.MarkBy,
+			&i.Blind,
+			&i.MarkerNote,
+			&i.AssignedBy,
+			&i.AssignedAt,
+			&i.SecondExam,
+			&i.SecondTotal,
+			&i.MarkedAt,
+			&i.DecidedBy,
+			&i.DecidedAt,
+			&i.NewTotal,
+			&i.NewGrade,
+			&i.Decision,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listDecisions = `-- name: ListDecisions :many
@@ -464,6 +806,24 @@ func (q *Queries) MembersOf(ctx context.Context, arg MembersOfParams) ([]Deliber
 	return items, nil
 }
 
+const nextAppealNumber = `-- name: NextAppealNumber :one
+insert into appeal_counters (tenant_id, year, next_value) values ($1, $2, 2)
+on conflict (tenant_id, year) do update set next_value = appeal_counters.next_value + 1
+returning next_value - 1
+`
+
+type NextAppealNumberParams struct {
+	TenantID uuid.UUID
+	Year     int32
+}
+
+func (q *Queries) NextAppealNumber(ctx context.Context, arg NextAppealNumberParams) (int32, error) {
+	row := q.db.QueryRow(ctx, nextAppealNumber, arg.TenantID, arg.Year)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const publishedForStudent = `-- name: PublishedForStudent :many
 select d.semester_id, d.programme_id, d.level, d.faculty_id, d.published_at, r.attempted, r.earned, r.gpa, r.outcome, r.courses
 from deliberation_results r
@@ -573,6 +933,123 @@ func (q *Queries) PublishedInSemester(ctx context.Context, arg PublishedInSemest
 	return items, nil
 }
 
+const publishedResult = `-- name: PublishedResult :one
+
+select r.tenant_id, r.deliberation_id, r.student_id, r.attempted, r.earned, r.gpa, r.proposal, r.outcome, r.reason, r.decided_by, r.courses, d.semester_id, d.faculty_id, d.published_at
+from deliberation_results r join deliberations d on d.tenant_id = r.tenant_id and d.id = r.deliberation_id
+where r.tenant_id = $1 and r.student_id = $2 and d.status = 'published'
+  and r.courses @> jsonb_build_array(jsonb_build_object('offeringId', $3::text))
+for update of r
+`
+
+type PublishedResultParams struct {
+	TenantID   uuid.UUID
+	StudentID  uuid.UUID
+	OfferingID string
+}
+
+type PublishedResultRow struct {
+	TenantID       uuid.UUID
+	DeliberationID uuid.UUID
+	StudentID      uuid.UUID
+	Attempted      int32
+	Earned         int32
+	Gpa            *float64
+	Proposal       string
+	Outcome        string
+	Reason         string
+	DecidedBy      *uuid.UUID
+	Courses        []byte
+	SemesterID     uuid.UUID
+	FacultyID      uuid.UUID
+	PublishedAt    *time.Time
+}
+
+// ---------- grade appeals (A-21) ----------
+// A student's published line of a deliberation, locked: a grade change rewrites it.
+func (q *Queries) PublishedResult(ctx context.Context, arg PublishedResultParams) (PublishedResultRow, error) {
+	row := q.db.QueryRow(ctx, publishedResult, arg.TenantID, arg.StudentID, arg.OfferingID)
+	var i PublishedResultRow
+	err := row.Scan(
+		&i.TenantID,
+		&i.DeliberationID,
+		&i.StudentID,
+		&i.Attempted,
+		&i.Earned,
+		&i.Gpa,
+		&i.Proposal,
+		&i.Outcome,
+		&i.Reason,
+		&i.DecidedBy,
+		&i.Courses,
+		&i.SemesterID,
+		&i.FacultyID,
+		&i.PublishedAt,
+	)
+	return i, err
+}
+
+const updateAppeal = `-- name: UpdateAppeal :execrows
+update grade_appeals set status = $3, sent_by = $4, sent_at = $5, marker_id = $6, mark_by = $7, blind = $8, marker_note = $9,
+  assigned_by = $10, assigned_at = $11, second_exam = $12, second_total = $13, marked_at = $14, decided_by = $15,
+  decided_at = $16, new_total = $17, new_grade = $18, decision = $19, version = version + 1, updated_at = $20
+where tenant_id = $1 and id = $2 and version = $21
+`
+
+type UpdateAppealParams struct {
+	TenantID    uuid.UUID
+	ID          uuid.UUID
+	Status      string
+	SentBy      *uuid.UUID
+	SentAt      *time.Time
+	MarkerID    *uuid.UUID
+	MarkBy      *time.Time
+	Blind       bool
+	MarkerNote  string
+	AssignedBy  *uuid.UUID
+	AssignedAt  *time.Time
+	SecondExam  *int32
+	SecondTotal *int32
+	MarkedAt    *time.Time
+	DecidedBy   *uuid.UUID
+	DecidedAt   *time.Time
+	NewTotal    *int32
+	NewGrade    string
+	Decision    string
+	UpdatedAt   time.Time
+	Version     int32
+}
+
+func (q *Queries) UpdateAppeal(ctx context.Context, arg UpdateAppealParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateAppeal,
+		arg.TenantID,
+		arg.ID,
+		arg.Status,
+		arg.SentBy,
+		arg.SentAt,
+		arg.MarkerID,
+		arg.MarkBy,
+		arg.Blind,
+		arg.MarkerNote,
+		arg.AssignedBy,
+		arg.AssignedAt,
+		arg.SecondExam,
+		arg.SecondTotal,
+		arg.MarkedAt,
+		arg.DecidedBy,
+		arg.DecidedAt,
+		arg.NewTotal,
+		arg.NewGrade,
+		arg.Decision,
+		arg.UpdatedAt,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateDeliberation = `-- name: UpdateDeliberation :execrows
 update deliberations set status = $3, minutes = $4, signed_by = $5, signed_at = $6, published_by = $7, published_at = $8,
   version = version + 1, updated_at = $9
@@ -609,4 +1086,36 @@ func (q *Queries) UpdateDeliberation(ctx context.Context, arg UpdateDeliberation
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateResult = `-- name: UpdateResult :exec
+update deliberation_results set attempted = $4, earned = $5, gpa = $6, proposal = $7, outcome = $8, courses = $9
+where tenant_id = $1 and deliberation_id = $2 and student_id = $3
+`
+
+type UpdateResultParams struct {
+	TenantID       uuid.UUID
+	DeliberationID uuid.UUID
+	StudentID      uuid.UUID
+	Attempted      int32
+	Earned         int32
+	Gpa            *float64
+	Proposal       string
+	Outcome        string
+	Courses        []byte
+}
+
+func (q *Queries) UpdateResult(ctx context.Context, arg UpdateResultParams) error {
+	_, err := q.db.Exec(ctx, updateResult,
+		arg.TenantID,
+		arg.DeliberationID,
+		arg.StudentID,
+		arg.Attempted,
+		arg.Earned,
+		arg.Gpa,
+		arg.Proposal,
+		arg.Outcome,
+		arg.Courses,
+	)
+	return err
 }

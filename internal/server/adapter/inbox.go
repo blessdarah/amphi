@@ -71,6 +71,7 @@ func InboxSources(m InboxModules) []inbox.Source {
 		src(inbox.KindMarksSheet, m.marksSheets),
 		src(inbox.KindDeliberation, m.deliberations),
 		src(inbox.KindDocumentRequest, m.documentRequests),
+		src(inbox.KindGradeAppeal, m.gradeAppeals),
 	}
 }
 
@@ -519,6 +520,36 @@ func (m InboxModules) documentRequests(ctx context.Context) ([]inbox.Item, error
 	for _, r := range rs { // the student asked: the Registrar only recorded it, so no From
 		out = append(out, inbox.Item{Kind: inbox.KindDocumentRequest, ID: r.ID, Version: r.Version, Subject: r.Student.Name,
 			Detail: string(r.Kind), Reference: r.Reference, Since: r.RequestedAt, Href: "/admin/transcripts/" + r.ID.String()})
+	}
+	return out, nil
+}
+
+// gradeAppeals: appeals the Registry sends on, the Dean decides, or the caller second-marks
+// (A-21). A filed appeal is the student's: the Registry only recorded it, so no From.
+func (m InboxModules) gradeAppeals(ctx context.Context) ([]inbox.Item, error) {
+	if m.Results == nil {
+		return nil, nil
+	}
+	as, err := m.Results.AppealsWaiting(ctx, inboxLimit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]inbox.Item, 0, len(as))
+	for _, a := range as {
+		faculty, sem := a.FacultyID, a.SemesterID
+		subject := a.Student.Name + " · " + a.CourseCode
+		if a.Student.Name == "" { // blind to the second marker
+			subject = a.CourseCode
+		}
+		var from *uuid.UUID
+		switch a.Status {
+		case results.AppealAtDean:
+			from = a.SentBy
+		case results.AppealSecondMarking:
+			from = a.AssignedBy
+		}
+		out = append(out, inbox.Item{Kind: inbox.KindGradeAppeal, ID: a.ID, Version: a.Version, Subject: subject, Detail: string(a.Status),
+			Reference: a.Reference, Scope: &faculty, Semester: &sem, From: from, Since: a.Since(), Href: "/admin/appeals/" + a.ID.String()})
 	}
 	return out, nil
 }

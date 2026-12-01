@@ -79,3 +79,32 @@ func (d *Directory) Statuses(ctx context.Context, semester uuid.UUID) (map[uuid.
 	}
 	return out, nil
 }
+
+// Script is one student's marks on an offering's sheet, as a grade appeal sees them (A-21).
+type Script struct {
+	SheetID  uuid.UUID
+	CA       Tenths  // the CA that stands
+	Exam     *Tenths // nil: absent or excused
+	ExamMax  Tenths
+	Entrants []uuid.UUID // everyone who entered a mark: never a second marker (BR-ACCESS-001)
+}
+
+// Script is a student's CA and exam on an offering's sheet. Offered to results (A-21: the
+// second marker re-marks the exam; the CA stands).
+func (d *Directory) Script(ctx context.Context, offering, student uuid.UUID) (Script, error) {
+	sh, err := d.store.ByOffering(ctx, offering)
+	if err != nil {
+		return Script{}, err
+	}
+	out := Script{SheetID: sh.ID, ExamMax: sh.ExamMax(), Entrants: sh.Entrants}
+	for _, r := range sh.Rows([]Student{{ID: student}}) {
+		if r.CA != nil {
+			out.CA = *r.CA
+		}
+		if r.Exam != nil && r.Exam.Score != nil {
+			e := *r.Exam.Score
+			out.Exam = &e
+		}
+	}
+	return out, nil
+}

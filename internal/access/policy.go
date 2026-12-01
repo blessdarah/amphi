@@ -68,6 +68,8 @@ var Policy = map[Action][]Grant{
 	ResultsPublish:              {{RoleRegistrar, ScopeInstitution}},
 	TranscriptRead:              {{RoleRegistrar, ScopeInstitution}},
 	TranscriptIssue:             {{RoleRegistrar, ScopeInstitution}},
+	AppealRecord:                {{RoleRegistrar, ScopeInstitution}},
+	AppealDecide:                {{RoleDean, ScopeFaculty}},
 	AcademicRulesManage:         {{RoleRegistrar, ScopeInstitution}},
 	AcademicRulesApprove:        {{RoleViceChancellor, ScopeInstitution}},
 	AdmissionIntakeManage:       {{RoleAdmissionsOfficer, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}},

@@ -556,6 +556,201 @@ components:
         - status
         - uploadedAt
       type: object
+    Appeal:
+      additionalProperties: false
+      properties:
+        blind:
+          type: boolean
+        courseCode:
+          type: string
+        courseTitle:
+          type: string
+        decidedAt:
+          format: date-time
+          type: string
+        decidedBy:
+          format: uuid
+          type: string
+        decision:
+          description: Why it was upheld, changed or declined
+          type: string
+        facultyId:
+          format: uuid
+          type: string
+        filedAt:
+          format: date-time
+          type: string
+        filedBy:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        markBy:
+          format: date
+          type: string
+        markedAt:
+          format: date-time
+          type: string
+        markerId:
+          format: uuid
+          type: string
+        markerNote:
+          type: string
+        matricule:
+          type: string
+        name:
+          type: string
+        names:
+          additionalProperties:
+            type: string
+          description: Staff named on the appeal, by user id
+          type: object
+        newGrade:
+          type: string
+        newTotal:
+          type: string
+        offeringId:
+          format: uuid
+          type: string
+        publishedGrade:
+          type: string
+        publishedTotal:
+          description: Out of 100, as published
+          type: string
+        reason:
+          description: The student's words
+          type: string
+        reference:
+          examples:
+            - APL-2027-000031
+          type: string
+        rights:
+          $ref: "#/components/schemas/AppealRights"
+        script:
+          $ref: "#/components/schemas/AppealScript"
+          description: Hidden from a blind second marker
+        secondExam:
+          type: string
+        secondTotal:
+          description: The CA that stands plus the second exam mark
+          type: string
+        semesterId:
+          format: uuid
+          type: string
+        sentAt:
+          format: date-time
+          type: string
+        status:
+          enum:
+            - filed
+            - at_dean
+            - second_marking
+            - upheld
+            - changed
+            - declined
+          type: string
+        studentId:
+          description: Hidden from a blind second marker
+          format: uuid
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - reference
+        - status
+        - semesterId
+        - facultyId
+        - offeringId
+        - courseCode
+        - courseTitle
+        - publishedTotal
+        - publishedGrade
+        - reason
+        - filedBy
+        - filedAt
+        - blind
+        - rights
+        - version
+      type: object
+    AppealReasonInputBody:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 1000
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    AppealRights:
+      additionalProperties: false
+      properties:
+        assign:
+          type: boolean
+        change:
+          type: boolean
+        decline:
+          type: boolean
+        mark:
+          type: boolean
+        send:
+          type: boolean
+        uphold:
+          type: boolean
+        why:
+          description: "Why deciding isn't yours: you marked the course (BR-ACCESS-001)"
+          enum:
+            - own_script
+          type: string
+      required:
+        - send
+        - decline
+        - assign
+        - mark
+        - uphold
+        - change
+      type: object
+    AppealScript:
+      additionalProperties: false
+      properties:
+        ca:
+          description: The CA that stands, out of the CA weight
+          type: string
+        exam:
+          description: The first exam mark; absent when absent or excused
+          type: string
+        examMax:
+          type: string
+      required:
+        - ca
+        - examMax
+      type: object
+    AppealVersionInputBody:
+      additionalProperties: false
+      properties:
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    AppealsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Appeal"
+          type: array
+      required:
+        - items
+      type: object
     ApplicantWire:
       additionalProperties: false
       properties:
@@ -900,6 +1095,31 @@ components:
         - version
         - studentId
         - reason
+      type: object
+    AssignMarkerInputBody:
+      additionalProperties: false
+      properties:
+        blind:
+          description: Hide the student and the first marks from the marker (default true)
+          type: boolean
+        markBy:
+          format: date
+          type: string
+        markerId:
+          description: Active staff; never one of the course's markers (BR-ACCESS-001)
+          format: uuid
+          type: string
+        note:
+          maxLength: 1000
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - markerId
+        - markBy
       type: object
     AssignRoleInputBody:
       additionalProperties: false
@@ -1421,6 +1641,28 @@ components:
         - name
         - scope
         - critical
+      type: object
+    ChangeGradeInputBody:
+      additionalProperties: false
+      properties:
+        reason:
+          description: Goes in the grade change log
+          maxLength: 1000
+          minLength: 1
+          type: string
+        total:
+          description: The new course mark out of 100, to a tenth
+          examples:
+            - "56"
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - total
+        - reason
       type: object
     ChangeRegistrationInputBody:
       additionalProperties: false
@@ -4850,6 +5092,26 @@ components:
       required:
         - message
       type: object
+    FileAppealInputBody:
+      additionalProperties: false
+      properties:
+        offeringId:
+          description: The published course appealed
+          format: uuid
+          type: string
+        reason:
+          description: The student's words
+          maxLength: 2000
+          minLength: 1
+          type: string
+        studentId:
+          format: uuid
+          type: string
+      required:
+        - studentId
+        - offeringId
+        - reason
+      type: object
     FileInfo:
       additionalProperties: false
       properties:
@@ -4960,6 +5222,89 @@ components:
           description: Kept in the audit log
           maxLength: 500
           type: string
+      type: object
+    GradeChangeRow:
+      additionalProperties: false
+      properties:
+        appealId:
+          format: uuid
+          type: string
+        courseCode:
+          type: string
+        decidedAt:
+          format: date-time
+          type: string
+        decidedBy:
+          format: uuid
+          type: string
+        decidedName:
+          type: string
+        fromGpa:
+          format: double
+          type: number
+        fromGrade:
+          type: string
+        fromOutcome:
+          type: string
+        fromTotal:
+          type: string
+        id:
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - changed
+            - upheld
+          type: string
+        matricule:
+          type: string
+        name:
+          type: string
+        offeringId:
+          format: uuid
+          type: string
+        reason:
+          type: string
+        studentId:
+          format: uuid
+          type: string
+        toGpa:
+          format: double
+          type: number
+        toGrade:
+          type: string
+        toOutcome:
+          type: string
+        toTotal:
+          type: string
+      required:
+        - id
+        - kind
+        - studentId
+        - matricule
+        - name
+        - offeringId
+        - courseCode
+        - fromTotal
+        - fromGrade
+        - toTotal
+        - toGrade
+        - fromOutcome
+        - toOutcome
+        - reason
+        - decidedBy
+        - decidedName
+        - decidedAt
+      type: object
+    GradeChangesOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/GradeChangeRow"
+          type: array
+      required:
+        - items
       type: object
     GradedMark:
       additionalProperties: false
@@ -5630,6 +5975,7 @@ components:
             - marks_sheet
             - deliberation
             - document_request
+            - grade_appeal
           type: string
         reference:
           description: "A code people quote: a matricule, a unit code, a slip reference"
@@ -6988,6 +7334,22 @@ components:
           type: array
       required:
         - items
+      type: object
+    MarkAppealInputBody:
+      additionalProperties: false
+      properties:
+        exam:
+          description: The exam re-marked, out of the exam weight, to a tenth
+          examples:
+            - "38"
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - exam
       type: object
     MarksCell:
       additionalProperties: false
@@ -16259,6 +16621,561 @@ paths:
       summary: Take an announcement sent in error out of every inbox
       tags:
         - Announcements
+  /v1/appeals:
+    get:
+      operationId: listAppeals
+      parameters:
+        - explode: false
+          in: query
+          name: semesterId
+          schema:
+            format: uuid
+            type: string
+        - explode: false
+          in: query
+          name: status
+          schema:
+            enum:
+              - filed
+              - at_dean
+              - second_marking
+              - upheld
+              - changed
+              - declined
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppealsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The grade appeals you read or second-mark, newest first (A-21)
+      tags:
+        - Grade appeals
+    post:
+      description: "`appeals.not_published` (404): no published grade for the student and course. `appeals.window_closed` (409): more than 14 days after publication (BR-ASSESS-014). `appeals.already_open` (409): an appeal on the course is in progress. `appeals.no_grade` (409): the course was deferred."
+      operationId: fileAppeal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileAppealInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appeal"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Record a student's appeal against a published course grade (the Registry)
+      tags:
+        - Grade appeals
+  /v1/appeals/{appealId}:
+    get:
+      operationId: getAppeal
+      parameters:
+        - in: path
+          name: appealId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appeal"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: A grade appeal with the student's marks and what you may do; blind to its second marker
+      tags:
+        - Grade appeals
+  /v1/appeals/{appealId}/assign:
+    post:
+      description: "`appeals.own_script` (403): the marker, or you, marked the course (BR-ACCESS-001). `appeals.marker_not_staff` (422). Assigning again while one marks replaces them."
+      operationId: assignSecondMarker
+      parameters:
+        - in: path
+          name: appealId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignMarkerInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appeal"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Ask a second marker to re-mark the exam by a date (the Dean)
+      tags:
+        - Grade appeals
+  /v1/appeals/{appealId}/change:
+    post:
+      description: The new mark is graded under the academic rules; the semester's GPA, credits and outcome follow, unless the jury decided the outcome (BR-ASSESS-013). `appeals.same_total` (422). `appeals.no_rules` (409).
+      operationId: changeGrade
+      parameters:
+        - in: path
+          name: appealId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeGradeInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appeal"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Change the grade (the Dean): the student's published semester is recomputed and the change logged"
+      tags:
+        - Grade appeals
+  /v1/appeals/{appealId}/decline:
+    post:
+      description: "`appeals.decision_reason_required` (422)."
+      operationId: declineAppeal
+      parameters:
+        - in: path
+          name: appealId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppealReasonInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appeal"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Decline a filed appeal, with why (the Registry)
+      tags:
+        - Grade appeals
+  /v1/appeals/{appealId}/mark:
+    post:
+      description: "`appeals.not_marker` (403): only the second marker named on the appeal."
+      operationId: markAppeal
+      parameters:
+        - in: path
+          name: appealId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkAppealInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appeal"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Record the second marker's exam mark: the appeal goes back to the Dean"
+      tags:
+        - Grade appeals
+  /v1/appeals/{appealId}/send:
+    post:
+      operationId: sendAppeal
+      parameters:
+        - in: path
+          name: appealId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppealVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appeal"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Send a filed appeal to the Dean (the Registry)
+      tags:
+        - Grade appeals
+  /v1/appeals/{appealId}/uphold:
+    post:
+      operationId: upholdGrade
+      parameters:
+        - in: path
+          name: appealId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppealReasonInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appeal"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Uphold the published grade (the Dean); the grade change log keeps it
+      tags:
+        - Grade appeals
   /v1/applicants:
     post:
       operationId: signUp
@@ -21381,6 +22298,63 @@ paths:
       summary: A short-lived link to a file you uploaded
       tags:
         - Files
+  /v1/grade-changes:
+    get:
+      operationId: listGradeChanges
+      parameters:
+        - explode: false
+          in: query
+          name: semesterId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GradeChangesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: A semester's grades changed or upheld after publication, newest first; entries are never edited
+      tags:
+        - Grade appeals
   /v1/head-appointments:
     get:
       description: "The registrar, the Vice-Chancellor and whoever reads roles see them all. `toDecide=true` lists only the pending ones you can confirm or decline: a Dean's comes this way."
@@ -22259,6 +23233,7 @@ paths:
               - marks_sheet
               - deliberation
               - document_request
+              - grade_appeal
             type: string
         - description: In the subject, detail, reference or who asked
           explode: false
@@ -31812,6 +32787,8 @@ tags:
     name: Transcripts
   - description: "A cohort's jury: convened once every sheet is approved, outcomes set apart from the rules' proposal with a reason, minutes signed by the president, results published by the Registrar (M15, A-20)."
     name: Deliberations
+  - description: "Grade appeals: recorded by the Registry within the window after publication, decided by the Dean, with a blind second marking by someone who didn't mark the course; changed and upheld grades are logged for good (M15, A-21)."
+    name: Grade appeals
   - description: My notifications and the announcements that reach me, in one inbox (S-26).
     name: Inbox
   - description: Announcements from an office to students in its scope, with delivery reports (US-M28-06, 08).
@@ -31866,6 +32843,7 @@ x-tagGroups:
       - Marks sheets
       - Transcripts
       - Deliberations
+      - Grade appeals
   - name: Communications
     tags:
       - Inbox

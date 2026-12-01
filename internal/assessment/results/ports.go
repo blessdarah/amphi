@@ -22,8 +22,20 @@ type Store interface {
 	Update(ctx context.Context, d Deliberation) error                               // ErrStaleVersion unless still at d.Version-1
 	SetDecisions(ctx context.Context, d Deliberation) error                         // replace the decisions
 	SetResults(ctx context.Context, d Deliberation) error                           // write the frozen results
-	PublishedFor(ctx context.Context, student uuid.UUID) ([]Published, error)       // a student\'s, oldest first
-	PublishedIn(ctx context.Context, semester uuid.UUID) ([]PublishedLine, error)   // a semester\'s, every student
+	PublishedFor(ctx context.Context, student uuid.UUID) ([]Published, error)       // a student's, oldest first
+	PublishedIn(ctx context.Context, semester uuid.UUID) ([]PublishedLine, error)   // a semester's, every student
+
+	// grade appeals (A-21)
+	PublishedResult(ctx context.Context, student, offering uuid.UUID) (PublishedRow, error) // locked; ErrNotPublished
+	UpdateResult(ctx context.Context, deliberation uuid.UUID, r StudentResult) error
+	NextAppealNumber(ctx context.Context, year int) (int, error)
+	InsertAppeal(ctx context.Context, a Appeal) error // ErrAppealOpen when one is in progress for the course
+	GetAppeal(ctx context.Context, id uuid.UUID) (Appeal, error)
+	GetAppealForUpdate(ctx context.Context, id uuid.UUID) (Appeal, error)
+	ListAppeals(ctx context.Context, f AppealFilter) ([]Appeal, error)
+	UpdateAppeal(ctx context.Context, a Appeal) error // ErrStaleVersion unless still at a.Version-1
+	InsertGradeChange(ctx context.Context, c GradeChange) error
+	GradeChanges(ctx context.Context, semester uuid.UUID, limit int) ([]GradeChange, error)
 }
 
 // Cohort is a semester's registered students of one programme and level (M07).
@@ -44,6 +56,7 @@ type Registrations interface {
 type Marks interface {
 	Sheets(ctx context.Context, students map[uuid.UUID][]uuid.UUID) (map[uuid.UUID]Sheet, error)
 	Statuses(ctx context.Context, semester uuid.UUID) (map[uuid.UUID]Sheet, error) // without totals or approvers
+	Script(ctx context.Context, offering, student uuid.UUID) (Script, error)       // a student's CA, exam and markers (A-21)
 }
 
 // Students reads the cohort's names and matricules (M06). Call inside a Tx.

@@ -130,7 +130,10 @@ var (
 // ErrorCodes are this package's error codes (the i18n catalogue has a message for each).
 var ErrorCodes = []string{"results.not_found", "results.already_convened", "results.sheets_not_approved", "results.no_cohort",
 	"results.no_rules", "results.not_jury", "results.not_president", "results.own_approval", "results.unknown_student",
-	"results.unknown_member", "results.wrong_status"}
+	"results.unknown_member", "results.wrong_status",
+	"appeals.not_found", "appeals.not_published", "appeals.window_closed", "appeals.already_open", "appeals.no_grade", "appeals.own_script",
+	"appeals.not_marker", "appeals.marker_not_staff", "appeals.same_total", "appeals.no_rules", "appeals.wrong_status",
+	"appeals.reason_required", "appeals.decision_reason_required"}
 
 func invalid(field, rule string) error {
 	return apperr.Invalid(apperr.CodeBadRequest, map[string]any{"field": field, "rule": rule})

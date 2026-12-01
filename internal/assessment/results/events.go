@@ -16,7 +16,14 @@ const (
 	EventResult    = "assessment.ResultPublished.v1" // one per student: their notification (no grades, BR-ACCESS-007)
 )
 
-var EventTypes = []string{EventConvened, EventDecided, EventSigned, EventPublished, EventResult}
+const (
+	EventAppealFiled   = "assessment.AppealFiled.v1"
+	EventAppealUpdated = "assessment.AppealUpdated.v1" // sent, declined, assigned, marked, upheld or changed
+	EventGradeChanged  = "assessment.GradeChanged.v1"  // a published grade changed after an appeal: transcripts, the student
+)
+
+var EventTypes = []string{EventConvened, EventDecided, EventSigned, EventPublished, EventResult, EventAppealFiled, EventAppealUpdated,
+	EventGradeChanged}
 
 // Changed is published for every change of a deliberation; Type says which.
 type Changed struct {
@@ -59,4 +66,42 @@ const (
 	AuditDecide  audit.Action = "results.decide"
 	AuditSign    audit.Action = "results.sign"
 	AuditPublish audit.Action = "results.publish"
+)
+
+// AppealEvent is published for every change of a grade appeal; Type says which.
+type AppealEvent struct {
+	Type       string       `json:"-"`
+	AppealID   uuid.UUID    `json:"appealId"`
+	StudentID  uuid.UUID    `json:"studentId"`
+	SemesterID uuid.UUID    `json:"semesterId"`
+	FacultyID  uuid.UUID    `json:"facultyId"`
+	OfferingID uuid.UUID    `json:"offeringId"`
+	Status     AppealStatus `json:"status"`
+	Version    int          `json:"version"`
+}
+
+func (e AppealEvent) EventType() string      { return e.Type }
+func (e AppealEvent) AggregateID() uuid.UUID { return e.AppealID }
+
+// GradeChanged tells transcripts and the student that a published grade changed. Never the
+// grade itself (BR-ACCESS-007).
+type GradeChanged struct {
+	ChangeID   uuid.UUID `json:"changeId"`
+	StudentID  uuid.UUID `json:"studentId"`
+	SemesterID uuid.UUID `json:"semesterId"`
+	OfferingID uuid.UUID `json:"offeringId"`
+	AppealID   uuid.UUID `json:"appealId"`
+}
+
+func (e GradeChanged) EventType() string      { return EventGradeChanged }
+func (e GradeChanged) AggregateID() uuid.UUID { return e.ChangeID }
+
+const (
+	AuditAppealFile    audit.Action = "appeals.file"
+	AuditAppealSend    audit.Action = "appeals.send"
+	AuditAppealDecline audit.Action = "appeals.decline"
+	AuditAppealAssign  audit.Action = "appeals.assign"
+	AuditAppealMark    audit.Action = "appeals.mark"
+	AuditAppealUphold  audit.Action = "appeals.uphold"
+	AuditAppealChange  audit.Action = "appeals.change"
 )

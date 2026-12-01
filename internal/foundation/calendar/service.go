@@ -22,11 +22,12 @@ import (
 //	CreateYear      API POST /v1/academic-years
 //	GetYear         API GET /v1/academic-years/{yearId} · web GET /admin/marks · web GET /admin/offerings ·
 //	                  web GET /admin/registration · web GET /admin/registration/exceptions ·
-//	                  web GET /admin/registration/not-registered · web GET /admin/results ·
-//	                  web POST /admin/offerings/bulk · web POST /admin/offerings/decision ·
-//	                  web POST /admin/offerings/save · web POST /admin/offerings/start ·
-//	                  web POST /admin/offerings/submit · web POST /admin/offerings/{id}/delete ·
-//	                  web POST /admin/offerings/{id}/withdraw · web POST /admin/registration/exceptions/bulk ·
+//	                  web GET /admin/registration/not-registered · web GET /admin/resits ·
+//	                  web GET /admin/results · web POST /admin/offerings/bulk ·
+//	                  web POST /admin/offerings/decision · web POST /admin/offerings/save ·
+//	                  web POST /admin/offerings/start · web POST /admin/offerings/submit ·
+//	                  web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
+//	                  web POST /admin/registration/exceptions/bulk ·
 //	                  web POST /admin/registration/exceptions/{id}/decide · web POST /admin/results/convene
 //	ListYears       API GET /v1/academic-years · web GET /admin/admissions/new ·
 //	                  web GET /admin/admissions/{intake}/{page} ·
@@ -36,7 +37,7 @@ import (
 //	                  web GET /admin/fees/structures · web GET /admin/fees/students/{id} · web GET /admin/marks ·
 //	                  web GET /admin/offerings · web GET /admin/registration ·
 //	                  web GET /admin/registration/exceptions · web GET /admin/registration/not-registered ·
-//	                  web GET /admin/results · web POST /admin/admissions/new ·
+//	                  web GET /admin/resits · web GET /admin/results · web POST /admin/admissions/new ·
 //	                  web POST /admin/admissions/{intake}/{page} ·
 //	                  web POST /admin/admissions/{intake}/{page}/{item} ·
 //	                  web POST /admin/admissions/{intake}/{page}/{item}/{verb} ·

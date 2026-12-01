@@ -215,3 +215,16 @@ func resitCap(r rules.Rules) string {
 	}
 	return r.Resits.Cap
 }
+
+func (m resultsMarks) Script(ctx context.Context, offering, student uuid.UUID) (results.Script, error) {
+	sc, err := m.d.Script(ctx, offering, student)
+	if err != nil {
+		return results.Script{}, err
+	}
+	out := results.Script{SheetID: sc.SheetID, CA: int(sc.CA), ExamMax: int(sc.ExamMax), Entrants: sc.Entrants}
+	if sc.Exam != nil {
+		e := int(*sc.Exam)
+		out.Exam = &e
+	}
+	return out, nil
+}

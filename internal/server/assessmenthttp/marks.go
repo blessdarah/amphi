@@ -22,6 +22,7 @@ func Tags() []*huma.Tag {
 		{Name: tagMarks, Description: "One marks sheet per offering: CA items, marks entry by its lecturers, submission, and the HOD and Dean's review (M13, A-19)."},
 		{Name: tagTranscripts, Description: "Transcripts and attestations: requests, issuing once no hold blocks the student, verification codes and reissues; the resit list (M16, A-21)."},
 		{Name: tagResults, Description: "A cohort's jury: convened once every sheet is approved, outcomes set apart from the rules' proposal with a reason, minutes signed by the president, results published by the Registrar (M15, A-20)."},
+		{Name: tagAppeals, Description: "Grade appeals: recorded by the Registry within the window after publication, decided by the Dean, with a blind second marking by someone who didn't mark the course; changed and upheld grades are logged for good (M15, A-21)."},
 	}
 }
 
