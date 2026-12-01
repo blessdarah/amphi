@@ -50,10 +50,19 @@ create table resit_marks (                -- one line per student on the resit l
 );
 select enable_tenant_rls('resit_marks');
 
+create table resit_entrants (            -- everyone who ever entered or cleared a mark: never its approver
+  tenant_id uuid not null,
+  sheet_id  uuid not null,
+  user_id   uuid not null,
+  primary key (tenant_id, sheet_id, user_id),
+  foreign key (tenant_id, sheet_id) references resit_sheets (tenant_id, id) on delete cascade
+);
+select enable_tenant_rls('resit_entrants');
+
 alter table grade_changes drop constraint grade_changes_kind_check;
 alter table grade_changes add constraint grade_changes_kind_check check (kind in ('changed', 'upheld', 'resit'));
 
 -- +goose Down
 alter table grade_changes drop constraint grade_changes_kind_check;
 alter table grade_changes add constraint grade_changes_kind_check check (kind in ('changed', 'upheld'));
-drop table resit_marks, resit_sheets;
+drop table resit_entrants, resit_marks, resit_sheets;

@@ -50,6 +50,7 @@ type ResitSheet struct {
 	SubmittedBy, ApprovedBy                             *uuid.UUID
 	SubmittedAt, ApprovedAt                             *time.Time
 	Lines                                               []ResitLine
+	Entrants                                            []uuid.UUID // everyone who ever entered or cleared a mark: never its approver (BR-ACCESS-001)
 	Version                                             int
 	CreatedAt, UpdatedAt                                time.Time
 }
@@ -121,6 +122,9 @@ func (s *ResitSheet) Enter(entries []ResitEntry, by uuid.UUID, now time.Time) er
 		if e.Mark != nil && (*e.Mark < 0 || *e.Mark > s.MarkMax) {
 			return errResitRange
 		}
+		if !slices.Contains(s.Entrants, by) {
+			s.Entrants = append(s.Entrants, by)
+		}
 		l := &s.Lines[i]
 		l.Mark, l.Absent, l.EnteredBy, l.EnteredAt = nil, e.Absent, &by, &now
 		if !e.Absent && e.Mark != nil {
@@ -176,21 +180,9 @@ func (s *ResitSheet) Approve(by uuid.UUID, now time.Time) error {
 	return nil
 }
 
-// Entered: the user entered a mark on the sheet.
-func (s ResitSheet) Entered(user uuid.UUID) bool {
-	return slices.ContainsFunc(s.Lines, func(l ResitLine) bool { return l.EnteredBy != nil && *l.EnteredBy == user })
-}
-
-// Entrants is everyone who entered a mark.
-func (s ResitSheet) Entrants() []uuid.UUID {
-	var out []uuid.UUID
-	for _, l := range s.Lines {
-		if l.EnteredBy != nil && !slices.Contains(out, *l.EnteredBy) {
-			out = append(out, *l.EnteredBy)
-		}
-	}
-	return out
-}
+// Entered: the user entered or cleared a mark on the sheet at any time, even one someone else
+// has since re-entered (BR-ACCESS-001).
+func (s ResitSheet) Entered(user uuid.UUID) bool { return slices.Contains(s.Entrants, user) }
 
 // Recorded is the course mark a line gives (tenths): the resit mark, plus the CA when it
 // replaces the exam, capped at the cap grade's lowest mark. nil: ABS or not entered, the first

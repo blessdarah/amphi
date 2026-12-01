@@ -138,7 +138,7 @@ type ChangeGradeInput struct {
 
 type GradeChangeRow struct {
 	ID          string    `json:"id" format:"uuid"`
-	Kind        string    `json:"kind" enum:"changed,upheld"`
+	Kind        string    `json:"kind" enum:"changed,upheld,resit"`
 	StudentID   string    `json:"studentId" format:"uuid"`
 	Matricule   string    `json:"matricule"`
 	Name        string    `json:"name"`

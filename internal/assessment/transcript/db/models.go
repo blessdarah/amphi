@@ -1183,6 +1183,12 @@ type RegistrationLine struct {
 	AddedAt        time.Time
 }
 
+type ResitEntrant struct {
+	TenantID uuid.UUID
+	SheetID  uuid.UUID
+	UserID   uuid.UUID
+}
+
 type ResitMark struct {
 	TenantID   uuid.UUID
 	SheetID    uuid.UUID

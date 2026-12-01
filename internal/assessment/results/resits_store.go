@@ -70,6 +70,9 @@ func withLines(ctx context.Context, dbq *db.Queries, tid uuid.UUID, r db.ResitSh
 		s.Lines = append(s.Lines, ResitLine{StudentID: m.StudentID, FirstTotal: int(m.FirstTotal), FirstGrade: m.FirstGrade, CA: int(m.Ca),
 			Mark: intp(m.Tenths), Absent: m.Flag != nil && *m.Flag == flagAbsent, EnteredBy: m.EnteredBy, EnteredAt: m.EnteredAt})
 	}
+	if s.Entrants, err = dbq.ResitEntrants(ctx, db.ResitEntrantsParams{TenantID: tid, SheetID: r.ID}); err != nil {
+		return ResitSheet{}, err
+	}
 	return s, nil
 }
 
@@ -104,7 +107,7 @@ func resitsOf(rows []db.ResitSheet, err error) ([]ResitSheet, error) {
 	return out, nil
 }
 
-// SetResitMarks writes the sheet's lines as entered.
+// SetResitMarks writes the sheet's lines as entered, and adds whoever entered them to its entrants.
 func (PGStore) SetResitMarks(ctx context.Context, s ResitSheet) error {
 	dbq, tid, err := q(ctx)
 	if err != nil {
@@ -118,6 +121,11 @@ func (PGStore) SetResitMarks(ctx context.Context, s ResitSheet) error {
 		}
 		if err := dbq.SetResitMark(ctx, db.SetResitMarkParams{TenantID: tid, SheetID: s.ID, StudentID: l.StudentID, Tenths: i32p(l.Mark),
 			Flag: flag, EnteredBy: l.EnteredBy, EnteredAt: l.EnteredAt}); err != nil {
+			return err
+		}
+	}
+	for _, u := range s.Entrants {
+		if err := dbq.AddResitEntrant(ctx, db.AddResitEntrantParams{TenantID: tid, SheetID: s.ID, UserID: u}); err != nil {
 			return err
 		}
 	}

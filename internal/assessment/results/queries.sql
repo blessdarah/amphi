@@ -148,3 +148,9 @@ where tenant_id = $1 and sheet_id = $2 and student_id = $3;
 update resit_sheets set status = $3, return_comment = $4, submitted_by = $5, submitted_at = $6, approved_by = $7, approved_at = $8,
   version = version + 1, updated_at = $9
 where tenant_id = $1 and id = $2 and version = $10;
+
+-- name: AddResitEntrant :exec
+insert into resit_entrants (tenant_id, sheet_id, user_id) values ($1, $2, $3) on conflict do nothing;
+
+-- name: ResitEntrants :many
+select user_id from resit_entrants where tenant_id = $1 and sheet_id = $2 order by user_id;

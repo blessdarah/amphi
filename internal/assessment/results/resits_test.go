@@ -83,3 +83,23 @@ func TestResitChain(t *testing.T) {
 		t.Fatalf("approve: %v", err)
 	}
 }
+
+// A HOD who teaches the course entered a mark that a lecturer then re-entered: they still can't
+// approve or return the sheet (review on PR #1: the line's latest author isn't enough).
+func TestResitEarlierEntrant(t *testing.T) {
+	sh, ids := resitSheet(ResitReplacesMark)
+	lect, hod := uuid.New(), uuid.New()
+	now := time.Now()
+	_ = sh.Enter([]ResitEntry{{Student: ids[0], Mark: intOf(500)}}, hod, now)
+	_ = sh.Enter([]ResitEntry{{Student: ids[0], Mark: intOf(550)}, {Student: ids[1], Absent: true}, {Student: ids[2], Absent: true},
+		{Student: ids[3], Absent: true}}, lect, now)
+	if err := sh.Submit(lect, now); err != nil {
+		t.Fatalf("submit: %v", err)
+	}
+	if err := sh.Approve(hod, now); !errors.Is(err, ErrResitOwnMarks) {
+		t.Errorf("approve by an earlier entrant: %v", err)
+	}
+	if err := sh.Return(hod, "Check it", now); !errors.Is(err, ErrResitOwnMarks) {
+		t.Errorf("return by an earlier entrant: %v", err)
+	}
+}

@@ -123,7 +123,7 @@ func (s *Service) GetResitSheet(ctx context.Context, id uuid.UUID) (ResitSheetVi
 				out.Rights.Approve, out.Rights.Return = true, true
 			}
 		}
-		people := append([]uuid.UUID{sh.OpenedBy}, sh.Entrants()...)
+		people := append([]uuid.UUID{sh.OpenedBy}, sh.Entrants...)
 		for _, p := range []*uuid.UUID{sh.SubmittedBy, sh.ApprovedBy} {
 			if p != nil {
 				people = append(people, *p)
@@ -308,6 +308,7 @@ func (s *Service) onResit(ctx context.Context, id uuid.UUID, version *int, actio
 			return ErrStaleVersion
 		}
 		before := sh
+		before.Lines = slices.Clone(sh.Lines) // fn changes the lines in place: the audit keeps the marks it replaces
 		reason, err := fn(ctx, &sh, a, t)
 		if err != nil {
 			return err
