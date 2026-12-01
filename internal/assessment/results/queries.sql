@@ -114,3 +114,37 @@ values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $
 
 -- name: GradeChangesInSemester :many
 select * from grade_changes where tenant_id = $1 and semester_id = $2 order by decided_at desc limit $3;
+
+-- ---------- resit sheets (A-21) ----------
+
+-- name: InsertResitSheet :exec
+insert into resit_sheets (id, tenant_id, semester_id, offering_id, department_id, faculty_id, course_code, mode, mark_max, cap,
+  cap_total, status, opened_by, version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15);
+
+-- name: InsertResitMark :exec
+insert into resit_marks (tenant_id, sheet_id, student_id, first_total, first_grade, ca) values ($1, $2, $3, $4, $5, $6);
+
+-- name: GetResitSheet :one
+select * from resit_sheets where tenant_id = $1 and id = $2;
+
+-- name: GetResitSheetForUpdate :one
+select * from resit_sheets where tenant_id = $1 and id = $2 for update;
+
+-- name: ResitSheetsInSemester :many
+select * from resit_sheets where tenant_id = $1 and semester_id = $2 order by course_code;
+
+-- name: ResitSheetsInStatus :many
+select * from resit_sheets where tenant_id = $1 and status = $2 order by updated_at limit $3;
+
+-- name: ResitMarks :many
+select * from resit_marks where tenant_id = $1 and sheet_id = $2 order by student_id;
+
+-- name: SetResitMark :exec
+update resit_marks set tenths = $4, flag = $5, entered_by = $6, entered_at = $7
+where tenant_id = $1 and sheet_id = $2 and student_id = $3;
+
+-- name: UpdateResitSheet :execrows
+update resit_sheets set status = $3, return_comment = $4, submitted_by = $5, submitted_at = $6, approved_by = $7, approved_at = $8,
+  version = version + 1, updated_at = $9
+where tenant_id = $1 and id = $2 and version = $10;

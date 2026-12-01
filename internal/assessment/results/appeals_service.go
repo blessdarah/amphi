@@ -329,7 +329,7 @@ func (s *Service) Change(ctx context.Context, id uuid.UUID, version int, total i
 			return "", err
 		}
 		if err := outbox.Publish(ctx, GradeChanged{ChangeID: c.ID, StudentID: c.StudentID, SemesterID: c.SemesterID, OfferingID: c.OfferingID,
-			AppealID: ap.ID}, 1); err != nil {
+			Kind: "changed", AppealID: &ap.ID}, 1); err != nil {
 			return "", err
 		}
 		return reason, nil

@@ -19,11 +19,12 @@ const (
 const (
 	EventAppealFiled   = "assessment.AppealFiled.v1"
 	EventAppealUpdated = "assessment.AppealUpdated.v1" // sent, declined, assigned, marked, upheld or changed
-	EventGradeChanged  = "assessment.GradeChanged.v1"  // a published grade changed after an appeal: transcripts, the student
+	EventGradeChanged  = "assessment.GradeChanged.v1"  // a published grade changed (appeal or resit): transcripts, the student
+	EventResitSheet    = "assessment.ResitSheetUpdated.v1"
 )
 
 var EventTypes = []string{EventConvened, EventDecided, EventSigned, EventPublished, EventResult, EventAppealFiled, EventAppealUpdated,
-	EventGradeChanged}
+	EventGradeChanged, EventResitSheet}
 
 // Changed is published for every change of a deliberation; Type says which.
 type Changed struct {
@@ -86,11 +87,12 @@ func (e AppealEvent) AggregateID() uuid.UUID { return e.AppealID }
 // GradeChanged tells transcripts and the student that a published grade changed. Never the
 // grade itself (BR-ACCESS-007).
 type GradeChanged struct {
-	ChangeID   uuid.UUID `json:"changeId"`
-	StudentID  uuid.UUID `json:"studentId"`
-	SemesterID uuid.UUID `json:"semesterId"`
-	OfferingID uuid.UUID `json:"offeringId"`
-	AppealID   uuid.UUID `json:"appealId"`
+	ChangeID   uuid.UUID  `json:"changeId"`
+	StudentID  uuid.UUID  `json:"studentId"`
+	SemesterID uuid.UUID  `json:"semesterId"`
+	OfferingID uuid.UUID  `json:"offeringId"`
+	Kind       string     `json:"kind" doc:"changed, resit"`
+	AppealID   *uuid.UUID `json:"appealId,omitempty"`
 }
 
 func (e GradeChanged) EventType() string      { return EventGradeChanged }
@@ -104,4 +106,25 @@ const (
 	AuditAppealMark    audit.Action = "appeals.mark"
 	AuditAppealUphold  audit.Action = "appeals.uphold"
 	AuditAppealChange  audit.Action = "appeals.change"
+)
+
+// ResitSheetEvent is published for every change of a resit sheet.
+type ResitSheetEvent struct {
+	SheetID      uuid.UUID   `json:"sheetId"`
+	OfferingID   uuid.UUID   `json:"offeringId"`
+	SemesterID   uuid.UUID   `json:"semesterId"`
+	DepartmentID uuid.UUID   `json:"departmentId"`
+	Status       ResitStatus `json:"status"`
+	Version      int         `json:"version"`
+}
+
+func (e ResitSheetEvent) EventType() string      { return EventResitSheet }
+func (e ResitSheetEvent) AggregateID() uuid.UUID { return e.SheetID }
+
+const (
+	AuditResitOpen    audit.Action = "resits.open"
+	AuditResitEnter   audit.Action = "resits.enter"
+	AuditResitSubmit  audit.Action = "resits.submit"
+	AuditResitReturn  audit.Action = "resits.return"
+	AuditResitApprove audit.Action = "resits.approve"
 )

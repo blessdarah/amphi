@@ -133,7 +133,9 @@ var ErrorCodes = []string{"results.not_found", "results.already_convened", "resu
 	"results.unknown_member", "results.wrong_status",
 	"appeals.not_found", "appeals.not_published", "appeals.window_closed", "appeals.already_open", "appeals.no_grade", "appeals.own_script",
 	"appeals.not_marker", "appeals.marker_not_staff", "appeals.same_total", "appeals.no_rules", "appeals.wrong_status",
-	"appeals.reason_required", "appeals.decision_reason_required"}
+	"appeals.reason_required", "appeals.decision_reason_required",
+	"resits.not_found", "resits.not_on_list", "resits.already_open", "resits.not_lecturer", "resits.own_marks", "resits.incomplete",
+	"resits.wrong_status", "resits.unknown_student", "resits.out_of_range", "resits.comment_required", "resits.no_rules"}
 
 func invalid(field, rule string) error {
 	return apperr.Invalid(apperr.CodeBadRequest, map[string]any{"field": field, "rule": rule})
@@ -241,13 +243,15 @@ type Grade struct {
 
 // Policy is what the academic rules in force say about a cohort's results (A-08).
 type Policy struct {
-	Grade      func(tenths int) (Grade, bool)
-	PassMark   int
-	MinGPA     float64
-	MaxCourses int // courses that may be compensated in a semester; 0: none
-	RoundGPA   func(float64) float64
-	ResitFee   int64  // per course, in the school's currency (BR-ASSESS-005)
-	ResitCap   string // the highest grade a resit gives; "": no cap
+	Grade         func(tenths int) (Grade, bool)
+	PassMark      int
+	MinGPA        float64
+	MaxCourses    int // courses that may be compensated in a semester; 0: none
+	RoundGPA      func(float64) float64
+	ResitFee      int64     // per course, in the school's currency (BR-ASSESS-005)
+	ResitCap      string    // the highest grade a resit gives; "": no cap
+	ResitCapTotal *int      // the cap grade's lowest mark, tenths; nil: no cap
+	ResitMode     ResitMode // what a resit replaces
 }
 
 // Student is a cohort member.
