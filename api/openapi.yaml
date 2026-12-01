@@ -5252,11 +5252,11 @@ components:
           format: uuid
           type: string
         kind:
-          enum:
+          type: string
+          x-extensible-enum:
             - changed
             - upheld
             - resit
-          type: string
         matricule:
           type: string
         name:
@@ -5959,7 +5959,8 @@ components:
           format: uuid
           type: string
         kind:
-          enum:
+          type: string
+          x-extensible-enum:
             - faculty_proposal
             - head_appointment
             - curriculum
@@ -5978,7 +5979,6 @@ components:
             - document_request
             - grade_appeal
             - resit_sheet
-          type: string
         reference:
           description: "A code people quote: a matricule, a unit code, a slip reference"
           examples:
