@@ -58,6 +58,7 @@ func (h *handlers) openResitSheet(w http.ResponseWriter, r *http.Request) {
 type resitSheetPage struct {
 	S      results.ResitSheetView
 	Values map[string]string // the marks as typed, by student
+	Orig   map[string]string // the marks as they stood when the page was opened: a save sends only what changed
 	Errs   map[string]string
 	Return bool   // the return dialog
 	Err    string // its comment error
@@ -95,15 +96,10 @@ func (h *handlers) renderResitSheet(w http.ResponseWriter, r *http.Request, stat
 	}
 	p.S = s
 	if p.Values == nil {
-		p.Values, p.Errs = map[string]string{}, map[string]string{}
-		for _, l := range s.Lines {
-			switch {
-			case l.Absent:
-				p.Values[l.StudentID.String()] = "ABS"
-			case l.Mark != nil:
-				p.Values[l.StudentID.String()] = tenthsInt(*l.Mark)
-			}
-		}
+		p.Values, p.Errs = storedResitMarks(s.ResitSheet), map[string]string{}
+	}
+	if p.Orig == nil {
+		p.Orig = storedResitMarks(s.ResitSheet)
 	}
 	q := r.URL.Query()
 	if !p.Return && q.Get("dialog") == "return" && s.Rights.Return {
@@ -134,7 +130,10 @@ func (h *handlers) saveResitMarks(w http.ResponseWriter, r *http.Request) {
 		h.problem(w, r, err)
 		return
 	}
-	p := resitSheetPage{Values: map[string]string{}, Errs: map[string]string{}}
+	// Only the rows this lecturer changed are sent, and only if nobody changed them since the page
+	// was opened: two lecturers saving the same sheet never undo each other's marks.
+	stored := storedResitMarks(s.ResitSheet)
+	p := resitSheetPage{Values: map[string]string{}, Orig: map[string]string{}, Errs: map[string]string{}}
 	var entries []results.ResitEntry
 	for _, l := range s.Lines {
 		key := l.StudentID.String()
@@ -142,7 +141,19 @@ func (h *handlers) saveResitMarks(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		raw := strings.TrimSpace(r.PostFormValue("m." + key))
-		p.Values[key] = raw
+		orig := stored[key]
+		if r.PostForm.Has("o." + key) {
+			orig = strings.TrimSpace(r.PostFormValue("o." + key))
+		}
+		p.Values[key], p.Orig[key] = raw, orig
+		if sameResitMark(raw, orig) {
+			continue // untouched: whatever is stored now stands
+		}
+		if !sameResitMark(stored[key], orig) {
+			p.Errs[key] = strconvReplace(v.T("web.resits.sheet.conflict"), "{mark}", orDash(stored[key]))
+			p.Orig[key] = stored[key] // saving again keeps this lecturer's mark
+			continue
+		}
 		e := results.ResitEntry{Student: l.StudentID}
 		switch strings.ToUpper(raw) {
 		case "":
@@ -250,4 +261,29 @@ func resitCourseTitle(v web.View, s results.ResitSheetView) string {
 		return s.CourseCode
 	}
 	return t
+}
+
+// storedResitMarks is each line's mark as stored, by student: the mark, ABS, or nothing.
+func storedResitMarks(s results.ResitSheet) map[string]string {
+	out := map[string]string{}
+	for _, l := range s.Lines {
+		switch {
+		case l.Absent:
+			out[l.StudentID.String()] = "ABS"
+		case l.Mark != nil:
+			out[l.StudentID.String()] = tenthsInt(*l.Mark)
+		}
+	}
+	return out
+}
+
+// sameResitMark: two marks as typed say the same (78 and 78.0, abs and ABS).
+func sameResitMark(a, b string) bool {
+	a, b = strings.ToUpper(strings.TrimSpace(a)), strings.ToUpper(strings.TrimSpace(b))
+	if a == b {
+		return true
+	}
+	ta, oka := marks.ParseTenths(a)
+	tb, okb := marks.ParseTenths(b)
+	return oka && okb && ta == tb
 }

@@ -92,6 +92,7 @@ type GradeChanged struct {
 	SemesterID uuid.UUID  `json:"semesterId"`
 	OfferingID uuid.UUID  `json:"offeringId"`
 	CourseCode string     `json:"courseCode"`
+	ToTotal    int        `json:"toTotal" doc:"The course mark now published, tenths: what an issued transcript must show (internal; never in a notification)"`
 	Kind       string     `json:"kind" doc:"changed, resit"`
 	AppealID   *uuid.UUID `json:"appealId,omitempty"`
 }

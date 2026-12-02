@@ -614,12 +614,13 @@ components:
           format: uuid
           type: string
         publishedGrade:
+          description: Hidden from a blind second marker
           type: string
         publishedTotal:
-          description: Out of 100, as published
+          description: Out of 100, as published; hidden from a blind second marker
           type: string
         reason:
-          description: The student's words
+          description: The student's words; hidden from a blind second marker
           type: string
         reference:
           examples:
@@ -666,9 +667,6 @@ components:
         - offeringId
         - courseCode
         - courseTitle
-        - publishedTotal
-        - publishedGrade
-        - reason
         - filedBy
         - filedAt
         - blind
@@ -16876,6 +16874,16 @@ paths:
               - changed
               - declined
             type: string
+        - description: "true: in progress (filed, at_dean, second_marking); false: decided or declined"
+          explode: false
+          in: query
+          name: open
+          schema:
+            description: "true: in progress (filed, at_dean, second_marking); false: decided or declined"
+            enum:
+              - "true"
+              - "false"
+            type: string
       responses:
         "200":
           content:
@@ -16919,7 +16927,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Internal Server Error
-      summary: The grade appeals you read or second-mark, newest first (A-21)
+      summary: The grade appeals you read or second-mark, newest first, at most 500 (A-21)
       tags:
         - Grade appeals
     post:

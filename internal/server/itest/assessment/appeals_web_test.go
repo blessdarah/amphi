@@ -71,7 +71,7 @@ func TestWebAppeals(t *testing.T) {
 
 	// The HOD marks blind.
 	_, page, _ = hod.get(path)
-	if !strings.Contains(page, "Blind marking") || strings.Contains(page, "stu2 Test") || strings.Contains(page, "Q4 continues") {
+	if !strings.Contains(page, "Blind marking") || strings.Contains(page, "stu2 Test") || strings.Contains(page, "Q4 continues") || strings.Contains(page, "48 · D+") {
 		t.Fatal("blind marker's page")
 	}
 	if st, _, to := hod.post(path+"/mark", url.Values{"version": {version()}, "exam": {"41"}}); st != 303 || !strings.HasSuffix(to, "done=marked") {
@@ -128,7 +128,20 @@ func TestWebResitSheets(t *testing.T) {
 	if sh["mode"] == "replace_exam" {
 		over, mark = "71", "65"
 	}
-	if st, page, _ := lect.post(path+"/marks", url.Values{"m." + s2: {over}, "do": {"save"}}); st != 422 || !strings.Contains(page, "or ABS") {
+	// Someone saved a mark after this page was opened (blank then): saving the old page is refused
+	// for that row and shows the newer mark; an untouched row is never sent (review on PR #5).
+	m.lect.Do("POST", "/v1/resit-sheets/"+sh["id"].(string)+"/marks", map[string]any{"entries": []any{map[string]any{"studentId": s2, "mark": "40"}}})
+	if st, page, _ := lect.post(path+"/marks", url.Values{"m." + s2: {"45"}, "o." + s2: {""}, "do": {"save"}}); st != 422 ||
+		!strings.Contains(page, "Changed by someone else since you opened the sheet: it is now 40") {
+		t.Fatalf("stale save: %d", st)
+	}
+	if st, _, _ := lect.post(path+"/marks", url.Values{"m." + s2: {""}, "o." + s2: {""}, "do": {"save"}}); st != 303 {
+		t.Fatalf("untouched row: %d", st)
+	}
+	if _, b := m.lect.Do("GET", "/v1/resit-sheets/"+sh["id"].(string), nil); b["lines"].([]any)[0].(map[string]any)["mark"] != "40" {
+		t.Fatalf("the untouched row kept the newer mark: %v", b["lines"])
+	}
+	if st, page, _ := lect.post(path+"/marks", url.Values{"m." + s2: {over}, "o." + s2: {"40"}, "do": {"save"}}); st != 422 || !strings.Contains(page, "or ABS") {
 		t.Fatalf("out of range: %d", st)
 	}
 	if st, _, to := lect.post(path+"/marks", url.Values{"m." + s2: {mark}, "do": {"submit"}}); st != 303 || !strings.HasSuffix(to, "done=submitted") {

@@ -67,6 +67,7 @@ templ resitSheetView(v web.View, shell c.ShellProps, p resitSheetPage) {
 										<td>
 											if p.S.Rights.Enter {
 												<div class="x-markcell x-markcell--left">
+													<input type="hidden" name={ "o." + l.StudentID.String() } value={ p.Orig[l.StudentID.String()] }/>
 													@c.TextInput(c.InputProps{ID: "m-" + l.StudentID.String(), Name: "m." + l.StudentID.String(), Value: p.Values[l.StudentID.String()],
 														Mono: true, Invalid: p.Errs[l.StudentID.String()] != "", MaxLength: 5,
 														Attrs: templ.Attributes{"inputmode": "decimal", "autocomplete": "off", "aria-label": v.T("web.resits.sheet.mark_for") + " " + p.S.Students[l.StudentID].Name}})

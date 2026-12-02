@@ -276,7 +276,7 @@ func (s *Service) ApproveResitSheet(ctx context.Context, id uuid.UUID, version i
 				return "", err
 			}
 			if err := outbox.Publish(ctx, GradeChanged{ChangeID: c.ID, StudentID: c.StudentID, SemesterID: c.SemesterID,
-				OfferingID: c.OfferingID, CourseCode: c.CourseCode, Kind: c.Kind}, 1); err != nil {
+				OfferingID: c.OfferingID, CourseCode: c.CourseCode, ToTotal: c.ToTotal, Kind: c.Kind}, 1); err != nil {
 				return "", err
 			}
 		}

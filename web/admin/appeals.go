@@ -26,7 +26,7 @@ import (
 
 // Appeals is what the pages need of grade appeals (results.Service).
 type Appeals interface {
-	Appeals(ctx context.Context, semester *uuid.UUID, status *results.AppealStatus) ([]results.AppealView, error)
+	Appeals(ctx context.Context, q results.AppealQuery) ([]results.AppealView, error)
 	GetAppeal(ctx context.Context, id uuid.UUID) (results.AppealView, error)
 	Appealable(ctx context.Context, student uuid.UUID) ([]results.AppealableCourse, error)
 	File(ctx context.Context, in results.FileAppeal) (results.AppealView, error)
@@ -82,24 +82,27 @@ func (h *handlers) renderAppeals(w http.ResponseWriter, r *http.Request, status 
 	if p.Queue != "decided" {
 		p.Queue = "open"
 	}
-	all, err := h.d.Appeals.Appeals(r.Context(), nil, nil)
-	if err != nil {
-		h.problem(w, r, err)
-		return
-	}
+	// Each queue is its own query, filtered before the limit: newer decided appeals never push an
+	// older open one off the page (review on PR #5).
 	counts := map[string]int{}
-	for _, a := range all {
-		qu := "decided"
-		if a.Status.Open() {
-			qu = "open"
+	for _, qu := range []string{"open", "decided"} {
+		open := qu == "open"
+		list, err := h.d.Appeals.Appeals(r.Context(), results.AppealQuery{Open: &open})
+		if err != nil {
+			h.problem(w, r, err)
+			return
 		}
-		counts[qu]++
+		counts[qu] = len(list)
 		if qu == p.Queue {
-			p.Rows = append(p.Rows, a)
+			p.Rows = list
 		}
 	}
 	for _, qu := range []string{"open", "decided"} {
-		p.Tabs = append(p.Tabs, c.Tab{Label: v.T("web.appeals.queue." + qu), Href: appealsPath + "?queue=" + qu, Count: itoa(counts[qu]), Active: p.Queue == qu})
+		count := itoa(counts[qu])
+		if counts[qu] >= results.AppealsLimit {
+			count += "+"
+		}
+		p.Tabs = append(p.Tabs, c.Tab{Label: v.T("web.appeals.queue." + qu), Href: appealsPath + "?queue=" + qu, Count: count, Active: p.Queue == qu})
 	}
 	p.ViewTabs = h.resultsTabs(v, "appeals", "")
 	switch {

@@ -68,7 +68,7 @@ func TestGradeAppeals(t *testing.T) {
 		t.Fatalf("assign: %d %v", st, ap)
 	}
 	st, blind := m.hod.Do("GET", "/v1/appeals/"+id, nil)
-	if st != 200 || blind["name"] != nil || blind["studentId"] != nil || blind["script"] != nil || blind["rights"].(map[string]any)["mark"] != true {
+	if st != 200 || blind["name"] != nil || blind["studentId"] != nil || blind["script"] != nil || blind["publishedGrade"] != nil || blind["publishedTotal"] != nil || blind["reason"] != nil || blind["rights"].(map[string]any)["mark"] != true {
 		t.Fatalf("blind marker's view: %d %v", st, blind)
 	}
 	if !inInboxAs(t, m.hod, "grade_appeal", id) {
@@ -122,5 +122,12 @@ func TestGradeAppeals(t *testing.T) {
 	}
 	if st, b := m.regr.Do("GET", "/v1/appeals?semesterId="+m.semester, nil); st != 200 || len(b["items"].([]any)) != 2 {
 		t.Fatalf("list: %d %v", st, b)
+	}
+	// open filters before the limit (review on PR #5): both are decided.
+	if st, b := m.regr.Do("GET", "/v1/appeals?open=true", nil); st != 200 || len(b["items"].([]any)) != 0 {
+		t.Fatalf("open: %d %v", st, b)
+	}
+	if st, b := m.regr.Do("GET", "/v1/appeals?open=false", nil); st != 200 || len(b["items"].([]any)) != 2 {
+		t.Fatalf("decided: %d %v", st, b)
 	}
 }

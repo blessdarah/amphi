@@ -27,6 +27,7 @@ type AppealFilter struct {
 	Semester *uuid.UUID
 	Status   *AppealStatus
 	Marker   *uuid.UUID
+	Open     *bool // true: still being handled; false: decided or declined
 	Limit    int
 }
 
@@ -118,7 +119,7 @@ func (PGStore) ListAppeals(ctx context.Context, f AppealFilter) ([]Appeal, error
 	if f.Limit <= 0 {
 		f.Limit = 500
 	}
-	p := db.ListAppealsParams{TenantID: tid, Limit: int32(f.Limit), SemesterID: f.Semester, MarkerID: f.Marker}
+	p := db.ListAppealsParams{TenantID: tid, Limit: int32(f.Limit), SemesterID: f.Semester, MarkerID: f.Marker, Open: f.Open}
 	if f.Status != nil {
 		st := string(*f.Status)
 		p.Status = &st

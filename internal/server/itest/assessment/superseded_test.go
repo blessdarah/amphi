@@ -90,8 +90,14 @@ func TestTranscriptSupersededAfterResit(t *testing.T) {
 	if st, b := m.hod.Do("POST", "/v1/resit-sheets/"+id+"/approve", map[string]any{"version": ver(sh)}); st != 200 {
 		t.Fatalf("approve: %d %v", st, b)
 	}
+	// Issued after the change but before the event reached transcripts: made from the corrected
+	// results, it stays valid (review on PR #5).
+	_, freshCode := issue("transcript")
 	if n := deliverGradeChanges(t, a, m.slug); n != 1 {
 		t.Fatalf("grade changes delivered: %d", n)
+	}
+	if st, v := verify(t, a, m.slug, freshCode); st != 200 || v["result"] != "valid" {
+		t.Fatalf("copy issued after the change: %d %v", st, v)
 	}
 
 	// The transcript's code: superseded, without its content; the attestation's: valid.

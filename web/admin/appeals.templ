@@ -57,7 +57,13 @@ templ appealsView(v web.View, shell c.ShellProps, p appealsQueue) {
 										<span class="x-muted">{ v.T("web.appeals.blind") }</span>
 									}
 								</td>
-								<td class="c-mono">{ markGrade(a.PublishedTotal, a.PublishedGrade) }</td>
+								<td class="c-mono">
+									if a.Blinded {
+										<span class="x-muted">—</span>
+									} else {
+										{ markGrade(a.PublishedTotal, a.PublishedGrade) }
+									}
+								</td>
 								<td>{ dateOf(v, &a.FiledAt) }</td>
 								<td>
 									@c.Status(appealStatus(v, a.Status))
@@ -207,7 +213,9 @@ templ appealView(v web.View, shell c.ShellProps, p appealPage) {
 				@c.Card(c.CardProps{Title: v.T("web.appeals.marking")}) {
 					<dl class="x-rulerows">
 						<div><dt>{ v.T("web.marks.col.course") }</dt><dd>{ p.A.CourseCode + " · " + appealCourse(v, p.A) }</dd></div>
-						<div><dt>{ v.T("web.appeals.published") }</dt><dd class="c-mono">{ markGrade(p.A.PublishedTotal, p.A.PublishedGrade) }</dd></div>
+						if !p.A.Blinded {
+							<div><dt>{ v.T("web.appeals.published") }</dt><dd class="c-mono">{ markGrade(p.A.PublishedTotal, p.A.PublishedGrade) }</dd></div>
+						}
 						if p.A.Script != nil {
 							<div><dt>{ v.T("web.appeals.ca") }</dt><dd class="c-mono">{ tenthsInt(p.A.Script.CA) }</dd></div>
 							<div><dt>{ v.T("web.appeals.first_exam") }</dt><dd class="c-mono">{ ptrTenths(p.A.Script.Exam) + " / " + tenthsInt(p.A.Script.ExamMax) }</dd></div>

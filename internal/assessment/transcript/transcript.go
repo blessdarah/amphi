@@ -302,3 +302,18 @@ func (d Document) Covers(semester uuid.UUID) bool {
 	}
 	return false
 }
+
+// Shows: the document's line for the course in the semester already has this mark (tenths).
+func (d Document) Shows(semester uuid.UUID, course string, total int) bool {
+	for _, s := range d.Content.Semesters {
+		if s.SemesterID != semester {
+			continue
+		}
+		for _, c := range s.Courses {
+			if c.Code == course && c.Total != nil && *c.Total == total {
+				return true
+			}
+		}
+	}
+	return false
+}

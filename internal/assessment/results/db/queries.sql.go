@@ -749,6 +749,7 @@ where tenant_id = $1
   and ($3::uuid is null or semester_id = $3)
   and ($4::text is null or status = $4)
   and ($5::uuid is null or marker_id = $5)
+  and ($6::boolean is null or (status in ('filed', 'at_dean', 'second_marking')) = $6)
 order by filed_at desc
 limit $2
 `
@@ -759,6 +760,7 @@ type ListAppealsParams struct {
 	SemesterID *uuid.UUID
 	Status     *string
 	MarkerID   *uuid.UUID
+	Open       *bool
 }
 
 func (q *Queries) ListAppeals(ctx context.Context, arg ListAppealsParams) ([]GradeAppeal, error) {
@@ -768,6 +770,7 @@ func (q *Queries) ListAppeals(ctx context.Context, arg ListAppealsParams) ([]Gra
 		arg.SemesterID,
 		arg.Status,
 		arg.MarkerID,
+		arg.Open,
 	)
 	if err != nil {
 		return nil, err

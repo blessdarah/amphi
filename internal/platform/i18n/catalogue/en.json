@@ -864,6 +864,7 @@
   "web.resits.sheet.recorded": "Recorded",
   "web.resits.sheet.mark_for": "Resit mark for",
   "web.resits.sheet.range": "0 to {max}, or ABS",
+  "web.resits.sheet.conflict": "Changed by someone else since you opened the sheet: it is now {mark}. Save again to keep yours",
   "web.resits.sheet.enter_mark": "Enter the real mark /{max}, or ABS.",
   "web.resits.sheet.enter_exam": "Enter the resit exam /{max}, or ABS; the CA is carried over.",
   "web.resits.sheet.capped_at": "The system records at most {grade} ({mark}).",

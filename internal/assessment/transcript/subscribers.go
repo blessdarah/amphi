@@ -18,12 +18,14 @@ const SubscriberSupersedeOnGradeChange = "assessment.transcript.supersede_on_gra
 type gradeChanged struct {
 	StudentID  uuid.UUID `json:"studentId"`
 	SemesterID uuid.UUID `json:"semesterId"`
+	CourseCode string    `json:"courseCode"`
+	ToTotal    int       `json:"toTotal"` // tenths
 }
 
 // OnGradeChanged supersedes the student's valid transcripts that include the semester whose
-// grade changed (an appeal or a resit, A-21), and marks each one's request due a free reissue:
-// the Registry reissues it from the results as they are now (BR-LIFE-006). Attestations carry
-// no grades and stay valid.
+// grade changed and don't show the new mark yet (an appeal or a resit, A-21), and marks each
+// one's request due a free reissue: the Registry reissues it from the results as they are now
+// (BR-LIFE-006). Attestations carry no grades and stay valid.
 func (s *Service) OnGradeChanged(ctx context.Context, e outbox.Envelope) error {
 	var ev gradeChanged
 	if err := json.Unmarshal(e.Payload, &ev); err != nil {
@@ -35,7 +37,10 @@ func (s *Service) OnGradeChanged(ctx context.Context, e outbox.Envelope) error {
 	}
 	now := s.d.Clock.Now()
 	for _, d := range docs {
-		if !d.Covers(ev.SemesterID) || !d.Supersede(now) {
+		// A copy that already shows the new mark was made from the corrected results (issued after
+		// the change, before this event arrived): it stays valid. Compared on what the copy says,
+		// not on times, which come from two clocks (the app's and the database's).
+		if !d.Covers(ev.SemesterID) || d.Shows(ev.SemesterID, ev.CourseCode, ev.ToTotal) || !d.Supersede(now) {
 			continue
 		}
 		if err := s.d.Store.UpdateDocument(ctx, d); err != nil {

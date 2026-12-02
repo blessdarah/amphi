@@ -13,3 +13,33 @@ GET /v1/document-requests/{requestId} added the new `superseded` enum value to t
 POST /v1/document-requests/{requestId}/cancel added the new `superseded` enum value to the `documents/items/status` response property for the response status `200`
 POST /v1/document-requests/{requestId}/issue added the new `superseded` enum value to the `documents/items/status` response property for the response status `200`
 POST /v1/document-requests/{requestId}/reissue added the new `superseded` enum value to the `documents/items/status` response property for the response status `200`
+
+# blessdarah/amphi#5 review: a blind second marker gets no published grade or student's reason,
+# so these appeal response properties are left out for them.
+GET /v1/appeals the response property `items/items/publishedGrade` became optional for the status `200`
+GET /v1/appeals the response property `items/items/publishedTotal` became optional for the status `200`
+GET /v1/appeals the response property `items/items/reason` became optional for the status `200`
+POST /v1/appeals the response property `publishedGrade` became optional for the status `201`
+POST /v1/appeals the response property `publishedTotal` became optional for the status `201`
+POST /v1/appeals the response property `reason` became optional for the status `201`
+GET /v1/appeals/{appealId} the response property `publishedGrade` became optional for the status `200`
+GET /v1/appeals/{appealId} the response property `publishedTotal` became optional for the status `200`
+GET /v1/appeals/{appealId} the response property `reason` became optional for the status `200`
+POST /v1/appeals/{appealId}/assign the response property `publishedGrade` became optional for the status `200`
+POST /v1/appeals/{appealId}/assign the response property `publishedTotal` became optional for the status `200`
+POST /v1/appeals/{appealId}/assign the response property `reason` became optional for the status `200`
+POST /v1/appeals/{appealId}/change the response property `publishedGrade` became optional for the status `200`
+POST /v1/appeals/{appealId}/change the response property `publishedTotal` became optional for the status `200`
+POST /v1/appeals/{appealId}/change the response property `reason` became optional for the status `200`
+POST /v1/appeals/{appealId}/decline the response property `publishedGrade` became optional for the status `200`
+POST /v1/appeals/{appealId}/decline the response property `publishedTotal` became optional for the status `200`
+POST /v1/appeals/{appealId}/decline the response property `reason` became optional for the status `200`
+POST /v1/appeals/{appealId}/mark the response property `publishedGrade` became optional for the status `200`
+POST /v1/appeals/{appealId}/mark the response property `publishedTotal` became optional for the status `200`
+POST /v1/appeals/{appealId}/mark the response property `reason` became optional for the status `200`
+POST /v1/appeals/{appealId}/send the response property `publishedGrade` became optional for the status `200`
+POST /v1/appeals/{appealId}/send the response property `publishedTotal` became optional for the status `200`
+POST /v1/appeals/{appealId}/send the response property `reason` became optional for the status `200`
+POST /v1/appeals/{appealId}/uphold the response property `publishedGrade` became optional for the status `200`
+POST /v1/appeals/{appealId}/uphold the response property `publishedTotal` became optional for the status `200`
+POST /v1/appeals/{appealId}/uphold the response property `reason` became optional for the status `200`

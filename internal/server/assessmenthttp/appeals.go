@@ -44,9 +44,9 @@ type Appeal struct {
 	OfferingID     string            `json:"offeringId" format:"uuid"`
 	CourseCode     string            `json:"courseCode"`
 	CourseTitle    string            `json:"courseTitle"`
-	PublishedTotal string            `json:"publishedTotal" doc:"Out of 100, as published"`
-	PublishedGrade string            `json:"publishedGrade"`
-	Reason         string            `json:"reason" doc:"The student's words"`
+	PublishedTotal string            `json:"publishedTotal,omitempty" doc:"Out of 100, as published; hidden from a blind second marker"`
+	PublishedGrade string            `json:"publishedGrade,omitempty" doc:"Hidden from a blind second marker"`
+	Reason         string            `json:"reason,omitempty" doc:"The student's words; hidden from a blind second marker"`
 	FiledBy        string            `json:"filedBy" format:"uuid"`
 	FiledAt        time.Time         `json:"filedAt"`
 	SentAt         *time.Time        `json:"sentAt,omitempty"`
@@ -73,6 +73,7 @@ type AppealOutput struct{ Body Appeal }
 type AppealsInput struct {
 	SemesterID string `query:"semesterId" format:"uuid"`
 	Status     string `query:"status" enum:"filed,at_dean,second_marking,upheld,changed,declined"`
+	Open       string `query:"open" enum:"true,false" doc:"true: in progress (filed, at_dean, second_marking); false: decided or declined"`
 }
 
 type AppealsOutput struct {
@@ -180,7 +181,7 @@ func appealsOp(o huma.Operation) huma.Operation {
 // RegisterAppeals adds the grade appeal operations (M15, A-21) to api.
 func RegisterAppeals(api huma.API, svc *results.Service) {
 	huma.Register(api, appealsOp(huma.Operation{OperationID: "listAppeals", Method: http.MethodGet, Path: "/v1/appeals",
-		Summary: "The grade appeals you read or second-mark, newest first (A-21)"}),
+		Summary: "The grade appeals you read or second-mark, newest first, at most 500 (A-21)"}),
 		func(ctx context.Context, in *AppealsInput) (*AppealsOutput, error) {
 			var sem *uuid.UUID
 			if in.SemesterID != "" {
@@ -192,7 +193,12 @@ func RegisterAppeals(api huma.API, svc *results.Service) {
 				s := results.AppealStatus(in.Status)
 				st = &s
 			}
-			vs, err := svc.Appeals(ctx, sem, st)
+			q := results.AppealQuery{Semester: sem, Status: st}
+			if in.Open != "" {
+				open := in.Open == "true"
+				q.Open = &open
+			}
+			vs, err := svc.Appeals(ctx, q)
 			if err != nil {
 				return nil, err
 			}
@@ -333,13 +339,16 @@ func RegisterAppeals(api huma.API, svc *results.Service) {
 func toAppeal(ctx context.Context, v results.AppealView) Appeal {
 	out := Appeal{ID: v.ID.String(), Reference: v.Reference, Status: string(v.Status), Matricule: v.Student.Matricule, Name: v.Student.Name,
 		SemesterID: v.SemesterID.String(), FacultyID: v.FacultyID.String(), OfferingID: v.OfferingID.String(), CourseCode: v.CourseCode,
-		CourseTitle: courseTitle(ctx, v.Course), PublishedTotal: tenths(v.PublishedTotal), PublishedGrade: v.PublishedGrade, Reason: v.Reason,
+		CourseTitle: courseTitle(ctx, v.Course), PublishedGrade: v.PublishedGrade, Reason: v.Reason,
 		FiledBy: v.FiledBy.String(), FiledAt: v.FiledAt, SentAt: v.SentAt, Blind: v.Blind, MarkerNote: v.MarkerNote, MarkedAt: v.MarkedAt,
 		DecidedAt: v.DecidedAt, NewGrade: v.NewGrade, Decision: v.Decision, Version: v.Version,
 		Rights: AppealRights{Send: v.Rights.Send, Decline: v.Rights.Decline, Assign: v.Rights.Assign, Mark: v.Rights.Mark,
 			Uphold: v.Rights.Uphold, Change: v.Rights.Change, Why: v.Rights.Why}}
 	if v.Student.ID != uuid.Nil {
 		out.StudentID = v.Student.ID.String()
+	}
+	if !v.Blinded {
+		out.PublishedTotal = tenths(v.PublishedTotal)
 	}
 	if v.MarkerID != nil {
 		out.MarkerID = v.MarkerID.String()

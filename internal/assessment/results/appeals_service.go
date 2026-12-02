@@ -29,6 +29,7 @@ type AppealView struct {
 	Script  *Script // the CA and the first exam mark; nil for a blind second marker
 	Rights  AppealRights
 	Names   map[uuid.UUID]string // whoever filed, sent, assigned, marked or decided; the second marker
+	Blinded bool                 // the caller marks it blind: no student, reason, published or first marks
 }
 
 // AppealRights is what the caller may do with the appeal now. Why says why deciding isn't
@@ -62,14 +63,14 @@ type GradeChangeView struct {
 // Appeals lists the appeals the caller reads (a semester's, or every one), newest first: the
 // faculty's for whoever reads its results or decides its appeals, every one for the Registry,
 // and the ones they mark for a second marker.
-func (s *Service) Appeals(ctx context.Context, semester *uuid.UUID, status *AppealStatus) ([]AppealView, error) {
+func (s *Service) Appeals(ctx context.Context, q AppealQuery) ([]AppealView, error) {
 	a, err := user(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var out []AppealView
 	err = s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
-		list, err := s.d.Store.ListAppeals(ctx, AppealFilter{Semester: semester, Status: status, Limit: 500})
+		list, err := s.d.Store.ListAppeals(ctx, AppealFilter{Semester: q.Semester, Status: q.Status, Open: q.Open, Limit: AppealsLimit})
 		if err != nil {
 			return err
 		}
@@ -88,6 +89,17 @@ func (s *Service) Appeals(ctx context.Context, semester *uuid.UUID, status *Appe
 	})
 	return out, err
 }
+
+// AppealQuery narrows the appeals listed: a semester, a status, or open (in progress) or not.
+// Filters apply before the limit, so the newest decided appeals never hide older open ones.
+type AppealQuery struct {
+	Semester *uuid.UUID
+	Status   *AppealStatus
+	Open     *bool
+}
+
+// AppealsLimit is how many appeals a list returns, newest first.
+const AppealsLimit = 500
 
 // GetAppeal is one appeal, with the student's marks and what the caller may do.
 func (s *Service) GetAppeal(ctx context.Context, id uuid.UUID) (AppealView, error) {
@@ -158,7 +170,8 @@ func (s *Service) dress(ctx context.Context, a actor.Actor, vs []AppealView) err
 	}
 	for i := range vs {
 		vs[i].Course = courses[vs[i].OfferingID]
-		if vs[i].blindTo(a.UserID) {
+		if vs[i].blindTo(a.UserID) { // nothing that hints at the first result (review on PR #5)
+			vs[i].Blinded, vs[i].PublishedTotal, vs[i].PublishedGrade, vs[i].Reason = true, 0, "", ""
 			continue
 		}
 		for _, r := range rows {
@@ -328,7 +341,7 @@ func (s *Service) Change(ctx context.Context, id uuid.UUID, version int, total i
 		if err := s.d.Store.InsertGradeChange(ctx, c); err != nil {
 			return "", err
 		}
-		if err := outbox.Publish(ctx, GradeChanged{ChangeID: c.ID, StudentID: c.StudentID, SemesterID: c.SemesterID, OfferingID: c.OfferingID, CourseCode: c.CourseCode,
+		if err := outbox.Publish(ctx, GradeChanged{ChangeID: c.ID, StudentID: c.StudentID, SemesterID: c.SemesterID, OfferingID: c.OfferingID, CourseCode: c.CourseCode, ToTotal: c.ToTotal,
 			Kind: "changed", AppealID: &ap.ID}, 1); err != nil {
 			return "", err
 		}
