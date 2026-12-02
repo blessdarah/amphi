@@ -1,0 +1,933 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/operations/facility"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+func facCrumbs(v web.View, last ...c.Crumb) []c.Crumb {
+	return append([]c.Crumb{{Label: v.T("web.fac.title"), Href: facilitiesPath}}, last...)
+}
+
+// ---------- the register (P7-01) and the venue drawer (P7-02) ----------
+
+templ venuesView(v web.View, shell c.ShellProps, p venuesPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBuilding, Title: v.T("web.fac.register"), Sub: v.T("web.fac.register_sub"),
+			Crumbs: facCrumbs(v, c.Crumb{Label: v.T("web.fac.register")})}) {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fac.new_booking"), Href: facilitiesPath + "/bookings/new", Variant: c.Secondary})
+			if p.Manager {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fac.add_venue"), Href: facilitiesPath + "?new=1"})
+			}
+		}
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: venuesToolbar(v, p), Filters: c.Filters(p.Filters), Footer: v.T("web.fac.register_foot"), Pager: c.Pager(p.Pager)}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconBuilding, Title: v.T("web.fac.no_venues"), Body: v.T("web.fac.no_venues_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.fac.col.venue") }</th>
+							<th>{ v.T("web.fac.col.type") }</th>
+							<th class="c-num">{ v.T("web.fac.col.seats") }</th>
+							<th>{ v.T("web.fac.col.equipment") }</th>
+							<th>{ v.T("web.fac.col.booking") }</th>
+							<th>{ v.T("web.fac.col.status") }</th>
+							<th><span class="x-rec__visually-hidden">{ v.T("web.results.col.action") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range p.Rows {
+							<tr>
+								<td>
+									<a class="c-cell__title" href={ templ.SafeURL(venueHref(row.ID, "")) }>{ row.Name(v.Locale) }</a>
+									<p class="x-muted"><span class="c-mono">{ row.Code }</span>{ " · " + venueWhere(v, row) }</p>
+								</td>
+								<td>
+									@c.Tag(v.T("web.fac.kind."+string(row.Kind)), kindTag(row.Kind))
+								</td>
+								<td class="c-num">{ strconv.Itoa(row.Seats) }</td>
+								<td class="x-muted">{ equipmentText(v, row.Equipment) }</td>
+								<td>
+									if row.NeedsApproval {
+										{ v.T("web.fac.needs_approval") }
+									} else {
+										<span class="x-muted">{ v.T("web.fac.books_freely") }</span>
+									}
+								</td>
+								<td>
+									@c.Status(venueStatus(v, row.Status))
+									if row.OpenTickets > 0 {
+										<p class="x-muted">{ counted(v, "web.fac.open_tickets", row.OpenTickets) }</p>
+									}
+								</td>
+								<td class="x-delib__act">
+									<a href={ templ.SafeURL(venueHref(row.ID, "")) } aria-label={ v.T("web.results.open") + " · " + row.Code }>
+										@c.Icon(c.IconChevronRight, 16)
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Form != nil {
+			@venueDrawer(v, p.Form, p.Options, facilitiesPath)
+		}
+	}
+}
+
+templ venuesToolbar(v web.View, p venuesPage) {
+	@c.FilterTabs(v.T("web.fac.col.status"), p.Tabs)
+	@c.Search(c.SearchProps{Action: facilitiesPath, Value: p.Table.Get("q"), Placeholder: v.T("web.fac.search"), Hidden: p.Table.Keep("q")})
+}
+
+// venueDrawer adds or edits a venue (P7-02): the names in both languages, the type, where it
+// is, its seats and equipment, who may book it without approval.
+templ venueDrawer(v web.View, f *venueForm, o facility.Options, close string) {
+	@c.Drawer(c.DrawerProps{ID: "venue", Title: venueDrawerTitle(v, f), Sub: v.T("web.fac.venue_drawer_sub"), CloseURL: close, CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "venue-form", close, venueDrawerSave(v, f))}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		<form id="venue-form" method="post" action={ templ.SafeURL(venueFormAction(f)) } class="x-assignform">
+			@web.CSRFField(v)
+			if f.ID != "" {
+				<input type="hidden" name="version" value={ strconv.Itoa(f.Version) }/>
+			}
+			@c.Field(c.FieldProps{ID: "code", Label: v.T("web.fac.field.code"), Hint: v.T("web.fac.field.code_hint"), Error: f.Errs["code"]}) {
+				@c.TextInput(c.InputProps{ID: "code", Name: "code", Value: f.Code, Mono: true, MaxLength: 20, Invalid: f.Errs["code"] != "", Disabled: f.ID != ""})
+			}
+			@c.LangField(c.LangFieldProps{Label: v.T("web.fac.field.name"), MaxLength: 120, Required: true, Error: f.Errs["name"],
+				EN: c.LangText{ID: "name_en", Name: "name_en", Value: f.NameEN, Invalid: f.Errs["name"] != ""},
+				FR: c.LangText{ID: "name_fr", Name: "name_fr", Value: f.NameFR, Invalid: f.Errs["name"] != ""}})
+			@c.Field(c.FieldProps{ID: "kind", Label: v.T("web.fac.col.type"), Error: f.Errs["kind"]}) {
+				@c.Select(c.SelectProps{ID: "kind", Name: "kind", Selected: f.Kind, Options: kindOptions(v)})
+			}
+			@c.Field(c.FieldProps{ID: "campus", Label: v.T("web.fac.campus"), Error: f.Errs["campusid"]}) {
+				@c.Select(c.SelectProps{ID: "campus", Name: "campus", Selected: f.CampusID, Options: venueCampusOptions(v, o)})
+			}
+			@c.Field(c.FieldProps{ID: "building", Label: v.T("web.fac.field.building"), Optional: v.T("web.optional"), Error: f.Errs["building"]}) {
+				@c.TextInput(c.InputProps{ID: "building", Name: "building", Value: f.Building, MaxLength: 120})
+			}
+			@c.Field(c.FieldProps{ID: "seats", Label: v.T("web.fac.col.seats"), Error: f.Errs["seats"], Class: "c-field--narrow"}) {
+				@c.TextInput(c.InputProps{ID: "seats", Name: "seats", Type: "number", Value: f.Seats, Invalid: f.Errs["seats"] != ""})
+			}
+			<fieldset class="x-holdkinds">
+				<legend class="c-field__label">{ v.T("web.fac.col.equipment") }</legend>
+				for _, e := range facility.Equipment {
+					<label class="x-person">
+						<input type="checkbox" name="equipment" value={ e } checked?={ hasString(f.Equipment, e) }/>
+						<span>{ v.T("web.fac.eq." + e) }</span>
+					</label>
+				}
+			</fieldset>
+			@c.Field(c.FieldProps{ID: "other", Label: v.T("web.fac.field.other"), Optional: v.T("web.optional"), Hint: v.T("web.fac.field.other_hint")}) {
+				@c.TextInput(c.InputProps{ID: "other", Name: "other", Value: f.Other, MaxLength: 200})
+			}
+			<label class="x-checkline">
+				@c.Toggle(c.ToggleProps{ID: "needs_approval", Name: "needs_approval", Checked: f.NeedsApproval, Label: v.T("web.fac.field.approval")})
+				<span>
+					<strong>{ v.T("web.fac.field.approval") }</strong>
+					<span class="x-muted">{ v.T("web.fac.field.approval_hint") }</span>
+				</span>
+			</label>
+			@c.Field(c.FieldProps{ID: "owner", Label: v.T("web.fac.field.owner"), Optional: v.T("web.optional"), Hint: v.T("web.fac.field.owner_hint"), Error: f.Errs["owner"]}) {
+				@c.Select(c.SelectProps{ID: "owner", Name: "owner", Selected: f.OwnerUnitID, Options: unitOptions(v, o)})
+			}
+			<label class="x-checkline">
+				@c.Toggle(c.ToggleProps{ID: "owner_free", Name: "owner_free", Checked: f.OwnerBooksFreely, Label: v.T("web.fac.field.owner_free")})
+				<span>
+					<strong>{ v.T("web.fac.field.owner_free") }</strong>
+					<span class="x-muted">{ v.T("web.fac.field.owner_free_hint") }</span>
+				</span>
+			</label>
+		</form>
+	}
+}
+
+func venueDrawerTitle(v web.View, f *venueForm) string {
+	if f.ID != "" {
+		return v.T("web.fac.edit_venue")
+	}
+	return v.T("web.fac.add_venue")
+}
+
+func venueDrawerSave(v web.View, f *venueForm) string {
+	if f.ID != "" {
+		return v.T("web.save")
+	}
+	return v.T("web.fac.add_venue")
+}
+
+func venueFormAction(f *venueForm) string {
+	if f.ID != "" {
+		return facilitiesPath + "/venues/" + f.ID
+	}
+	return facilitiesPath + "/venues"
+}
+
+func hasString(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func kindOptions(v web.View) []c.Option {
+	var out []c.Option
+	for _, k := range facility.Kinds {
+		out = append(out, c.Option{Value: string(k), Label: v.T("web.fac.kind." + string(k))})
+	}
+	return out
+}
+
+func venueCampusOptions(v web.View, o facility.Options) []c.Option {
+	var out []c.Option
+	for _, cp := range o.Campuses {
+		out = append(out, c.Option{Value: cp.ID.String(), Label: pickLang(v, cp.NameEN, cp.NameFR)})
+	}
+	return out
+}
+
+func unitOptions(v web.View, o facility.Options) []c.Option {
+	out := []c.Option{{Value: "", Label: v.T("web.fac.field.no_owner")}}
+	for _, u := range o.Units {
+		out = append(out, c.Option{Value: u.ID.String(), Label: pickLang(v, u.NameEN, u.NameFR) + " (" + u.Code + ")"})
+	}
+	return out
+}
+
+// ---------- one venue ----------
+
+templ venueView(v web.View, shell c.ShellProps, p venuePage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBuilding, Title: p.V.Name(v.Locale), Sub: p.V.Code + " · " + venueWhere(v, p.V.VenueRow),
+			Crumbs: facCrumbs(v, c.Crumb{Label: v.T("web.fac.register"), Href: facilitiesPath}, c.Crumb{Label: p.V.Code})}) {
+			if p.V.Rights.Archive {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fac.archive"), Href: venueHref(p.V.ID, "?dialog=archive"), Variant: c.Secondary})
+			}
+			if p.V.Rights.TakeOut {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fac.take_out"), Href: venueHref(p.V.ID, "?dialog=out"), Variant: c.Secondary})
+			}
+			if p.V.Rights.BackIn {
+				<form method="post" action={ templ.SafeURL(venueHref(p.V.ID, "/back")) }>
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.V.Version) }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.fac.back_in"), Variant: c.Secondary})
+				</form>
+			}
+			if p.V.Rights.Edit {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.edit"), Href: venueHref(p.V.ID, "?edit=1"), Variant: c.Secondary})
+			}
+			if p.V.Rights.Book {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fac.book"), Href: facilitiesPath + "/bookings/new?venue=" + p.V.ID.String()})
+			}
+		}
+		<div class="x-moneymeta">
+			@c.Status(venueStatus(v, p.V.Status))
+			@c.Tag(v.T("web.fac.kind."+string(p.V.Kind)), kindTag(p.V.Kind))
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.V.Status == facility.VenueOutOfService {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.fac.out_banner"), Body: p.V.OutReason})
+		}
+		<div class="x-docgrid">
+			<aside class="x-feeside">
+				@c.Card(c.CardProps{Title: v.T("web.fac.details")}) {
+					<dl class="x-rulerows">
+						<div><dt>{ v.T("web.fac.col.seats") }</dt><dd>{ strconv.Itoa(p.V.Seats) }</dd></div>
+						<div><dt>{ v.T("web.fac.col.equipment") }</dt><dd>{ equipmentText(v, p.V.Equipment) }</dd></div>
+						<div>
+							<dt>{ v.T("web.fac.col.booking") }</dt>
+							<dd>
+								if p.V.NeedsApproval {
+									{ v.T("web.fac.needs_approval") }
+								} else {
+									{ v.T("web.fac.books_freely") }
+								}
+							</dd>
+						</div>
+						if p.V.Owner != nil {
+							<div>
+								<dt>{ v.T("web.fac.field.owner") }</dt>
+								<dd>
+									{ pickLang(v, p.V.Owner.NameEN, p.V.Owner.NameFR) }
+									if p.V.OwnerBooksFreely {
+										<span class="x-muted">{ " · " + v.T("web.fac.owner_books_freely") }</span>
+									}
+								</dd>
+							</div>
+						}
+					</dl>
+				}
+				@c.Card(c.CardProps{Title: v.T("web.fac.tickets")}) {
+					if len(p.V.Tickets) == 0 {
+						<p class="x-muted">{ v.T("web.fac.no_open_tickets") }</p>
+					} else {
+						<ul class="x-doclist">
+							for _, t := range p.V.Tickets {
+								<li>
+									<div class="x-doclist__top">
+										<a class="c-cell__title" href={ templ.SafeURL(ticketHref(t.ID, "")) }>{ t.Problem }</a>
+										@c.Status(ticketStatus(v, t))
+									</div>
+									<p class="x-muted c-mono">{ t.Reference }</p>
+								</li>
+							}
+						</ul>
+					}
+					<p>
+						<a href={ templ.SafeURL(facilitiesPath + "/tickets?new=1&venue=" + p.V.ID.String()) }>{ v.T("web.fac.report") }</a>
+					</p>
+				}
+			</aside>
+			<section>
+				@c.TableCard(c.TableCardProps{Count: counted(v, "web.fac.bookings_to_come", len(p.V.Bookings))}) {
+					if len(p.V.Bookings) == 0 {
+						@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.fac.no_bookings"), Body: v.T("web.fac.no_bookings_body")})
+					} else {
+						@bookingTable(v, p.V.Bookings, false)
+					}
+				}
+			</section>
+		</div>
+		if p.Form != nil {
+			@venueDrawer(v, p.Form, p.Options, venueHref(p.V.ID, ""))
+		}
+		switch p.Dialog {
+			case "out":
+				@c.Dialog(c.DialogProps{ID: "out", CloseURL: venueHref(p.V.ID, ""), Title: v.T("web.fac.out.title"), Body: v.T("web.fac.out.body")}) {
+					<form method="post" action={ templ.SafeURL(venueHref(p.V.ID, "/out")) } class="x-dialogform">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(p.V.Version) }/>
+						@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.fac.reason"), Error: p.Err}) {
+							@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Reason, MaxLength: 500, Invalid: p.Err != ""})
+						}
+						<div class="c-dialog__actions">
+							@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: venueHref(p.V.ID, ""), Variant: c.Secondary})
+							@c.Button(c.ButtonProps{Label: v.T("web.fac.take_out")})
+						</div>
+					</form>
+				}
+			case "archive":
+				@c.Dialog(c.DialogProps{ID: "archive", CloseURL: venueHref(p.V.ID, ""), Title: v.T("web.fac.archive.title"), Body: v.T("web.fac.archive.body"), Danger: true}) {
+					<form method="post" action={ templ.SafeURL(venueHref(p.V.ID, "/archive")) } class="x-dialogform">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(p.V.Version) }/>
+						<div class="c-dialog__actions">
+							@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: venueHref(p.V.ID, ""), Variant: c.Secondary})
+							@c.Button(c.ButtonProps{Label: v.T("web.fac.archive"), Variant: c.Destructive})
+						</div>
+					</form>
+				}
+		}
+	}
+}
+
+// bookingTable lists bookings; withVenue adds the venue column.
+templ bookingTable(v web.View, rows []facility.BookingRow, withVenue bool) {
+	<table class="c-table">
+		<thead>
+			<tr>
+				<th>{ v.T("web.fac.col.booking_ref") }</th>
+				if withVenue {
+					<th>{ v.T("web.fac.col.venue") }</th>
+				}
+				<th>{ v.T("web.fac.col.when") }</th>
+				<th>{ v.T("web.fac.col.by") }</th>
+				<th class="c-num">{ v.T("web.fac.col.people") }</th>
+				<th>{ v.T("web.fac.col.status") }</th>
+				<th><span class="x-rec__visually-hidden">{ v.T("web.results.col.action") }</span></th>
+			</tr>
+		</thead>
+		<tbody>
+			for _, b := range rows {
+				<tr>
+					<td>
+						<a class="c-cell__title" href={ templ.SafeURL(bookingHref(b.ID, "")) }>{ b.Purpose }</a>
+						<p class="x-muted c-mono">{ b.Reference }</p>
+					</td>
+					if withVenue {
+						<td>
+							<span class="c-cell__title">{ b.Venue.Name(v.Locale) }</span>
+							<p class="x-muted c-mono">{ b.Venue.Code + " · " + strconv.Itoa(b.Venue.Seats) }</p>
+						</td>
+					}
+					<td>
+						{ timeRange(v, b.Start, b.End, ctxLocation(ctx)) }
+						<p class="x-muted">{ bookingLength(b.Start, b.End) }</p>
+					</td>
+					<td>{ b.Booker }</td>
+					<td class="c-num">{ strconv.Itoa(b.People) }</td>
+					<td>
+						@c.Status(bookingStatus(v, b.Booking, nowOf(ctx)))
+						if b.Clash {
+							<p class="x-muted">{ v.T("web.fac.clash") }</p>
+						} else if b.Overlaps > 0 {
+							<p class="x-muted">{ counted(v, "web.fac.overlaps", b.Overlaps) }</p>
+						}
+					</td>
+					<td class="x-delib__act">
+						<a href={ templ.SafeURL(bookingHref(b.ID, "")) } aria-label={ v.T("web.results.open") + " · " + b.Reference }>
+							@c.Icon(c.IconChevronRight, 16)
+						</a>
+					</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+// ---------- bookings (P7-03) ----------
+
+templ bookingsView(v web.View, shell c.ShellProps, p bookingsPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBuilding, Title: v.T("web.fac.bookings"), Sub: bookingsSub(v, p.Manager),
+			Crumbs: facCrumbs(v, c.Crumb{Label: v.T("web.fac.bookings")})}) {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fac.new_booking"), Href: facilitiesPath + "/bookings/new"})
+		}
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: c.FilterTabs(v.T("web.fac.col.status"), p.Tabs), Footer: v.T("web.fac.bookings_foot"), Pager: c.Pager(p.Pager)}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.fac.no_bookings_tab." + p.Tab), Body: v.T("web.fac.no_bookings_body")})
+			} else {
+				@bookingTable(v, p.Rows, true)
+			}
+		}
+	}
+}
+
+func bookingsSub(v web.View, manager bool) string {
+	if manager {
+		return v.T("web.fac.bookings_sub_office")
+	}
+	return v.T("web.fac.bookings_sub_mine")
+}
+
+// bookingFormView is New booking: when and how many first, then a venue among the free ones.
+templ bookingFormView(v web.View, shell c.ShellProps, f *bookingForm) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBuilding, Title: v.T("web.fac.new_booking"), Sub: v.T("web.fac.new_booking_sub"),
+			Crumbs: facCrumbs(v, c.Crumb{Label: v.T("web.fac.bookings"), Href: facilitiesPath + "/bookings"}, c.Crumb{Label: v.T("web.fac.new_booking")})})
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		<form method="post" action={ templ.SafeURL(facilitiesPath + "/bookings/new") } class="x-bookform">
+			@web.CSRFField(v)
+			@c.Card(c.CardProps{Title: v.T("web.fac.when_who")}) {
+				<div class="x-bookform__row">
+					@c.Field(c.FieldProps{ID: "date", Label: v.T("web.fac.field.date"), Error: f.Errs["when"]}) {
+						@c.TextInput(c.InputProps{ID: "date", Name: "date", Type: "date", Value: f.Date, Invalid: f.Errs["when"] != ""})
+					}
+					@c.Field(c.FieldProps{ID: "from", Label: v.T("web.fac.field.from")}) {
+						@c.TextInput(c.InputProps{ID: "from", Name: "from", Type: "time", Value: f.From})
+					}
+					@c.Field(c.FieldProps{ID: "to", Label: v.T("web.fac.field.to")}) {
+						@c.TextInput(c.InputProps{ID: "to", Name: "to", Type: "time", Value: f.To})
+					}
+					@c.Field(c.FieldProps{ID: "people", Label: v.T("web.fac.col.people"), Error: f.Errs["people"]}) {
+						@c.TextInput(c.InputProps{ID: "people", Name: "people", Type: "number", Value: f.People, Invalid: f.Errs["people"] != ""})
+					}
+				</div>
+				@c.Field(c.FieldProps{ID: "purpose", Label: v.T("web.fac.field.purpose"), Hint: v.T("web.fac.field.purpose_hint"), Error: f.Errs["purpose"]}) {
+					@c.TextInput(c.InputProps{ID: "purpose", Name: "purpose", Value: f.Purpose, MaxLength: 200, Invalid: f.Errs["purpose"] != ""})
+				}
+				<div class="c-dialog__actions">
+					@c.Button(c.ButtonProps{Label: v.T("web.fac.find_free"), Variant: c.Secondary, Name: "do", Value: "find"})
+				</div>
+			}
+			if f.Searched || len(f.Free) > 0 {
+				@c.TableCard(c.TableCardProps{Count: counted(v, "web.fac.free_venues", len(f.Free))}) {
+					if len(f.Free) == 0 {
+						@c.EmptyState(c.EmptyStateProps{Icon: c.IconSearch, Title: v.T("web.fac.none_free"), Body: v.T("web.fac.none_free_body")})
+					} else {
+						<table class="c-table">
+							<thead>
+								<tr>
+									<th><span class="x-rec__visually-hidden">{ v.T("web.fac.choose") }</span></th>
+									<th>{ v.T("web.fac.col.venue") }</th>
+									<th class="c-num">{ v.T("web.fac.col.seats") }</th>
+									<th>{ v.T("web.fac.col.equipment") }</th>
+									<th>{ v.T("web.fac.col.booking") }</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, row := range f.Free {
+									<tr>
+										<td><input type="radio" name="venue" value={ row.ID.String() } checked?={ f.Venue == row.ID.String() } aria-label={ row.Code }/></td>
+										<td>
+											<span class="c-cell__title">{ row.Name(v.Locale) }</span>
+											<p class="x-muted"><span class="c-mono">{ row.Code }</span>{ " · " + venueWhere(v, row) }</p>
+										</td>
+										<td class="c-num">{ strconv.Itoa(row.Seats) }</td>
+										<td class="x-muted">{ equipmentText(v, row.Equipment) }</td>
+										<td>
+											if row.NeedsApproval {
+												{ v.T("web.fac.needs_approval") }
+											} else {
+												<span class="x-muted">{ v.T("web.fac.books_freely") }</span>
+											}
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					}
+				}
+				if e := f.Errs["venue"]; e != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+				}
+				if len(f.Free) > 0 {
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: facilitiesPath + "/bookings", Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.fac.book"), Name: "do", Value: "book"})
+					</div>
+					@c.Note(v.T("web.fac.book_note"))
+				}
+			}
+		</form>
+	}
+}
+
+// bookingView is one booking: what, when, who, and the requests approving it would refuse.
+templ bookingView(v web.View, shell c.ShellProps, p bookingPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBuilding, Title: p.B.Purpose, Sub: p.B.Venue.Name(v.Locale) + " · " + timeRange(v, p.B.Start, p.B.End, ctxLocation(ctx)),
+			Crumbs: facCrumbs(v, c.Crumb{Label: v.T("web.fac.bookings"), Href: facilitiesPath + "/bookings"}, c.Crumb{Label: p.B.Reference})}) {
+			if p.B.Rights.Cancel {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fac.cancel_booking"), Href: bookingHref(p.B.ID, "?dialog=cancel"), Variant: c.Secondary})
+			}
+			if p.B.Rights.Refuse {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fac.refuse"), Href: bookingHref(p.B.ID, "?dialog=refuse"), Variant: c.Secondary})
+			}
+			if p.B.Rights.Approve {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fac.approve"), Href: bookingHref(p.B.ID, "?dialog=approve")})
+			}
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.B.Reference }</span>
+			@c.Status(bookingStatus(v, p.B.Booking, p.Now))
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.B.Clash && p.B.Status == facility.BookingRequested {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.fac.clash"), Body: v.T("web.fac.clash_body")})
+		}
+		<div class="x-docgrid">
+			<aside class="x-feeside">
+				@c.Card(c.CardProps{}) {
+					<dl class="x-rulerows">
+						<div><dt>{ v.T("web.fac.col.venue") }</dt><dd><a href={ templ.SafeURL(venueHref(p.B.VenueID, "")) }>{ p.B.Venue.Name(v.Locale) }</a></dd></div>
+						<div><dt>{ v.T("web.fac.col.when") }</dt><dd>{ timeRange(v, p.B.Start, p.B.End, ctxLocation(ctx)) }</dd></div>
+						<div><dt>{ v.T("web.fac.col.people") }</dt><dd>{ strconv.Itoa(p.B.People) + " / " + strconv.Itoa(p.B.Venue.Seats) }</dd></div>
+						<div><dt>{ v.T("web.fac.col.by") }</dt><dd>{ p.B.Booker }</dd></div>
+						<div><dt>{ v.T("web.fac.booked_at") }</dt><dd>{ dateOf(v, &p.B.BookedAt) }</dd></div>
+						if p.B.DecidedAt != nil {
+							<div><dt>{ v.T("web.fac.decided_at") }</dt><dd>{ dateOf(v, p.B.DecidedAt) }</dd></div>
+						}
+					</dl>
+					if p.B.Reason != "" {
+						<p class="x-delib__minutes">{ overlapText(v, p.B.Reason) }</p>
+					}
+				}
+			</aside>
+			<section>
+				if len(p.B.Pushes) > 0 {
+					@c.Alert(c.AlertProps{Tone: c.Warning, Title: counted(v, "web.fac.pushes", len(p.B.Pushes)), Body: v.T("web.fac.pushes_body")})
+					@c.TableCard(c.TableCardProps{}) {
+						@bookingTable(v, p.B.Pushes, false)
+					}
+				}
+			</section>
+		</div>
+		switch p.Dialog {
+			case "approve", "refuse", "cancel":
+				@c.Dialog(c.DialogProps{ID: p.Dialog, CloseURL: bookingHref(p.B.ID, ""), Title: v.T("web.fac." + p.Dialog + ".title"),
+					Body: bookingDialogBody(v, p), Danger: p.Dialog != "approve"}) {
+					<form method="post" action={ templ.SafeURL(bookingHref(p.B.ID, "/"+p.Dialog)) } class="x-dialogform">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(p.B.Version) }/>
+						@c.Field(c.FieldProps{ID: "text", Label: v.T("web.fac." + p.Dialog + ".text"), Error: p.Err}) {
+							@c.Textarea(c.TextareaProps{ID: "text", Name: "text", Value: p.Text, MaxLength: 500, Invalid: p.Err != ""})
+						}
+						<div class="c-dialog__actions">
+							@c.LinkButton(c.LinkButtonProps{Label: v.T("web.close"), Href: bookingHref(p.B.ID, ""), Variant: c.Secondary})
+							@c.Button(c.ButtonProps{Label: v.T("web.fac." + p.Dialog)})
+						</div>
+					</form>
+				}
+		}
+	}
+}
+
+func bookingDialogBody(v web.View, p bookingPage) string {
+	if p.Dialog == "approve" && len(p.B.Pushes) > 0 {
+		return strconvReplace(v.T("web.fac.approve.body_pushes"), "{n}", strconv.Itoa(len(p.B.Pushes)))
+	}
+	return v.T("web.fac." + p.Dialog + ".body")
+}
+
+// ---------- tickets (P7-04) ----------
+
+templ ticketsView(v web.View, shell c.ShellProps, p ticketsPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBuilding, Title: v.T("web.fac.tickets"), Sub: ticketsSub(v, p.Manager),
+			Crumbs: facCrumbs(v, c.Crumb{Label: v.T("web.fac.tickets")})}) {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fac.report"), Href: facilitiesPath + "/tickets?new=1"})
+		}
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: c.FilterTabs(v.T("web.fac.col.status"), p.Tabs), Footer: v.T("web.fac.tickets_foot"), Pager: c.Pager(p.Pager)}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.fac.no_tickets." + p.Tab), Body: v.T("web.fac.no_tickets_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.fac.col.problem") }</th>
+							<th>{ v.T("web.fac.col.where") }</th>
+							<th>{ v.T("web.fac.col.priority") }</th>
+							<th>{ v.T("web.fac.col.reported") }</th>
+							<th>{ v.T("web.fac.col.status") }</th>
+							<th><span class="x-rec__visually-hidden">{ v.T("web.results.col.action") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, t := range p.Rows {
+							<tr>
+								<td>
+									<a class="c-cell__title" href={ templ.SafeURL(ticketHref(t.ID, "")) }>{ t.Problem }</a>
+									<p class="x-muted c-mono">{ t.Reference }</p>
+								</td>
+								<td>{ ticketPlace(v, t) }</td>
+								<td>
+									@c.Tag(v.T("web.fac.priority."+string(t.Priority)), priorityTag(t.Priority))
+								</td>
+								<td>
+									{ dateOf(v, &t.ReportedAt) }
+									<p class="x-muted">{ t.Reporter }</p>
+								</td>
+								<td>
+									@c.Status(ticketStatus(v, t))
+								</td>
+								<td class="x-delib__act">
+									<a href={ templ.SafeURL(ticketHref(t.ID, "")) } aria-label={ v.T("web.results.open") + " · " + t.Reference }>
+										@c.Icon(c.IconChevronRight, 16)
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Report != nil {
+			@reportDrawer(v, p.Report, p.Venues)
+		}
+	}
+}
+
+func ticketsSub(v web.View, manager bool) string {
+	if manager {
+		return v.T("web.fac.tickets_sub_office")
+	}
+	return v.T("web.fac.tickets_sub_mine")
+}
+
+func priorityTag(p facility.Priority) string {
+	if p == facility.PriorityUrgent {
+		return "peach"
+	}
+	return "stone"
+}
+
+templ reportDrawer(v web.View, f *ticketForm, venues []facility.VenueRow) {
+	@c.Drawer(c.DrawerProps{ID: "report", Title: v.T("web.fac.report"), Sub: v.T("web.fac.report_sub"), CloseURL: facilitiesPath + "/tickets", CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "report-form", facilitiesPath+"/tickets", v.T("web.fac.report_send"))}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		<form id="report-form" method="post" action={ templ.SafeURL(facilitiesPath + "/tickets") } class="x-assignform">
+			@web.CSRFField(v)
+			if len(venues) > 0 {
+				@c.Field(c.FieldProps{ID: "venue", Label: v.T("web.fac.col.venue"), Optional: v.T("web.optional"), Hint: v.T("web.fac.field.venue_hint"), Error: f.Errs["venue"]}) {
+					@c.Select(c.SelectProps{ID: "venue", Name: "venue", Selected: f.Venue, Options: venueOptions(v, venues)})
+				}
+			}
+			@c.Field(c.FieldProps{ID: "location", Label: v.T("web.fac.field.location"), Optional: v.T("web.optional"), Hint: v.T("web.fac.field.location_hint"), Error: f.Errs["location"]}) {
+				@c.TextInput(c.InputProps{ID: "location", Name: "location", Value: f.Location, MaxLength: 200, Invalid: f.Errs["location"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "problem", Label: v.T("web.fac.col.problem"), Hint: v.T("web.fac.field.problem_hint"), Error: f.Errs["problem"]}) {
+				@c.TextInput(c.InputProps{ID: "problem", Name: "problem", Value: f.Problem, MaxLength: 200, Invalid: f.Errs["problem"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "detail", Label: v.T("web.fac.field.detail"), Optional: v.T("web.optional")}) {
+				@c.Textarea(c.TextareaProps{ID: "detail", Name: "detail", Value: f.Detail, MaxLength: 2000, Rows: 4})
+			}
+			<label class="x-checkline">
+				@c.Toggle(c.ToggleProps{ID: "urgent", Name: "urgent", Checked: f.Urgent, Label: v.T("web.fac.field.urgent")})
+				<span>
+					<strong>{ v.T("web.fac.field.urgent") }</strong>
+					<span class="x-muted">{ v.T("web.fac.field.urgent_hint") }</span>
+				</span>
+			</label>
+		</form>
+	}
+}
+
+func venueOptions(v web.View, venues []facility.VenueRow) []c.Option {
+	out := []c.Option{{Value: "", Label: v.T("web.fac.field.no_venue")}}
+	for _, row := range venues {
+		out = append(out, c.Option{Value: row.ID.String(), Label: row.Code + " · " + row.Name(v.Locale)})
+	}
+	return out
+}
+
+// ---------- one ticket and the Assign drawer (P7-05) ----------
+
+templ ticketView(v web.View, shell c.ShellProps, p ticketPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBuilding, Title: p.T.Problem, Sub: ticketPlace(v, p.T.TicketRow),
+			Crumbs: facCrumbs(v, c.Crumb{Label: v.T("web.fac.tickets"), Href: facilitiesPath + "/tickets"}, c.Crumb{Label: p.T.Reference})}) {
+			if p.T.Rights.Reopen {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.fac.not_fixed"), Href: ticketHref(p.T.ID, "?dialog=reopen"), Variant: c.Secondary})
+			}
+			if p.T.Rights.Close {
+				@ticketStepButton(v, p.T, "close", v.T("web.fac.close_ticket"), c.Secondary)
+			}
+			if p.T.Rights.Start {
+				@ticketStepButton(v, p.T, "start", v.T("web.fac.start"), c.Secondary)
+			}
+			if p.T.Rights.Done {
+				@ticketStepButton(v, p.T, "done", v.T("web.fac.mark_done"), c.Secondary)
+			}
+			if p.T.Rights.Assign {
+				@c.LinkButton(c.LinkButtonProps{Label: assignLabel(v, p.T), Href: ticketHref(p.T.ID, "?assign=1")})
+			}
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.T.Reference }</span>
+			@c.Status(ticketStatus(v, p.T.TicketRow))
+			@c.Tag(v.T("web.fac.priority."+string(p.T.Priority)), priorityTag(p.T.Priority))
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if at := p.T.ClosesAt(); at != nil && p.T.Shown == facility.TicketDone {
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: strconvReplace(v.T("web.fac.closes_on"), "{date}", dateOf(v, at))})
+		}
+		<div class="x-docgrid">
+			<aside class="x-feeside">
+				@c.Card(c.CardProps{}) {
+					<dl class="x-rulerows">
+						<div><dt>{ v.T("web.fac.col.where") }</dt><dd>{ ticketPlace(v, p.T.TicketRow) }</dd></div>
+						<div><dt>{ v.T("web.fac.col.reported") }</dt><dd>{ dateOf(v, &p.T.ReportedAt) + " · " + p.T.Reporter }</dd></div>
+						if p.T.Technician != nil {
+							<div><dt>{ v.T("web.fac.technician") }</dt><dd>{ p.T.Technician.Name }<span class="x-muted">{ " · " + p.T.Technician.Trade }</span></dd></div>
+						}
+						if p.T.AssignedAt != nil {
+							<div><dt>{ v.T("web.fac.assigned_at") }</dt><dd>{ dateOf(v, p.T.AssignedAt) }</dd></div>
+						}
+						if p.T.DoneAt != nil {
+							<div><dt>{ v.T("web.fac.done_at") }</dt><dd>{ dateOf(v, p.T.DoneAt) }</dd></div>
+						}
+						if p.T.Reopened > 0 {
+							<div><dt>{ v.T("web.fac.reopened") }</dt><dd>{ strconv.Itoa(p.T.Reopened) }</dd></div>
+						}
+					</dl>
+				}
+			</aside>
+			<section>
+				@c.Card(c.CardProps{Title: v.T("web.fac.field.detail")}) {
+					if p.T.Detail != "" {
+						<p class="x-delib__minutes">{ p.T.Detail }</p>
+					} else {
+						<p class="x-muted">{ v.T("web.fac.no_detail") }</p>
+					}
+					if p.T.Note != "" {
+						<p class="x-muted">{ v.T("web.fac.office_note") }</p>
+						<p class="x-delib__minutes">{ p.T.Note }</p>
+					}
+				}
+			</section>
+		</div>
+		if p.Assign != nil {
+			@ticketAssignDrawer(v, p.T, p.Assign)
+		}
+		if p.Dialog == "reopen" {
+			@c.Dialog(c.DialogProps{ID: "reopen", CloseURL: ticketHref(p.T.ID, ""), Title: v.T("web.fac.reopen.title"), Body: v.T("web.fac.reopen.body")}) {
+				<form method="post" action={ templ.SafeURL(ticketHref(p.T.ID, "/reopen")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.T.Version) }/>
+					@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.fac.reopen.text"), Optional: v.T("web.optional")}) {
+						@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", MaxLength: 500})
+					}
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.close"), Href: ticketHref(p.T.ID, ""), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.fac.not_fixed")})
+					</div>
+				</form>
+			}
+		}
+	}
+}
+
+func assignLabel(v web.View, t facility.TicketView) string {
+	if t.TechnicianID != nil {
+		return v.T("web.fac.reassign")
+	}
+	return v.T("web.fac.assign")
+}
+
+templ ticketStepButton(v web.View, t facility.TicketView, step, label string, variant c.Variant) {
+	<form method="post" action={ templ.SafeURL(ticketHref(t.ID, "/"+step)) }>
+		@web.CSRFField(v)
+		<input type="hidden" name="version" value={ strconv.Itoa(t.Version) }/>
+		@c.Button(c.ButtonProps{Label: label, Variant: variant})
+	</form>
+}
+
+// ticketAssignDrawer (P7-05): the technician by workload, the priority, the office's note, and
+// whether to take the venue out of service until it's fixed.
+templ ticketAssignDrawer(v web.View, t facility.TicketView, f *ticketAssignForm) {
+	@c.Drawer(c.DrawerProps{ID: "assign", Title: assignLabel(v, t), Sub: t.Reference + " · " + t.Problem, CloseURL: ticketHref(t.ID, ""), CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "assign-form", ticketHref(t.ID, ""), assignLabel(v, t))}) {
+		if f.Err != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Err, Role: "alert"})
+		}
+		<form id="assign-form" method="post" action={ templ.SafeURL(ticketHref(t.ID, "/assign")) } class="x-assignform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(t.Version) }/>
+			<fieldset class="x-holdkinds">
+				<legend class="c-field__label">{ v.T("web.fac.technician") }</legend>
+				if len(t.Technicians) == 0 {
+					<p class="x-muted">{ v.T("web.fac.no_technicians") }</p>
+				}
+				for _, tech := range t.Technicians {
+					<label class="x-person">
+						<input type="radio" name="technician" value={ tech.ID.String() } checked?={ f.Technician == tech.ID.String() }/>
+						@c.Avatar(c.AvatarProps{Initials: initialsOf(tech.Name), Size: "sm"})
+						<span>
+							{ tech.Name }
+							<span class="x-muted">{ " · " + tech.Trade + " · " + counted(v, "web.fac.open_tickets", tech.Open) }</span>
+						</span>
+					</label>
+				}
+			</fieldset>
+			@c.Field(c.FieldProps{ID: "priority", Label: v.T("web.fac.col.priority")}) {
+				@c.Select(c.SelectProps{ID: "priority", Name: "priority", Selected: f.Priority, Options: priorityOptions(v)})
+			}
+			@c.Field(c.FieldProps{ID: "note", Label: v.T("web.fac.office_note"), Optional: v.T("web.optional")}) {
+				@c.Textarea(c.TextareaProps{ID: "note", Name: "note", Value: f.Note, MaxLength: 1000})
+			}
+			if t.Rights.TakeOut {
+				<label class="x-checkline">
+					@c.Toggle(c.ToggleProps{ID: "out", Name: "out", Checked: f.Out, Label: v.T("web.fac.field.take_out")})
+					<span>
+						<strong>{ v.T("web.fac.field.take_out") }</strong>
+						if t.Affected == 0 {
+							<span class="x-muted">{ v.T("web.fac.field.take_out_none") }</span>
+						} else {
+							<span class="x-muted">{ counted(v, "web.fac.field.take_out_hint", t.Affected) }</span>
+						}
+					</span>
+				</label>
+			}
+		</form>
+	}
+}
+
+func priorityOptions(v web.View) []c.Option {
+	var out []c.Option
+	for _, p := range []facility.Priority{facility.PriorityNormal, facility.PriorityUrgent} {
+		out = append(out, c.Option{Value: string(p), Label: v.T("web.fac.priority." + string(p))})
+	}
+	return out
+}
+
+// ---------- technicians ----------
+
+templ techniciansView(v web.View, shell c.ShellProps, p techniciansPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconBuilding, Title: v.T("web.fac.technicians"), Sub: v.T("web.fac.technicians_sub"),
+			Crumbs: facCrumbs(v, c.Crumb{Label: v.T("web.fac.technicians")})})
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		@c.TableCard(c.TableCardProps{Count: counted(v, "web.fac.n_technicians", len(p.Rows))}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconStaff, Title: v.T("web.fac.no_technicians"), Body: v.T("web.fac.no_technicians_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.fac.technician") }</th>
+							<th>{ v.T("web.fac.field.trade") }</th>
+							<th class="c-num">{ v.T("web.fac.col.open") }</th>
+							<th><span class="x-rec__visually-hidden">{ v.T("web.results.col.action") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, t := range p.Rows {
+							<tr>
+								<td>
+									<div class="c-cell">
+										@c.Avatar(c.AvatarProps{Initials: initialsOf(t.Name)})
+										<span class="c-cell__title">{ t.Name }</span>
+									</div>
+								</td>
+								<td>{ t.Trade }</td>
+								<td class="c-num">{ strconv.Itoa(t.Open) }</td>
+								<td class="x-delib__act">
+									<form method="post" action={ templ.SafeURL(facilitiesPath + "/technicians/" + t.ID.String() + "/deactivate") }>
+										@web.CSRFField(v)
+										@c.Button(c.ButtonProps{Label: v.T("web.fac.deactivate"), Variant: c.Ghost, Size: c.Small})
+									</form>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		@c.Card(c.CardProps{Title: v.T("web.fac.add_technician")}) {
+			if p.Err != "" {
+				@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Err, Role: "alert"})
+			}
+			<form method="post" action={ templ.SafeURL(facilitiesPath + "/technicians") } class="x-bookform__row">
+				@web.CSRFField(v)
+				@c.Field(c.FieldProps{ID: "name", Label: v.T("web.fac.field.tech_name")}) {
+					@c.TextInput(c.InputProps{ID: "name", Name: "name", Value: p.Name, MaxLength: 120})
+				}
+				@c.Field(c.FieldProps{ID: "trade", Label: v.T("web.fac.field.trade"), Hint: v.T("web.fac.field.trade_hint")}) {
+					@c.TextInput(c.InputProps{ID: "trade", Name: "trade", Value: p.Trade, MaxLength: 80})
+				}
+				@c.Button(c.ButtonProps{Label: v.T("web.fac.add_technician"), Variant: c.Secondary})
+			</form>
+		}
+	}
+}

@@ -16,6 +16,7 @@ import (
 //	ActiveDepartmentsByCode  port course.Departments · port programme.Departments
 //	AnyActive                internal/server/adapter
 //	Units                    internal/server/adapter
+//	ActiveUnits              internal/server/adapter
 //
 // End of service index.
 
@@ -88,4 +89,11 @@ func (d *Directory) Units(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]U
 		out[id] = u
 	}
 	return out, nil
+}
+
+// ActiveUnits are the active faculties, schools and departments, by code (a venue's owning
+// unit, M26).
+func (d *Directory) ActiveUnits(ctx context.Context) ([]Unit, error) {
+	active := StatusActive
+	return d.store.List(ctx, Filter{Types: []Type{TypeFaculty, TypeSchool, TypeDepartment}, Status: &active}, 1000)
 }

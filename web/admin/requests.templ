@@ -1,0 +1,397 @@
+package admin
+
+import (
+	"strconv"
+
+	"github.com/google/uuid"
+
+	"unisys/internal/operations/helpdesk"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+func reqCrumbs(v web.View, last ...c.Crumb) []c.Crumb {
+	return append([]c.Crumb{{Label: v.T("web.req.title"), Href: requestsPath}}, last...)
+}
+
+// ---------- the queue (P8-01) ----------
+
+templ helpQueueView(v web.View, shell c.ShellProps, p helpQueuePage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconHelp, Title: v.T("web.req.view." + p.View), Sub: officesText(v, p.Offices),
+			Crumbs: reqCrumbs(v, c.Crumb{Label: v.T("web.req.view." + p.View)})})
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: helpQueueToolbar(v, p), Filters: c.Filters(p.Filters), Footer: v.T("web.req.queue_foot"), Pager: c.Pager(p.Pager)}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconInbox, Title: v.T("web.req.empty." + p.View), Body: v.T("web.req.empty_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.req.col.request") }</th>
+							<th>{ v.T("web.req.col.student") }</th>
+							<th>{ v.T("web.req.col.category") }</th>
+							<th>{ v.T("web.req.col.owner") }</th>
+							<th>{ v.T("web.req.col.target") }</th>
+							<th>{ v.T("web.req.col.status") }</th>
+							<th><span class="x-rec__visually-hidden">{ v.T("web.results.col.action") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range p.Rows {
+							<tr>
+								<td>
+									<a class="c-cell__title" href={ templ.SafeURL(helpHref(row.ID, "")) }>{ row.Subject }</a>
+									<p class="x-muted c-mono">{ row.Reference }</p>
+								</td>
+								<td>
+									<span class="c-cell__title">{ row.Student.Name }</span>
+									<p class="x-muted c-mono">{ row.Student.Matricule }</p>
+								</td>
+								<td>{ categoryName(v, row.Category) }</td>
+								<td>
+									if row.Owner != "" {
+										{ row.Owner }
+									} else {
+										<span class="x-muted">{ v.T("web.req.nobody") }</span>
+									}
+								</td>
+								<td class={ templ.KV("x-req__late", row.Late) }>{ targetText(v, row, p.Now) }</td>
+								<td>
+									@c.Status(helpStatus(v, row.Shown, row.Late))
+								</td>
+								<td class="x-delib__act">
+									<a href={ templ.SafeURL(helpHref(row.ID, "")) } aria-label={ v.T("web.results.open") + " · " + row.Reference }>
+										@c.Icon(c.IconChevronRight, 16)
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+templ helpQueueToolbar(v web.View, p helpQueuePage) {
+	@c.FilterTabs(v.T("web.req.view"), p.Tabs)
+	@c.Search(c.SearchProps{Action: requestsPath, Value: p.Table.Get("q"), Placeholder: v.T("web.req.search"), Hidden: p.Table.Keep("q")})
+}
+
+// ---------- one request (P8-02, P8-03) ----------
+
+templ helpRequestView(v web.View, shell c.ShellProps, p requestPageAdmin) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconHelp, Title: p.R.Subject, Sub: categoryName(v, p.R.Category),
+			Crumbs: reqCrumbs(v, c.Crumb{Label: p.R.Reference})}) {
+			if p.R.Rights.Reroute {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.req.reroute"), Href: helpHref(p.R.ID, "?dialog=reroute"), Variant: c.Secondary})
+			}
+			if p.R.Rights.Reassign {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.req.reassign"), Href: helpHref(p.R.ID, "?dialog=reassign"), Variant: c.Secondary})
+			}
+			if p.R.Rights.Resolve {
+				@helpStepButton(v, p.R, "resolve", v.T("web.req.resolve"), c.Secondary)
+			}
+			if p.R.Rights.PickUp {
+				@helpStepButton(v, p.R, "pick-up", v.T("web.req.pick_up"), c.Primary)
+			}
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.R.Reference }</span>
+			@c.Status(helpStatus(v, p.R.Shown, p.R.Late))
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.R.Late {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.req.late_banner"), Body: lateBody(v, p.R)})
+		}
+		<div class="x-docgrid">
+			<aside class="x-feeside">
+				@c.Card(c.CardProps{}) {
+					<div class="x-docwho">
+						@c.Avatar(c.AvatarProps{Initials: initialsOf(p.R.Student.Name), Size: "sm"})
+						<div>
+							<a class="c-cell__title" href={ templ.SafeURL("/admin/students/" + p.R.StudentID.String()) }>{ p.R.Student.Name }</a>
+							<p class="x-muted c-mono">{ p.R.Student.Matricule + " · L" + strconv.Itoa(p.R.Student.Level) }</p>
+						</div>
+					</div>
+					<dl class="x-rulerows">
+						if p.R.Student.Programme != "" {
+							<div><dt>{ v.T("web.req.programme") }</dt><dd>{ p.R.Student.Programme }</dd></div>
+						}
+						<div><dt>{ v.T("web.req.raised") }</dt><dd>{ dateOf(v, &p.R.RaisedAt) }</dd></div>
+						<div><dt>{ v.T("web.req.col.target") }</dt><dd>{ targetText(v, p.R.Row, p.Now) }</dd></div>
+						<div>
+							<dt>{ v.T("web.req.col.owner") }</dt>
+							<dd>
+								if p.R.Owner != "" {
+									{ p.R.Owner }
+								} else {
+									{ v.T("web.req.nobody") }
+								}
+							</dd>
+						</div>
+					</dl>
+				}
+				if len(p.R.Context) > 0 {
+					@c.Card(c.CardProps{Title: v.T("web.req.context")}) {
+						<dl class="x-rulerows">
+							for _, k := range sortedKeys(p.R.Context) {
+								<div><dt>{ k }</dt><dd class="c-mono">{ p.R.Context[k] }</dd></div>
+							}
+						</dl>
+						@c.Note(v.T("web.req.context_note"))
+					}
+				}
+			</aside>
+			<section class="x-thread" aria-label={ v.T("web.req.thread") }>
+				for _, m := range p.R.Messages {
+					@threadItem(v, m, p.R.Names)
+				}
+				if p.R.Rights.Answer || p.R.Rights.Note {
+					@c.Card(c.CardProps{Title: v.T("web.req.reply")}) {
+						<form method="post" action={ templ.SafeURL(helpHref(p.R.ID, "/answer")) } class="x-assignform">
+							@web.CSRFField(v)
+							<input type="hidden" name="version" value={ strconv.Itoa(p.R.Version) }/>
+							@c.Field(c.FieldProps{ID: "body", Label: v.T("web.req.message"), Hint: v.T("web.req.message_hint")}) {
+								@c.Textarea(c.TextareaProps{ID: "body", Name: "body", Value: p.Body, Rows: 5, MaxLength: helpdesk.MaxBody})
+							}
+							<div class="c-dialog__actions">
+								if p.R.Rights.Note {
+									@c.Button(c.ButtonProps{Label: v.T("web.req.add_note"), Variant: c.Ghost, Attrs: templ.Attributes{"formaction": helpHref(p.R.ID, "/note")}})
+								}
+								if p.R.Rights.Answer {
+									@c.Button(c.ButtonProps{Label: v.T("web.req.send_ask"), Variant: c.Secondary, Name: "do", Value: "ask"})
+									@c.Button(c.ButtonProps{Label: v.T("web.req.send_resolve"), Variant: c.Secondary, Name: "do", Value: "resolve"})
+									@c.Button(c.ButtonProps{Label: v.T("web.req.send"), Name: "do", Value: "send"})
+								}
+							</div>
+							@c.Note(v.T("web.req.reply_note"))
+						</form>
+					}
+				}
+			</section>
+		</div>
+		switch p.Dialog {
+			case "reassign":
+				@c.Dialog(c.DialogProps{ID: "reassign", CloseURL: helpHref(p.R.ID, ""), Title: v.T("web.req.reassign.title"), Body: v.T("web.req.reassign.body")}) {
+					<form method="post" action={ templ.SafeURL(helpHref(p.R.ID, "/reassign")) } class="x-dialogform">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(p.R.Version) }/>
+						<fieldset class="x-holdkinds">
+							<legend class="c-field__label">{ v.T("web.req.reassign.to") }</legend>
+							if len(p.R.Holders) == 0 {
+								<p class="x-muted">{ v.T("web.req.reassign.nobody") }</p>
+							}
+							for _, ho := range p.R.Holders {
+								<label class="x-person">
+									<input type="radio" name="to" value={ ho.UserID.String() }/>
+									@c.Avatar(c.AvatarProps{Initials: initialsOf(ho.Name), Size: "sm"})
+									<span>{ ho.Name } <span class="x-muted">{ " · " + v.T("role.name." + ho.Role) }</span></span>
+								</label>
+							}
+							if p.Err != "" {
+								@c.Inline(c.InlineProps{Tone: c.Danger, Text: p.Err})
+							}
+						</fieldset>
+						@c.Field(c.FieldProps{ID: "note", Label: v.T("web.req.internal_note"), Optional: v.T("web.optional")}) {
+							@c.Textarea(c.TextareaProps{ID: "note", Name: "note", Value: p.Body, MaxLength: 500})
+						}
+						<div class="c-dialog__actions">
+							@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: helpHref(p.R.ID, ""), Variant: c.Secondary})
+							@c.Button(c.ButtonProps{Label: v.T("web.req.reassign")})
+						</div>
+					</form>
+				}
+			case "reroute":
+				@c.Dialog(c.DialogProps{ID: "reroute", CloseURL: helpHref(p.R.ID, ""), Title: v.T("web.req.reroute.title"), Body: v.T("web.req.reroute.body")}) {
+					<form method="post" action={ templ.SafeURL(helpHref(p.R.ID, "/reroute")) } class="x-dialogform">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(p.R.Version) }/>
+						@c.Field(c.FieldProps{ID: "to", Label: v.T("web.req.col.category"), Error: p.Err}) {
+							@c.Select(c.SelectProps{ID: "to", Name: "to", Options: rerouteOptions(v, p.R), Invalid: p.Err != ""})
+						}
+						@c.Field(c.FieldProps{ID: "note", Label: v.T("web.req.internal_note"), Optional: v.T("web.optional")}) {
+							@c.Textarea(c.TextareaProps{ID: "note", Name: "note", Value: p.Body, MaxLength: 500})
+						}
+						<div class="c-dialog__actions">
+							@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: helpHref(p.R.ID, ""), Variant: c.Secondary})
+							@c.Button(c.ButtonProps{Label: v.T("web.req.reroute")})
+						</div>
+					</form>
+				}
+		}
+	}
+}
+
+templ helpStepButton(v web.View, r helpdesk.View, step, label string, variant c.Variant) {
+	<form method="post" action={ templ.SafeURL(helpHref(r.ID, "/"+step)) }>
+		@web.CSRFField(v)
+		<input type="hidden" name="version" value={ strconv.Itoa(r.Version) }/>
+		@c.Button(c.ButtonProps{Label: label, Variant: variant})
+	</form>
+}
+
+// threadItem is one entry of a request's thread: a message, an internal note, or an event line.
+templ threadItem(v web.View, m helpdesk.Message, names map[uuid.UUID]string) {
+	switch m.Kind {
+		case helpdesk.KindEvent:
+			<p class="x-thread__event">
+				@c.Icon(c.IconClock, 14)
+				<span>{ eventText(v, m, names) }</span>
+				<span class="x-muted">{ " · " + dateTimeOf(v, m.At.In(ctxLocation(ctx))) }</span>
+			</p>
+		default:
+			<article class={ "x-thread__msg", templ.KV("x-thread__msg--staff", m.FromStaff), templ.KV("x-thread__msg--note", m.Kind == helpdesk.KindNote) }>
+				<header class="x-thread__head">
+					@c.Avatar(c.AvatarProps{Initials: initialsOf(messageAuthor(v, m, names)), Size: "sm"})
+					<strong>{ messageAuthor(v, m, names) }</strong>
+					if m.Kind == helpdesk.KindNote {
+						@c.Tag(v.T("web.req.internal_note"), "sun")
+					}
+					<span class="x-muted">{ dateTimeOf(v, m.At.In(ctxLocation(ctx))) }</span>
+				</header>
+				<p class="x-thread__body">{ m.Body }</p>
+			</article>
+	}
+}
+
+// ---------- categories (P8-04) ----------
+
+templ categoriesView(v web.View, shell c.ShellProps, p categoriesPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconHelp, Title: v.T("web.req.categories"), Sub: v.T("web.req.categories_sub"),
+			Crumbs: reqCrumbs(v, c.Crumb{Label: v.T("web.req.categories")})}) {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.req.new_category"), Href: requestsPath + "/categories?new=1"})
+		}
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		@c.TableCard(c.TableCardProps{Footer: v.T("web.req.categories_foot"), Count: counted(v, "web.req.n_categories", len(p.Rows))}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconHelp, Title: v.T("web.req.no_categories"), Body: v.T("web.req.no_categories_body")})
+			} else {
+				<table class="c-table">
+					<thead>
+						<tr>
+							<th>{ v.T("web.req.col.category") }</th>
+							<th>{ v.T("web.req.col.office") }</th>
+							<th>{ v.T("web.req.col.handler") }</th>
+							<th class="c-num">{ v.T("web.req.col.target_days") }</th>
+							<th class="c-num">{ v.T("web.req.col.reopen_days") }</th>
+							<th class="c-num">{ v.T("web.req.col.open") }</th>
+							<th><span class="x-rec__visually-hidden">{ v.T("web.results.col.action") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range p.Rows {
+							<tr class={ templ.KV("x-muted", !row.Active) }>
+								<td>
+									<a class="c-cell__title" href={ templ.SafeURL(requestsPath + "/categories?edit=" + row.ID.String()) }>{ categoryName(v, row.Category) }</a>
+									<p class="x-muted">
+										{ v.T("web.req.scope." + string(row.Scope)) }
+										if row.Gate != "" {
+											{ " · " + strconvReplace(v.T("web.req.opens_from"), "{gate}", v.T("web.req.gate."+row.Gate)) }
+										}
+									</p>
+								</td>
+								<td>{ v.T("web.req.office." + string(row.Office)) }</td>
+								<td>
+									{ v.T("role.name." + row.HandlerRole) }
+									<p class="x-muted">{ strconvReplace(v.T("web.req.late_to"), "{role}", v.T("role.name."+row.HeadRole)) }</p>
+								</td>
+								<td class="c-num">{ strconv.Itoa(row.TargetDays) }</td>
+								<td class="c-num">{ strconv.Itoa(row.ReopenDays) }</td>
+								<td class="c-num">{ strconv.Itoa(row.Open) }</td>
+								<td class="x-delib__act">
+									<form method="post" action={ templ.SafeURL(requestsPath + "/categories/" + row.ID.String() + categoryVerb(row.Active)) }>
+										@web.CSRFField(v)
+										<input type="hidden" name="version" value={ strconv.Itoa(row.Version) }/>
+										@c.Button(c.ButtonProps{Label: categoryVerbLabel(v, row.Active), Variant: c.Ghost, Size: c.Small})
+									</form>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Form != nil {
+			@categoryDrawer(v, p.Form, p.Roles)
+		}
+	}
+}
+
+func categoryVerb(active bool) string {
+	if active {
+		return "/archive"
+	}
+	return "/restore"
+}
+
+func categoryVerbLabel(v web.View, active bool) string {
+	if active {
+		return v.T("web.fac.archive")
+	}
+	return v.T("web.req.restore")
+}
+
+// categoryDrawer adds or edits a category (P8-04): its name, the office and role that answer
+// and at what scope, who late requests go to, the target and reopen period, the gate.
+templ categoryDrawer(v web.View, f *categoryForm, roles []helpdesk.RoleOption) {
+	@c.Drawer(c.DrawerProps{ID: "category", Title: categoryDrawerTitle(v, f), Sub: v.T("web.req.category_sub"), CloseURL: requestsPath + "/categories", CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "category-form", requestsPath+"/categories", v.T("web.save"))}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		<form id="category-form" method="post" action={ templ.SafeURL(requestsPath + "/categories") } class="x-assignform">
+			@web.CSRFField(v)
+			<input type="hidden" name="id" value={ f.ID }/>
+			<input type="hidden" name="version" value={ strconv.Itoa(f.Version) }/>
+			@c.LangField(c.LangFieldProps{Label: v.T("web.req.field.name"), MaxLength: helpdesk.MaxName, Required: true, Error: f.Errs["name"],
+				EN: c.LangText{ID: "name_en", Name: "name_en", Value: f.NameEN, Invalid: f.Errs["name"] != ""},
+				FR: c.LangText{ID: "name_fr", Name: "name_fr", Value: f.NameFR, Invalid: f.Errs["name"] != ""}})
+			@c.Field(c.FieldProps{ID: "office", Label: v.T("web.req.col.office"), Error: f.Errs["office"]}) {
+				@c.Select(c.SelectProps{ID: "office", Name: "office", Selected: f.Office, Options: officeOptions(v)})
+			}
+			@c.Field(c.FieldProps{ID: "handler", Label: v.T("web.req.field.handler"), Hint: v.T("web.req.field.handler_hint"), Error: f.Errs["handlerrole"]}) {
+				@c.Select(c.SelectProps{ID: "handler", Name: "handler", Selected: f.Handler, Options: helpRoleOptions(v, roles), Invalid: f.Errs["handlerrole"] != ""})
+			}
+			@c.Field(c.FieldProps{ID: "scope", Label: v.T("web.req.field.scope"), Hint: v.T("web.req.field.scope_hint"), Error: f.Errs["scope"]}) {
+				@c.Select(c.SelectProps{ID: "scope", Name: "scope", Selected: f.Scope, Options: scopeOptions(v)})
+			}
+			@c.Field(c.FieldProps{ID: "head", Label: v.T("web.req.field.head"), Hint: v.T("web.req.field.head_hint"), Error: f.Errs["headrole"]}) {
+				@c.Select(c.SelectProps{ID: "head", Name: "head", Selected: f.Head, Options: helpRoleOptions(v, roles), Invalid: f.Errs["headrole"] != ""})
+			}
+			<div class="x-bookform__row">
+				@c.Field(c.FieldProps{ID: "target", Label: v.T("web.req.field.target"), Hint: v.T("web.req.field.target_hint"), Error: f.Errs["targetdays"]}) {
+					@c.TextInput(c.InputProps{ID: "target", Name: "target", Type: "number", Value: f.Target, Invalid: f.Errs["targetdays"] != ""})
+				}
+				@c.Field(c.FieldProps{ID: "reopen", Label: v.T("web.req.field.reopen"), Hint: v.T("web.req.field.reopen_hint"), Error: f.Errs["reopendays"]}) {
+					@c.TextInput(c.InputProps{ID: "reopen", Name: "reopen", Type: "number", Value: f.Reopen, Invalid: f.Errs["reopendays"] != ""})
+				}
+			</div>
+			@c.Field(c.FieldProps{ID: "gate", Label: v.T("web.req.field.gate"), Optional: v.T("web.optional"), Hint: v.T("web.req.field.gate_hint"), Error: f.Errs["gate"]}) {
+				@c.Select(c.SelectProps{ID: "gate", Name: "gate", Selected: f.Gate, Options: gateOptions(v)})
+			}
+			@c.Field(c.FieldProps{ID: "order", Label: v.T("web.req.field.order"), Hint: v.T("web.req.field.order_hint"), Class: "c-field--narrow"}) {
+				@c.TextInput(c.InputProps{ID: "order", Name: "order", Type: "number", Value: f.Order})
+			}
+		</form>
+	}
+}
+
+func categoryDrawerTitle(v web.View, f *categoryForm) string {
+	if f.ID != "" {
+		return v.T("web.req.edit_category")
+	}
+	return v.T("web.req.new_category")
+}

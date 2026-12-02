@@ -573,6 +573,13 @@ type DocumentSubmission struct {
 	UpdatedAt     time.Time
 }
 
+type FacilityCounter struct {
+	TenantID  uuid.UUID
+	Prefix    string
+	Year      int32
+	NextValue int32
+}
+
 type FeeInvoiceGap struct {
 	TenantID       uuid.UUID
 	StudentID      uuid.UUID
@@ -722,6 +729,65 @@ type HeadAppointment struct {
 	UpdatedAt      time.Time
 }
 
+type HelpdeskCategory struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	NameEn      string
+	NameFr      string
+	Office      string
+	HandlerRole string
+	HeadRole    string
+	Scope       string
+	TargetDays  int32
+	ReopenDays  int32
+	Gate        string
+	Position    int32
+	Active      bool
+	Version     int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type HelpdeskCounter struct {
+	TenantID  uuid.UUID
+	Year      int32
+	NextValue int32
+}
+
+type HelpdeskMessage struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	RequestID uuid.UUID
+	Kind      string
+	AuthorID  *uuid.UUID
+	FromStaff bool
+	Body      string
+	Event     string
+	At        time.Time
+}
+
+type HelpdeskRequest struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	Reference    string
+	StudentID    uuid.UUID
+	CategoryID   uuid.UUID
+	Subject      string
+	FacultyID    uuid.UUID
+	DepartmentID uuid.UUID
+	Status       string
+	OwnerID      *uuid.UUID
+	Context      []byte
+	RaisedBy     uuid.UUID
+	RaisedAt     time.Time
+	TargetAt     time.Time
+	PausedAt     *time.Time
+	FirstReplyAt *time.Time
+	ResolvedAt   *time.Time
+	ClosedAt     *time.Time
+	Version      int32
+}
+
 type Hold struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
@@ -846,6 +912,27 @@ type InvoiceLine struct {
 	Seq       *int32
 	RefID     *uuid.UUID
 	AddedAt   *time.Time
+}
+
+type MaintenanceTicket struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	Reference    string
+	VenueID      *uuid.UUID
+	Location     string
+	Problem      string
+	Detail       string
+	Priority     string
+	Status       string
+	ReportedBy   uuid.UUID
+	ReportedAt   time.Time
+	TechnicianID *uuid.UUID
+	AssignedAt   *time.Time
+	DoneAt       *time.Time
+	ClosedAt     *time.Time
+	Note         string
+	Reopened     int32
+	Version      int32
 }
 
 type MarksCell struct {
@@ -1469,6 +1556,15 @@ type StudentYearEnrolment struct {
 	EnrolledAt     time.Time
 }
 
+type Technician struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Name      string
+	Trade     string
+	Active    bool
+	CreatedAt time.Time
+}
+
 type Tenant struct {
 	ID              uuid.UUID
 	Slug            string
@@ -1529,6 +1625,46 @@ type User struct {
 	ActivatedAt     *time.Time
 	DeactivatedAt   *time.Time
 	LastSignInAt    *time.Time
+}
+
+type Venue struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	Code             string
+	NameEn           string
+	NameFr           string
+	Kind             string
+	CampusID         uuid.UUID
+	Building         string
+	Seats            int32
+	Equipment        []string
+	NeedsApproval    bool
+	OwnerUnitID      *uuid.UUID
+	OwnerBooksFreely bool
+	Status           string
+	OutReason        string
+	OutTicketID      *uuid.UUID
+	Version          int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type VenueBooking struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	VenueID   uuid.UUID
+	Reference string
+	StartsAt  time.Time
+	EndsAt    time.Time
+	Purpose   string
+	People    int32
+	Status    string
+	BookedBy  uuid.UUID
+	BookedAt  time.Time
+	DecidedBy *uuid.UUID
+	DecidedAt *time.Time
+	Reason    string
+	Version   int32
 }
 
 type Waiver struct {

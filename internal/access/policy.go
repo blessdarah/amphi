@@ -35,6 +35,13 @@ const (
 	RoleDirectorAcademicAffairs Role = "director_academic_affairs"
 	RoleDirectorHR              Role = "director_hr"
 	RoleDVCTeaching             Role = "dvc_teaching"
+	RoleFacilitiesOfficer       Role = "facilities_officer" // the Facilities office (M26)
+	RoleDVCResearch             Role = "dvc_research"
+	RoleDVCInternalControl      Role = "dvc_internal_control"
+	RoleInternalAuditor         Role = "internal_auditor"
+	RoleViceDeanResearch        Role = "vice_dean_research"
+	RoleFacultyExamsOfficer     Role = "faculty_exams_officer"
+	RoleDepartmentSecretary     Role = "department_secretary"
 
 	// RoleSuperAdmin may do everything, at every scope: for testing every flow with one account.
 	// It is not in the roles catalogue, so nobody can grant it from the app (the dev seed does),
@@ -135,4 +142,28 @@ var Policy = map[Action][]Grant{
 	HoldRead:  {{RoleStudent, ScopeSelf}, {RoleBursar, ScopeInstitution}, {RoleCashier, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}, {RoleDirectorStudentAffairs, ScopeInstitution}},
 	HoldPlace: {{RoleBursar, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}, {RoleDirectorStudentAffairs, ScopeInstitution}},
 	HoldLift:  {{RoleBursar, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}, {RoleDirectorStudentAffairs, ScopeInstitution}},
+
+	// operations/facility (M26): any staff member books and reports; the Facilities office runs it.
+	FacilityBook:   staffGrants,
+	FacilityReport: staffGrants,
+	FacilityManage: {{RoleFacilitiesOfficer, ScopeInstitution}},
+
+	// operations/helpdesk (M27): handle is narrowed by the domain to the category's office role.
+	HelpdeskRaise:     {{RoleStudent, ScopeSelf}},
+	HelpdeskHandle:    staffGrants,
+	HelpdeskConfigure: {{RoleSystemAdmin, ScopeInstitution}},
+}
+
+// staffGrants is every appointed staff role at the scope it is appointed at: what any member of
+// staff may do (book a venue, report a problem, work a helpdesk queue the domain lets them see).
+// It must name every role in the catalogue (roles.Catalogue); a test checks this.
+var staffGrants = []Grant{
+	{RoleSystemAdmin, ScopeInstitution}, {RoleViceChancellor, ScopeInstitution}, {RoleDVCTeaching, ScopeInstitution},
+	{RoleDVCResearch, ScopeInstitution}, {RoleDVCInternalControl, ScopeInstitution},
+	{RoleRegistrar, ScopeInstitution}, {RoleDirectorAcademicAffairs, ScopeInstitution}, {RoleDirectorStudentAffairs, ScopeInstitution},
+	{RoleBursar, ScopeInstitution}, {RoleDirectorHR, ScopeInstitution}, {RoleInternalAuditor, ScopeInstitution}, {RoleCashier, ScopeInstitution},
+	{RoleAdmissionsOfficer, ScopeInstitution}, {RoleFacilitiesOfficer, ScopeInstitution},
+	{RoleDean, ScopeFaculty}, {RoleViceDeanProgs, ScopeFaculty}, {RoleViceDeanResearch, ScopeFaculty}, {RoleViceDeanRecords, ScopeFaculty},
+	{RoleFacultyOfficer, ScopeFaculty}, {RoleFacultyExamsOfficer, ScopeFaculty},
+	{RoleHOD, ScopeDepartment}, {RoleDepartmentSecretary, ScopeDepartment},
 }

@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"unisys/internal/foundation/campus"
@@ -50,7 +51,9 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 		p.Brand = string([]rune(p.Brand)[:3])
 	}
 	modulesOn := 0
+	var switched []string // module codes the school has on
 	if m, err := h.d.Me.Get(ctx); err == nil {
+		switched = m.Modules
 		p.Initials = initialsOf(m.GivenNames + " " + m.FamilyName)
 		for _, code := range m.Modules {
 			if md, ok := module.Lookup(code); ok && !md.Core {
@@ -66,7 +69,9 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 			{Label: v.T("web.shell.students"), Icon: c.IconStudents, Href: h.studentsHref(ctx), Active: mod == "students"},
 			{Label: v.T("web.shell.money"), Icon: c.IconMoney, Href: h.moneyHref(ctx), Active: mod == "money"}, {Label: v.T("web.shell.halls"), Icon: c.IconHalls},
 			{Label: v.T("web.shell.staff"), Icon: c.IconStaff}, {Label: v.T("web.shell.reports"), Icon: c.IconReports},
-			{Label: v.T("web.admin.rail.comms"), Icon: c.IconBell, Href: "/admin/announcements", Active: mod == "comms"}}},
+			{Label: v.T("web.admin.rail.comms"), Icon: c.IconBell, Href: "/admin/announcements", Active: mod == "comms"},
+			{Label: v.T("web.fac.title"), Icon: c.IconBuilding, Href: h.facilitiesHref(ctx, slices.Contains(switched, "M26")), Active: mod == "facilities"},
+			{Label: v.T("web.req.title"), Icon: c.IconHelp, Href: h.requestsHref(ctx, slices.Contains(switched, "M27")), Active: mod == "requests"}}},
 		{Label: v.T("web.shell.admin_zone"), Items: []c.RailItem{
 			{Label: v.T("web.shell.setup"), Icon: c.IconSetup, Href: "/admin/roles", Active: mod == "setup"}}},
 	}
@@ -118,6 +123,10 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 	case "comms":
 		p.Title, p.Tag, p.Footnote = v.T("web.admin.rail.comms"), "", v.T("web.admin.rail.comms_note")
 		p.Groups = commsPanel(v, item)
+	case "facilities":
+		h.facilitiesPanel(r, v, &p, item)
+	case "requests":
+		h.requestsPanel(r, v, &p, item)
 	case "inbox": // the Inbox page fills its own panel (inboxShell)
 	default:
 		p.Title, p.Tag, p.Footnote = v.T("web.shell.setup"), v.T("web.shell.admin"), v.T("web.shell.setup_note")

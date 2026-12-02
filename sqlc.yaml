@@ -236,3 +236,21 @@ sql:
         out: internal/foundation/staff/db
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/operations/facility/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/operations/facility/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/operations/helpdesk/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/operations/helpdesk/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true

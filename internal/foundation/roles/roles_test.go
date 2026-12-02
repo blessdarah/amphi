@@ -127,7 +127,7 @@ func TestCatalogueCoversTheUnitScopedPositions(t *testing.T) {
 		"dvc_research": ScopeInstitution, "dvc_internal_control": ScopeInstitution, "registrar": ScopeInstitution,
 		"director_academic_affairs": ScopeInstitution, "director_student_affairs": ScopeInstitution,
 		"bursar": ScopeInstitution, "director_hr": ScopeInstitution, "internal_auditor": ScopeInstitution,
-		"cashier": ScopeInstitution, "admissions_officer": ScopeInstitution, "dean": ScopeFaculty, "vice_dean_programmes": ScopeFaculty,
+		"cashier": ScopeInstitution, "admissions_officer": ScopeInstitution, "facilities_officer": ScopeInstitution, "dean": ScopeFaculty, "vice_dean_programmes": ScopeFaculty,
 		"vice_dean_research": ScopeFaculty, "vice_dean_student_records": ScopeFaculty, "faculty_officer": ScopeFaculty,
 		"faculty_exams_officer": ScopeFaculty, "hod": ScopeDepartment, "department_secretary": ScopeDepartment,
 	}

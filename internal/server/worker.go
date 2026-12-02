@@ -30,6 +30,8 @@ import (
 	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
+	"unisys/internal/operations/facility"
+	"unisys/internal/operations/helpdesk"
 	"unisys/internal/outbox"
 	"unisys/internal/platform/telemetry"
 )
@@ -41,7 +43,7 @@ func eventCatalogue() map[string]bool {
 		campus.EventTypes,
 		module.EventTypes,
 		calendar.EventTypes,
-		staff.EventTypes, roles.EventTypes, programme.EventTypes, curriculum.EventTypes, rules.EventTypes, marks.EventTypes, results.EventTypes, transcript.EventTypes, institution.EventTypes, orgunit.EventTypes, course.EventTypes, student.EventTypes, admission.EventTypes, registration.EventTypes, notification.EventTypes, fee.EventTypes, hold.EventTypes, payment.EventTypes} {
+		staff.EventTypes, roles.EventTypes, programme.EventTypes, curriculum.EventTypes, rules.EventTypes, marks.EventTypes, results.EventTypes, transcript.EventTypes, institution.EventTypes, orgunit.EventTypes, course.EventTypes, student.EventTypes, admission.EventTypes, registration.EventTypes, notification.EventTypes, fee.EventTypes, hold.EventTypes, payment.EventTypes, facility.EventTypes, helpdesk.EventTypes} {
 		for _, t := range list {
 			cat[t] = true
 		}

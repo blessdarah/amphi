@@ -1,0 +1,226 @@
+package student
+
+import (
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"unisys/internal/operations/helpdesk"
+	"unisys/web"
+	c "unisys/web/components"
+	"unisys/web/dash"
+)
+
+func helpCrumbs(v web.View, last ...c.Crumb) []c.Crumb {
+	return append([]c.Crumb{{Label: v.T("web.student.requests.title"), Href: "/requests"}, {Label: v.T("web.student.help.title"), Href: "/help"}}, last...)
+}
+
+// helpListView is /help: the requests still open, then the closed ones folded away.
+templ helpListView(v web.View, p helpListPage) {
+	@studentFrame(v, p.Frame) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconHelp, Crumbs: []c.Crumb{{Label: v.T("web.student.requests.title"), Href: "/requests"}, {Label: v.T("web.student.help.title")}},
+			Title: v.T("web.student.help.title"), Sub: v.T("web.student.help.sub")}) {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.help.new"), Href: "/help/new"})
+		}
+		@c.ListCard(c.ListCardProps{Title: v.T("web.student.help.open"), Count: strconv.Itoa(len(p.Live))}) {
+			if len(p.Live) == 0 {
+				@c.ListEmpty(c.IconHelp, v.T("web.student.help.none"), v.T("web.student.help.none_body"))
+			}
+			for _, row := range p.Live {
+				@helpRow(v, row, p.Loc)
+			}
+		}
+		if len(p.Done) > 0 {
+			<details class="x-sh__card x-hold__lifted">
+				<summary>{ countText(v, "web.student.help.closed", len(p.Done)) }</summary>
+				<ul>
+					for _, row := range p.Done {
+						<li>
+							<a href={ templ.SafeURL("/help/" + row.ID.String()) }>{ row.Subject }</a>
+							<span class="x-muted">{ " · " + row.Reference + " · " + v.T("web.student.help.status." + string(row.Shown)) }</span>
+						</li>
+					}
+				</ul>
+			</details>
+		}
+	}
+}
+
+templ helpRow(v web.View, row helpdesk.StudentRow, loc *time.Location) {
+	<article class="x-rec__row">
+		<div class="x-rec__rowhead">
+			<a class="c-cell__title" href={ templ.SafeURL("/help/" + row.ID.String()) }>{ row.Subject }</a>
+			<span class="x-rec__muted">{ row.Category.Name(v.Locale) }</span>
+			@c.Status(helpStatus(v, row.Shown))
+		</div>
+		<div class="x-rec__rowfoot">
+			<span class="x-rec__muted c-mono">{ row.Reference }</span>
+			<span class="x-rec__muted">{ helpWhen(v, row, loc) }</span>
+		</div>
+	</article>
+}
+
+// helpFormView is /help/new: the category (each with its answer time), a subject and the message.
+templ helpFormView(v web.View, p helpFormPage) {
+	@studentFrame(v, p.Frame) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconHelp, Crumbs: helpCrumbs(v, c.Crumb{Label: v.T("web.student.help.new")}),
+			Title: v.T("web.student.help.new"), Sub: v.T("web.student.help.new_sub")})
+		if p.Errs["form"] != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.student.requests.failed"), Body: p.Errs["form"], Role: "alert"})
+		}
+		if p.Context["gate"] != "" {
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.student.help.from_gate"), Body: v.T("web.student.help.from_gate_body")})
+		}
+		<div class="x-sh__columns">
+			<div class="x-sh__main">
+				<form class="c-card x-rec__form" method="post" action="/help/new">
+					@web.CSRFField(v)
+					for _, k := range sortedHelpKeys(p.Context) {
+						<input type="hidden" name={ "ctx_" + k } value={ p.Context[k] }/>
+					}
+					@c.Field(c.FieldProps{ID: "category", Label: v.T("web.student.help.category"), Hint: v.T("web.student.help.category_hint"), Error: p.Errs["category"]}) {
+						@c.Select(c.SelectProps{ID: "category", Name: "category", Selected: p.Category, Options: helpCategoryOptions(v, p.Categories), Invalid: p.Errs["category"] != ""})
+					}
+					@c.Field(c.FieldProps{ID: "subject", Label: v.T("web.student.help.subject"), Error: p.Errs["subject"]}) {
+						@c.TextInput(c.InputProps{ID: "subject", Name: "subject", Value: p.Subject, MaxLength: helpdesk.MaxSubject, Required: true, Invalid: p.Errs["subject"] != ""})
+					}
+					@c.Field(c.FieldProps{ID: "body", Label: v.T("web.student.help.message"), Hint: v.T("web.student.help.message_hint"), Error: p.Errs["body"]}) {
+						@c.Textarea(c.TextareaProps{ID: "body", Name: "body", Value: p.Body, Rows: 6, MaxLength: helpdesk.MaxBody, Invalid: p.Errs["body"] != ""})
+					}
+					<div class="x-rec__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.student.requests.back_out"), Href: "/help", Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.student.help.send")})
+					</div>
+				</form>
+			</div>
+			<aside class="x-sh__side">
+				@c.Card(c.CardProps{Title: v.T("web.student.help.how_title")}) {
+					<p class="x-muted">{ v.T("web.student.help.how_body") }</p>
+				}
+			</aside>
+		</div>
+	}
+}
+
+// helpView is /help/{id}: the thread, then what the student can do now.
+templ helpView(v web.View, p helpPage) {
+	@studentFrame(v, p.Frame) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconHelp, Crumbs: helpCrumbs(v, c.Crumb{Label: p.R.Reference}),
+			Title: p.R.Subject, Sub: p.R.Category.Name(v.Locale)}) {
+			if p.R.Rights.Withdraw {
+				<form method="post" action={ templ.SafeURL("/help/" + p.R.ID.String() + "/withdraw") }>
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.R.Version) }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.student.help.withdraw"), Variant: c.Secondary})
+				</form>
+			}
+		}
+		if p.Sent != "" {
+			@c.Banner(c.BannerProps{Tone: c.Success, Title: v.T("web.student.help.sent." + p.Sent)})
+		}
+		if p.Error != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.student.requests.failed"), Body: p.Error, Role: "alert"})
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.R.Reference }</span>
+			@c.Status(helpStatus(v, p.R.Shown))
+			<span class="x-muted">{ helpWhen(v, p.R.StudentRow, p.Loc) }</span>
+		</div>
+		if p.R.Shown == helpdesk.StatusWaiting {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.student.help.waiting"), Body: v.T("web.student.help.waiting_body")})
+		}
+		if p.R.Rights.Confirm {
+			<section class="x-sh__card x-help__resolved">
+				<h2 class="x-hold__title">{ v.T("web.student.help.resolved") }</h2>
+				<p class="x-muted">
+					if p.R.ReopensUntil != nil {
+						{ strings.ReplaceAll(v.T("web.student.help.reopen_until"), "{date}", dash.ShortDate(v, p.R.ReopensUntil.In(p.Loc))) }
+					}
+				</p>
+				<div class="x-rec__actions">
+					<form method="post" action={ templ.SafeURL("/help/" + p.R.ID.String() + "/confirm") }>
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(p.R.Version) }/>
+						@c.Button(c.ButtonProps{Label: v.T("web.student.help.confirm")})
+					</form>
+				</div>
+			</section>
+		}
+		<section class="x-thread" aria-label={ v.T("web.student.help.thread") }>
+			for _, m := range p.R.Messages {
+				@helpThreadItem(v, m, p.R.Names, p.Loc)
+			}
+		</section>
+		if p.R.Rights.Reply || p.R.Rights.Reopen {
+			<form class="c-card x-rec__form" method="post" action={ templ.SafeURL("/help/" + p.R.ID.String() + helpReplyPath(p.R.Rights)) }>
+				@web.CSRFField(v)
+				<input type="hidden" name="version" value={ strconv.Itoa(p.R.Version) }/>
+				@c.Field(c.FieldProps{ID: "body", Label: helpReplyLabel(v, p.R.Rights)}) {
+					@c.Textarea(c.TextareaProps{ID: "body", Name: "body", Value: p.Body, Rows: 4, MaxLength: helpdesk.MaxBody})
+				}
+				<div class="x-rec__actions">
+					@c.Button(c.ButtonProps{Label: helpReplyButton(v, p.R.Rights), Variant: helpReplyVariant(p.R.Rights)})
+				</div>
+			</form>
+		}
+	}
+}
+
+templ helpThreadItem(v web.View, m helpdesk.Message, names map[uuid.UUID]string, loc *time.Location) {
+	if m.Kind == helpdesk.KindEvent {
+		<p class="x-thread__event">
+			@c.Icon(c.IconClock, 14)
+			<span>{ helpEvent(v, m, names) }</span>
+			<span class="x-muted">{ " · " + dateTime(v, m.At.In(loc)) }</span>
+		</p>
+	} else {
+		<article class={ "x-thread__msg", templ.KV("x-thread__msg--staff", m.FromStaff) }>
+			<header class="x-thread__head">
+				<span class="x-st__avatar" aria-hidden="true">{ dash.Initials(helpAuthor(v, m, names)) }</span>
+				<strong>{ helpAuthor(v, m, names) }</strong>
+				<span class="x-muted">{ dateTime(v, m.At.In(loc)) }</span>
+			</header>
+			<p class="x-thread__body">{ m.Body }</p>
+		</article>
+	}
+}
+
+func helpReplyPath(r helpdesk.StudentRights) string {
+	if r.Reply {
+		return "/reply"
+	}
+	return "/reopen"
+}
+
+func helpReplyLabel(v web.View, r helpdesk.StudentRights) string {
+	if r.Reply {
+		return v.T("web.student.help.reply")
+	}
+	return v.T("web.student.help.reopen_label")
+}
+
+func helpReplyButton(v web.View, r helpdesk.StudentRights) string {
+	if r.Reply {
+		return v.T("web.student.help.send_reply")
+	}
+	return v.T("web.student.help.reopen")
+}
+
+func helpReplyVariant(r helpdesk.StudentRights) c.Variant {
+	if r.Reply {
+		return c.Primary
+	}
+	return c.Secondary
+}
+
+func sortedHelpKeys(m map[string]string) []string {
+	var out []string
+	for _, k := range helpContextKeys {
+		if _, ok := m[k]; ok {
+			out = append(out, k)
+		}
+	}
+	return out
+}

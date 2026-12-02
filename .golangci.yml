@@ -20,6 +20,7 @@ linters:
             - "**/internal/finance/**/*.go"
             - "**/internal/foundation/**/*.go"
             - "**/internal/comms/**/*.go"
+            - "**/internal/operations/**/*.go"
             - "!**/store.go"
             - "!**/http.go"
             - "!**/subscribers.go"
@@ -41,6 +42,8 @@ linters:
               desc: "talk to foundation through your own ports.go or events"
             - pkg: "unisys/internal/finance"
               desc: "talk to finance through your own ports.go or events"
+            - pkg: "unisys/internal/operations"
+              desc: "talk to operations through your own ports.go or events"
             - pkg: "unisys/internal/server"
               desc: "server wires features, never the reverse"
         comms-isolation:
@@ -52,6 +55,8 @@ linters:
               desc: "talk to lifecycle through your own ports.go or events"
             - pkg: "unisys/internal/finance"
               desc: "talk to finance through your own ports.go or events"
+            - pkg: "unisys/internal/operations"
+              desc: "talk to operations through your own ports.go or events"
             - pkg: "unisys/internal/server"
               desc: "server wires features, never the reverse"
         finance-isolation:
@@ -61,8 +66,33 @@ linters:
               desc: "talk to foundation through your own ports.go or events"
             - pkg: "unisys/internal/lifecycle"
               desc: "talk to lifecycle through your own ports.go or events"
+            - pkg: "unisys/internal/operations"
+              desc: "talk to operations through your own ports.go or events"
             - pkg: "unisys/internal/server"
               desc: "server wires features, never the reverse"
+        operations-isolation:
+          files: ["**/internal/operations/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/foundation"
+              desc: "talk to foundation through your own ports.go or events"
+            - pkg: "unisys/internal/lifecycle"
+              desc: "talk to lifecycle through your own ports.go or events"
+            - pkg: "unisys/internal/finance"
+              desc: "talk to finance through your own ports.go or events"
+            - pkg: "unisys/internal/comms"
+              desc: "talk to comms through your own ports.go or events"
+            - pkg: "unisys/internal/server"
+              desc: "server wires features, never the reverse"
+        facility-no-sibling-imports:
+          files: ["**/internal/operations/facility/*.go", "**/internal/operations/facility/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/operations/helpdesk"
+              desc: "declare a port in facility/ports.go; server/adapter implements it"
+        helpdesk-no-sibling-imports:
+          files: ["**/internal/operations/helpdesk/*.go", "**/internal/operations/helpdesk/**/*.go"]
+          deny:
+            - pkg: "unisys/internal/operations/facility"
+              desc: "declare a port in helpdesk/ports.go; server/adapter implements it"
         # Feature packages never import each other, even inside one context (generated per pair).
         student-no-sibling-imports:
           files: ["**/internal/lifecycle/student/*.go", "**/internal/lifecycle/student/**/*.go"]
@@ -289,6 +319,8 @@ linters:
               desc: "talk to lifecycle through your own ports.go or events"
             - pkg: "unisys/internal/finance"
               desc: "talk to finance through your own ports.go or events"
+            - pkg: "unisys/internal/operations"
+              desc: "talk to operations through your own ports.go or events"
             - pkg: "unisys/internal/server"
               desc: "server wires features, never the reverse"
         # Plumbing never imports features.
@@ -308,6 +340,8 @@ linters:
             - pkg: "unisys/internal/finance"
               desc: "plumbing must not depend on features"
             - pkg: "unisys/internal/foundation"
+              desc: "plumbing must not depend on features"
+            - pkg: "unisys/internal/operations"
               desc: "plumbing must not depend on features"
             - pkg: "unisys/internal/server"
               desc: "plumbing must not depend on wiring"

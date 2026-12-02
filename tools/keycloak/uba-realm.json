@@ -148,6 +148,86 @@
           "value": "password"
         }
       ],
+      "email": "student02@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "student02",
+      "id": "d77dded0-d4d4-58e3-8728-17609f36c3be",
+      "lastName": "uba",
+      "username": "student02"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "student45@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "student45",
+      "id": "d08bd3c5-c294-50b9-8ee7-bfd6c316294f",
+      "lastName": "uba",
+      "username": "student45"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "cashier@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "cashier",
+      "id": "2969e0b5-f2af-504e-8e96-05b1881bba02",
+      "lastName": "uba",
+      "username": "cashier"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "student05@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "student05",
+      "id": "042c8ee1-f21f-5d7b-8ab2-d289ae6f30d5",
+      "lastName": "uba",
+      "username": "student05"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "student07@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "student07",
+      "id": "4b0225aa-3977-5b26-8966-72474f430744",
+      "lastName": "uba",
+      "username": "student07"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
       "email": "bursar@uba.localhost",
       "emailVerified": true,
       "enabled": true,
@@ -308,6 +388,22 @@
           "value": "password"
         }
       ],
+      "email": "dsa@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "dsa",
+      "id": "6b4dadfc-e2c0-5ad6-af7e-1bdc0a33491a",
+      "lastName": "uba",
+      "username": "dsa"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
       "email": "superadmin@uba.localhost",
       "emailVerified": true,
       "enabled": true,
@@ -315,6 +411,86 @@
       "id": "50763f90-c2d3-52bc-b68a-6d37afff9846",
       "lastName": "uba",
       "username": "superadmin"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "admissions@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "admissions",
+      "id": "04245ec2-b66c-543c-85cd-f99a743d75ed",
+      "lastName": "uba",
+      "username": "admissions"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "applicant01@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "applicant01",
+      "id": "b86a786a-90a4-5266-8ea4-42c508395bdb",
+      "lastName": "uba",
+      "username": "applicant01"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "applicant02@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "applicant02",
+      "id": "1eb19439-a381-5981-b2c7-43db3038acf7",
+      "lastName": "uba",
+      "username": "applicant02"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "facilities@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "facilities",
+      "id": "b7353eb9-53aa-53d5-a7b4-7e3ad45c0a5c",
+      "lastName": "uba",
+      "username": "facilities"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "password"
+        }
+      ],
+      "email": "officer@uba.localhost",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "officer",
+      "id": "bd6c23db-bfb5-591d-ae1c-2fec1c080ba3",
+      "lastName": "uba",
+      "username": "officer"
     }
   ]
 }

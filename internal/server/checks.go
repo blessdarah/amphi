@@ -33,6 +33,8 @@ import (
 	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
+	"unisys/internal/operations/facility"
+	"unisys/internal/operations/helpdesk"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/i18n"
 	"unisys/internal/platform/spreadsheet"
@@ -125,5 +127,7 @@ func i18nKeys(a *App) []string {
 	keys = append(keys, hold.ErrorCodes...) // finance/hold (M17 second slice)
 	keys = append(keys, hold.ReasonKeys()...)
 	keys = append(keys, hold.HowKeys()...)
+	keys = append(keys, facility.ErrorCodes...) // operations (M26, M27)
+	keys = append(keys, helpdesk.ErrorCodes...)
 	return append(keys, a.gates.ReasonKeys()...)
 }

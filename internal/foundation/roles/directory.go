@@ -19,7 +19,8 @@ import (
 //	CurrentHeads  internal/server/adapter
 //	PendingHeads  internal/server/adapter
 //	ActiveFor     internal/server/adapter
-//	Names         internal/server/adapter
+//	Names         internal/server/adapter · port facility.People
+//	HoldersOf     internal/server/adapter
 //
 // End of service index.
 
@@ -97,4 +98,10 @@ func (d *Directory) Names(ctx context.Context, users []uuid.UUID) (map[uuid.UUID
 		out[id] = strings.TrimSpace(p.GivenNames + " " + p.FamilyName)
 	}
 	return out, nil
+}
+
+// HoldersOf is who holds a role right now, with its scope (who a helpdesk request can be
+// reassigned to, M27). Call inside a Tx.
+func (d *Directory) HoldersOf(ctx context.Context, role string) ([]Holder, error) {
+	return d.store.Holders(ctx, Filter{Role: role, State: "active"}, d.clock.Now(), 500)
 }
