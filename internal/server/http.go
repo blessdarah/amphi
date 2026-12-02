@@ -124,7 +124,7 @@ const docsPage = `<!doctype html>
 func studentDeps(a *App) student.Deps {
 	return student.Deps{Me: a.me, Fees: a.fee, Calendar: a.calendar, Programmes: a.programme, Payments: a.payment,
 		Registration: a.registration, Students: a.student, Files: a.files, Notifications: a.notification, Clock: a.inf.clock,
-		Holds: a.hold}
+		Holds: a.hold, Helpdesk: a.helpdesk}
 }
 
 // adminDeps are the services the admin area of the web app calls.
@@ -134,7 +134,8 @@ func adminDeps(a *App) admin.Deps {
 		Fees: a.fee, Payments: a.payment,
 		Students: a.student, Registration: a.registration, Notifications: a.notification, Programmes: a.programme, Courses: a.course,
 		Rules: a.rules, Curricula: a.curriculum, Admissions: a.admission,
-		Holds: a.hold, HoldCounts: holdCounts{db: a.inf.db, d: a.holdDir}}
+		Holds: a.hold, HoldCounts: holdCounts{db: a.inf.db, d: a.holdDir},
+		Facilities: a.facility, Helpdesk: a.helpdesk}
 }
 
 // holdCounts reads hold.Directory.ActiveCounts in a read transaction of its own, for the All

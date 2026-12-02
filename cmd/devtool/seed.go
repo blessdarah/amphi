@@ -71,6 +71,8 @@ var tenants = []tenantSeed{
 			{"admissions", "admissions officer (M05): intakes, vetting, lists and offers; dean_sc approves the Science list"},
 			{"applicant01", "applicant (M05) with a draft application to INT-2627-MAIN"},
 			{"applicant02", "applicant (M05) whose birth certificate was rejected: upload a clearer copy"},
+			{"facilities", "Facilities officer (M26): venues, booking approvals, maintenance tickets"},
+			{"officer", "faculty officer, Science: answers Science students' registration requests (M27)"},
 		}},
 	{ID: uuid.MustParse("019a8000-0000-7000-8000-000000000002"), Slug: "inst", Kind: "affiliated_institute",
 		NameEN: "Affiliated Institute", NameFR: "Institut affilié", Students: 5,
@@ -450,6 +452,10 @@ func seedTenant(ctx context.Context, pool *pgxpool.Pool, t tenantSeed) error {
 		}
 		if s == "uba" {
 			seedManualHolds(q, s, t.ID)
+			fo := user("facilities", person("facilities", "Rose", "Mbong", d(1982, 6, 4)))
+			grant(fo, "facilities_officer", "institution", nil)
+			staffMember("facilities")
+			seedOperations(q, s, t.ID, bambili, bamenda, dept)
 		}
 		if slices.Contains(t.Enabled, "M05") {
 			seedAdmissions(q, s, t.ID, mat, programme, year, user, person, grant, staffMember)
@@ -675,4 +681,70 @@ func seedManualHolds(q func(string, ...any), s string, tid uuid.UUID) {
 			hid, tid, id(s, "student:"+h.student), h.kind, h.blocks, h.reason, h.note, h.by, h.liftRoles,
 			status, h.placed, liftedAt, liftedBy, h.liftReason, version, hid.String())
 	}
+}
+
+// seedOperations is a small M26 and M27 demo for uba: venues on both campuses (the conference
+// hall needs approval, the CS lab is the CS department's), two technicians, a booking waiting for
+// the Facilities office and a reported ticket; request categories for the offices, and one open
+// request from student01 to the Science faculty officer.
+func seedOperations(q func(string, ...any), s string, tid, bambili, bamenda, csc uuid.UUID) {
+	now := time.Now().UTC()
+	for _, v := range []struct {
+		code, en, fr, kind, building string
+		campus                       uuid.UUID
+		seats                        int
+		equipment                    string
+		approval                     bool
+		owner                        *uuid.UUID
+	}{
+		{"AMPHI-A", "Amphitheatre A", "Amphithéâtre A", "lecture_hall", "Main block", bambili, 400, "{projector,pa}", false, nil},
+		{"ROOM-101", "Room 101", "Salle 101", "classroom", "Block B", bambili, 60, "{whiteboard}", false, nil},
+		{"LAB-CS-1", "Computer lab 1", "Salle informatique 1", "lab", "CS block · level 2", bambili, 40, "{pcs,projector,ac}", true, &csc},
+		{"HALL-CONF", "Conference hall", "Salle de conférence", "hall", "Administration", bamenda, 150, "{projector,pa,stage,ac}", true, nil},
+	} {
+		q(`insert into venues (id, tenant_id, code, name_en, name_fr, kind, campus_id, building, seats, equipment, needs_approval, owner_unit_id,
+		     owner_books_freely, status, created_at, updated_at)
+		   values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'in_use',$14,$14) on conflict do nothing`,
+			id(s, "venue:"+v.code), tid, v.code, v.en, v.fr, v.kind, v.campus, v.building, v.seats, v.equipment, v.approval, v.owner, v.owner != nil, now)
+	}
+	for _, tc := range []struct{ key, name, trade string }{{"electric", "Paul Ndi", "Electrician"}, {"av", "Mary Ambe", "Audio-visual"}} {
+		q(`insert into technicians (id, tenant_id, name, trade, active, created_at) values ($1,$2,$3,$4,true,$5) on conflict do nothing`,
+			id(s, "technician:"+tc.key), tid, tc.name, tc.trade, now)
+	}
+	start := time.Date(now.Year(), now.Month(), now.Day()+5, 9, 0, 0, 0, time.UTC)
+	q(`insert into venue_bookings (id, tenant_id, venue_id, reference, starts_at, ends_at, purpose, people, status, booked_by, booked_at)
+	   values ($1,$2,$3,'BK-2026-000001',$4,$5,'Senate meeting',60,'requested',$6,$7) on conflict do nothing`,
+		id(s, "booking:senate"), tid, id(s, "venue:HALL-CONF"), start, start.Add(3*time.Hour), id(s, "user:registrar"), now)
+	q(`insert into maintenance_tickets (id, tenant_id, reference, venue_id, problem, detail, priority, status, reported_by, reported_at)
+	   values ($1,$2,'MNT-2026-000001',$3,'Projector won''t turn on','The lamp light blinks red.','urgent','reported',$4,$5) on conflict do nothing`,
+		id(s, "ticket:projector"), tid, id(s, "venue:AMPHI-A"), id(s, "user:hod_csc"), now)
+	q(`insert into facility_counters (tenant_id, prefix, year, next_value) values ($1,'BK',2026,2),($1,'MNT',2026,2) on conflict do nothing`, tid)
+
+	for i, c := range []struct {
+		key, en, fr, office, handler, head, scope, gate string
+		target, reopen                                  int
+	}{
+		{"registration", "Registration problems", "Problèmes d'inscription", "faculty", "faculty_officer", "dean", "faculty", "registration", 3, 7},
+		{"fees", "Fees and payments", "Frais et paiements", "bursary", "bursar", "bursar", "institution", "fees", 5, 7},
+		{"letters", "Letters and attestations", "Lettres et attestations", "registry", "registrar", "registrar", "institution", "transcripts", 5, 7},
+		{"facilities", "Something broken on campus", "Un problème sur le campus", "facilities", "facilities_officer", "facilities_officer", "institution", "", 7, 7},
+	} {
+		q(`insert into helpdesk_categories (id, tenant_id, name_en, name_fr, office, handler_role, head_role, scope, target_days, reopen_days, gate,
+		     position, active, created_at, updated_at)
+		   values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,true,$13,$13) on conflict do nothing`,
+			id(s, "help-category:"+c.key), tid, c.en, c.fr, c.office, c.handler, c.head, c.scope, c.target, c.reopen, c.gate, i+1, now)
+	}
+	raised := now.Add(-26 * time.Hour)
+	req := id(s, "help-request:student01")
+	q(`insert into helpdesk_requests (id, tenant_id, reference, student_id, category_id, subject, faculty_id, department_id, status, context,
+	     raised_by, raised_at, target_at)
+	   values ($1,$2,'HLP-2026-000001',$3,$4,'I paid but registration says fee hold',$5,$6,'open','{"gate":"registration","reason":"hold.registration"}',$7,$8,$9)
+	   on conflict do nothing`,
+		req, tid, id(s, "student:student01"), id(s, "help-category:registration"), id(s, "faculty:SC"), csc, id(s, "user:student01"), raised,
+		raised.Add(3*24*time.Hour))
+	q(`insert into helpdesk_messages (id, tenant_id, request_id, kind, author_id, from_staff, body, event, at) values
+	   ($1,$2,$3,'event',null,false,'','raised',$5),($4,$2,$3,'message',$6,false,'I paid instalment 1 on 28 November at the bank (slip 0042) but the registration page still says I have a fee hold.','',$5)
+	   on conflict do nothing`,
+		id(s, "help-message:student01:1"), tid, req, id(s, "help-message:student01:2"), raised, id(s, "user:student01"))
+	q(`insert into helpdesk_counters (tenant_id, year, next_value) values ($1,2026,2) on conflict do nothing`, tid)
 }

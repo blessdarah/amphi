@@ -29,6 +29,8 @@ import (
 	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
+	"unisys/internal/operations/facility"
+	"unisys/internal/operations/helpdesk"
 	"unisys/internal/platform/objectstore"
 	"unisys/internal/server/adapter"
 	"unisys/internal/tenancy"
@@ -52,6 +54,7 @@ func buildModules(a *App, inf *infra) {
 	studentStore := student.NewStore()
 	studentCal := adapter.StudentCalendar(a.calendarDir)
 	a.studentDir = student.NewDirectory(studentStore, studentCal)
+	a.campusDir = campus.NewDirectory(campus.NewStore())
 
 	a.calendar = calendar.NewService(calendar.Deps{
 		Tx: inf.db, Store: calendar.NewStore(), Faculties: adapter.CalendarFaculties(a.orgunitDir), Access: inf.access, Read: a.calendarDir,
@@ -160,6 +163,16 @@ func buildModules(a *App, inf *infra) {
 		Results: adapter.TranscriptResults(results.NewDirectory(results.NewStore())), Holds: adapter.TranscriptHolds(a.holdDir),
 		Calendar: adapter.TranscriptCalendar(a.calendarDir), Catalogue: adapter.TranscriptCatalogue(a.programmeDir, a.regDir),
 		Rules: adapter.TranscriptRules(a.rulesDir, a.calendarDir), Access: inf.access, Clock: inf.clock,
+	})
+
+	// operations: facilities and venues (M26), requests and helpdesk (M27)
+	a.facility = facility.NewService(facility.Deps{
+		Tx: inf.db, Store: facility.NewStore(), Campuses: adapter.FacilityCampuses(a.campusDir), Units: adapter.FacilityUnits(a.orgunitDir),
+		People: a.rolesDir, Access: inf.access, Clock: inf.clock,
+	})
+	a.helpdesk = helpdesk.NewService(helpdesk.Deps{
+		Tx: inf.db, Store: helpdesk.NewStore(), Students: adapter.HelpdeskStudents(a.studentDir, a.programmeDir),
+		Staff: adapter.HelpdeskStaff(a.rolesDir), Roles: adapter.HelpdeskRoles(), Access: inf.access, Clock: inf.clock,
 	})
 }
 

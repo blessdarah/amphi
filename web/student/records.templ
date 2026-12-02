@@ -158,6 +158,9 @@ templ hubView(v web.View, p hubPage) {
 						@c.TaskRow(c.TaskRowProps{Icon: c.IconUpload, Tint: "sun", Title: v.T("web.student.documents.title"), Sub: v.T("web.student.requests.record_documents"), Href: "/documents"})
 					}
 					@c.TaskRow(c.TaskRowProps{Icon: c.IconBell, Tint: "blue", Title: v.T("web.student.inbox.title"), Sub: v.T("web.student.requests.record_inbox"), Href: "/inbox"})
+					if p.Help {
+						@c.TaskRow(c.TaskRowProps{Icon: c.IconHelp, Tint: "lilac", Title: v.T("web.student.help.title"), Sub: v.T("web.student.help.row_sub"), Href: "/help"})
+					}
 				}
 			</aside>
 		</div>

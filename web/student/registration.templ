@@ -50,7 +50,11 @@ templ regMessages(v web.View, p regPage) {
 		@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Error, Role: "alert"})
 	}
 	for _, g := range p.Gates {
-		@c.Alert(c.AlertProps{Tone: c.Danger, Title: g.Title, Body: g.Body, Action: g.Action, Href: g.Href, Role: "alert"})
+		@c.Alert(c.AlertProps{Tone: c.Danger, Title: g.Title, Body: g.Body, Action: g.Action, Href: g.Href, Role: "alert"}) {
+			if g.Help != "" {
+				<a class="x-reg__help" href={ templ.SafeURL(g.Help) }>{ v.T("web.student.help.need_help") }</a>
+			}
+		}
 	}
 	if p.LateUntil != "" {
 		@c.Alert(c.AlertProps{Tone: c.Info, Title: p.LateUntil})

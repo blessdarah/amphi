@@ -15,6 +15,7 @@ import (
 	"unisys/internal/foundation/programme"
 	m07 "unisys/internal/lifecycle/registration"
 	records "unisys/internal/lifecycle/student"
+	"unisys/internal/operations/helpdesk"
 	"unisys/internal/platform/clock"
 	"unisys/web"
 )
@@ -32,7 +33,8 @@ type Deps struct {
 	Notifications *notification.Service // S-26: the inbox
 	Uploads       *http.Client          // PUTs slip photos and documents to their presigned URL; nil: http.DefaultClient
 	Clock         clock.Clock
-	Holds         *hold.Service // the student's holds (M17): banners on Home and Fees, /holds
+	Holds         *hold.Service     // the student's holds (M17): banners on Home and Fees, /holds
+	Helpdesk      *helpdesk.Service // requests to an office (M27, S-25): /help
 }
 
 type handlers struct{ d Deps }
@@ -75,6 +77,14 @@ func Pages(d Deps) web.Area {
 
 		// S-01 to S-05: the Requests tab, the record and the student's requests
 		mux.HandleFunc("GET /requests", web.RequireUser(h.requestsHub))
+		mux.HandleFunc("GET /help", web.RequireUser(h.helpList))
+		mux.HandleFunc("GET /help/new", web.RequireUser(h.helpForm))
+		mux.HandleFunc("POST /help/new", web.RequireUser(h.raiseHelp))
+		mux.HandleFunc("GET /help/{id}", web.RequireUser(h.helpRequest))
+		mux.HandleFunc("POST /help/{id}/reply", web.RequireUser(h.helpStep("reply")))
+		mux.HandleFunc("POST /help/{id}/reopen", web.RequireUser(h.helpStep("reopen")))
+		mux.HandleFunc("POST /help/{id}/confirm", web.RequireUser(h.helpStep("confirm")))
+		mux.HandleFunc("POST /help/{id}/withdraw", web.RequireUser(h.helpStep("withdraw")))
 		mux.HandleFunc("GET /profile", web.RequireUser(h.profile))
 		mux.HandleFunc("POST /profile/contact", web.RequireUser(h.saveContact))
 		mux.HandleFunc("GET /documents", web.RequireUser(h.documents))

@@ -1524,3 +1524,20 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
 @media (max-width: 720px) {
   .x-fieldgrid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- M26 Facilities (Paper "University System · Admin" P7) ---- */
+.x-bookform { display: flex; flex-direction: column; gap: 16px; }
+.x-bookform__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px 16px; align-items: end; }
+
+/* ---- M27 Requests: the thread, staff side (P8-02) and student side (S-25) ---- */
+.x-thread { display: flex; flex-direction: column; gap: 12px; }
+.x-thread__msg { padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-bg); }
+.x-thread__msg--staff { background: var(--color-primary-tint); border-color: var(--cobalt-100); }
+.x-thread__msg--note { background: var(--cat-sun-bg); border-style: dashed; }
+.x-thread__head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font: 13px/18px var(--font-sans); }
+.x-thread__head .x-muted { margin-left: auto; }
+.x-thread__body { margin: 0; font: 14px/22px var(--font-sans); white-space: pre-wrap; overflow-wrap: anywhere; }
+.x-thread__event { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 4px; font: 12px/16px var(--font-sans); color: var(--color-text-muted); }
+.x-req__late { color: var(--color-danger); font-weight: 600; }
+.x-help__resolved { display: flex; flex-direction: column; gap: 8px; border-color: var(--color-success); }
+.x-reg__help { font: 600 13px/18px var(--font-sans); color: var(--color-primary); }

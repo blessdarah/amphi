@@ -33,3 +33,24 @@ func CallerRoles(ctx context.Context) (roles []string, all bool, err error) {
 	}
 	return roles, false, nil
 }
+
+// CallerAssignments are the signed-in user's active role assignments with their scope, for
+// domain rules that match a role on a record to a unit (a helpdesk category's office, a venue's
+// owning unit). all is true for the system and job actors, and for the superadmin where it
+// counts: they stand for every role everywhere. Call inside database.Tx.
+func CallerAssignments(ctx context.Context) (as []Assignment, all bool, err error) {
+	act, ok := actor.From(ctx)
+	if !ok {
+		return nil, false, nil
+	}
+	if act.Kind == actor.KindSystem || act.Kind == actor.KindJob {
+		return nil, true, nil
+	}
+	if as, err = assignments(ctx, act.UserID); err != nil {
+		return nil, false, err
+	}
+	if isSuperAdmin(as) {
+		return nil, true, nil
+	}
+	return as, false, nil
+}

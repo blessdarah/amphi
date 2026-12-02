@@ -40,6 +40,8 @@ import (
 	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
+	"unisys/internal/operations/facility"
+	"unisys/internal/operations/helpdesk"
 	"unisys/internal/outbox"
 	"unisys/internal/platform/config"
 	"unisys/internal/platform/health"
@@ -74,6 +76,7 @@ type App struct {
 	holdDir      *hold.Directory
 	calendarDir  *calendar.Directory
 	studentDir   *student.Directory
+	campusDir    *campus.Directory
 
 	// services, for HTTP and worker wiring
 	calendar     *calendar.Service
@@ -101,6 +104,8 @@ type App struct {
 	results      *results.Service
 	transcript   *transcript.Service
 	admission    *admission.Service
+	facility     *facility.Service // operations (M26)
+	helpdesk     *helpdesk.Service // operations (M27)
 }
 
 func (a *App) onClose(f func() error) { a.closers = append(a.closers, f) }

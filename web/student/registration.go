@@ -83,6 +83,7 @@ type gateView struct {
 	Body   string
 	Action string // "Pay instalment"
 	Href   string
+	Help   string // "Need help?": a request to the office the gate's category names (M27)
 }
 
 type lineView struct {
@@ -232,7 +233,11 @@ func (h *handlers) page(ctx context.Context, v web.View, frame homePage, mv m07.
 		if g.Code == string(gate.WindowClosed) {
 			windowClosed = true
 		}
-		p.Gates = append(p.Gates, gateFrom(v, g, mv, p.Status))
+		gv := gateFrom(v, g, mv, p.Status)
+		if h.helpOn(ctx) {
+			gv.Help = "/help/new?gate=registration&action=register&reason=" + url.QueryEscape(g.Code)
+		}
+		p.Gates = append(p.Gates, gv)
 	}
 	p.meter(v)
 

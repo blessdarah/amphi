@@ -54,6 +54,7 @@ var Catalogue = []Role{
 	{Key: "internal_auditor", Scope: ScopeInstitution},
 	{Key: "cashier", Scope: ScopeInstitution},
 	{Key: "admissions_officer", Scope: ScopeInstitution},
+	{Key: "facilities_officer", Scope: ScopeInstitution},
 	// faculty and school
 	{Key: "dean", Scope: ScopeFaculty},
 	{Key: "vice_dean_programmes", Scope: ScopeFaculty},

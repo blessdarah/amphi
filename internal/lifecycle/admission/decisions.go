@@ -33,6 +33,10 @@ import (
 //	                       web GET /admin/admissions/{intake}/{page} ·
 //	                       web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/announcements ·
 //	                       web GET /admin/announcements/new · web GET /admin/courses · web GET /admin/courses/{id} ·
+//	                       web GET /admin/facilities · web GET /admin/facilities/bookings ·
+//	                       web GET /admin/facilities/bookings/new · web GET /admin/facilities/bookings/{id} ·
+//	                       web GET /admin/facilities/technicians · web GET /admin/facilities/tickets ·
+//	                       web GET /admin/facilities/tickets/{id} · web GET /admin/facilities/venues/{id} ·
 //	                       web GET /admin/fees/invoices · web GET /admin/fees/invoices/missing ·
 //	                       web GET /admin/fees/scholarships · web GET /admin/fees/scholarships/new ·
 //	                       web GET /admin/fees/scholarships/nominations · web GET /admin/fees/scholarships/{id} ·
@@ -45,10 +49,11 @@ import (
 //	                       web GET /admin/programmes · web GET /admin/programmes/{id} ·
 //	                       web GET /admin/reconciliation · web GET /admin/registration ·
 //	                       web GET /admin/registration/exceptions · web GET /admin/registration/not-registered ·
-//	                       web GET /admin/resits · web GET /admin/results · web GET /admin/results/{id} ·
-//	                       web GET /admin/roles · web GET /admin/roles/duties · web GET /admin/roles/history ·
-//	                       web GET /admin/roles/preview · web GET /admin/roles/{key} · web GET /admin/rules ·
-//	                       web GET /admin/rules/history · web GET /admin/rules/{id} ·
+//	                       web GET /admin/requests · web GET /admin/requests/categories ·
+//	                       web GET /admin/requests/{id} · web GET /admin/resits · web GET /admin/results ·
+//	                       web GET /admin/results/{id} · web GET /admin/roles · web GET /admin/roles/duties ·
+//	                       web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
+//	                       web GET /admin/rules · web GET /admin/rules/history · web GET /admin/rules/{id} ·
 //	                       web GET /admin/rules/{id}/sections/{section} · web GET /admin/scopes ·
 //	                       web GET /admin/structure · web GET /admin/structure/import ·
 //	                       web GET /admin/structure/{id} · web GET /admin/students ·
@@ -67,6 +72,16 @@ import (
 //	                       web POST /admin/curricula/{id}/add · web POST /admin/curricula/{id}/details ·
 //	                       web POST /admin/curricula/{id}/groups · web POST /admin/curricula/{id}/groups/remove ·
 //	                       web POST /admin/curricula/{id}/remove · web POST /admin/curricula/{id}/{verb} ·
+//	                       web POST /admin/facilities/bookings/new · web POST /admin/facilities/bookings/{id}/approve ·
+//	                       web POST /admin/facilities/bookings/{id}/cancel ·
+//	                       web POST /admin/facilities/bookings/{id}/refuse · web POST /admin/facilities/technicians ·
+//	                       web POST /admin/facilities/tickets · web POST /admin/facilities/tickets/{id}/assign ·
+//	                       web POST /admin/facilities/tickets/{id}/close ·
+//	                       web POST /admin/facilities/tickets/{id}/done ·
+//	                       web POST /admin/facilities/tickets/{id}/reopen ·
+//	                       web POST /admin/facilities/tickets/{id}/start · web POST /admin/facilities/venues ·
+//	                       web POST /admin/facilities/venues/{id} · web POST /admin/facilities/venues/{id}/archive ·
+//	                       web POST /admin/facilities/venues/{id}/back · web POST /admin/facilities/venues/{id}/out ·
 //	                       web POST /admin/fees/invoices/missing/bulk · web POST /admin/fees/invoices/missing/issue ·
 //	                       web POST /admin/fees/invoices/missing/issue-all · web POST /admin/fees/scholarships ·
 //	                       web POST /admin/fees/scholarships/{id}/{verb} · web POST /admin/fees/structures ·
@@ -92,16 +107,19 @@ import (
 //	                       web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                       web POST /admin/reconciliation/slips/{id}/reject ·
 //	                       web POST /admin/registration/exceptions/bulk ·
-//	                       web POST /admin/registration/exceptions/{id}/decide · web POST /admin/results/convene ·
-//	                       web POST /admin/results/{id}/decide · web POST /admin/results/{id}/publish ·
-//	                       web POST /admin/results/{id}/sign · web POST /admin/role-assignments/{id}/revoke ·
-//	                       web POST /admin/roles/history/bulk · web POST /admin/roles/{key}/bulk ·
-//	                       web POST /admin/rules · web POST /admin/rules/{id}/approve ·
-//	                       web POST /admin/rules/{id}/delete · web POST /admin/rules/{id}/reject ·
-//	                       web POST /admin/rules/{id}/sections/{section} · web POST /admin/rules/{id}/submit ·
-//	                       web POST /admin/rules/{id}/withdraw · web POST /admin/scopes/assign ·
-//	                       web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
-//	                       web POST /admin/structure/departments/{id}/archive ·
+//	                       web POST /admin/registration/exceptions/{id}/decide · web POST /admin/requests/categories ·
+//	                       web POST /admin/requests/{id}/answer · web POST /admin/requests/{id}/note ·
+//	                       web POST /admin/requests/{id}/pick-up · web POST /admin/requests/{id}/reassign ·
+//	                       web POST /admin/requests/{id}/reroute · web POST /admin/requests/{id}/resolve ·
+//	                       web POST /admin/results/convene · web POST /admin/results/{id}/decide ·
+//	                       web POST /admin/results/{id}/publish · web POST /admin/results/{id}/sign ·
+//	                       web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
+//	                       web POST /admin/roles/{key}/bulk · web POST /admin/rules ·
+//	                       web POST /admin/rules/{id}/approve · web POST /admin/rules/{id}/delete ·
+//	                       web POST /admin/rules/{id}/reject · web POST /admin/rules/{id}/sections/{section} ·
+//	                       web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw ·
+//	                       web POST /admin/scopes/assign · web POST /admin/structure/appointments/{id}/{verb} ·
+//	                       web POST /admin/structure/bulk · web POST /admin/structure/departments/{id}/archive ·
 //	                       web POST /admin/structure/departments/{id}/edit ·
 //	                       web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	                       web POST /admin/structure/heads · web POST /admin/structure/import ·
@@ -131,6 +149,10 @@ import (
 //	                       web GET /admin/admissions/{intake}/{page} ·
 //	                       web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/announcements ·
 //	                       web GET /admin/announcements/new · web GET /admin/courses · web GET /admin/courses/{id} ·
+//	                       web GET /admin/facilities · web GET /admin/facilities/bookings ·
+//	                       web GET /admin/facilities/bookings/new · web GET /admin/facilities/bookings/{id} ·
+//	                       web GET /admin/facilities/technicians · web GET /admin/facilities/tickets ·
+//	                       web GET /admin/facilities/tickets/{id} · web GET /admin/facilities/venues/{id} ·
 //	                       web GET /admin/fees/invoices · web GET /admin/fees/invoices/missing ·
 //	                       web GET /admin/fees/scholarships · web GET /admin/fees/scholarships/new ·
 //	                       web GET /admin/fees/scholarships/nominations · web GET /admin/fees/scholarships/{id} ·
@@ -143,10 +165,11 @@ import (
 //	                       web GET /admin/programmes · web GET /admin/programmes/{id} ·
 //	                       web GET /admin/reconciliation · web GET /admin/registration ·
 //	                       web GET /admin/registration/exceptions · web GET /admin/registration/not-registered ·
-//	                       web GET /admin/resits · web GET /admin/results · web GET /admin/results/{id} ·
-//	                       web GET /admin/roles · web GET /admin/roles/duties · web GET /admin/roles/history ·
-//	                       web GET /admin/roles/preview · web GET /admin/roles/{key} · web GET /admin/rules ·
-//	                       web GET /admin/rules/history · web GET /admin/rules/{id} ·
+//	                       web GET /admin/requests · web GET /admin/requests/categories ·
+//	                       web GET /admin/requests/{id} · web GET /admin/resits · web GET /admin/results ·
+//	                       web GET /admin/results/{id} · web GET /admin/roles · web GET /admin/roles/duties ·
+//	                       web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
+//	                       web GET /admin/rules · web GET /admin/rules/history · web GET /admin/rules/{id} ·
 //	                       web GET /admin/rules/{id}/sections/{section} · web GET /admin/scopes ·
 //	                       web GET /admin/structure · web GET /admin/structure/import ·
 //	                       web GET /admin/structure/{id} · web GET /admin/students ·
@@ -165,6 +188,16 @@ import (
 //	                       web POST /admin/curricula/{id}/add · web POST /admin/curricula/{id}/details ·
 //	                       web POST /admin/curricula/{id}/groups · web POST /admin/curricula/{id}/groups/remove ·
 //	                       web POST /admin/curricula/{id}/remove · web POST /admin/curricula/{id}/{verb} ·
+//	                       web POST /admin/facilities/bookings/new · web POST /admin/facilities/bookings/{id}/approve ·
+//	                       web POST /admin/facilities/bookings/{id}/cancel ·
+//	                       web POST /admin/facilities/bookings/{id}/refuse · web POST /admin/facilities/technicians ·
+//	                       web POST /admin/facilities/tickets · web POST /admin/facilities/tickets/{id}/assign ·
+//	                       web POST /admin/facilities/tickets/{id}/close ·
+//	                       web POST /admin/facilities/tickets/{id}/done ·
+//	                       web POST /admin/facilities/tickets/{id}/reopen ·
+//	                       web POST /admin/facilities/tickets/{id}/start · web POST /admin/facilities/venues ·
+//	                       web POST /admin/facilities/venues/{id} · web POST /admin/facilities/venues/{id}/archive ·
+//	                       web POST /admin/facilities/venues/{id}/back · web POST /admin/facilities/venues/{id}/out ·
 //	                       web POST /admin/fees/invoices/missing/bulk · web POST /admin/fees/invoices/missing/issue ·
 //	                       web POST /admin/fees/invoices/missing/issue-all · web POST /admin/fees/scholarships ·
 //	                       web POST /admin/fees/scholarships/{id}/{verb} · web POST /admin/fees/structures ·
@@ -190,16 +223,19 @@ import (
 //	                       web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                       web POST /admin/reconciliation/slips/{id}/reject ·
 //	                       web POST /admin/registration/exceptions/bulk ·
-//	                       web POST /admin/registration/exceptions/{id}/decide · web POST /admin/results/convene ·
-//	                       web POST /admin/results/{id}/decide · web POST /admin/results/{id}/publish ·
-//	                       web POST /admin/results/{id}/sign · web POST /admin/role-assignments/{id}/revoke ·
-//	                       web POST /admin/roles/history/bulk · web POST /admin/roles/{key}/bulk ·
-//	                       web POST /admin/rules · web POST /admin/rules/{id}/approve ·
-//	                       web POST /admin/rules/{id}/delete · web POST /admin/rules/{id}/reject ·
-//	                       web POST /admin/rules/{id}/sections/{section} · web POST /admin/rules/{id}/submit ·
-//	                       web POST /admin/rules/{id}/withdraw · web POST /admin/scopes/assign ·
-//	                       web POST /admin/structure/appointments/{id}/{verb} · web POST /admin/structure/bulk ·
-//	                       web POST /admin/structure/departments/{id}/archive ·
+//	                       web POST /admin/registration/exceptions/{id}/decide · web POST /admin/requests/categories ·
+//	                       web POST /admin/requests/{id}/answer · web POST /admin/requests/{id}/note ·
+//	                       web POST /admin/requests/{id}/pick-up · web POST /admin/requests/{id}/reassign ·
+//	                       web POST /admin/requests/{id}/reroute · web POST /admin/requests/{id}/resolve ·
+//	                       web POST /admin/results/convene · web POST /admin/results/{id}/decide ·
+//	                       web POST /admin/results/{id}/publish · web POST /admin/results/{id}/sign ·
+//	                       web POST /admin/role-assignments/{id}/revoke · web POST /admin/roles/history/bulk ·
+//	                       web POST /admin/roles/{key}/bulk · web POST /admin/rules ·
+//	                       web POST /admin/rules/{id}/approve · web POST /admin/rules/{id}/delete ·
+//	                       web POST /admin/rules/{id}/reject · web POST /admin/rules/{id}/sections/{section} ·
+//	                       web POST /admin/rules/{id}/submit · web POST /admin/rules/{id}/withdraw ·
+//	                       web POST /admin/scopes/assign · web POST /admin/structure/appointments/{id}/{verb} ·
+//	                       web POST /admin/structure/bulk · web POST /admin/structure/departments/{id}/archive ·
 //	                       web POST /admin/structure/departments/{id}/edit ·
 //	                       web POST /admin/structure/departments/{id}/move · web POST /admin/structure/faculties ·
 //	                       web POST /admin/structure/heads · web POST /admin/structure/import ·

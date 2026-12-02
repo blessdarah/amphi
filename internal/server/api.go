@@ -16,6 +16,7 @@ import (
 	"unisys/internal/server/financehttp"
 	"unisys/internal/server/foundationhttp"
 	"unisys/internal/server/lifecyclehttp"
+	"unisys/internal/server/operationshttp"
 	"unisys/internal/tenancy"
 )
 
@@ -63,12 +64,15 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 	lifecyclehttp.RegisterAdmissions(api, a.admission)
 	foundationhttp.RegisterFiles(api, a.files)
 	commshttp.Register(api, a.notification)
+	operationshttp.RegisterFacilities(api, a.facility)
+	operationshttp.RegisterHelpdesk(api, a.helpdesk)
 	groupTags(api.OpenAPI(), []tagGroup{
 		{"Foundation", foundationhttp.Tags()},
 		{"Finance", financehttp.Tags()},
 		{"Lifecycle", lifecyclehttp.Tags()},
 		{"Assessment", assessmenthttp.Tags()},
 		{"Communications", commshttp.Tags()},
+		{"Operations", operationshttp.Tags()},
 	})
 	extensibleEnums(api.OpenAPI(), map[string][]string{"InboxItem": {"kind"}, "GradeChangeRow": {"kind"}})
 	return api

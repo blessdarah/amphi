@@ -33,10 +33,11 @@ import (
 //	                   web GET /apply/{$} · web GET /documents · web GET /fees · web GET /fees/pay ·
 //	                   web GET /fees/payments · web GET /fees/payments/{id} · web GET /fees/receipts/{id} ·
 //	                   web GET /fees/receipts/{id}/pdf · web GET /fees/slips · web GET /fees/slips/new ·
-//	                   web GET /fees/slips/{id} · web GET /holds · web GET /inbox ·
-//	                   web GET /inbox/announcements/{id} · web GET /inbox/preferences · web GET /profile ·
-//	                   web GET /requests · web GET /requests/correction · web GET /requests/status ·
-//	                   web GET /{$} · web POST /apply/applications/{id}/choices ·
+//	                   web GET /fees/slips/{id} · web GET /help · web GET /help/new · web GET /help/{id} ·
+//	                   web GET /holds · web GET /inbox · web GET /inbox/announcements/{id} ·
+//	                   web GET /inbox/preferences · web GET /profile · web GET /requests ·
+//	                   web GET /requests/correction · web GET /requests/status · web GET /{$} ·
+//	                   web POST /apply/applications/{id}/choices ·
 //	                   web POST /apply/applications/{id}/documents/{key} ·
 //	                   web POST /apply/applications/{id}/documents/{key}/remove ·
 //	                   web POST /apply/applications/{id}/exam · web POST /apply/applications/{id}/personal ·
@@ -45,9 +46,11 @@ import (
 //	                   web POST /apply/notices/{id}/open · web POST /apply/offers/{offer}/accept ·
 //	                   web POST /apply/offers/{offer}/decline · web POST /documents/{requirement} ·
 //	                   web POST /fees/pay · web POST /fees/slips · web POST /fees/slips/{id} ·
-//	                   web POST /inbox/preferences · web POST /inbox/read-all · web POST /profile/contact ·
-//	                   web POST /requests/correction · web POST /requests/correction/{id}/reply ·
-//	                   web POST /requests/status · web POST /requests/status/{id}/cancel
+//	                   web POST /help/new · web POST /help/{id}/confirm · web POST /help/{id}/reopen ·
+//	                   web POST /help/{id}/reply · web POST /help/{id}/withdraw · web POST /inbox/preferences ·
+//	                   web POST /inbox/read-all · web POST /profile/contact · web POST /requests/correction ·
+//	                   web POST /requests/correction/{id}/reply · web POST /requests/status ·
+//	                   web POST /requests/status/{id}/cancel
 //	MarkRead         API (Register) · web POST /apply/notices/{id}/open · web POST /inbox/{type}/{id}/open
 //	MarkAllRead      API (Register) · web POST /inbox/read-all
 //	MyPreferences    API (Register) · web GET /inbox/preferences · web POST /inbox/preferences

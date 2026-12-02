@@ -25,6 +25,7 @@ import (
 
 type hubPage struct {
 	Frame       homePage
+	Help        bool   // the school runs Requests & helpdesk (M27): the Help row
 	Sent        string // "correction", "status", "cancelled", "reply": what was just done
 	Checklist   []checkStep
 	ChecksDone  int
@@ -94,7 +95,7 @@ func (h *handlers) renderHub(w http.ResponseWriter, r *http.Request, status int,
 		h.recordsProblem(w, r, fp, err)
 		return
 	}
-	p := hubPage{Frame: fp, Sent: r.URL.Query().Get("sent"), Error: problem, DocsLeft: docsLeft(docs)}
+	p := hubPage{Frame: fp, Sent: r.URL.Query().Get("sent"), Error: problem, DocsLeft: docsLeft(docs), Help: h.helpOn(ctx)}
 	p.StatusLabel, p.StatusTone = studentStatus(v, pr.Student.Status)
 	feesDone := false
 	if h.d.Fees != nil {

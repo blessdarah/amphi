@@ -254,6 +254,19 @@ components:
         - offeringId
         - version
       type: object
+    AddTechnicianInputBody:
+      additionalProperties: false
+      properties:
+        name:
+          maxLength: 120
+          minLength: 1
+          type: string
+        trade:
+          maxLength: 120
+          type: string
+      required:
+        - name
+      type: object
     AddWindowInputBody:
       additionalProperties: false
       properties:
@@ -1077,6 +1090,32 @@ components:
       required:
         - version
       type: object
+    AssignInputWireBody:
+      additionalProperties: false
+      properties:
+        note:
+          maxLength: 500
+          type: string
+        outOfService:
+          description: Take its venue out of service until it is fixed
+          type: boolean
+        priority:
+          enum:
+            - normal
+            - urgent
+          type: string
+        technicianId:
+          format: uuid
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - technicianId
+        - priority
+      type: object
     AssignLineInputBody:
       additionalProperties: false
       properties:
@@ -1285,6 +1324,247 @@ components:
         - registered
         - draft
         - notStarted
+      type: object
+    BookInputBody:
+      additionalProperties: false
+      properties:
+        end:
+          description: 14 hours after the start at most
+          format: date-time
+          type: string
+        people:
+          format: int64
+          minimum: 1
+          type: integer
+        purpose:
+          maxLength: 200
+          minLength: 1
+          type: string
+        start:
+          format: date-time
+          type: string
+        venueId:
+          format: uuid
+          type: string
+      required:
+        - venueId
+        - start
+        - end
+        - purpose
+        - people
+      type: object
+    BookingDecisionInputBody:
+      additionalProperties: false
+      properties:
+        text:
+          description: "Approve: a note to the booker. Refuse: the reason (required). Cancel: why"
+          maxLength: 500
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    BookingDetail:
+      additionalProperties: false
+      properties:
+        bookedAt:
+          format: date-time
+          type: string
+        bookedBy:
+          format: uuid
+          type: string
+        booker:
+          type: string
+        clash:
+          description: A booked booking already takes its times
+          type: boolean
+        decidedAt:
+          format: date-time
+          type: string
+        end:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        overlaps:
+          description: Requests it overlaps, refused if it is approved
+          format: int64
+          type: integer
+        people:
+          format: int64
+          type: integer
+        purpose:
+          type: string
+        pushes:
+          description: The requests approving it refuses
+          items:
+            $ref: "#/components/schemas/BookingWire"
+          type: array
+        reason:
+          description: Why refused or cancelled, or the approver's note. overlap:<reference> when another booking was approved
+          type: string
+        reference:
+          examples:
+            - BK-2026-000123
+          type: string
+        rights:
+          $ref: "#/components/schemas/BookingRightsWire"
+        start:
+          format: date-time
+          type: string
+        status:
+          enum:
+            - requested
+            - booked
+            - refused
+            - cancelled
+          type: string
+        used:
+          description: Booked and over
+          type: boolean
+        venue:
+          examples:
+            - Conference hall
+          type: string
+        venueCode:
+          examples:
+            - HALL-CONF
+          type: string
+        venueId:
+          format: uuid
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - reference
+        - venueId
+        - venue
+        - venueCode
+        - start
+        - end
+        - purpose
+        - people
+        - status
+        - used
+        - bookedBy
+        - bookedAt
+        - overlaps
+        - clash
+        - version
+      type: object
+    BookingRightsWire:
+      additionalProperties: false
+      properties:
+        approve:
+          type: boolean
+        cancel:
+          type: boolean
+        refuse:
+          type: boolean
+      required:
+        - approve
+        - refuse
+        - cancel
+      type: object
+    BookingWire:
+      additionalProperties: false
+      properties:
+        bookedAt:
+          format: date-time
+          type: string
+        bookedBy:
+          format: uuid
+          type: string
+        booker:
+          type: string
+        clash:
+          description: A booked booking already takes its times
+          type: boolean
+        decidedAt:
+          format: date-time
+          type: string
+        end:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        overlaps:
+          description: Requests it overlaps, refused if it is approved
+          format: int64
+          type: integer
+        people:
+          format: int64
+          type: integer
+        purpose:
+          type: string
+        reason:
+          description: Why refused or cancelled, or the approver's note. overlap:<reference> when another booking was approved
+          type: string
+        reference:
+          examples:
+            - BK-2026-000123
+          type: string
+        start:
+          format: date-time
+          type: string
+        status:
+          enum:
+            - requested
+            - booked
+            - refused
+            - cancelled
+          type: string
+        used:
+          description: Booked and over
+          type: boolean
+        venue:
+          examples:
+            - Conference hall
+          type: string
+        venueCode:
+          examples:
+            - HALL-CONF
+          type: string
+        venueId:
+          format: uuid
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - reference
+        - venueId
+        - venue
+        - venueCode
+        - start
+        - end
+        - purpose
+        - people
+        - status
+        - used
+        - bookedBy
+        - bookedAt
+        - overlaps
+        - clash
+        - version
+      type: object
+    BookingsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/BookingWire"
+          type: array
+      required:
+        - items
       type: object
     CalendarClosure:
       additionalProperties: false
@@ -3983,6 +4263,78 @@ components:
         - category
         - entryYear
       type: object
+    EditHelpCategoryInputBody:
+      additionalProperties: false
+      properties:
+        gate:
+          enum:
+            - ""
+            - registration
+            - fees
+            - results
+            - transcripts
+            - records
+            - hall
+          type: string
+        handlerRole:
+          minLength: 1
+          type: string
+        headRole:
+          minLength: 1
+          type: string
+        nameEn:
+          maxLength: 80
+          type: string
+        nameFr:
+          maxLength: 80
+          type: string
+        office:
+          enum:
+            - registry
+            - bursary
+            - faculty
+            - department
+            - it
+            - facilities
+            - student_affairs
+            - library
+            - other
+          type: string
+        position:
+          format: int64
+          type: integer
+        reopenDays:
+          format: int64
+          maximum: 30
+          minimum: 0
+          type: integer
+        scope:
+          enum:
+            - institution
+            - faculty
+            - department
+          type: string
+        targetDays:
+          format: int64
+          maximum: 60
+          minimum: 1
+          type: integer
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - nameEn
+        - nameFr
+        - office
+        - handlerRole
+        - headRole
+        - scope
+        - targetDays
+        - reopenDays
+        - position
+      type: object
     EditRequirementRequest:
       additionalProperties: false
       properties:
@@ -4037,6 +4389,67 @@ components:
           type: integer
       required:
         - version
+      type: object
+    EditVenueInputBody:
+      additionalProperties: false
+      properties:
+        building:
+          maxLength: 120
+          type: string
+        campusId:
+          format: uuid
+          type: string
+        code:
+          description: Capitals, digits and dashes; kept once added
+          examples:
+            - LAB-CS-3
+          maxLength: 20
+          minLength: 2
+          type: string
+        equipment:
+          items:
+            type: string
+          maxItems: 12
+          type: array
+        kind:
+          enum:
+            - lecture_hall
+            - classroom
+            - lab
+            - hall
+            - meeting_room
+            - sports
+          type: string
+        nameEn:
+          maxLength: 120
+          type: string
+        nameFr:
+          maxLength: 120
+          type: string
+        needsApproval:
+          type: boolean
+        ownerBooksFreely:
+          type: boolean
+        ownerUnitId:
+          format: uuid
+          type: string
+        seats:
+          format: int64
+          maximum: 5000
+          minimum: 1
+          type: integer
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - code
+        - nameEn
+        - nameFr
+        - kind
+        - campusId
+        - seats
       type: object
     EditYearInputBody:
       additionalProperties: false
@@ -5417,6 +5830,467 @@ components:
         - proposedBy
         - version
         - createdAt
+      type: object
+    HelpAnswerInputBody:
+      additionalProperties: false
+      properties:
+        ask:
+          description: "Wait on the student: the clock pauses until they answer"
+          type: boolean
+        body:
+          maxLength: 4000
+          minLength: 1
+          type: string
+        resolve:
+          description: Resolve the request with this reply
+          type: boolean
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - body
+      type: object
+    HelpCategoriesOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/HelpCategoryWire"
+          type: array
+      required:
+        - items
+      type: object
+    HelpCategoryBody:
+      additionalProperties: false
+      properties:
+        gate:
+          enum:
+            - ""
+            - registration
+            - fees
+            - results
+            - transcripts
+            - records
+            - hall
+          type: string
+        handlerRole:
+          minLength: 1
+          type: string
+        headRole:
+          minLength: 1
+          type: string
+        nameEn:
+          maxLength: 80
+          type: string
+        nameFr:
+          maxLength: 80
+          type: string
+        office:
+          enum:
+            - registry
+            - bursary
+            - faculty
+            - department
+            - it
+            - facilities
+            - student_affairs
+            - library
+            - other
+          type: string
+        position:
+          format: int64
+          type: integer
+        reopenDays:
+          format: int64
+          maximum: 30
+          minimum: 0
+          type: integer
+        scope:
+          enum:
+            - institution
+            - faculty
+            - department
+          type: string
+        targetDays:
+          format: int64
+          maximum: 60
+          minimum: 1
+          type: integer
+      required:
+        - nameEn
+        - nameFr
+        - office
+        - handlerRole
+        - headRole
+        - scope
+        - targetDays
+        - reopenDays
+        - position
+      type: object
+    HelpCategoryVersionInputBody:
+      additionalProperties: false
+      properties:
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    HelpCategoryWire:
+      additionalProperties: false
+      properties:
+        active:
+          type: boolean
+        gate:
+          enum:
+            - registration
+            - fees
+            - results
+            - transcripts
+            - records
+            - hall
+          type: string
+        handlerRole:
+          description: The role that answers
+          examples:
+            - registrar
+          type: string
+        headRole:
+          description: Who late requests go to
+          examples:
+            - registrar
+          type: string
+        id:
+          format: uuid
+          type: string
+        nameEn:
+          examples:
+            - Registration
+          type: string
+        nameFr:
+          examples:
+            - Inscription
+          type: string
+        office:
+          enum:
+            - registry
+            - bursary
+            - faculty
+            - department
+            - it
+            - facilities
+            - student_affairs
+            - library
+            - other
+          type: string
+        open:
+          description: Live requests (configuration list only)
+          format: int64
+          type: integer
+        position:
+          format: int64
+          type: integer
+        reopenDays:
+          description: How long a resolved request can be reopened before it closes
+          format: int64
+          type: integer
+        scope:
+          description: The office of the whole school, or of the student's faculty or department
+          enum:
+            - institution
+            - faculty
+            - department
+          type: string
+        targetDays:
+          description: The response target the student sees (BR-OPS-001)
+          format: int64
+          type: integer
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - nameEn
+        - nameFr
+        - office
+        - handlerRole
+        - headRole
+        - scope
+        - targetDays
+        - reopenDays
+        - position
+        - active
+        - version
+      type: object
+    HelpMessageWire:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type: string
+        author:
+          type: string
+        body:
+          type: string
+        event:
+          enum:
+            - raised
+            - picked_up
+            - asked
+            - answered
+            - resolved
+            - reopened
+            - confirmed
+            - withdrawn
+            - reassigned
+            - rerouted
+          type: string
+        fromStaff:
+          type: boolean
+        kind:
+          description: "note: staff only, never shown to the student"
+          enum:
+            - message
+            - note
+            - event
+          type: string
+      required:
+        - kind
+        - fromStaff
+        - at
+      type: object
+    HelpReassignInputBody:
+      additionalProperties: false
+      properties:
+        note:
+          maxLength: 4000
+          type: string
+        ownerId:
+          description: Someone who answers the category at the request's unit
+          format: uuid
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - ownerId
+      type: object
+    HelpRequestOutputBody:
+      additionalProperties: false
+      properties:
+        category:
+          $ref: "#/components/schemas/HelpCategoryWire"
+        context:
+          additionalProperties:
+            type: string
+          description: What the gate said when it sent the student here
+          type: object
+        id:
+          format: uuid
+          type: string
+        late:
+          description: Waiting on the office past its target (BR-OPS-001)
+          type: boolean
+        messages:
+          items:
+            $ref: "#/components/schemas/HelpMessageWire"
+          type: array
+        owner:
+          description: Who in the office has it
+          type: string
+        raisedAt:
+          format: date-time
+          type: string
+        reference:
+          examples:
+            - HLP-2026-000731
+          type: string
+        reopensUntil:
+          format: date-time
+          type: string
+        resolvedAt:
+          format: date-time
+          type: string
+        rights:
+          additionalProperties:
+            type: boolean
+          type: object
+        status:
+          description: "As it reads now: resolved closes after the reopen period"
+          enum:
+            - open
+            - in_progress
+            - waiting
+            - resolved
+            - closed
+            - withdrawn
+          type: string
+        student:
+          $ref: "#/components/schemas/HelpStudentWire"
+        subject:
+          type: string
+        targetAt:
+          description: Moves on by the time spent waiting on the student
+          format: date-time
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - rights
+        - id
+        - reference
+        - subject
+        - category
+        - status
+        - late
+        - targetAt
+        - raisedAt
+        - version
+      type: object
+    HelpRequestWire:
+      additionalProperties: false
+      properties:
+        category:
+          $ref: "#/components/schemas/HelpCategoryWire"
+        context:
+          additionalProperties:
+            type: string
+          description: What the gate said when it sent the student here
+          type: object
+        id:
+          format: uuid
+          type: string
+        late:
+          description: Waiting on the office past its target (BR-OPS-001)
+          type: boolean
+        messages:
+          items:
+            $ref: "#/components/schemas/HelpMessageWire"
+          type: array
+        owner:
+          description: Who in the office has it
+          type: string
+        raisedAt:
+          format: date-time
+          type: string
+        reference:
+          examples:
+            - HLP-2026-000731
+          type: string
+        reopensUntil:
+          format: date-time
+          type: string
+        resolvedAt:
+          format: date-time
+          type: string
+        status:
+          description: "As it reads now: resolved closes after the reopen period"
+          enum:
+            - open
+            - in_progress
+            - waiting
+            - resolved
+            - closed
+            - withdrawn
+          type: string
+        student:
+          $ref: "#/components/schemas/HelpStudentWire"
+        subject:
+          type: string
+        targetAt:
+          description: Moves on by the time spent waiting on the student
+          format: date-time
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - reference
+        - subject
+        - category
+        - status
+        - late
+        - targetAt
+        - raisedAt
+        - version
+      type: object
+    HelpRequestsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/HelpRequestWire"
+          type: array
+      required:
+        - items
+      type: object
+    HelpRerouteInputBody:
+      additionalProperties: false
+      properties:
+        categoryId:
+          format: uuid
+          type: string
+        note:
+          maxLength: 4000
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - categoryId
+      type: object
+    HelpStudentWire:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        level:
+          format: int64
+          type: integer
+        matricule:
+          type: string
+        name:
+          type: string
+        programme:
+          type: string
+      required:
+        - id
+        - name
+        - matricule
+        - level
+      type: object
+    HelpTextInputBody:
+      additionalProperties: false
+      properties:
+        body:
+          maxLength: 4000
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    HelpVersionInputBody:
+      additionalProperties: false
+      properties:
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
       type: object
     HistoryRecord:
       additionalProperties: false
@@ -9182,6 +10056,30 @@ components:
         - version
         - updatedAt
       type: object
+    RaiseHelpInputBody:
+      additionalProperties: false
+      properties:
+        body:
+          maxLength: 4000
+          minLength: 1
+          type: string
+        categoryId:
+          format: uuid
+          type: string
+        context:
+          additionalProperties:
+            type: string
+          description: "From a gate's Need help?: gate, action, reason …"
+          type: object
+        subject:
+          maxLength: 160
+          minLength: 1
+          type: string
+      required:
+        - categoryId
+        - subject
+        - body
+      type: object
     ReactivateCampusInputBody:
       additionalProperties: false
       properties:
@@ -9445,6 +10343,28 @@ components:
           type: integer
       required:
         - version
+      type: object
+    ReportInputBody:
+      additionalProperties: false
+      properties:
+        detail:
+          maxLength: 2000
+          type: string
+        location:
+          description: Where, when it isn't a venue of the register
+          maxLength: 120
+          type: string
+        problem:
+          maxLength: 160
+          minLength: 1
+          type: string
+        urgent:
+          type: boolean
+        venueId:
+          format: uuid
+          type: string
+      required:
+        - problem
       type: object
     RequestCorrectionRequest:
       additionalProperties: false
@@ -12120,6 +13040,248 @@ components:
       required:
         - enabled
       type: object
+    TechnicianWire:
+      additionalProperties: false
+      properties:
+        active:
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        name:
+          type: string
+        open:
+          description: Tickets assigned or in progress
+          format: int64
+          type: integer
+        trade:
+          type: string
+      required:
+        - id
+        - name
+        - active
+        - open
+      type: object
+    TechniciansOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/TechnicianWire"
+          type: array
+      required:
+        - items
+      type: object
+    TicketDetail:
+      additionalProperties: false
+      properties:
+        affected:
+          description: Bookings to come in its venue
+          format: int64
+          type: integer
+        assignedAt:
+          format: date-time
+          type: string
+        closesAt:
+          format: date-time
+          type: string
+        detail:
+          type: string
+        doneAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        location:
+          type: string
+        note:
+          type: string
+        priority:
+          enum:
+            - normal
+            - urgent
+          type: string
+        problem:
+          type: string
+        reference:
+          examples:
+            - MNT-2026-000151
+          type: string
+        reopened:
+          format: int64
+          type: integer
+        reportedAt:
+          format: date-time
+          type: string
+        reportedBy:
+          format: uuid
+          type: string
+        reporter:
+          type: string
+        rights:
+          $ref: "#/components/schemas/TicketRightsWire"
+        status:
+          description: "As it reads now: done closes by itself after 7 days"
+          enum:
+            - reported
+            - assigned
+            - in_progress
+            - done
+            - closed
+          type: string
+        technician:
+          type: string
+        technicianId:
+          format: uuid
+          type: string
+        technicians:
+          items:
+            $ref: "#/components/schemas/TechnicianWire"
+          type: array
+        venue:
+          type: string
+        venueId:
+          format: uuid
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - affected
+        - id
+        - reference
+        - problem
+        - priority
+        - status
+        - reportedBy
+        - reportedAt
+        - reopened
+        - version
+      type: object
+    TicketRightsWire:
+      additionalProperties: false
+      properties:
+        assign:
+          type: boolean
+        close:
+          type: boolean
+        done:
+          type: boolean
+        reopen:
+          type: boolean
+        start:
+          type: boolean
+        takeOut:
+          description: Its venue can be taken out of service with the assignment
+          type: boolean
+      required:
+        - assign
+        - start
+        - done
+        - reopen
+        - close
+        - takeOut
+      type: object
+    TicketVersionInputBody:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 500
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    TicketWire:
+      additionalProperties: false
+      properties:
+        assignedAt:
+          format: date-time
+          type: string
+        closesAt:
+          format: date-time
+          type: string
+        detail:
+          type: string
+        doneAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        location:
+          type: string
+        note:
+          type: string
+        priority:
+          enum:
+            - normal
+            - urgent
+          type: string
+        problem:
+          type: string
+        reference:
+          examples:
+            - MNT-2026-000151
+          type: string
+        reopened:
+          format: int64
+          type: integer
+        reportedAt:
+          format: date-time
+          type: string
+        reportedBy:
+          format: uuid
+          type: string
+        reporter:
+          type: string
+        status:
+          description: "As it reads now: done closes by itself after 7 days"
+          enum:
+            - reported
+            - assigned
+            - in_progress
+            - done
+            - closed
+          type: string
+        technician:
+          type: string
+        technicianId:
+          format: uuid
+          type: string
+        venue:
+          type: string
+        venueId:
+          format: uuid
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - reference
+        - problem
+        - priority
+        - status
+        - reportedBy
+        - reportedAt
+        - reopened
+        - version
+      type: object
+    TicketsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/TicketWire"
+          type: array
+      required:
+        - items
+      type: object
     TranscriptStudent:
       additionalProperties: false
       properties:
@@ -12754,6 +13916,184 @@ components:
       required:
         - version
         - fileId
+      type: object
+    VenueBody:
+      additionalProperties: false
+      properties:
+        building:
+          maxLength: 120
+          type: string
+        campusId:
+          format: uuid
+          type: string
+        code:
+          description: Capitals, digits and dashes; kept once added
+          examples:
+            - LAB-CS-3
+          maxLength: 20
+          minLength: 2
+          type: string
+        equipment:
+          items:
+            type: string
+          maxItems: 12
+          type: array
+        kind:
+          enum:
+            - lecture_hall
+            - classroom
+            - lab
+            - hall
+            - meeting_room
+            - sports
+          type: string
+        nameEn:
+          maxLength: 120
+          type: string
+        nameFr:
+          maxLength: 120
+          type: string
+        needsApproval:
+          type: boolean
+        ownerBooksFreely:
+          type: boolean
+        ownerUnitId:
+          format: uuid
+          type: string
+        seats:
+          format: int64
+          maximum: 5000
+          minimum: 1
+          type: integer
+      required:
+        - code
+        - nameEn
+        - nameFr
+        - kind
+        - campusId
+        - seats
+      type: object
+    VenueReasonInputBody:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 500
+          minLength: 1
+          type: string
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - reason
+      type: object
+    VenueVersionInputBody:
+      additionalProperties: false
+      properties:
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    VenueWire:
+      additionalProperties: false
+      properties:
+        building:
+          examples:
+            - CS block · level 2
+          type: string
+        campus:
+          type: string
+        campusId:
+          format: uuid
+          type: string
+        code:
+          examples:
+            - LAB-CS-1
+          type: string
+        equipment:
+          description: projector, pcs, whiteboard, ac, pa, stage, fume_hoods, or anything typed
+          items:
+            type: string
+          type: array
+        id:
+          format: uuid
+          type: string
+        kind:
+          enum:
+            - lecture_hall
+            - classroom
+            - lab
+            - hall
+            - meeting_room
+            - sports
+          type: string
+        nameEn:
+          examples:
+            - Computer lab 1
+          type: string
+        nameFr:
+          examples:
+            - Salle informatique 1
+          type: string
+        needsApproval:
+          description: Bookings wait for the Facilities office
+          type: boolean
+        openTickets:
+          format: int64
+          type: integer
+        outReason:
+          type: string
+        ownerBooksFreely:
+          description: The owning unit's staff book without approval
+          type: boolean
+        ownerUnitId:
+          format: uuid
+          type: string
+        seats:
+          format: int64
+          type: integer
+        status:
+          enum:
+            - in_use
+            - out_of_service
+            - archived
+          type: string
+        upcoming:
+          description: Bookings to come, booked or waiting
+          format: int64
+          type: integer
+        version:
+          format: int64
+          type: integer
+      required:
+        - id
+        - code
+        - nameEn
+        - nameFr
+        - kind
+        - campusId
+        - seats
+        - equipment
+        - needsApproval
+        - ownerBooksFreely
+        - status
+        - upcoming
+        - openTickets
+        - version
+      type: object
+    VenuesOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/VenueWire"
+          type: array
+      required:
+        - items
       type: object
     VersionInputBody:
       additionalProperties: false
@@ -22894,6 +24234,850 @@ paths:
       summary: Withdraw a head appointment nobody has decided yet (registrar)
       tags:
         - Roles
+  /v1/help-categories:
+    get:
+      operationId: listHelpCategories
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpCategoriesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Every request category, active first, with its live requests
+      tags:
+        - Request categories
+    post:
+      description: "`helpdesk.unknown_role` (422): a role not in the roles catalogue. `helpdesk.gate_taken` (409): another active category opens from that gate."
+      operationId: addHelpCategory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpCategoryBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpCategoryWire"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Add a category
+      tags:
+        - Request categories
+  /v1/help-categories/{categoryId}:
+    get:
+      operationId: getHelpCategory
+      parameters:
+        - in: path
+          name: categoryId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpCategoryWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One category
+      tags:
+        - Request categories
+    patch:
+      operationId: editHelpCategory
+      parameters:
+        - in: path
+          name: categoryId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditHelpCategoryInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpCategoryWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Change a category; requests already raised keep their target
+      tags:
+        - Request categories
+  /v1/help-categories/{categoryId}/archive:
+    post:
+      operationId: archiveHelpCategory
+      parameters:
+        - in: path
+          name: categoryId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpCategoryVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpCategoryWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Stop students choosing a category; its requests carry on
+      tags:
+        - Request categories
+  /v1/help-categories/{categoryId}/restore:
+    post:
+      operationId: restoreHelpCategory
+      parameters:
+        - in: path
+          name: categoryId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpCategoryVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpCategoryWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Offer a category again
+      tags:
+        - Request categories
+  /v1/help-requests:
+    get:
+      description: "Live views come oldest target first; resolved newest first. late: past target, for those who answer or head the category."
+      operationId: listHelpRequests
+      parameters:
+        - explode: false
+          in: query
+          name: view
+          schema:
+            default: office
+            enum:
+              - office
+              - mine
+              - waiting
+              - late
+              - resolved
+            type: string
+        - explode: false
+          in: query
+          name: categoryId
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "The requests of a view you work: only the categories whose role you hold, at the student's unit"
+      tags:
+        - Request queue
+  /v1/help-requests/{requestId}:
+    get:
+      operationId: getHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One request with its whole thread, notes too
+      tags:
+        - Request queue
+  /v1/help-requests/{requestId}/answer:
+    post:
+      operationId: answerHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpAnswerInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Reply to the student; ask them something, or resolve with the reply
+      tags:
+        - Request queue
+  /v1/help-requests/{requestId}/note:
+    post:
+      operationId: noteHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpTextInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Add a note the student doesn't see
+      tags:
+        - Request queue
+  /v1/help-requests/{requestId}/pick-up:
+    post:
+      operationId: pickUpHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Take a request: you are its owner from now"
+      tags:
+        - Request queue
+  /v1/help-requests/{requestId}/reassign:
+    post:
+      description: "`helpdesk.not_holder` (422): they don't answer the category at the request's unit."
+      operationId: reassignHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpReassignInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Give a request to someone in the office (the head of the office, US-M27-06)
+      tags:
+        - Request queue
+  /v1/help-requests/{requestId}/reroute:
+    post:
+      description: Nobody owns it after; its target is the new category's, counted from when it was raised. You may no longer see it.
+      operationId: rerouteHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpRerouteInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Send a request raised in the wrong category to another office; the student is told
+      tags:
+        - Request queue
+  /v1/help-requests/{requestId}/resolve:
+    post:
+      operationId: resolveHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Resolve without a reply (the answer was given another way)
+      tags:
+        - Request queue
   /v1/holds:
     get:
       description: Active holds first, then lifted ones, newest first. `counts` are for the tabs.
@@ -24092,6 +26276,491 @@ paths:
       summary: Request a waiver on an invoice (Bursar, cashier)
       tags:
         - Waivers
+  /v1/maintenance-tickets:
+    get:
+      operationId: listMaintenanceTickets
+      parameters:
+        - explode: false
+          in: query
+          name: tab
+          schema:
+            default: open
+            enum:
+              - open
+              - done
+              - closed
+            type: string
+        - explode: false
+          in: query
+          name: mine
+          schema:
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Tickets of a tab: the Facilities office sees every one, others those they reported; open ones urgent first"
+      tags:
+        - Maintenance
+    post:
+      operationId: reportProblem
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Report a problem in a venue or somewhere on campus (any member of staff)
+      tags:
+        - Maintenance
+  /v1/maintenance-tickets/{ticketId}:
+    get:
+      operationId: getMaintenanceTicket
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One ticket; for the office, the technicians and what its venue's bookings are
+      tags:
+        - Maintenance
+  /v1/maintenance-tickets/{ticketId}/assign:
+    post:
+      operationId: assignMaintenanceTicket
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignInputWireBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Send a ticket to a technician, and maybe take its venue out of service
+      tags:
+        - Maintenance
+  /v1/maintenance-tickets/{ticketId}/close:
+    post:
+      operationId: closeMaintenanceTicket
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The reporter confirms the fix, or the office closes it
+      tags:
+        - Maintenance
+  /v1/maintenance-tickets/{ticketId}/done:
+    post:
+      operationId: finishMaintenanceTicket
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Fixed: a venue it took out of service is back; the reporter has 7 days to say it isn't"
+      tags:
+        - Maintenance
+  /v1/maintenance-tickets/{ticketId}/reopen:
+    post:
+      operationId: reopenMaintenanceTicket
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The reporter says it isn't fixed
+      tags:
+        - Maintenance
+  /v1/maintenance-tickets/{ticketId}/start:
+    post:
+      operationId: startMaintenanceTicket
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The technician is on it
+      tags:
+        - Maintenance
   /v1/marks-sheets:
     get:
       operationId: marksProgress
@@ -26205,6 +28874,463 @@ paths:
       summary: My invoice, instalments and active holds for the current academic year (S-06)
       tags:
         - Fees
+  /v1/me/help-categories:
+    get:
+      operationId: listMyHelpCategories
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpCategoriesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The categories you can raise a request in, with their response targets
+      tags:
+        - My requests
+  /v1/me/help-requests:
+    get:
+      operationId: listMyHelpRequests
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Your requests, newest first
+      tags:
+        - My requests
+    post:
+      operationId: raiseHelpRequest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RaiseHelpInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Raise a request: routed to the category's office, with its response target (BR-OPS-001)"
+      tags:
+        - My requests
+  /v1/me/help-requests/{requestId}:
+    get:
+      operationId: getMyHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One of your requests, with its thread
+      tags:
+        - My requests
+  /v1/me/help-requests/{requestId}/confirm:
+    post:
+      operationId: confirmHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "It's solved: close a resolved request"
+      tags:
+        - My requests
+  /v1/me/help-requests/{requestId}/reopen:
+    post:
+      description: "`helpdesk.reopen_closed` (409): the reopen period is over; raise a new request."
+      operationId: reopenHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpTextInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "It isn't solved: reopen a resolved request within the reopen period"
+      tags:
+        - My requests
+  /v1/me/help-requests/{requestId}/reply:
+    post:
+      operationId: replyToHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpTextInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Write on your request; an answer to the office's question puts it back with them
+      tags:
+        - My requests
+  /v1/me/help-requests/{requestId}/withdraw:
+    post:
+      operationId: withdrawHelpRequest
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpRequestOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "You no longer need it: withdraw a request"
+      tags:
+        - My requests
   /v1/me/holds:
     get:
       description: "`student.not_found` (404) means the caller has no student record in this institution."
@@ -33097,6 +36223,1025 @@ paths:
       summary: Issue a student's invoice now (Bursar)
       tags:
         - Fees
+  /v1/technicians:
+    get:
+      operationId: listTechnicians
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TechniciansOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Technicians with the open tickets each holds (the Facilities office)
+      tags:
+        - Maintenance
+    post:
+      operationId: addTechnician
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddTechnicianInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TechnicianWire"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Add someone the office sends to fix things
+      tags:
+        - Maintenance
+  /v1/technicians/{technicianId}/deactivate:
+    post:
+      operationId: deactivateTechnician
+      parameters:
+        - in: path
+          name: technicianId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Stop offering a technician; their tickets stay theirs
+      tags:
+        - Maintenance
+  /v1/venue-availability:
+    get:
+      operationId: findFreeVenues
+      parameters:
+        - explode: false
+          in: query
+          name: start
+          required: true
+          schema:
+            format: date-time
+            type: string
+        - explode: false
+          in: query
+          name: end
+          required: true
+          schema:
+            format: date-time
+            type: string
+        - explode: false
+          in: query
+          name: people
+          schema:
+            default: 1
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenuesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Venues free for a session: in use, enough seats, nothing booked then (L-04)"
+      tags:
+        - Venues
+  /v1/venue-bookings:
+    get:
+      operationId: listVenueBookings
+      parameters:
+        - explode: false
+          in: query
+          name: tab
+          schema:
+            default: upcoming
+            enum:
+              - waiting
+              - upcoming
+              - past
+              - declined
+            type: string
+        - description: Only your own (always so without facilities.manage)
+          explode: false
+          in: query
+          name: mine
+          schema:
+            description: Only your own (always so without facilities.manage)
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Bookings of a tab: the Facilities office sees every one, others their own"
+      tags:
+        - Venue bookings
+    post:
+      description: "Booked at once when the venue needs no approval, when the booker is of the owning unit and the venue lets it, or for the Facilities office. `facilities.clash` (409): something booked takes those times. `facilities.not_bookable` (409): out of service. `facilities.over_capacity` (422): more people than seats."
+      operationId: bookVenue
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDetail"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Book a venue: booked at once, or requested when the venue needs approval"
+      tags:
+        - Venue bookings
+  /v1/venue-bookings/{bookingId}:
+    get:
+      operationId: getVenueBooking
+      parameters:
+        - in: path
+          name: bookingId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDetail"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One booking, with the requests approving it would refuse
+      tags:
+        - Venue bookings
+  /v1/venue-bookings/{bookingId}/approve:
+    post:
+      description: "`facilities.clash` (409): something booked already takes its times."
+      operationId: approveVenueBooking
+      parameters:
+        - in: path
+          name: bookingId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingDecisionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDetail"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Approve a request; the requests it overlaps are refused, each saying why
+      tags:
+        - Venue bookings
+  /v1/venue-bookings/{bookingId}/cancel:
+    post:
+      operationId: cancelVenueBooking
+      parameters:
+        - in: path
+          name: bookingId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingDecisionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDetail"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: "Cancel a booking or request before it starts: your own, or any for the office"
+      tags:
+        - Venue bookings
+  /v1/venue-bookings/{bookingId}/refuse:
+    post:
+      operationId: refuseVenueBooking
+      parameters:
+        - in: path
+          name: bookingId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingDecisionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDetail"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Refuse a request, saying why
+      tags:
+        - Venue bookings
+  /v1/venues:
+    get:
+      operationId: listVenues
+      parameters:
+        - description: "Default: in use and out of service"
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: "Default: in use and out of service"
+            enum:
+              - in_use
+              - out_of_service
+              - archived
+            type: string
+        - explode: false
+          in: query
+          name: campusId
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenuesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: The venue register, by code (any member of staff)
+      tags:
+        - Venues
+    post:
+      description: "`facilities.code_taken` (409): another venue has the code."
+      operationId: addVenue
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VenueBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenueWire"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Add a venue to the register (the Facilities office)
+      tags:
+        - Venues
+  /v1/venues/{venueId}:
+    get:
+      operationId: getVenue
+      parameters:
+        - in: path
+          name: venueId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenueWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: One venue
+      tags:
+        - Venues
+    patch:
+      operationId: editVenue
+      parameters:
+        - in: path
+          name: venueId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditVenueInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenueWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Change a venue; its code stays (the Facilities office)
+      tags:
+        - Venues
+  /v1/venues/{venueId}/archive:
+    post:
+      description: "`facilities.has_bookings` (409): bookings are to come; cancel or move them first."
+      operationId: archiveVenue
+      parameters:
+        - in: path
+          name: venueId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VenueVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenueWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Take a venue off the register
+      tags:
+        - Venues
+  /v1/venues/{venueId}/back-in-service:
+    post:
+      operationId: putVenueBackInService
+      parameters:
+        - in: path
+          name: venueId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VenueVersionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenueWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Take bookings of a venue again
+      tags:
+        - Venues
+  /v1/venues/{venueId}/out-of-service:
+    post:
+      operationId: takeVenueOutOfService
+      parameters:
+        - in: path
+          name: venueId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VenueReasonInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenueWire"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+      summary: Stop new bookings while a venue is repaired; bookings made stay
+      tags:
+        - Venues
   /v1/waivers:
     get:
       operationId: listWaivers
@@ -33440,6 +37585,18 @@ tags:
     name: Inbox
   - description: Announcements from an office to students in its scope, with delivery reports (US-M28-06, 08).
     name: Announcements
+  - description: "The Facilities office's venue register: rooms, labs and halls on every campus, whether booking needs approval, out of service while repaired (M26, A-37)."
+    name: Venues
+  - description: "Booking a venue for a session outside the timetable: straight away, or approved by the Facilities office when the venue needs it; approving refuses the requests it overlaps (M26, L-04)."
+    name: Venue bookings
+  - description: "Maintenance tickets: problems staff report in a venue, assigned to a technician by the Facilities office; a fixed ticket closes by itself after 7 days unless the reporter says it isn't fixed (M26, A-37)."
+    name: Maintenance
+  - description: "A student's requests to an office: raised in a category, with the response target the category sets, followed, answered, reopened or confirmed (M27, S-25)."
+    name: My requests
+  - description: "An office's requests: only the categories whose role the caller holds, at the student's faculty or department; picking up, replying, asking the student (the clock pauses), notes, resolving; the head of the office reassigns late ones (M27, A-36, BR-OPS-001)."
+    name: Request queue
+  - description: "Request categories: the office and role that answer, who late requests go to, the response target and reopen period, the gate whose \"Need help?\" opens it (M27)."
+    name: Request categories
 x-tagGroups:
   - name: Foundation
     tags:
@@ -33496,3 +37653,11 @@ x-tagGroups:
     tags:
       - Inbox
       - Announcements
+  - name: Operations
+    tags:
+      - Venues
+      - Venue bookings
+      - Maintenance
+      - My requests
+      - Request queue
+      - Request categories

@@ -31,6 +31,8 @@ import (
 	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
+	"unisys/internal/operations/facility"
+	"unisys/internal/operations/helpdesk"
 	"unisys/internal/platform/clock"
 	"unisys/web"
 )
@@ -67,6 +69,10 @@ type Deps struct {
 	// Students → Records → Holds (M17, P3-14): the holds list, the drawers, the record's panel
 	Holds      *hold.Service
 	HoldCounts HoldCounter // the All students list's Holds column
+
+	// Facilities (M26, A-37) and Requests (M27, A-36)
+	Facilities *facility.Service
+	Helpdesk   *helpdesk.Service
 }
 
 // HoldCounter is how many holds in force each student has (hold.Directory.ActiveCounts, in a
@@ -243,6 +249,8 @@ func Pages(d Deps) web.Area {
 		h.studentRoutes(mux)
 		h.admissionIntakeRoutes(mux)
 		h.holdRoutes(mux)
+		h.facilityRoutes(mux)
+		h.requestRoutes(mux)
 	}
 }
 
@@ -317,4 +325,49 @@ func (h *handlers) holdRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /admin/students/holds/place", web.RequireUser(h.placeHold))
 	mux.HandleFunc("POST /admin/students/holds/bulk", web.RequireUser(h.bulkHolds))
 	mux.HandleFunc("POST /admin/students/holds/{id}/lift", web.RequireUser(h.liftHold))
+}
+
+// facilityRoutes are Facilities (M26, A-37, Paper "University System · Admin" Phase 7).
+func (h *handlers) facilityRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /admin/facilities", web.RequireUser(h.venues))
+	mux.HandleFunc("POST /admin/facilities/venues", web.RequireUser(h.addVenue))
+	mux.HandleFunc("GET /admin/facilities/venues/{id}", web.RequireUser(h.venue))
+	mux.HandleFunc("POST /admin/facilities/venues/{id}", web.RequireUser(h.editVenue))
+	mux.HandleFunc("POST /admin/facilities/venues/{id}/out", web.RequireUser(h.venueStep("out")))
+	mux.HandleFunc("POST /admin/facilities/venues/{id}/back", web.RequireUser(h.venueStep("back")))
+	mux.HandleFunc("POST /admin/facilities/venues/{id}/archive", web.RequireUser(h.venueStep("archive")))
+	mux.HandleFunc("GET /admin/facilities/bookings", web.RequireUser(h.bookings))
+	mux.HandleFunc("GET /admin/facilities/bookings/new", web.RequireUser(h.newBooking))
+	mux.HandleFunc("POST /admin/facilities/bookings/new", web.RequireUser(h.postBooking))
+	mux.HandleFunc("GET /admin/facilities/bookings/{id}", web.RequireUser(h.booking))
+	mux.HandleFunc("POST /admin/facilities/bookings/{id}/approve", web.RequireUser(h.bookingStep("approve")))
+	mux.HandleFunc("POST /admin/facilities/bookings/{id}/refuse", web.RequireUser(h.bookingStep("refuse")))
+	mux.HandleFunc("POST /admin/facilities/bookings/{id}/cancel", web.RequireUser(h.bookingStep("cancel")))
+	mux.HandleFunc("GET /admin/facilities/tickets", web.RequireUser(h.tickets))
+	mux.HandleFunc("POST /admin/facilities/tickets", web.RequireUser(h.reportProblem))
+	mux.HandleFunc("GET /admin/facilities/tickets/{id}", web.RequireUser(h.ticket))
+	mux.HandleFunc("POST /admin/facilities/tickets/{id}/assign", web.RequireUser(h.assignTicket))
+	mux.HandleFunc("POST /admin/facilities/tickets/{id}/start", web.RequireUser(h.ticketStep("start")))
+	mux.HandleFunc("POST /admin/facilities/tickets/{id}/done", web.RequireUser(h.ticketStep("done")))
+	mux.HandleFunc("POST /admin/facilities/tickets/{id}/reopen", web.RequireUser(h.ticketStep("reopen")))
+	mux.HandleFunc("POST /admin/facilities/tickets/{id}/close", web.RequireUser(h.ticketStep("close")))
+	mux.HandleFunc("GET /admin/facilities/technicians", web.RequireUser(h.technicians))
+	mux.HandleFunc("POST /admin/facilities/technicians", web.RequireUser(h.addTechnician))
+	mux.HandleFunc("POST /admin/facilities/technicians/{id}/deactivate", web.RequireUser(h.deactivateTechnician))
+}
+
+// requestRoutes are Requests (M27, A-36, Paper "University System · Admin" Phase 8).
+func (h *handlers) requestRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /admin/requests", web.RequireUser(h.helpQueue))
+	mux.HandleFunc("GET /admin/requests/categories", web.RequireUser(h.categories))
+	mux.HandleFunc("POST /admin/requests/categories", web.RequireUser(h.saveCategory))
+	mux.HandleFunc("POST /admin/requests/categories/{id}/archive", web.RequireUser(h.categoryStep("archive")))
+	mux.HandleFunc("POST /admin/requests/categories/{id}/restore", web.RequireUser(h.categoryStep("restore")))
+	mux.HandleFunc("GET /admin/requests/{id}", web.RequireUser(h.helpRequest))
+	mux.HandleFunc("POST /admin/requests/{id}/pick-up", web.RequireUser(h.requestStep("pick-up")))
+	mux.HandleFunc("POST /admin/requests/{id}/answer", web.RequireUser(h.answerRequest))
+	mux.HandleFunc("POST /admin/requests/{id}/note", web.RequireUser(h.noteRequest))
+	mux.HandleFunc("POST /admin/requests/{id}/resolve", web.RequireUser(h.requestStep("resolve")))
+	mux.HandleFunc("POST /admin/requests/{id}/reassign", web.RequireUser(h.requestStep("reassign")))
+	mux.HandleFunc("POST /admin/requests/{id}/reroute", web.RequireUser(h.requestStep("reroute")))
 }

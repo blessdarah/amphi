@@ -86,4 +86,15 @@ const (
 	HoldRead  Action = "hold.read"  // the holds list and a student's holds; a student their own
 	HoldPlace Action = "hold.place" // place a hold by hand: each role only the kinds it places (hold.Placers)
 	HoldLift  Action = "hold.lift"  // lift one by hand, with a reason: only a role among the hold's lifters
+
+	// operations/facility (M26, A-37, L-04)
+	FacilityBook   Action = "facilities.book"   // see the venue register, book a venue, cancel your own bookings
+	FacilityReport Action = "facilities.report" // report a problem in a venue, follow and confirm your own tickets
+	FacilityManage Action = "facilities.manage" // keep the register, approve or refuse bookings, assign and close tickets
+
+	// operations/helpdesk (M27, S-25, A-36): the domain narrows handle to the categories whose
+	// office role the caller holds, at the request's unit
+	HelpdeskRaise     Action = "helpdesk.raise"     // a student raises, follows, answers, reopens their own requests
+	HelpdeskHandle    Action = "helpdesk.handle"    // an office works its queue: pick up, reply, ask, resolve, reassign
+	HelpdeskConfigure Action = "helpdesk.configure" // categories, the office that answers, response targets
 )
