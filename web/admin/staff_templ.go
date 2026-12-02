@@ -1720,9 +1720,9 @@ func staffActivityTab(v web.View, p staffRecordPage) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var84 string
-		templ_7745c5c3_Var84, templ_7745c5c3_Err = templ.JoinStringErrs(countText(v.T("web.staff.activity.sub"), strconv.Itoa(p.ActTotal)))
+		templ_7745c5c3_Var84, templ_7745c5c3_Err = templ.JoinStringErrs(countText(v.T("web.staff.activity.sub"), p.ActTotal))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `admin/staff.templ`, Line: 313, Col: 90}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `admin/staff.templ`, Line: 313, Col: 76}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var84))
 		if templ_7745c5c3_Err != nil {

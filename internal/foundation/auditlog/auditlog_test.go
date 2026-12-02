@@ -3,6 +3,7 @@ package auditlog
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"unisys/internal/audit"
 )
@@ -106,5 +107,30 @@ func TestRecordAndFieldIgnoreCase(t *testing.T) {
 	}
 	if e.Field("Missing") != "" {
 		t.Fatal("absent field")
+	}
+}
+
+// A day is sealed an hour after its end, and never while a transaction begun on it is open.
+func TestLastSealable(t *testing.T) {
+	at := func(s string) time.Time { v, _ := time.Parse(time.RFC3339, s); return v }
+	day := func(s string) time.Time { v, _ := time.Parse("2006-01-02", s); return v }
+	for _, c := range []struct {
+		now  string
+		open string
+		want string
+	}{
+		{"2026-12-02T00:30:00Z", "", "2026-11-30"},                     // within the grace: 1 Dec waits
+		{"2026-12-02T01:30:00Z", "", "2026-12-01"},                     // past it
+		{"2026-12-02T01:30:00Z", "2026-12-01T23:59:00Z", "2026-11-30"}, // a transaction from 1 Dec is open
+		{"2026-12-02T01:30:00Z", "2026-12-02T01:00:00Z", "2026-12-01"}, // one from today blocks nothing sealable
+	} {
+		var open *time.Time
+		if c.open != "" {
+			o := at(c.open)
+			open = &o
+		}
+		if got := lastSealable(at(c.now), open); !got.Equal(day(c.want)) {
+			t.Errorf("now %s open %q: %s, want %s", c.now, c.open, got.Format("2006-01-02"), c.want)
+		}
 	}
 }

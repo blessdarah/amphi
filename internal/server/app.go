@@ -89,6 +89,7 @@ type App struct {
 	roles        *roles.Service
 	staff        *staff.Service
 	auditlog     *auditlog.Service // Setup → Audit log (A-24)
+	auditJobs    *auditlog.Jobs    // the log's partitions, digests and archive (00038)
 	institution  *institution.Service
 	setup        *setup.Service
 	student      *student.Service

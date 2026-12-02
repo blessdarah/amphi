@@ -3,10 +3,12 @@ package admin
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
 	"unisys/internal/foundation/auditlog"
+	"unisys/web"
 )
 
 func TestWords(t *testing.T) {
@@ -44,5 +46,15 @@ func TestAuditRef(t *testing.T) {
 	b := uuid.MustParse("019a8000-0000-7000-8000-000000000001")
 	if auditRef(a) != "AUD-7C3DFEBE0D1C" || auditRef(a) == auditRef(b) {
 		t.Fatalf("%s %s", auditRef(a), auditRef(b))
+	}
+}
+
+// Pruned months are named as they are: consecutive ones as a range, a kept month never covered.
+func TestMonthRuns(t *testing.T) {
+	v := web.View{Locale: "en"}
+	m := func(y, mo int) time.Time { return time.Date(y, time.Month(mo), 1, 0, 0, 0, 0, time.UTC) }
+	got := monthRuns(v, []time.Time{m(2024, 9), m(2024, 3), m(2024, 4), m(2024, 5), m(2024, 6)})
+	if got != "March 2024 – June 2024, September 2024" {
+		t.Fatalf("%q", got)
 	}
 }
