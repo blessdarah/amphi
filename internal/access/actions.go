@@ -77,6 +77,8 @@ const (
 	HeadConfirmDean           Action = "role.head.confirm_dean"          // confirm or decline a proposed Dean (A-03)
 	StaffManage               Action = "staff.manage"                    // invite, edit, suspend, reactivate, deactivate staff accounts (M04)
 	StaffRead                 Action = "staff.read"                      // list and read staff accounts
+	AuditRead                 Action = "audit.read"                      // Setup → Audit log: every entry of the whole log (A-24)
+	AuditExport               Action = "audit.export"                    // export the audit log, with a reason that is itself logged (A-24)
 	CalendarManage            Action = "calendar.manage"                 // years, semesters, institution windows, closures, publish (M01 C)
 	CalendarOverride          Action = "calendar.override"               // a faculty's own windows (BR-FND-005)
 	CampusManage              Action = "campus.manage"                   // create, edit, archive campuses (M01 A, A-01)

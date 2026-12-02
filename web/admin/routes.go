@@ -16,6 +16,7 @@ import (
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
+	"unisys/internal/foundation/auditlog"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
@@ -28,6 +29,7 @@ import (
 	"unisys/internal/foundation/roles"
 	"unisys/internal/foundation/rules"
 	"unisys/internal/foundation/setup"
+	"unisys/internal/foundation/staff"
 	"unisys/internal/lifecycle/admission"
 	"unisys/internal/lifecycle/registration"
 	"unisys/internal/lifecycle/student"
@@ -69,6 +71,10 @@ type Deps struct {
 	// Students → Records → Holds (M17, P3-14): the holds list, the drawers, the record's panel
 	Holds      *hold.Service
 	HoldCounts HoldCounter // the All students list's Holds column
+
+	// Setup → Staff accounts and Audit log (A-04, A-24, Paper P0-04, P6-24)
+	Staff    *staff.Service
+	AuditLog *auditlog.Service
 
 	// Facilities (M26, A-37) and Requests (M27, A-36)
 	Facilities *facility.Service
@@ -141,6 +147,18 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("GET /admin/roles/preview", web.RequireUser(h.preview))
 		mux.HandleFunc("GET /admin/roles/{key}", web.RequireUser(h.roleDetail))
 		mux.HandleFunc("GET /admin/scopes", web.RequireUser(h.scopes))
+
+		// Setup → Staff accounts (A-04, Paper P0-04)
+		mux.HandleFunc("GET /admin/staff", web.RequireUser(h.staffList))
+		mux.HandleFunc("POST /admin/staff/invite", web.RequireUser(h.staffInvite))
+		mux.HandleFunc("POST /admin/staff/bulk", web.RequireUser(h.staffBulk))
+		mux.HandleFunc("GET /admin/staff/{id}", web.RequireUser(h.staffRecord))
+		mux.HandleFunc("POST /admin/staff/{id}", web.RequireUser(h.staffUpdate))
+		mux.HandleFunc("POST /admin/staff/{id}/{do}", web.RequireUser(h.staffChange))
+
+		// Setup → Audit log (A-24, Paper P6-24): read-only, exported with a reason
+		mux.HandleFunc("GET /admin/audit", web.RequireUser(h.auditList))
+		mux.HandleFunc("POST /admin/audit/export", web.RequireUser(h.auditExportPost))
 		mux.HandleFunc("POST /admin/scopes/assign", web.RequireUser(h.assign))
 		mux.HandleFunc("POST /admin/role-assignments/{id}/revoke", web.RequireUser(h.revoke))
 		mux.HandleFunc("POST /admin/roles/{key}/bulk", web.RequireUser(h.bulkRole))

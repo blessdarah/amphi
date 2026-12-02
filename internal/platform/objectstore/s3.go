@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"sort"
@@ -41,6 +42,62 @@ func (s *S3) PresignPut(key, contentType string, ttl time.Duration) (string, err
 // PresignGet is a short-lived read link.
 func (s *S3) PresignGet(key string, ttl time.Duration) (string, error) {
 	return s.presign(http.MethodGet, key, ttl, nil)
+}
+
+// UploadTimeout bounds one Put: generous, since a month's archive can be large, but finite, so a
+// bucket that accepts the connection and never answers fails the upload (logged, retried on the
+// next run) instead of stalling the audit jobs forever.
+const UploadTimeout = 30 * time.Minute
+
+// Put uploads an object of a known size (the audit archive), within UploadTimeout.
+func (s *S3) Put(ctx context.Context, key, contentType string, body io.Reader, size int64) error {
+	ctx, cancel := context.WithTimeout(ctx, UploadTimeout)
+	defer cancel()
+	u, err := s.presign(http.MethodPut, key, UploadTimeout, map[string]string{"content-type": contentType})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, body)
+	if err != nil {
+		return err
+	}
+	req.ContentLength = size
+	req.Header.Set("Content-Type", contentType)
+	res, err := (&http.Client{Timeout: UploadTimeout}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("objectstore: put answered %d", res.StatusCode)
+	}
+	return nil
+}
+
+// Get streams an object (audit-prune reads an archive back to check its hash); false when there
+// is no such object. The caller closes the body. ctx bounds it.
+func (s *S3) Get(ctx context.Context, key string) (io.ReadCloser, bool, error) {
+	u, err := s.presign(http.MethodGet, key, UploadTimeout, nil)
+	if err != nil {
+		return nil, false, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, false, err
+	}
+	res, err := (&http.Client{Timeout: UploadTimeout}).Do(req)
+	if err != nil {
+		return nil, false, err
+	}
+	switch res.StatusCode {
+	case http.StatusOK:
+		return res.Body, true, nil
+	case http.StatusNotFound:
+		_ = res.Body.Close()
+		return nil, false, nil
+	}
+	_ = res.Body.Close()
+	return nil, false, fmt.Errorf("objectstore: get answered %d", res.StatusCode)
 }
 
 // Size reports an object's size; false when there is no such object.

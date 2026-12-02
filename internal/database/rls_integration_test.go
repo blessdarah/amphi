@@ -35,13 +35,16 @@ func pools(t *testing.T) (owner, app *pgxpool.Pool) {
 	return owner, app
 }
 
-func tenantTables(t *testing.T, owner *pgxpool.Pool) []string {
+// tenantTables are the tables with tenant_id; partitions only when asked (the app role reaches
+// a partitioned table's partitions only through their parent, audit_log).
+func tenantTables(t *testing.T, owner *pgxpool.Pool, partitions bool) []string {
 	t.Helper()
 	rows, err := owner.Query(context.Background(), `
 		select c.relname from pg_class c
 		join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
 		join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
-		where c.relkind in ('r','p') and c.relname <> all($1) order by 1`, database.GlobalTables)
+		where c.relkind in ('r','p') and c.relname <> all($1) and ($2 or not c.relispartition) order by 1`,
+		database.GlobalTables, partitions)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +72,7 @@ func tenantIDs(t *testing.T, owner *pgxpool.Pool) []string {
 
 func TestEveryTenantTableHasIsolationPolicy(t *testing.T) {
 	owner, _ := pools(t)
-	for _, tbl := range tenantTables(t, owner) {
+	for _, tbl := range tenantTables(t, owner, true) {
 		var using, check bool
 		err := owner.QueryRow(context.Background(), `
 			select p.polqual is not null, p.polwithcheck is not null
@@ -88,7 +91,7 @@ func TestEveryTenantTableHasIsolationPolicy(t *testing.T) {
 func TestAppRoleSeesOnlyItsTenant(t *testing.T) {
 	owner, app := pools(t)
 	ctx := context.Background()
-	tables := tenantTables(t, owner)
+	tables := tenantTables(t, owner, false)
 	ids := tenantIDs(t, owner)
 
 	for _, tbl := range tables {

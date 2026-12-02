@@ -87,6 +87,8 @@ var Policy = map[Action][]Grant{
 	HeadConfirmDean:             {{RoleViceChancellor, ScopeInstitution}},
 	StaffManage:                 {{RoleSystemAdmin, ScopeInstitution}},
 	StaffRead:                   {{RoleSystemAdmin, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}, {RoleViceChancellor, ScopeInstitution}, {RoleDirectorHR, ScopeInstitution}},
+	AuditRead:                   {{RoleSystemAdmin, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}},
+	AuditExport:                 {{RoleSystemAdmin, ScopeInstitution}, {RoleRegistrar, ScopeInstitution}},
 	CalendarManage:              {{RoleDirectorAcademicAffairs, ScopeInstitution}},
 	CalendarOverride:            {{RoleDean, ScopeFaculty}, {RoleDirectorAcademicAffairs, ScopeInstitution}},
 	CampusManage:                {{RoleSystemAdmin, ScopeInstitution}},

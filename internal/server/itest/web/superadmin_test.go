@@ -17,7 +17,7 @@ func TestWebSuperAdminOpensEveryAdminPage(t *testing.T) {
 	for _, p := range []string{
 		"/home",
 		"/admin/structure", "/admin/structure?tab=departments", "/admin/structure/import",
-		"/admin/roles", "/admin/roles/duties", "/admin/roles/history", "/admin/scopes",
+		"/admin/roles", "/admin/roles/duties", "/admin/roles/history", "/admin/scopes", "/admin/staff", "/admin/audit",
 		"/admin/students", "/admin/students/corrections", "/admin/students/documents", "/admin/students/status-requests",
 		"/admin/matriculation", "/admin/matriculation/import", "/admin/matriculation/migrate",
 		"/admin/offerings", "/admin/registration", "/admin/registration/exceptions",

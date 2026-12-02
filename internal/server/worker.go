@@ -74,7 +74,7 @@ func registerSubscribers(r *outbox.Registry, a *App) {
 //
 // Order: 1. River client (queues from WORKER_QUEUES) 2. outbox dispatcher 3. periodic jobs:
 // hold.deadline_scan, hold.reconcile, payment.status_check, payment.expire_stale,
-// idempotency.expire, files.expire_abandoned, outbox.archive.
+// idempotency.expire, files.expire_abandoned, outbox.archive, audit (partitions, digests, archive).
 // TODO(ADR-003 spike): River for jobs and periodic schedules.
 func (a *App) RunWorker(ctx context.Context) error {
 	w := a.cfg.Worker
@@ -92,6 +92,7 @@ func (a *App) RunWorker(ctx context.Context) error {
 	g.Go(func() error { return a.runAdmissionJobs(gctx) })
 	g.Go(func() error { return a.runFeeJobs(gctx) })
 	g.Go(func() error { return a.runHoldJobs(gctx) })
+	g.Go(func() error { return a.runAuditJobs(gctx) })
 	g.Go(func() error {
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 			return err
@@ -189,6 +190,34 @@ func (a *App) runHoldJobs(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-t.C:
+		}
+	}
+}
+
+// runAuditJobs keeps the audit log's storage (00038): partitions for the coming months, each
+// school's daily digests, and months past the hot window copied to the bucket. It runs at
+// start-up and then every six hours; each run does only what is due.
+func (a *App) runAuditJobs(ctx context.Context) error {
+	run := func() {
+		r, err := a.auditJobs.Run(ctx)
+		if err != nil && ctx.Err() == nil {
+			slog.ErrorContext(ctx, "audit storage jobs failed", "err", err)
+			return
+		}
+		if r.Partitions+r.Digests+r.Archived+r.Failed > 0 {
+			slog.InfoContext(ctx, "audit storage jobs", "partitions", r.Partitions, "digests", r.Digests,
+				"archived", r.Archived, "failed", r.Failed)
+		}
+	}
+	run()
+	t := time.NewTicker(6 * time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+			run()
 		}
 	}
 }

@@ -96,6 +96,8 @@ var Matrix = []Area{
 		VerbView: acts(StaffRead), VerbCreate: acts(StaffManage), VerbEdit: acts(StaffManage)}},
 	{Key: "roles", Group: "setup", Module: "M04", Cells: map[Verb]Cell{
 		VerbView: acts(RoleRead), VerbCreate: acts(RoleAssign), VerbEdit: acts(RoleAssign)}},
+	{Key: "audit", Group: "setup", Module: "M30", Cells: map[Verb]Cell{
+		VerbView: acts(AuditRead, AuditExport)}},
 	{Key: "institution", Group: "setup", Module: "M30", Cells: map[Verb]Cell{
 		VerbView: everyone, VerbEdit: acts(InstitutionProfileManage), VerbPublish: acts(InstitutionGoLive),
 		VerbConfigure: acts(InstitutionSettingsManage, CampusManage, ModuleManage)}},

@@ -1541,3 +1541,67 @@ a.x-feecell:hover strong { color: var(--cobalt-700); text-decoration: underline;
 .x-req__late { color: var(--color-danger); font-weight: 600; }
 .x-help__resolved { display: flex; flex-direction: column; gap: 8px; border-color: var(--color-success); }
 .x-reg__help { font: 600 13px/18px var(--font-sans); color: var(--color-primary); }
+/* ---------- Setup → Audit log (A-24, Paper P6-24) ---------- */
+.x-auditnote {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 20px; padding: 10px 14px;
+  border: 1px solid var(--cobalt-200); border-radius: 14px; background: var(--cobalt-50); font: 13px/18px var(--font-sans); color: var(--color-text);
+}
+.x-auditnote p { margin: 0; }
+.x-auditnote strong { color: var(--cobalt-700); font-weight: 600; }
+.x-auditnote__icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 999px; background: var(--cobalt-600); color: #FFFFFF; }
+.x-audit td { vertical-align: middle; }
+.x-audit__sensitive { font: 600 12px/16px var(--font-sans); color: var(--color-danger); }
+.x-audit__row--open td { background: var(--cobalt-50); }
+.c-iconbtn.x-audit__btn { box-shadow: inset 0 0 0 1px var(--color-border); }
+.x-auditentry { display: flex; flex-direction: column; gap: 14px; }
+.x-auditentry__tags { display: flex; align-items: center; gap: 8px; }
+.x-auditentry__tags .c-iconbtn { font-size: 18px; }
+.x-auditentry__facts { margin: 0; border: 1px solid var(--color-border); border-radius: 14px; overflow: hidden; }
+.x-auditentry__facts > div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 11px 14px; font: 13px/18px var(--font-sans); }
+.x-auditentry__facts > div + div { border-top: 1px solid var(--color-border); }
+.x-auditentry__facts dt { color: var(--color-text-muted); }
+.x-auditentry__facts dd { margin: 0; color: var(--color-text); overflow-wrap: anywhere; }
+.x-auditentry__facts a { color: var(--cobalt-700); font-weight: 600; text-decoration: none; }
+.x-auditentry__label { margin: 6px 0 0; font: 600 12px/16px var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
+.x-auditentry__reason { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--sand-50); font: 13px/20px var(--font-sans); color: var(--color-text); }
+.x-auditdiff { width: 100%; border: 1px solid var(--color-border); border-radius: 14px; border-collapse: separate; border-spacing: 0; overflow: hidden; font: 13px/18px var(--font-sans); }
+.x-auditdiff th { padding: 9px 14px; text-align: left; font: 600 11px/14px var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-muted); background: var(--sand-25); border-bottom: 1px solid var(--color-border); }
+.x-auditdiff td { padding: 10px 14px; vertical-align: top; overflow-wrap: anywhere; }
+.x-auditdiff tr + tr td { border-top: 1px solid var(--color-border); }
+.x-auditdiff td:first-child { color: var(--color-text-muted); width: 28%; }
+.x-auditdiff__new { display: inline; padding: 1px 6px; border-radius: 6px; background: var(--leaf-50); color: var(--leaf-700); }
+.x-auditdiff__gone { color: var(--color-danger); text-decoration: line-through; }
+.x-auditrel { margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: 14px; overflow: hidden; }
+.x-auditrel li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font: 13px/18px var(--font-sans); }
+.x-auditrel li + li { border-top: 1px solid var(--color-border); }
+.x-auditrel li a { flex: 1; min-width: 0; color: var(--color-text); text-decoration: none; }
+.x-auditrel li a:hover { text-decoration: underline; }
+.x-auditrel__dot { flex-shrink: 0; width: 6px; height: 6px; border-radius: 999px; background: var(--sand-400); }
+.x-auditrel__dot--done { background: var(--leaf-500); }
+.x-auditexport__sum { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--sand-25); font: 14px/18px var(--font-sans); }
+.x-auditexport__chips { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+.x-auditexport__format { margin: 0; font: 13px/18px var(--font-sans); color: var(--color-text-muted); }
+.x-lockedcard { display: flex; align-items: center; justify-content: center; min-height: 420px; }
+
+/* ---------- Setup → Staff accounts (A-04, Paper P0-04) ---------- */
+.x-staffperson { display: flex; align-items: center; gap: 12px; }
+.x-staff__roles { display: flex; flex-wrap: wrap; gap: 6px; max-width: 460px; }
+.x-staff__head { background: var(--cobalt-50); color: var(--cobalt-700); }
+.x-staff__soon { color: var(--amber-700); }
+.x-sectionhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 24px 0 16px; }
+.x-sectionhead__title { margin: 0 0 2px; font: 600 18px/24px var(--font-sans); letter-spacing: -0.01em; color: var(--color-text); }
+.x-sectionhead p { margin: 0; }
+.x-staffpast { margin-top: 20px; padding: 16px 18px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-bg); }
+.x-staffpast__title { margin: 0 0 8px; font: 600 14px/18px var(--font-sans); color: var(--color-text); }
+.x-staffpast ul { margin: 0; padding: 0; list-style: none; }
+.x-staffpast li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font: 13px/18px var(--font-sans); color: var(--color-text-muted); }
+.x-staffform { display: flex; flex-direction: column; gap: 16px; }
+.x-staffform__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.x-staffform--page { max-width: 640px; padding: 24px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-bg); }
+.x-staffform__actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; }
+.x-staffprofile { max-width: 640px; }
+.x-staffend { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--sand-25); }
+.x-staffend__label { margin: 0 0 6px; font: 600 11px/14px var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
+.x-staffend ul { margin: 0; padding-left: 18px; font: 13px/20px var(--font-sans); color: var(--color-text); }
+.c-btn.x-btn--danger { color: var(--color-danger); }
+@media (max-width: 760px) { .x-staffform__row { grid-template-columns: 1fr; } .x-sectionhead { flex-direction: column; align-items: stretch; } }

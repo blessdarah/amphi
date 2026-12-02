@@ -142,7 +142,7 @@ func (PGStore) EmailTaken(ctx context.Context, email string, except uuid.UUID) (
 func fromRow(r db.ListMembersRow) Member {
 	m := Member{UserID: r.UserID, PersonID: r.PersonID, Subject: r.OidcSubject, GivenNames: r.GivenNames,
 		FamilyName: r.FamilyName, StaffNumber: r.StaffNumber, Contract: Contract(r.Contract), Email: r.Email, Phone: r.Phone,
-		Status: Status(r.Status), InvitedAt: r.InvitedAt, InviteExpiresAt: r.InviteExpiresAt, ActivatedAt: r.ActivatedAt,
+		Status: Status(r.Status), InvitedAt: r.InvitedAt, InviteExpiresAt: r.InviteExpiresAt, ActivatedAt: r.ActivatedAt, LastSignInAt: r.LastSignInAt,
 		DeactivatedAt: r.DeactivatedAt, Version: int(r.Version), CreatedAt: r.CreatedAt}
 	if r.Locale != nil {
 		m.Locale = *r.Locale

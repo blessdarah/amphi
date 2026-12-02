@@ -11,6 +11,7 @@ import (
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
+	"unisys/internal/foundation/auditlog"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
@@ -77,6 +78,7 @@ func buildModules(a *App, inf *infra) {
 		Students: adapter.MeStudents(a.studentDir), Modules: adapter.MeModules(), Clock: inf.clock,
 	})
 	a.staff = newStaff(a, inf)
+	a.auditlog = auditlog.NewService(auditlog.Deps{Tx: inf.db, Access: inf.access, Clock: inf.clock})
 	a.programme = programme.NewService(programme.Deps{
 		Tx: inf.db, Store: programme.NewStore(), Departments: a.orgunitDir, Students: a.studentDir,
 		Access: inf.access, Clock: inf.clock,
@@ -103,6 +105,14 @@ func buildModules(a *App, inf *infra) {
 
 	objects := objectstore.New(objectstore.Config{Endpoint: a.cfg.Storage.Endpoint, Region: a.cfg.Storage.Region, Bucket: a.cfg.Storage.Bucket,
 		AccessKey: a.cfg.Storage.AccessKey, SecretKey: a.cfg.Storage.SecretKey})
+	// The audit log's storage jobs (00038): partitions ahead, daily digests, old months to the bucket.
+	var archive auditlog.Archive
+	if a.cfg.Storage.Endpoint != "" {
+		archive = objects
+	}
+	a.auditJobs = auditlog.NewJobs(auditlog.JobDeps{Tx: inf.db, Partitions: auditlog.PoolPartitions{Pool: inf.db.Pool()},
+		Schools: moduleTenants{db: inf.db, tenants: inf.tenants}, Archive: archive, Clock: inf.clock,
+		HotMonths: a.cfg.Storage.AuditHotMonths})
 	filesStore := files.NewStore()
 	// No virus scanner yet: uploads count as clean only on local and test environments, so a
 	// staging or production school can't rely on a file nobody scanned.

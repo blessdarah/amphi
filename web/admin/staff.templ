@@ -1,0 +1,416 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// Setup → Staff accounts (A-04, Paper P0-04 · Staff accounts list, Invite staff, Staff person
+// record, Deactivate and hand over).
+
+func staffCrumbs(v web.View, more ...c.Crumb) []c.Crumb {
+	out := []c.Crumb{{Label: v.T("web.shell.setup"), Href: "/admin/roles"}}
+	if len(more) == 0 {
+		return append(out, c.Crumb{Label: v.T("web.staff.title")})
+	}
+	return append(append(out, c.Crumb{Label: v.T("web.staff.title"), Href: staffPath}), more...)
+}
+
+templ staffListView(v web.View, shell c.ShellProps, p staffListPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconSetup, Title: v.T("web.staff.title"), Sub: v.T("web.staff.sub"), Crumbs: staffCrumbs(v)}) {
+			if p.CanManage {
+				<a class="c-btn c-btn--primary" href={ templ.SafeURL(openOn(p.Table, "invite", "1")) }>
+					@c.Icon(c.IconPlus, 16)
+					{ v.T("web.staff.invite") }
+				</a>
+			}
+		}
+		if p.Notice != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
+		}
+		if p.Report != nil {
+			@c.BulkReport(*p.Report)
+		}
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.staff.tabs"), p.Tabs, p.Search), Filters: c.Filters(p.FilterBar),
+			Pager: c.Pager(p.Pager), Bulk: c.BulkBarOf(p.Bulk)}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconStudents, Title: v.T("web.staff.none"), Body: v.T("web.staff.none_body")})
+			} else {
+				<table class="c-table x-staff">
+					<thead>
+						<tr>
+							if p.Bulk != nil {
+								<th class="c-bulkcol">
+									@c.BulkAll(p.Bulk.Form, v.T("web.table.select_all"))
+								</th>
+							}
+							<th>{ v.T("web.staff.col.person") }</th>
+							<th>{ v.T("web.staff.col.roles") }</th>
+							<th>{ v.T("web.staff.col.status") }</th>
+							<th>{ v.T("web.staff.col.last") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, x := range p.Rows {
+							<tr>
+								if p.Bulk != nil {
+									<td class="c-bulkcol">
+										@c.BulkCheck(p.Bulk.Form, x.ID.String()+":"+strconv.Itoa(x.Version), countText(v.T("web.table.select_row"), x.Name), false)
+									</td>
+								}
+								<td>
+									<div class="x-staffperson">
+										@c.Avatar(c.AvatarProps{Initials: x.Initials, Tone: avatarToneOf(x.Name)})
+										<div class="c-cell__text">
+											<a class="c-cell__title" href={ templ.SafeURL(x.Href) }>{ x.Name }</a>
+											<span class="c-cell__sub c-mono">{ x.Number }</span>
+										</div>
+									</div>
+								</td>
+								<td>
+									<div class="x-staff__roles">
+										if len(x.Roles) == 0 {
+											<span class="c-tag">{ v.T("web.staff.no_roles") }</span>
+										}
+										for _, r := range x.Roles {
+											<span class={ "c-tag", templ.KV("x-staff__head", r.Head) }>{ r.Label }</span>
+										}
+										if x.More > 0 {
+											<span class="c-tag">{ "+" + strconv.Itoa(x.More) }</span>
+										}
+									</div>
+								</td>
+								<td>
+									@c.Status(x.Status, x.Tone)
+								</td>
+								<td class="x-muted">{ x.LastSignIn }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Invite != nil {
+			@staffInviteDrawer(v, *p.Invite)
+		}
+	}
+}
+
+templ staffInviteDrawer(v web.View, f staffForm) {
+	@c.Drawer(c.DrawerProps{ID: "invite", Title: v.T("web.staff.invite"), Sub: v.T("web.staff.invite.sub"), CloseURL: f.Close,
+		CloseLbl: v.T("web.close"), Footer: staffInviteFoot(v, f)}) {
+		<form id="invite-form" method="post" action="/admin/staff/invite" class="x-staffform">
+			@web.CSRFField(v)
+			<input type="hidden" name="back" value={ f.Back }/>
+			if f.Alert != "" {
+				@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+			}
+			@staffFields(v, f)
+			<p class="x-muted">{ v.T("web.staff.invite.roles_next") }</p>
+		</form>
+	}
+}
+
+templ staffInviteFoot(v web.View, f staffForm) {
+	<span class="x-muted x-grow">{ v.T("web.staff.invite.logged") }</span>
+	@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: f.Close, Variant: c.Secondary})
+	@c.Button(c.ButtonProps{Label: v.T("web.staff.invite.send"), Attrs: templ.Attributes{"form": "invite-form"}})
+}
+
+// staffFields are the account's details, in the invite drawer and on the Profile tab.
+templ staffFields(v web.View, f staffForm) {
+	<div class="x-staffform__row">
+		@c.Field(c.FieldProps{ID: "givenNames", Label: v.T("web.staff.given_names"), Error: f.Errs["givenNames"]}) {
+			@c.TextInput(c.InputProps{ID: "givenNames", Name: "givenNames", Value: f.GivenNames, Invalid: f.Errs["givenNames"] != ""})
+		}
+		@c.Field(c.FieldProps{ID: "familyName", Label: v.T("web.staff.family_name"), Error: f.Errs["familyName"]}) {
+			@c.TextInput(c.InputProps{ID: "familyName", Name: "familyName", Value: f.FamilyName, Invalid: f.Errs["familyName"] != ""})
+		}
+	</div>
+	<div class="x-staffform__row">
+		@c.Field(c.FieldProps{ID: "staffNumber", Label: v.T("web.staff.number"), Hint: v.T("web.staff.number_hint"), Error: f.Errs["staffNumber"]}) {
+			@c.TextInput(c.InputProps{ID: "staffNumber", Name: "staffNumber", Value: f.StaffNumber, Mono: true, Invalid: f.Errs["staffNumber"] != ""})
+		}
+		@c.Field(c.FieldProps{ID: "contract", Label: v.T("web.staff.filter.contract"), Error: f.Errs["contract"]}) {
+			@c.Select(c.SelectProps{ID: "contract", Name: "contract", Selected: f.Contract, Options: []c.Option{
+				{Value: "permanent", Label: v.T("web.staff.contract.permanent")},
+				{Value: "part_time", Label: v.T("web.staff.contract.part_time")},
+				{Value: "visiting", Label: v.T("web.staff.contract.visiting")}}})
+		}
+	</div>
+	@c.Field(c.FieldProps{ID: "email", Label: v.T("web.staff.email"), Hint: v.T("web.staff.email_hint"), Error: f.Errs["email"]}) {
+		@c.TextInput(c.InputProps{ID: "email", Name: "email", Type: "email", Value: f.Email, Invalid: f.Errs["email"] != ""})
+	}
+	<div class="x-staffform__row">
+		@c.Field(c.FieldProps{ID: "phone", Label: v.T("web.staff.phone"), Optional: v.T("web.optional"), Hint: v.T("web.staff.phone_hint"), Error: f.Errs["phone"]}) {
+			@c.TextInput(c.InputProps{ID: "phone", Name: "phone", Type: "tel", Value: f.Phone, Invalid: f.Errs["phone"] != ""})
+		}
+		@c.Field(c.FieldProps{ID: "locale", Label: v.T("web.staff.language"), Error: f.Errs["locale"]}) {
+			@c.Select(c.SelectProps{ID: "locale", Name: "locale", Selected: f.Locale, Options: []c.Option{
+				{Value: "", Label: v.T("web.staff.language.default")},
+				{Value: "en", Label: "English"},
+				{Value: "fr", Label: "Français"}}})
+		}
+	</div>
+}
+
+templ staffRecordView(v web.View, shell c.ShellProps, p staffRecordPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconSetup, Title: p.Name, Sub: staffContact(p),
+			Lead: c.Avatar(c.AvatarProps{Initials: p.Initials, Size: "lg", Tone: avatarToneOf(p.Name)}),
+			Crumbs: staffCrumbs(v, c.Crumb{Label: p.Name})}) {
+			@c.Status(p.Status, p.Tone)
+			if p.CanManage && !p.Self {
+				if staffDialogFits("resend", p.M.Status) {
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.staff.resend"), Href: staffDialogHref(p, "resend"), Variant: c.Secondary})
+				}
+				if staffDialogFits("suspend", p.M.Status) {
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.staff.suspend"), Href: staffDialogHref(p, "suspend"), Variant: c.Secondary})
+				}
+				if staffDialogFits("reactivate", p.M.Status) {
+					@c.LinkButton(c.LinkButtonProps{Label: v.T("web.staff.reactivate"), Href: staffDialogHref(p, "reactivate"), Variant: c.Secondary})
+				}
+				if staffDialogFits("deactivate", p.M.Status) {
+					<a class="c-btn c-btn--secondary x-btn--danger" href={ templ.SafeURL(staffDialogHref(p, "deactivate")) }>{ v.T("web.staff.deactivate") }</a>
+				}
+			}
+		}
+		if p.Notice != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Notice, Role: "status"})
+		}
+		@c.UnderlineTabs(v.T("web.staff.record_tabs"), p.Tabs)
+		switch p.Tab {
+			case "profile":
+				@staffProfileTab(v, p)
+			case "activity":
+				@staffActivityTab(v, p)
+			default:
+				@staffRolesTab(v, p)
+		}
+		if p.Dialog != "" {
+			@staffDialog(v, p)
+		}
+	}
+}
+
+templ staffRolesTab(v web.View, p staffRecordPage) {
+	<div class="x-sectionhead">
+		<div>
+			<h2 class="x-sectionhead__title">{ v.T("web.staff.roles.title") }</h2>
+			<p class="x-muted">{ v.T("web.staff.roles.sub") }</p>
+		</div>
+		if p.CanAssign {
+			<a class="c-btn c-btn--primary" href={ templ.SafeURL(p.AssignHref) }>
+				@c.Icon(c.IconPlus, 16)
+				{ v.T("web.staff.roles.add") }
+			</a>
+		}
+	</div>
+	if !p.CanRoles {
+		@c.Alert(c.AlertProps{Tone: c.Info, Title: v.T("web.staff.roles.hidden")})
+	} else {
+		@c.TableCard(c.TableCardProps{Footer: v.T("web.staff.roles.foot")}) {
+			if len(p.Current) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconShield, Title: v.T("web.staff.roles.none"), Body: v.T("web.staff.roles.none_body")})
+			} else {
+				@staffRolesTable(v, p.Current)
+			}
+		}
+		if len(p.Past) > 0 {
+			<section class="x-staffpast">
+				<h3 class="x-staffpast__title">{ v.T("web.staff.roles.past") }</h3>
+				<ul>
+					for _, a := range p.Past {
+						<li>
+							<span>{ join(" · ", a.Role, a.Scope) }</span>
+							<span class="x-muted">{ join(" – ", a.Since, a.Until) }</span>
+						</li>
+					}
+				</ul>
+			</section>
+		}
+	}
+}
+
+templ staffRolesTable(v web.View, as []staffAssignment) {
+	<table class="c-table">
+		<thead>
+			<tr>
+				<th>{ v.T("web.staff.roles.col.role") }</th>
+				<th>{ v.T("web.staff.roles.col.scope") }</th>
+				<th>{ v.T("web.staff.roles.col.since") }</th>
+				<th>{ v.T("web.staff.roles.col.until") }</th>
+				<th>{ v.T("web.staff.roles.col.by") }</th>
+			</tr>
+		</thead>
+		<tbody>
+			for _, a := range as {
+				<tr>
+					<td>
+						<div class="c-cell__text">
+							<span class="c-cell__title">{ a.Role }</span>
+							<span class="c-cell__sub">{ a.Desc }</span>
+						</div>
+					</td>
+					<td><span class="c-tag">{ a.Scope }</span></td>
+					<td>{ a.Since }</td>
+					<td>
+						if a.Until == "" {
+							<span class="x-muted">{ v.T("web.staff.roles.no_end") }</span>
+						} else {
+							<span class={ templ.KV("x-staff__soon", a.Soon) }>{ a.Until }</span>
+						}
+						if a.Acting {
+							<span class="c-cell__sub">{ v.T("web.staff.roles.acting") }</span>
+						}
+					</td>
+					<td class="x-muted">{ a.By }</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+templ staffProfileTab(v web.View, p staffRecordPage) {
+	<div class="x-sectionhead">
+		<div>
+			<h2 class="x-sectionhead__title">{ v.T("web.staff.profile.title") }</h2>
+			<p class="x-muted">{ v.T("web.staff.profile.sub") }</p>
+		</div>
+	</div>
+	if p.Form != nil && p.CanManage && p.M.Status != "deactivated" {
+		<form method="post" action={ templ.SafeURL(p.Base) } class="x-staffform x-staffform--page">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.Form.Version) }/>
+			if p.Form.Alert != "" {
+				@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Form.Alert, Role: "alert"})
+			}
+			@staffFields(v, *p.Form)
+			<div class="x-staffform__actions">
+				<span class="x-muted">{ v.T("web.staff.invite.logged") }</span>
+				@c.Button(c.ButtonProps{Label: v.T("web.staff.profile.save")})
+			</div>
+		</form>
+	} else {
+		<dl class="x-auditentry__facts x-staffprofile">
+			<div><dt>{ v.T("web.staff.given_names") }</dt><dd>{ p.M.GivenNames }</dd></div>
+			<div><dt>{ v.T("web.staff.family_name") }</dt><dd>{ p.M.FamilyName }</dd></div>
+			<div><dt>{ v.T("web.staff.number") }</dt><dd class="c-mono">{ p.M.StaffNumber }</dd></div>
+			<div><dt>{ v.T("web.staff.filter.contract") }</dt><dd>{ v.T("web.staff.contract." + string(p.M.Contract)) }</dd></div>
+			<div><dt>{ v.T("web.staff.email") }</dt><dd>{ p.M.Email }</dd></div>
+			<div><dt>{ v.T("web.staff.phone") }</dt><dd>{ p.M.Phone }</dd></div>
+		</dl>
+	}
+}
+
+templ staffActivityTab(v web.View, p staffRecordPage) {
+	<div class="x-sectionhead">
+		<div>
+			<h2 class="x-sectionhead__title">{ v.T("web.staff.activity.title") }</h2>
+			<p class="x-muted">{ countText(v.T("web.staff.activity.sub"), p.ActTotal) }</p>
+		</div>
+		<a class="c-btn c-btn--secondary" href={ templ.SafeURL(auditPath + "?period=all&by=" + p.M.UserID.String()) }>{ v.T("web.staff.activity.all") }</a>
+	</div>
+	@c.TableCard(c.TableCardProps{}) {
+		if len(p.Activity) == 0 {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconClock, Title: v.T("web.staff.activity.none"), Body: v.T("web.staff.activity.none_body")})
+		} else {
+			<table class="c-table x-audit">
+				<thead>
+					<tr>
+						<th>{ v.T("web.audit.col.when") }</th>
+						<th>{ v.T("web.audit.col.action") }</th>
+						<th>{ v.T("web.audit.col.record") }</th>
+						<th>{ v.T("web.audit.col.module") }</th>
+						<th>{ v.T("web.audit.col.client") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, x := range p.Activity {
+						<tr>
+							<td class="c-cell__text"><span>{ x.Day }</span><span class="c-cell__sub">{ x.Time }</span></td>
+							<td>
+								<div class="c-cell__text">
+									<a href={ templ.SafeURL(x.Open) }>{ x.Action }</a>
+									if x.Sensitive {
+										<span class="x-audit__sensitive">{ v.T("web.audit.sensitive") }</span>
+									}
+								</div>
+							</td>
+							<td>
+								<div class="c-cell__text">
+									if x.Code != "" {
+										<span class="c-mono">{ x.Code }</span>
+									}
+									<span class="c-cell__sub">{ x.Sub }</span>
+								</div>
+							</td>
+							<td>{ x.Module }</td>
+							<td class="c-cell__text">
+								<span class="c-mono">{ x.IP }</span>
+								<span class="c-cell__sub">{ x.Device }</span>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	}
+}
+
+templ staffDialog(v web.View, p staffRecordPage) {
+	@c.Dialog(c.DialogProps{ID: p.Dialog, Danger: p.Dialog == "deactivate" || p.Dialog == "suspend",
+		Title: countText(v.T("web.staff."+p.Dialog+".title"), p.Name), Body: v.T("web.staff." + p.Dialog + ".body"),
+		CloseURL: p.Base + "?tab=" + p.Tab}) {
+		<form method="post" action={ templ.SafeURL(p.Base + "/" + p.Dialog) } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.M.Version) }/>
+			<input type="hidden" name="tab" value={ p.Tab }/>
+			if p.Alert != "" {
+				@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+			}
+			if p.Dialog == "deactivate" && len(p.Ending) > 0 {
+				<div class="x-staffend">
+					<p class="x-staffend__label">{ countText(v.T("web.staff.deactivate.ending"), strconv.Itoa(len(p.Ending))) }</p>
+					<ul>
+						for _, e := range p.Ending {
+							<li>{ e }</li>
+						}
+					</ul>
+				</div>
+			}
+			if p.Dialog != "resend" {
+				@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.table.reason"), Optional: reasonOptional(v, p.Dialog), Error: p.ReasonErr}) {
+					@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Reason, MaxLength: 500, Invalid: p.ReasonErr != ""})
+				}
+			}
+			<div class="c-dialog__actions">
+				<span class="x-muted x-grow">{ v.T("web.staff.invite.logged") }</span>
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: p.Base + "?tab=" + p.Tab, Variant: c.Secondary})
+				if p.Dialog == "deactivate" || p.Dialog == "suspend" {
+					@c.Button(c.ButtonProps{Label: v.T("web.staff." + p.Dialog + ".submit"), Variant: c.Destructive})
+				} else {
+					@c.Button(c.ButtonProps{Label: v.T("web.staff." + p.Dialog + ".submit")})
+				}
+			</div>
+		</form>
+	}
+}
+
+func staffDialogHref(p staffRecordPage, d string) string {
+	return p.Base + "?tab=" + p.Tab + "&dialog=" + d
+}
+
+func reasonOptional(v web.View, d string) string {
+	if d == "reactivate" {
+		return v.T("web.optional")
+	}
+	return ""
+}
+
+func staffContact(p staffRecordPage) string {
+	return join("  ·  ", p.M.StaffNumber, p.M.Email, p.M.Phone)
+}

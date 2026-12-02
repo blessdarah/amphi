@@ -142,13 +142,13 @@ func (h *handlers) shell(r *http.Request, v web.View, mod, active string) c.Shel
 				item("modules", v.T("web.shell.modules_page"), c.IconGrid, "/setup", count(v.T("web.shell.n_on"), modulesOn)),
 			}},
 			{Label: v.T("web.shell.people"), Items: []c.NavItem{
-				item("staff", v.T("web.shell.staff_accounts"), c.IconStudents, "", ""),
+				item("staff", v.T("web.shell.staff_accounts"), c.IconStudents, "/admin/staff", ""),
 				item("roles", v.T("web.shell.roles"), c.IconShield, "/admin/roles", strconv.Itoa(len(roles.Catalogue))),
 				item("scopes", v.T("web.shell.scopes"), c.IconTree, "/admin/scopes", ""),
 			}},
 			{Label: v.T("web.shell.system"), Items: []c.NavItem{
 				item("integrations", v.T("web.shell.integrations"), c.IconLink, "", ""),
-				item("audit", v.T("web.shell.audit"), c.IconClock, "", ""),
+				item("audit", v.T("web.shell.audit"), c.IconClock, "/admin/audit", ""),
 				item("import", v.T("web.shell.import"), c.IconDownload, "/admin/structure/import", ""),
 			}},
 		}

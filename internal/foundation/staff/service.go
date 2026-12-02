@@ -22,14 +22,24 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	Invite        API POST /v1/staff
-//	Get           API GET /v1/staff/{userId}
-//	List          API GET /v1/staff
-//	Update        API PATCH /v1/staff/{userId}
-//	ResendInvite  API POST /v1/staff/{userId}/invite
-//	Suspend       API POST /v1/staff/{userId}/suspend
-//	Reactivate    API POST /v1/staff/{userId}/reactivate
-//	Deactivate    API POST /v1/staff/{userId}/deactivate
+//	CanRead       web GET /admin/staff · web GET /admin/staff/{id} · web POST /admin/staff/bulk ·
+//	                web POST /admin/staff/invite · web POST /admin/staff/{id} ·
+//	                web POST /admin/staff/{id}/{do}
+//	CanManage     web GET /admin/staff · web GET /admin/staff/{id} · web POST /admin/staff/bulk ·
+//	                web POST /admin/staff/invite · web POST /admin/staff/{id} ·
+//	                web POST /admin/staff/{id}/{do}
+//	Invite        API POST /v1/staff · web POST /admin/staff/invite
+//	Get           API GET /v1/staff/{userId} · web GET /admin/staff/{id} · web POST /admin/staff/bulk ·
+//	                web POST /admin/staff/{id} · web POST /admin/staff/{id}/{do}
+//	List          API GET /v1/staff · web GET /admin/staff · web POST /admin/staff/bulk ·
+//	                web POST /admin/staff/invite
+//	Update        API PATCH /v1/staff/{userId} · web POST /admin/staff/{id}
+//	ResendInvite  API POST /v1/staff/{userId}/invite · web POST /admin/staff/bulk ·
+//	                web POST /admin/staff/{id}/{do}
+//	Suspend       API POST /v1/staff/{userId}/suspend · web POST /admin/staff/{id}/{do}
+//	Reactivate    API POST /v1/staff/{userId}/reactivate · web POST /admin/staff/{id}/{do}
+//	Deactivate    API POST /v1/staff/{userId}/deactivate · web POST /admin/staff/bulk ·
+//	                web POST /admin/staff/{id}/{do}
 //
 // End of service index.
 
@@ -56,6 +66,21 @@ func NewService(d Deps) *Service { return &Service{d: d} }
 // last and its failure doesn't undo the account (resend it). Other changes call the
 // provider inside the transaction, after the row is saved, so a provider failure rolls the
 // change back.
+
+// CanRead is whether the caller may list and read staff accounts (staff.read).
+func (s *Service) CanRead(ctx context.Context) bool { return s.can(ctx, access.StaffRead) }
+
+// CanManage is whether the caller may invite and change staff accounts (staff.manage).
+func (s *Service) CanManage(ctx context.Context) bool { return s.can(ctx, access.StaffManage) }
+
+func (s *Service) can(ctx context.Context, a access.Action) bool {
+	ok := false
+	_ = s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		ok = access.Require(ctx, s.d.Access, a, access.Resource{Type: "staff"}) == nil
+		return nil
+	})
+	return ok
+}
 
 // Invited is the result of an invite: the account, and whether the invite email went out.
 type Invited struct {
