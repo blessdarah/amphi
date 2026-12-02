@@ -77,6 +77,43 @@ func RealIP(trusted []string) Middleware {
 	}
 }
 
+// Client is where a request came from, for the audit log: the client's IP address (after RealIP)
+// and its User-Agent, cut to 300 bytes.
+type Client struct {
+	IP        string // "" when RemoteAddr has no host
+	UserAgent string
+}
+
+type clientKey struct{}
+
+// ClientFrom is the request's client; zero outside a request (a job, the worker).
+func ClientFrom(ctx context.Context) Client { c, _ := ctx.Value(clientKey{}).(Client); return c }
+
+// WithClient puts the client in ctx (tests, and the middleware below).
+func WithClient(ctx context.Context, c Client) context.Context {
+	return context.WithValue(ctx, clientKey{}, c)
+}
+
+// ClientInfo records the request's client in its context. It goes after RealIP.
+func ClientInfo() Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			host, _, err := net.SplitHostPort(r.RemoteAddr)
+			if err != nil {
+				host = r.RemoteAddr
+			}
+			if net.ParseIP(host) == nil {
+				host = ""
+			}
+			ua := r.UserAgent()
+			if len(ua) > 300 {
+				ua = strings.ToValidUTF8(ua[:300], "")
+			}
+			next.ServeHTTP(w, r.WithContext(WithClient(r.Context(), Client{IP: host, UserAgent: ua})))
+		})
+	}
+}
+
 // SecurityHeaders sets HSTS, nosniff, frame and referrer policy, and a strict CSP.
 func SecurityHeaders() Middleware {
 	return func(next http.Handler) http.Handler {

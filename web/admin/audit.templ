@@ -1,0 +1,271 @@
+package admin
+
+import (
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// Setup → Audit log (A-24, Paper P6-24 · Audit log, Audit entry diff drawer, Export audit modal,
+// Audit log no access).
+
+func auditCrumbs(v web.View) []c.Crumb {
+	return []c.Crumb{{Label: v.T("web.shell.setup"), Href: "/admin/roles"}, {Label: v.T("web.audit.title")}}
+}
+
+templ auditView(v web.View, shell c.ShellProps, p auditPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconSetup, Title: v.T("web.audit.title"), Sub: v.T("web.audit.sub"), Crumbs: auditCrumbs(v)}) {
+			if p.CanExport {
+				<a class="c-btn c-btn--secondary" href={ templ.SafeURL(openOn(p.Table, "export", "1")) }>
+					@c.Icon(c.IconDownload, 16)
+					{ v.T("web.audit.export") }
+				</a>
+			}
+		}
+		<div class="x-auditnote" role="note">
+			<span class="x-auditnote__icon" aria-hidden="true">
+				@c.Icon(c.IconLock, 15)
+			</span>
+			<p><strong>{ v.T("web.audit.readonly") }</strong> { v.T("web.audit.readonly_body") }</p>
+		</div>
+		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.audit.tabs"), p.Tabs, p.Search), Filters: c.Filters(p.FilterBar),
+			Footer: p.Foot, Pager: c.Pager(p.Pager)}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconClock, Title: v.T("web.audit.none"), Body: v.T("web.audit.none_body")})
+			} else {
+				<table class="c-table x-audit">
+					<thead>
+						<tr>
+							<th>{ v.T("web.audit.col.when") }</th>
+							<th>{ v.T("web.audit.col.who") }</th>
+							<th>{ v.T("web.audit.col.action") }</th>
+							<th>{ v.T("web.audit.col.record") }</th>
+							<th>{ v.T("web.audit.col.module") }</th>
+							<th>{ v.T("web.audit.col.client") }</th>
+							<th><span class="x-sr">{ v.T("web.structure.col.actions") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, x := range p.Rows {
+							<tr class={ templ.KV("x-audit__row--open", p.Entry != nil && p.Entry.ID == x.ID) }>
+								<td class="c-cell__text">
+									<span>{ x.Day }</span>
+									<span class="c-cell__sub">{ x.Time }</span>
+								</td>
+								<td>
+									<div class="c-cell__text">
+										<span class="c-cell__title">{ x.Who }</span>
+										if x.Role != "" {
+											<span class="c-cell__sub">{ x.Role }</span>
+										}
+									</div>
+								</td>
+								<td>
+									<div class="c-cell__text">
+										<span>{ x.Action }</span>
+										if x.Sensitive {
+											<span class="x-audit__sensitive">{ v.T("web.audit.sensitive") }</span>
+										}
+									</div>
+								</td>
+								<td>
+									<div class="c-cell__text">
+										if x.Code != "" {
+											<span class="c-mono">{ x.Code }</span>
+										}
+										if x.Sub != "" {
+											<span class="c-cell__sub x-clip">{ x.Sub }</span>
+										}
+									</div>
+								</td>
+								<td>{ x.Module }</td>
+								<td>
+									<div class="c-cell__text">
+										if x.IP != "" {
+											<span class="c-mono">{ x.IP }</span>
+										} else {
+											<span class="x-muted">—</span>
+										}
+										if x.Device != "" {
+											<span class="c-cell__sub">{ x.Device }</span>
+										}
+									</div>
+								</td>
+								<td class="x-actions">
+									<a class="c-iconbtn x-audit__btn" href={ templ.SafeURL(x.Open) } aria-label={ v.T("web.audit.open") } title={ v.T("web.audit.open") }>
+										@c.Icon(c.IconEye, 16)
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.Entry != nil {
+			@auditDrawerView(v, *p.Entry)
+		}
+		if p.Export != nil {
+			@auditExportView(v, *p.Export)
+		}
+	}
+}
+
+templ auditDrawerView(v web.View, e auditEntry) {
+	@c.Drawer(c.DrawerProps{ID: "entry", Title: e.Title, Sub: v.T("web.audit.entry"), CloseURL: e.Close, CloseLbl: v.T("web.close"),
+		Footer: auditDrawerFoot(v, e)}) {
+		<div class="x-auditentry">
+			<div class="x-auditentry__tags">
+				<span class="c-tag c-mono">{ e.Ref }</span>
+				if e.Sensitive {
+					@c.Status(v.T("web.audit.sensitive"), c.Danger)
+				}
+				<span class="x-grow"></span>
+				if e.Prev != "" {
+					<a class="c-iconbtn x-audit__btn" href={ templ.SafeURL(e.Prev) } aria-label={ v.T("web.audit.prev") }>‹</a>
+				}
+				if e.Next != "" {
+					<a class="c-iconbtn x-audit__btn" href={ templ.SafeURL(e.Next) } aria-label={ v.T("web.audit.next") }>›</a>
+				}
+			</div>
+			<dl class="x-auditentry__facts">
+				<div><dt>{ v.T("web.audit.when") }</dt><dd>{ e.When }</dd></div>
+				<div>
+					<dt>{ v.T("web.audit.col.who") }</dt>
+					<dd>
+						<strong>{ e.Who }</strong>
+						if e.As != "" {
+							{ " " + v.T("web.audit.holds") + " " + e.As }
+						}
+					</dd>
+				</div>
+				<div>
+					<dt>{ v.T("web.audit.col.record") }</dt>
+					<dd>
+						if e.RecordHref != "" {
+							<a href={ templ.SafeURL(e.RecordHref) }>{ e.Record }</a>
+						} else {
+							{ e.Record }
+						}
+					</dd>
+				</div>
+				<div>
+					<dt>{ v.T("web.audit.col.client") }</dt>
+					<dd>
+						if e.Client != "" {
+							{ e.Client }
+						} else {
+							<span class="x-muted">{ v.T("web.audit.no_client") }</span>
+						}
+					</dd>
+				</div>
+			</dl>
+			<h3 class="x-auditentry__label">{ v.T("web.audit.changed") }</h3>
+			if len(e.Changes) == 0 {
+				<p class="x-muted">{ v.T("web.audit.no_changes") }</p>
+			} else {
+				<table class="x-auditdiff">
+					<thead>
+						<tr><th>{ v.T("web.audit.field") }</th><th>{ v.T("web.audit.before") }</th><th>{ v.T("web.audit.after") }</th></tr>
+					</thead>
+					<tbody>
+						for _, f := range e.Changes {
+							<tr>
+								<td>{ f.Name }</td>
+								<td>
+									if f.Before == "" {
+										<span class="x-muted">—</span>
+									} else {
+										<span class={ templ.KV("x-auditdiff__gone", f.After == "") }>{ f.Before }</span>
+									}
+								</td>
+								<td>
+									if f.After == "" {
+										<span class="x-muted">—</span>
+									} else {
+										<span class="x-auditdiff__new">{ f.After }</span>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+			if e.Reason != "" {
+				<h3 class="x-auditentry__label">{ v.T("web.audit.reason") }</h3>
+				<blockquote class="x-auditentry__reason">{ "“" + e.Reason + "”" }</blockquote>
+			}
+			if len(e.Related) > 0 {
+				<h3 class="x-auditentry__label">{ v.T("web.audit.related") }</h3>
+				<ul class="x-auditrel">
+					for _, x := range e.Related {
+						<li>
+							<span class={ "x-auditrel__dot", templ.KV("x-auditrel__dot--done", x.Done) } aria-hidden="true"></span>
+							<a href={ templ.SafeURL(x.Href) }>{ x.Label }</a>
+							<span class="x-muted">{ x.When }</span>
+						</li>
+					}
+				</ul>
+			}
+		</div>
+	}
+}
+
+templ auditDrawerFoot(v web.View, e auditEntry) {
+	<p class="x-muted x-grow">
+		@c.Icon(c.IconLock, 13)
+		{ v.T("web.audit.readonly_foot") }
+	</p>
+	if e.RecordHref != "" {
+		@c.LinkButton(c.LinkButtonProps{Label: v.T("web.audit.open_record"), Href: e.RecordHref, Variant: c.Secondary})
+	}
+}
+
+templ auditExportView(v web.View, x auditExport) {
+	@c.Dialog(c.DialogProps{ID: "export", Title: v.T("web.audit.export.title"), Body: v.T("web.audit.export.body"), CloseURL: x.Close}) {
+		<form method="post" action="/admin/audit/export" class="x-dialogform" hx-boost="false">
+			@web.CSRFField(v)
+			<input type="hidden" name="back" value={ x.Back }/>
+			if x.Alert != "" {
+				@c.Alert(c.AlertProps{Tone: c.Danger, Title: x.Alert, Role: "alert"})
+			}
+			<div class="x-auditexport__sum">
+				<strong>{ countText(v.T("web.audit.export.entries"), x.Count) }</strong>
+				<span class="x-auditexport__chips">
+					<span class="c-chip"><span class="c-chip__field">{ v.T("web.audit.filter.date") }</span> <span class="c-chip__value">{ x.Period }</span></span>
+					<span class="x-muted">{ x.Scope }</span>
+				</span>
+			</div>
+			<p class="x-auditexport__format">{ v.T("web.audit.export.format") }</p>
+			<label class="c-check">
+				<input type="checkbox" name="values" value="1" checked?={ x.Values }/>
+				{ v.T("web.audit.export.values") }
+			</label>
+			<label class="c-check">
+				<input type="checkbox" name="ip" value="1" checked?={ x.IP }/>
+				{ v.T("web.audit.export.ip") }
+			</label>
+			@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.audit.export.reason"), Error: x.ReasonErr}) {
+				@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: x.Reason, MaxLength: 500, Invalid: x.ReasonErr != "",
+					Placeholder: v.T("web.audit.export.reason_placeholder")})
+			}
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.audit.export.personal"), Body: v.T("web.audit.export.personal_body")})
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: x.Close, Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: countText(v.T("web.audit.export.submit"), x.Count)})
+			</div>
+		</form>
+	}
+}
+
+// auditLocked is the page for people without audit.read (Paper P6-24 · Audit log no access).
+templ auditLocked(v web.View, shell c.ShellProps) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconSetup, Title: v.T("web.audit.title"), Crumbs: auditCrumbs(v)})
+		<section class="c-tablecard x-lockedcard">
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconLock, Title: v.T("web.audit.locked.title"), Body: v.T("web.audit.locked.body")}) {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.access.locked.home"), Href: "/home", Variant: c.Secondary})
+			}
+		</section>
+	}
+}

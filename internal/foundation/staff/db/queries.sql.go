@@ -31,7 +31,7 @@ func (q *Queries) EmailTaken(ctx context.Context, arg EmailTakenParams) (bool, e
 
 const getMember = `-- name: GetMember :one
 select u.id as user_id, u.person_id, u.oidc_subject, u.locale, u.status, u.version, u.invited_at, u.invite_expires_at,
-       u.activated_at, u.deactivated_at, u.created_at, p.given_names, p.family_name,
+       u.activated_at, u.deactivated_at, u.created_at, u.last_sign_in_at, p.given_names, p.family_name,
        s.staff_number, s.contract, s.email, s.phone
 from users u
 join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
@@ -56,6 +56,7 @@ type GetMemberRow struct {
 	ActivatedAt     *time.Time
 	DeactivatedAt   *time.Time
 	CreatedAt       time.Time
+	LastSignInAt    *time.Time
 	GivenNames      string
 	FamilyName      string
 	StaffNumber     string
@@ -79,6 +80,7 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 		&i.ActivatedAt,
 		&i.DeactivatedAt,
 		&i.CreatedAt,
+		&i.LastSignInAt,
 		&i.GivenNames,
 		&i.FamilyName,
 		&i.StaffNumber,
@@ -176,7 +178,7 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 
 const listMembers = `-- name: ListMembers :many
 select u.id as user_id, u.person_id, u.oidc_subject, u.locale, u.status, u.version, u.invited_at, u.invite_expires_at,
-       u.activated_at, u.deactivated_at, u.created_at, p.given_names, p.family_name,
+       u.activated_at, u.deactivated_at, u.created_at, u.last_sign_in_at, p.given_names, p.family_name,
        s.staff_number, s.contract, s.email, s.phone
 from users u
 join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
@@ -218,6 +220,7 @@ type ListMembersRow struct {
 	ActivatedAt     *time.Time
 	DeactivatedAt   *time.Time
 	CreatedAt       time.Time
+	LastSignInAt    *time.Time
 	GivenNames      string
 	FamilyName      string
 	StaffNumber     string
@@ -257,6 +260,7 @@ func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]Lis
 			&i.ActivatedAt,
 			&i.DeactivatedAt,
 			&i.CreatedAt,
+			&i.LastSignInAt,
 			&i.GivenNames,
 			&i.FamilyName,
 			&i.StaffNumber,

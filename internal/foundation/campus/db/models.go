@@ -5,6 +5,7 @@
 package db
 
 import (
+	"net/netip"
 	"time"
 
 	"github.com/google/uuid"
@@ -263,6 +264,8 @@ type AuditLog struct {
 	After      []byte
 	RequestID  *string
 	Reason     *string
+	Ip         *netip.Addr
+	UserAgent  *string
 }
 
 type BankSlip struct {
@@ -1488,6 +1491,7 @@ type User struct {
 	InviteExpiresAt *time.Time
 	ActivatedAt     *time.Time
 	DeactivatedAt   *time.Time
+	LastSignInAt    *time.Time
 }
 
 type Waiver struct {

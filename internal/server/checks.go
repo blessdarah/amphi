@@ -16,6 +16,7 @@ import (
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
+	"unisys/internal/foundation/auditlog"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
@@ -94,6 +95,7 @@ func i18nKeys(a *App) []string {
 	keys = append(keys, fee.ScholarshipErrorCodes...)
 	keys = append(keys, "fee.item.penalty", "fee.line.penalty")
 	keys = append(keys, payment.ErrorCodes...)
+	keys = append(keys, auditlog.ErrorCodes...)
 	keys = append(keys, registration.ErrorCodes...)
 	keys = append(keys, notification.ErrorCodes...)
 	keys = append(keys, notification.TemplateKeys()...)

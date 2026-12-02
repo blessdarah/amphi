@@ -11,7 +11,7 @@ values ($1, $2, $3, $4, $5, $6, $7, $7);
 
 -- name: GetMember :one
 select u.id as user_id, u.person_id, u.oidc_subject, u.locale, u.status, u.version, u.invited_at, u.invite_expires_at,
-       u.activated_at, u.deactivated_at, u.created_at, p.given_names, p.family_name,
+       u.activated_at, u.deactivated_at, u.created_at, u.last_sign_in_at, p.given_names, p.family_name,
        s.staff_number, s.contract, s.email, s.phone
 from users u
 join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id
@@ -24,7 +24,7 @@ select 1 from users where tenant_id = $1 and id = $2 for update;
 -- name: ListMembers :many
 -- Ordered by family name, then given names, then id. after_* is the last row of the previous page.
 select u.id as user_id, u.person_id, u.oidc_subject, u.locale, u.status, u.version, u.invited_at, u.invite_expires_at,
-       u.activated_at, u.deactivated_at, u.created_at, p.given_names, p.family_name,
+       u.activated_at, u.deactivated_at, u.created_at, u.last_sign_in_at, p.given_names, p.family_name,
        s.staff_number, s.contract, s.email, s.phone
 from users u
 join persons p on p.tenant_id = u.tenant_id and p.id = u.person_id

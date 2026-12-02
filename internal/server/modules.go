@@ -11,6 +11,7 @@ import (
 	"unisys/internal/finance/fee"
 	"unisys/internal/finance/hold"
 	"unisys/internal/finance/payment"
+	"unisys/internal/foundation/auditlog"
 	"unisys/internal/foundation/calendar"
 	"unisys/internal/foundation/campus"
 	"unisys/internal/foundation/course"
@@ -74,6 +75,7 @@ func buildModules(a *App, inf *infra) {
 		Students: adapter.MeStudents(a.studentDir), Modules: adapter.MeModules(), Clock: inf.clock,
 	})
 	a.staff = newStaff(a, inf)
+	a.auditlog = auditlog.NewService(auditlog.Deps{Tx: inf.db, Access: inf.access, Clock: inf.clock})
 	a.programme = programme.NewService(programme.Deps{
 		Tx: inf.db, Store: programme.NewStore(), Departments: a.orgunitDir, Students: a.studentDir,
 		Access: inf.access, Clock: inf.clock,

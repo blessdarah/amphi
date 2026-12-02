@@ -53,6 +53,7 @@ type Member struct {
 	InviteExpiresAt *time.Time
 	ActivatedAt     *time.Time
 	DeactivatedAt   *time.Time
+	LastSignInAt    *time.Time // the latest web sign-in; nil when never
 	Version         int
 	CreatedAt       time.Time
 }
