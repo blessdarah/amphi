@@ -31,7 +31,7 @@ type Entry struct {
 	ActorID    *uuid.UUID
 	ActorName  string   // "" when not a user or no person record
 	ActorRoles []string // role keys the actor holds now (the log doesn't keep the role used)
-	Subject    string   // the person the record names (UserID field), if any
+	Subject    string   // the person the record names (its UserID or userId field), if any
 	Reason     string
 	IP         string // "" for entries from before the IP was kept, and jobs
 	UserAgent  string
@@ -172,36 +172,51 @@ func show(v json.RawMessage) string {
 	return string(v)
 }
 
-// codeFields name what a record is called, in the order tried.
+// codeFields name what a record is called, in the order tried. Keys are matched ignoring case:
+// most records are written with Go's field names (Matricule), some AuditView methods write
+// camelCase JSON (matricule, titleEn).
 var codeFields = []string{"Reference", "Matricule", "Number", "StaffNumber", "Code", "CourseCode", "Key", "Role"}
 
 // nameFields describe the record under its code.
-var nameFields = []string{"NameEN", "Name", "Title", "TitleEN"}
+var nameFields = []string{"NameEN", "Name", "TitleEN", "Title"}
+
+// snapshot is a record's top-level fields, after over before, keyed in lower case.
+func (e Entry) snapshot() map[string]string {
+	out := map[string]string{}
+	for _, raw := range []json.RawMessage{e.Before, e.After} {
+		for k, v := range fields(raw) {
+			if v != "" || out[strings.ToLower(k)] == "" {
+				out[strings.ToLower(k)] = v
+			}
+		}
+	}
+	return out
+}
+
+// Field is a top-level field of the record as saved (after, else before), its name matched
+// ignoring case; "" when absent. Unlike Changes it includes fields that didn't change (the UserID
+// of a role whose end date moved).
+func (e Entry) Field(name string) string { return e.snapshot()[strings.ToLower(name)] }
 
 // Record is how the page names an entry's record: a code ("HU24-CSC-0412") and a line under it
 // (the person it names, or its name).
 func (e Entry) Record() (code, sub string) {
-	f := fields(e.After)
-	for k, v := range fields(e.Before) {
-		if _, ok := f[k]; !ok {
-			f[k] = v
-		}
-	}
+	f := e.snapshot()
 	for _, k := range codeFields {
-		if v := f[k]; v != "" && len(v) <= 60 && !strings.HasPrefix(v, "{") && !digitsOnly(v) {
+		if v := f[strings.ToLower(k)]; v != "" && len(v) <= 60 && !strings.HasPrefix(v, "{") && !digitsOnly(v) {
 			code = v
 			break
 		}
 	}
 	sub = e.Subject
 	if sub == "" {
-		if g, fam := f["GivenNames"], f["FamilyName"]; fam != "" {
+		if g, fam := f["givennames"], f["familyname"]; fam != "" {
 			sub = strings.TrimSpace(g + " " + fam)
 		}
 	}
 	if sub == "" {
 		for _, k := range nameFields {
-			if v := f[k]; v != "" && len(v) <= 80 {
+			if v := f[strings.ToLower(k)]; v != "" && len(v) <= 80 {
 				sub = v
 				break
 			}

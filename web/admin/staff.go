@@ -30,8 +30,9 @@ import (
 
 const staffPath = "/admin/staff"
 
-// staffLoad is the most accounts the list reads at once (it filters and pages in memory).
-const staffLoad = 5000
+// StaffPageSize is how many accounts the list reads per query; it reads on until it has them all.
+// A variable so a test can make it small.
+var StaffPageSize = 5000
 
 type staffListPage struct {
 	Table     web.Table
@@ -94,10 +95,20 @@ func (h *handlers) renderStaffList(w http.ResponseWriter, r *http.Request, statu
 	p := staffListPage{Table: t, CanManage: h.d.Staff.CanManage(ctx), Report: web.BulkReportOf(r),
 		Notice: staffNotice(v, r.URL.Query().Get("done"))}
 	q := t.Get("q")
-	page, err := h.d.Staff.List(ctx, staff.Filter{Query: q}, staffLoad)
-	if err != nil {
-		h.problem(w, r, err)
-		return
+	// Every account matching the search, page by page (the list filters, counts and pages them
+	// in memory, so it must have them all).
+	var all []staff.Member
+	for f := (staff.Filter{Query: q}); ; {
+		page, err := h.d.Staff.List(ctx, f, StaffPageSize)
+		if err != nil {
+			h.problem(w, r, err)
+			return
+		}
+		all = append(all, page.Items...)
+		if page.Next == nil {
+			break
+		}
+		f.After = page.Next
 	}
 	held := h.heldRoles(ctx)
 	now := h.d.Clock.Now()
@@ -107,10 +118,8 @@ func (h *handlers) renderStaffList(w http.ResponseWriter, r *http.Request, statu
 		p.Tab = ""
 	}
 	counts := map[string]int{}
-	var all []staff.Member
-	for _, m := range page.Items {
+	for _, m := range all {
 		counts[string(m.Status)]++
-		all = append(all, m)
 	}
 	role, contract := t.Get("role"), t.Get("contract")
 	roleCounts, contractCounts := map[string]int{}, map[string]int{}

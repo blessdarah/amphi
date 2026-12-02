@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -63,6 +64,7 @@ type auditRow struct {
 
 // auditEntry is the drawer.
 type auditEntry struct {
+	ID         uuid.UUID // the open row is highlighted by id, not by Ref
 	Title, Ref string
 	Sensitive  bool
 	When       string
@@ -149,8 +151,26 @@ func (h *handlers) renderAudit(w http.ResponseWriter, r *http.Request, status in
 		p.Tabs[1].Tone = ""
 	}
 	p.Search = c.SearchProps{Action: t.Path, Value: f.Query, Placeholder: v.T("web.audit.search"), Hidden: t.Keep("q")}
-	p.FilterBar = t.Filters(v, v.T(plural(page.Total, "web.audit.match_one", "web.audit.match")), page.Total,
+	// The Date filter is always applied: with none chosen it is the last 7 days, shown as a chip
+	// like a chosen one. Its × switches between that default and All time.
+	dated := t
+	if dated.Get("period") == "" {
+		dated.Query = cloneValues(t.Query)
+		dated.Query.Set("period", period)
+	}
+	p.FilterBar = dated.Filters(v, v.T(plural(page.Total, "web.audit.match_one", "web.audit.match")), page.Total,
 		auditFilters(v, period, facets)...)
+	dateIs := strings.ReplaceAll(v.T("web.table.is"), "{field}", v.T("web.audit.filter.date"))
+	for i, ch := range p.FilterBar.Chips {
+		if ch.Field != dateIs {
+			continue
+		}
+		if period == "all" {
+			p.FilterBar.Chips[i].Remove = t.Href("period", "")
+		} else {
+			p.FilterBar.Chips[i].Remove = t.Href("period", "all")
+		}
+	}
 	p.Pager = t.Pager(v, page.Total, len(p.Rows))
 	p.Foot = strings.NewReplacer("{period}", v.T("web.audit.period_in."+period), "{zone}", zoneName(ctx, now)).
 		Replace(v.T("web.audit.foot"))
@@ -331,7 +351,7 @@ func zoneName(ctx context.Context, now time.Time) string {
 
 // auditDrawer is the entry's drawer; rows (the page) give its previous and next links.
 func (h *handlers) auditDrawer(ctx context.Context, v web.View, t web.Table, e auditlog.Entry, rows []auditRow) *auditEntry {
-	d := &auditEntry{Title: actionLabel(v, e), Ref: auditRef(e.ID), Sensitive: e.Sensitive(),
+	d := &auditEntry{Title: actionLabel(v, e), ID: e.ID, Ref: auditRef(e.ID), Sensitive: e.Sensitive(),
 		Close: here(t), Reason: e.Reason, Changes: readableChanges(ctx, v, e.Changes())}
 	local := dash.Now(ctx, fixedClock{e.At})
 	name, _ := local.Zone()
@@ -393,14 +413,9 @@ func recordHref(e auditlog.Entry) string {
 }
 
 func uuidField(e auditlog.Entry, name string) string {
-	for _, f := range e.Changes() {
-		if f.Name == name {
-			if _, err := uuid.Parse(f.After); err == nil {
-				return f.After
-			}
-			if _, err := uuid.Parse(f.Before); err == nil {
-				return f.Before
-			}
+	if v := e.Field(name); v != "" {
+		if _, err := uuid.Parse(v); err == nil {
+			return v
 		}
 	}
 	return ""
@@ -437,7 +452,11 @@ func (h *handlers) auditExportPost(w http.ResponseWriter, r *http.Request) {
 	if !strings.HasPrefix(back, auditPath) {
 		back = auditPath
 	}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, back, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, back, nil)
+	if err != nil { // a malformed address: export the plain list's default view
+		back = auditPath
+		req, _ = http.NewRequestWithContext(ctx, http.MethodGet, back, nil)
+	}
 	t := listTable(req, auditPath, "entry", "export")
 	f, period := auditFilter(ctx, h, t)
 	values, withIP := r.PostFormValue("values") != "", r.PostFormValue("ip") != ""
@@ -569,8 +588,20 @@ func words(name string) string {
 	return strings.Join(parts, " ")
 }
 
-// auditRef is how an entry is cited: AUD-01A21215.
-func auditRef(id uuid.UUID) string { return "AUD-" + strings.ToUpper(id.String()[:8]) }
+func cloneValues(q url.Values) url.Values {
+	out := url.Values{}
+	for k, vs := range q {
+		out[k] = append([]string(nil), vs...)
+	}
+	return out
+}
+
+// auditRef is how an entry is cited: AUD-7C3DFEBE0D1C. Ids are UUIDv7, whose first characters are
+// the time (entries weeks apart share them), so the reference is the id's last twelve: random.
+func auditRef(id uuid.UUID) string {
+	s := id.String()
+	return "AUD-" + strings.ToUpper(s[len(s)-12:])
+}
 
 // countText puts a formatted count in a catalogue string's {n}.
 func countText(s, n string) string { return strings.ReplaceAll(s, "{n}", n) }

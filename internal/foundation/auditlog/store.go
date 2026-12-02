@@ -104,7 +104,7 @@ func entries(ctx context.Context, where string, args []any, offset, limit int) (
 	  left join users au on au.tenant_id = a.tenant_id and au.id = a.actor_id
 	  left join persons ap on ap.tenant_id = au.tenant_id and ap.id = au.person_id
 	  left join users su on su.tenant_id = a.tenant_id
-	    and su.id::text = coalesce(a.after ->> 'UserID', a.before ->> 'UserID')
+	    and su.id::text = coalesce(a.after ->> 'UserID', a.before ->> 'UserID', a.after ->> 'userId', a.before ->> 'userId')
 	  left join persons sp on sp.tenant_id = su.tenant_id and sp.id = su.person_id
 	  where ` + where + `
 	  order by a.occurred_at desc, a.id desc

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"unisys/internal/foundation/staff"
+	adminweb "unisys/web/admin"
 )
 
 // Setup → Staff accounts and Audit log (A-04, A-24, Paper P0-04, P6-24) through the real router:
@@ -65,9 +66,14 @@ func TestWebStaffAndAuditLog(t *testing.T) {
 	contains(t, "record", body, "Mirabel Ngwa", "HU-ST-01102", "Invite sent", "Invite sent. Now give them their roles.",
 		"No current roles", "Resend invite", "Deactivate…")
 
-	// The list: both invited, searchable.
+	// The list: both invited, searchable, and all read even one account per query.
 	_, body, _ = admin.get("/admin/staff?status=invited")
 	contains(t, "invited tab", body, "Mirabel Ngwa", "Joseph Tita", "2 people match")
+	pageSize := adminweb.StaffPageSize
+	adminweb.StaffPageSize = 1
+	_, body, _ = admin.get("/admin/staff?status=invited")
+	adminweb.StaffPageSize = pageSize
+	contains(t, "one account per query", body, "Mirabel Ngwa", "Joseph Tita", "2 people match")
 	_, body, _ = admin.get("/admin/staff?q=HU-ST-0110")
 	if !strings.Contains(body, "Mirabel Ngwa") || strings.Contains(body, "Joseph Tita") {
 		t.Fatal("search by staff number")
@@ -121,7 +127,9 @@ func TestWebStaffAndAuditLog(t *testing.T) {
 	}
 	st, body, _ = admin.get("/admin/audit")
 	contains(t, "audit", body, "Audit log", "Read-only.", "Invited staff", "Deactivated staff", "Updated staff",
-		"HU-ST-01102", "192.0.2.1", "Sensitive", "Date", "Last 7 days")
+		"HU-ST-01102", "192.0.2.1", "Sensitive",
+		// The default date range shows as a chip whose × goes to All time.
+		`<span class="c-chip__field">Date is</span> <span class="c-chip__value">Last 7 days</span>`, `href="/admin/audit?period=all"`)
 	if st != 200 {
 		t.Fatalf("audit: %d", st)
 	}
@@ -154,8 +162,13 @@ func TestWebStaffAndAuditLog(t *testing.T) {
 		!strings.Contains(body, "192.0.2.1") || strings.Contains(body, "Joseph") {
 		t.Fatalf("export: %d %.300s", st, body)
 	}
+	// A malformed return address exports the default view rather than failing.
+	st, body, _ = admin.post("/admin/audit/export", url.Values{"back": {"/admin/audit%zz"}, "reason": {"Check"}})
+	if st != 200 || !strings.HasPrefix(body, "id,occurred_at,actor") {
+		t.Fatalf("malformed back: %d %.200s", st, body)
+	}
 	_, body, _ = admin.get("/admin/audit?view=exports")
-	contains(t, "exports tab", body, "Exported the audit log", "1 entry matches")
+	contains(t, "exports tab", body, "Exported the audit log", "2 entries match")
 	if st, _, _ = bursar.post("/admin/audit/export", url.Values{"reason": {"x"}}); st != 403 {
 		t.Fatalf("bursar export: %d", st)
 	}

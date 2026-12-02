@@ -87,3 +87,24 @@ func TestSensitiveSQLMatchesGo(t *testing.T) {
 		t.Fatalf("sql %q", s)
 	}
 }
+
+// Some AuditView methods write camelCase keys (matricule, titleEn, userId): they name the record
+// as well as Go's field names do, and Field finds a field that didn't change.
+func TestRecordAndFieldIgnoreCase(t *testing.T) {
+	e := Entry{After: json.RawMessage(`{"reference":"APP-2026-0042","titleEn":"BSc Computer Science","status":"submitted"}`)}
+	if code, sub := e.Record(); code != "APP-2026-0042" || sub != "BSc Computer Science" {
+		t.Fatalf("camelCase record: %q %q", code, sub)
+	}
+	e = Entry{Before: json.RawMessage(`{"matricule":"HU24-CSC-0412","givenNames":"Ada","familyName":"Fon"}`), After: json.RawMessage(`null`)}
+	if code, sub := e.Record(); code != "HU24-CSC-0412" || sub != "Ada Fon" {
+		t.Fatalf("before only: %q %q", code, sub)
+	}
+	user := "01a216cb-0588-7655-82ba-8606d3db6dc6"
+	e = Entry{Before: json.RawMessage(`{"UserID":"` + user + `","ValidTo":null}`), After: json.RawMessage(`{"UserID":"` + user + `","ValidTo":"2027-01-31T00:00:00Z"}`)}
+	if e.Field("UserID") != user || e.Field("userid") != user {
+		t.Fatalf("unchanged field: %q", e.Field("UserID"))
+	}
+	if e.Field("Missing") != "" {
+		t.Fatal("absent field")
+	}
+}

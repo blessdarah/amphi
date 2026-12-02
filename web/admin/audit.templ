@@ -47,7 +47,7 @@ templ auditView(v web.View, shell c.ShellProps, p auditPage) {
 					</thead>
 					<tbody>
 						for _, x := range p.Rows {
-							<tr class={ templ.KV("x-audit__row--open", p.Entry != nil && p.Entry.Ref == auditRef(x.ID)) }>
+							<tr class={ templ.KV("x-audit__row--open", p.Entry != nil && p.Entry.ID == x.ID) }>
 								<td class="c-cell__text">
 									<span>{ x.Day }</span>
 									<span class="c-cell__sub">{ x.Time }</span>
