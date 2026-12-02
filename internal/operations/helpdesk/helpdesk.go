@@ -67,6 +67,7 @@ const (
 	MaxTargetDays = 60
 	MaxReopenDays = 30
 	MaxContext    = 12 // context lines a gate may send
+	MaxLive       = 10 // requests a student may have open, in progress or waiting at once
 	Day           = 24 * time.Hour
 )
 
@@ -120,6 +121,7 @@ var (
 	ErrNotHolder      = apperr.Invalid("helpdesk.not_holder", nil) // reassigning to someone outside the office
 	ErrUnknownStudent = apperr.NotFound("helpdesk.unknown_student")
 	ErrSameCategory   = apperr.Invalid("helpdesk.same_category", nil)
+	ErrTooManyLive    = &apperr.Error{Code: "helpdesk.too_many_live", Status: 409, Params: map[string]any{"max": MaxLive}}
 )
 
 // ErrorCodes are this package's error codes (the i18n catalogue has a message for each).

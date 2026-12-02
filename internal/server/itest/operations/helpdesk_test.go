@@ -77,6 +77,21 @@ func TestHelpdeskAPI(t *testing.T) {
 		t.Fatalf("science queue %v", b)
 	}
 
+	// Another office's backlog never crowds this one out: 2100 Arts requests with earlier targets.
+	servertest.Owner(t, a, s.Slug, func(ctx context.Context, tx pgx.Tx, tid uuid.UUID) error {
+		_, err := tx.Exec(ctx, `insert into helpdesk_requests (id, tenant_id, reference, student_id, category_id, subject, faculty_id, department_id,
+			status, raised_by, raised_at, target_at)
+			select gen_random_uuid(), $1, 'HLP-2026-9' || lpad(n::text, 5, '0'), $2, $3, 'Backlog', $4, $5, 'open', $6, now(), now() + interval '1 day'
+			from generate_series(1, 2100) n`, tid, s.Students["stu2"], uuid.MustParse(str(cat, "id")), s.Arts, s.History,
+			servertest.SeedID(s.Slug, "user:stu2"))
+		return err
+	})
+	st, b = fosc.Do("GET", "/v1/help-requests", nil)
+	want(t, "science queue under an Arts backlog", 200, st, b)
+	if len(items(b)) != 1 {
+		t.Fatalf("science queue under backlog: %d items", len(items(b)))
+	}
+
 	// Pick up, note, ask: the target pauses.
 	st, r := fosc.Do("POST", "/v1/help-requests/"+id+"/pick-up", map[string]any{"version": ver(req)})
 	want(t, "pick up", 200, st, r)
@@ -171,4 +186,15 @@ func TestHelpdeskAPI(t *testing.T) {
 	want(t, "mine", 200, st, mine)
 	st, mine = stu1.Do("POST", "/v1/me/help-requests/"+lid+"/withdraw", map[string]any{"version": ver(mine)})
 	want(t, "withdraw", 200, st, mine)
+
+	// A student has at most helpdesk.MaxLive requests live at once.
+	for range 10 {
+		st, b = stu1.Do("POST", "/v1/me/help-requests", map[string]any{"categoryId": str(cat, "id"), "subject": "Question", "body": "Help"})
+		want(t, "raise within the cap", 201, st, b)
+	}
+	st, b = stu1.Do("POST", "/v1/me/help-requests", map[string]any{"categoryId": str(cat, "id"), "subject": "One more", "body": "Help"})
+	want(t, "raise past the cap", 409, st, b)
+	if b["code"] != "helpdesk.too_many_live" {
+		t.Errorf("code %v", b["code"])
+	}
 }

@@ -20,7 +20,9 @@ Rules:
 - **A category** names the office, the role that answers (`handlerRole`), the role late requests go to (`headRole`), and the scope they are matched at: `institution` (any holder), `faculty` (holders at the student's faculty) or `department`. Target 1–60 days, reopen period 0–30 days. A `gate` (registration, fees, results, transcripts, records, hall) ties it to that page's "Need help?"; one active category per gate (`helpdesk.gate_taken`).
 - **Statuses:** `open → in_progress → waiting ⇄ in_progress → resolved → closed`, or `withdrawn`. A resolved request reads as `closed` once the reopen period is over; reopening after that is `helpdesk.reopen_closed`.
 - **The target** (BR-OPS-001) is the raise time plus the category's days. While the request waits on the student the clock is paused, and their answer moves the target on by the time waited. A request that is open or in progress past its target is **late**: it shows in the Late view of those who answer or head the category, and the head can reassign it.
-- **Reroute** moves it to another category: open again, nobody holding it, with the new category's target counted from when it was raised.
+- **Reroute** moves it to another category: open again, nobody holding it, with the new category's target counted from when it was raised. Staff who don't work the new category go back to their queue, which says it went to the other office.
+- **A cap:** a student has at most 10 requests open, in progress or waiting at once; the 11th is `helpdesk.too_many_live` (409) until one is resolved or withdrawn.
+- **Queues** are scoped in the query: another office's or faculty's backlog never hides your requests.
 - **Internal notes** are never shown to the student.
 - Every change is audited (`helpdesk.*`) and published (`operations.RequestChanged.v1` with the event, `operations.RequestCategoryChanged.v1`).
 

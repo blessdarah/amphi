@@ -620,11 +620,12 @@ func (s *Service) Options(ctx context.Context) (Options, error) {
 
 // Venue is one venue.
 func (s *Service) Venue(ctx context.Context, id uuid.UUID) (VenueView, error) {
-	if _, err := user(ctx); err != nil {
+	a, err := user(ctx)
+	if err != nil {
 		return VenueView{}, err
 	}
 	var v VenueView
-	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+	err = s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		if err := s.requireAny(ctx, access.FacilityBook, access.FacilityManage); err != nil {
 			return err
 		}
@@ -646,22 +647,27 @@ func (s *Service) Venue(ctx context.Context, id uuid.UUID) (VenueView, error) {
 				v.Owner = &u
 			}
 		}
-		now := s.d.Clock.Now()
-		bs, err := s.d.Store.ListBookings(ctx, BookingFilter{VenueID: &id, Status: []BookingStatus{BookingRequested, BookingBooked}, From: now}, 200)
+		// The office sees every booking and ticket of the venue; others only their own.
+		manager := s.can(ctx, access.FacilityManage)
+		bf := BookingFilter{VenueID: &id, Status: []BookingStatus{BookingRequested, BookingBooked}, From: s.d.Clock.Now()}
+		tf := TicketFilter{VenueID: &id, Status: []TicketStatus{TicketReported, TicketAssigned, TicketInProgress}}
+		if !manager {
+			bf.BookedBy, tf.ReportedBy = &a.UserID, &a.UserID
+		}
+		bs, err := s.d.Store.ListBookings(ctx, bf, 200)
 		if err != nil {
 			return err
 		}
 		if v.Bookings, err = s.bookingRows(ctx, bs); err != nil {
 			return err
 		}
-		ts, err := s.d.Store.ListTickets(ctx, TicketFilter{VenueID: &id, Status: []TicketStatus{TicketReported, TicketAssigned, TicketInProgress}}, 100)
+		ts, err := s.d.Store.ListTickets(ctx, tf, 100)
 		if err != nil {
 			return err
 		}
 		if v.Tickets, err = s.ticketRows(ctx, ts); err != nil {
 			return err
 		}
-		manager := s.can(ctx, access.FacilityManage)
 		v.Rights = VenueRights{Edit: manager && ven.Status != VenueArchived, TakeOut: manager && ven.Status == VenueInUse,
 			BackIn: manager && ven.Status == VenueOutOfService, Archive: manager && ven.Status != VenueArchived,
 			Book: ven.Status == VenueInUse && (s.can(ctx, access.FacilityBook) || manager)}
@@ -917,8 +923,8 @@ func (s *Service) Booking(ctx context.Context, id uuid.UUID) (BookingView, error
 		}
 		v.BookingRow = rs[0]
 		now := s.d.Clock.Now()
-		if b.Status == BookingRequested {
-			os, err := s.d.Store.ListBookings(ctx, BookingFilter{VenueID: &b.VenueID, Status: []BookingStatus{BookingRequested}, From: now}, 1000)
+		if manager && b.Status == BookingRequested { // other people's requests are the office's to see
+			os, err := s.d.Store.ListBookings(ctx, BookingFilter{VenueID: &b.VenueID, Status: []BookingStatus{BookingRequested}, From: b.Start, To: b.End}, 1000)
 			if err != nil {
 				return err
 			}
@@ -1055,16 +1061,28 @@ func (s *Service) inUnit(ctx context.Context, unit uuid.UUID) (bool, error) {
 func (s *Service) Approve(ctx context.Context, id uuid.UUID, version int, note string) (Booking, error) {
 	return s.decide(ctx, id, version, func(ctx context.Context, b *Booking, a actor.Actor) error {
 		now := s.d.Clock.Now()
-		os, err := s.d.Store.ListBookings(ctx, BookingFilter{VenueID: &b.VenueID, Status: []BookingStatus{BookingRequested, BookingBooked},
-			From: b.Start, To: b.End}, 1000)
+		if !b.Start.After(now) {
+			return ErrStarted
+		}
+		// The venue is locked (decide): it must still take the booking as a new one would.
+		v, err := s.d.Store.GetVenue(ctx, b.VenueID)
 		if err != nil {
 			return err
 		}
-		if Clashes(b.Start, b.End, os, b.ID) {
-			return ErrClash
+		if v.Status != VenueInUse {
+			return ErrNotBookable
 		}
-		if !b.Start.After(now) {
-			return ErrStarted
+		if b.People > v.Seats {
+			return &apperr.Error{Code: "facilities.over_capacity", Status: 422, Params: map[string]any{"seats": v.Seats}}
+		}
+		// The filter is the overlap itself, so any booked row is a clash.
+		booked, err := s.d.Store.ListBookings(ctx, BookingFilter{VenueID: &b.VenueID, Status: []BookingStatus{BookingBooked},
+			From: b.Start, To: b.End}, 1)
+		if err != nil {
+			return err
+		}
+		if Clashes(b.Start, b.End, booked, b.ID) {
+			return ErrClash
 		}
 		before := *b
 		if err := b.Approve(a.UserID, note, now); err != nil {
@@ -1076,23 +1094,35 @@ func (s *Service) Approve(ctx context.Context, id uuid.UUID, version int, note s
 		if err := s.recordBooking(ctx, AuditBookingApprove, &before, *b, b.Reason); err != nil {
 			return err
 		}
-		for _, o := range Overlapping(*b, os) {
-			o, err := s.d.Store.GetBookingForUpdate(ctx, o.ID)
+		// Refuse every request it overlaps, a batch at a time: each refused one leaves the set,
+		// so this ends however many there are.
+		for {
+			os, err := s.d.Store.ListBookings(ctx, BookingFilter{VenueID: &b.VenueID, Status: []BookingStatus{BookingRequested},
+				From: b.Start, To: b.End}, 500)
 			if err != nil {
 				return err
 			}
-			before := o
-			if err := o.Refuse(a.UserID, OverlapReason+b.Reference, now); err != nil {
-				return err
+			push := Overlapping(*b, os)
+			if len(push) == 0 {
+				return nil
 			}
-			if err := s.d.Store.UpdateBooking(ctx, o); err != nil {
-				return err
-			}
-			if err := s.recordBooking(ctx, AuditBookingRefuse, &before, o, o.Reason); err != nil {
-				return err
+			for _, o := range push {
+				o, err := s.d.Store.GetBookingForUpdate(ctx, o.ID)
+				if err != nil {
+					return err
+				}
+				before := o
+				if err := o.Refuse(a.UserID, OverlapReason+b.Reference, now); err != nil {
+					return err
+				}
+				if err := s.d.Store.UpdateBooking(ctx, o); err != nil {
+					return err
+				}
+				if err := s.recordBooking(ctx, AuditBookingRefuse, &before, o, o.Reason); err != nil {
+					return err
+				}
 			}
 		}
-		return nil
 	})
 }
 

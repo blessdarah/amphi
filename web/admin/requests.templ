@@ -20,6 +20,9 @@ templ helpQueueView(v web.View, shell c.ShellProps, p helpQueuePage) {
 	@c.Shell(shell) {
 		@c.PageHeader(c.PageHeaderProps{Icon: c.IconHelp, Title: v.T("web.req.view." + p.View), Sub: officesText(v, p.Offices),
 			Crumbs: reqCrumbs(v, c.Crumb{Label: v.T("web.req.view." + p.View)})})
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
 		@c.TableCard(c.TableCardProps{Toolbar: helpQueueToolbar(v, p), Filters: c.Filters(p.Filters), Footer: v.T("web.req.queue_foot"), Pager: c.Pager(p.Pager)}) {
 			if len(p.Rows) == 0 {
 				@c.EmptyState(c.EmptyStateProps{Icon: c.IconInbox, Title: v.T("web.req.empty." + p.View), Body: v.T("web.req.empty_body")})

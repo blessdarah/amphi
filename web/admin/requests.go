@@ -77,6 +77,7 @@ type helpQueuePage struct {
 	Pager      c.PagerProps
 	Offices    []helpdesk.Office
 	Categories []helpdesk.Category
+	Flash      string
 	Now        time.Time
 }
 
@@ -95,6 +96,9 @@ func (h *handlers) helpQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := helpQueuePage{Table: web.TableOf(r.URL), Now: time.Now()}
+	if r.URL.Query().Get("done") == "rerouted_away" {
+		p.Flash = v.T("web.req.flash.rerouted_away")
+	}
 	p.View = p.Table.Get("view")
 	if !slices.Contains(helpdesk.Views, p.View) {
 		p.View = helpdesk.ViewOffice
@@ -275,6 +279,11 @@ func (h *handlers) requestStep(step string) http.HandlerFunc {
 				_, err = h.d.Helpdesk.Reassign(ctx, id, version, to, note)
 			} else {
 				_, err = h.d.Helpdesk.Reroute(ctx, id, version, to, note)
+				// Sent to an office the caller doesn't work: back to their queue, not a 404.
+				if _, gone := h.d.Helpdesk.Request(ctx, id); err == nil && gone != nil {
+					redirect(w, r, requestsPath+"?done=rerouted_away")
+					return
+				}
 			}
 		}
 		h.afterHelp(w, r, id, err, strings.ReplaceAll(step, "-", "_"), "")

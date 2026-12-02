@@ -390,7 +390,7 @@ func RegisterFacilities(api huma.API, svc *facility.Service) {
 
 	huma.Register(api, venueOp(tagBookings, huma.Operation{OperationID: "approveVenueBooking", Method: http.MethodPost,
 		Path: "/v1/venue-bookings/{bookingId}/approve", Summary: "Approve a request; the requests it overlaps are refused, each saying why",
-		Description: "`facilities.clash` (409): something booked already takes its times."}),
+		Description: "`facilities.clash` (409): something booked already takes its times. `facilities.not_bookable` (409): the venue is out of service or archived now. `facilities.over_capacity` (422): the venue has fewer seats now."}),
 		func(ctx context.Context, in *BookingDecisionInput) (*BookingOutput, error) {
 			b, err := svc.Approve(ctx, uuid.MustParse(in.BookingID), in.Body.Version, in.Body.Text)
 			return bookingOut(ctx, svc, b.ID, err)

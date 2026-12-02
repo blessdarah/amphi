@@ -22,6 +22,9 @@ Keep the venue register, book a venue outside the timetable, approve requests, a
 Rules:
 - **Who books straight away:** anyone, for a venue that doesn't need approval; the Facilities office always; staff of the owning unit when the venue says its staff book freely. Everyone else sends a request.
 - **Clashes:** only `booked` bookings hold a venue. A new booking over one is refused (`facilities.clash`); requests may overlap each other, and approving one refuses the others.
+- **Approving checks the venue again:** a request waiting while the venue went out of service is refused on approval (`facilities.not_bookable`), and so is one for more people than the venue now seats (`facilities.over_capacity`).
+- **Who sees what:** the office sees every booking and ticket. Other staff see their own on the venue page and booking page; the requests an approval would refuse show to the office only.
+- **Who books and reports:** every appointed staff role in the catalogue, at the scope it is held.
 - **Bookings** start in the future, within a year, last at most 14 hours, and fit the seats (`facilities.over_capacity`). A started booking can't be cancelled (`facilities.started`). A booked booking reads as `used` once it has ended.
 - **Out of service:** no new bookings; bookings already made stay. A ticket assigned with `outOfService` takes the venue out, and marking it done puts it back.
 - **Tickets:** `reported → assigned → in_progress → done → closed`. A done ticket reads as closed 7 days after the fix unless the reporter reopens it first. Students report problems through Requests (category office `facilities`), not here.

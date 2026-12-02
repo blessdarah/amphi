@@ -198,6 +198,47 @@ func (PGStore) ListRequests(ctx context.Context, f RequestFilter, limit int) ([]
 	return out, nil
 }
 
+func (PGStore) LockStudentRequests(ctx context.Context, student uuid.UUID) error {
+	dbq, _, err := q(ctx)
+	if err != nil {
+		return err
+	}
+	return dbq.LockStudentRequests(ctx, student)
+}
+
+func (PGStore) ListQueue(ctx context.Context, f QueueFilter, limit int) ([]Request, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, err
+	}
+	statuses := []string{}
+	for _, s := range f.Status {
+		statuses = append(statuses, string(s))
+	}
+	rows, err := dbq.ListQueue(ctx, db.ListQueueParams{TenantID: tid, Limit: int32(limit), Statuses: statuses, Scoped: f.Scoped,
+		Whole: orEmpty(f.Whole), AtFaculty: orEmpty(f.AtFaculty), AtDepartment: orEmpty(f.AtDepartment), OwnerID: f.Owner,
+		LateAt: f.LateAt, Newest: f.Newest})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Request, 0, len(rows))
+	for _, r := range rows {
+		x, err := fromRequest(r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, nil
+}
+
+func orEmpty[T any](xs []T) []T {
+	if xs == nil {
+		return []T{}
+	}
+	return xs
+}
+
 func (PGStore) UpdateRequest(ctx context.Context, r Request) error {
 	dbq, tid, err := q(ctx)
 	if err != nil {

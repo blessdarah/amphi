@@ -21,6 +21,19 @@ type RequestFilter struct {
 	Student    *uuid.UUID
 }
 
+// QueueFilter is the requests an office member reaches (ListQueue). Unless Scoped is false
+// (the caller stands for every role), only those in a Whole category, or whose category and
+// faculty (AtFaculty) or department (AtDepartment) make a pair, "category/unit".
+type QueueFilter struct {
+	Status                  []Status
+	Scoped                  bool
+	Whole                   []uuid.UUID
+	AtFaculty, AtDepartment []string
+	Owner                   *uuid.UUID
+	LateAt                  *time.Time // open or in progress past their target then
+	Newest                  bool       // last closed or resolved first, else oldest target first
+}
+
 // Store persists categories, requests and their threads (store.go). Call inside a Tx.
 type Store interface {
 	InsertCategory(ctx context.Context, c Category) error // ErrGateTaken
@@ -30,10 +43,12 @@ type Store interface {
 	UpdateCategory(ctx context.Context, c Category) error                    // ErrStaleVersion, ErrGateTaken
 
 	InsertRequest(ctx context.Context, r Request) error
+	LockStudentRequests(ctx context.Context, student uuid.UUID) error // until the Tx ends
 	GetRequest(ctx context.Context, id uuid.UUID) (Request, error)
 	GetRequestForUpdate(ctx context.Context, id uuid.UUID) (Request, error)
 	ListRequests(ctx context.Context, f RequestFilter, limit int) ([]Request, error) // oldest target first
-	UpdateRequest(ctx context.Context, r Request) error                              // ErrStaleVersion unless still at r.Version-1
+	ListQueue(ctx context.Context, f QueueFilter, limit int) ([]Request, error)
+	UpdateRequest(ctx context.Context, r Request) error // ErrStaleVersion unless still at r.Version-1
 
 	InsertMessage(ctx context.Context, m Message) error
 	Messages(ctx context.Context, request uuid.UUID) ([]Message, error) // oldest first

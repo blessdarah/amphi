@@ -352,6 +352,17 @@ func (s *Service) Raise(ctx context.Context, in RaiseInput) (Request, error) {
 		if err != nil {
 			return err
 		}
+		// A cap on live requests keeps one student from flooding the offices' queues.
+		if err := s.d.Store.LockStudentRequests(ctx, st.ID); err != nil {
+			return err
+		}
+		live, err := s.d.Store.ListRequests(ctx, RequestFilter{Student: &st.ID, Status: []Status{StatusOpen, StatusInProgress, StatusWaiting}}, MaxLive)
+		if err != nil {
+			return err
+		}
+		if len(live) >= MaxLive {
+			return ErrTooManyLive
+		}
 		now := s.d.Clock.Now()
 		var body string
 		if r, body, err = NewRequest(c, in, now); err != nil {
@@ -514,7 +525,7 @@ func (s *Service) Queue(ctx context.Context, q QueueQuery) ([]Row, error) {
 		if err := s.require(ctx, access.HelpdeskHandle); err != nil {
 			return err
 		}
-		rs, roles, cats, err := s.visible(ctx, q.View, q.Category)
+		rs, roles, cats, err := s.visible(ctx, q.View, q.Category, a.UserID)
 		if err != nil {
 			return err
 		}
@@ -557,8 +568,10 @@ func closedAt(r Request) time.Time {
 	return r.RaisedAt
 }
 
-// visible loads the requests of a view and how far the caller reaches each. Call inside a Tx.
-func (s *Service) visible(ctx context.Context, view string, category *uuid.UUID) ([]Request, map[uuid.UUID]Role, map[uuid.UUID]Category, error) {
+// visible loads the requests of a view the caller reaches and how far they reach each. The
+// caller's reach is part of the query, so other offices' requests never crowd theirs out of the
+// limit. The office view is what they answer, and what they head once late. Call inside a Tx.
+func (s *Service) visible(ctx context.Context, view string, category *uuid.UUID, me uuid.UUID) ([]Request, map[uuid.UUID]Role, map[uuid.UUID]Category, error) {
 	cats, err := s.categoryMap(ctx)
 	if err != nil {
 		return nil, nil, nil, err
@@ -567,21 +580,51 @@ func (s *Service) visible(ctx context.Context, view string, category *uuid.UUID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	f := RequestFilter{Status: []Status{StatusOpen, StatusInProgress, StatusWaiting}}
+	now := s.d.Clock.Now()
+	f := QueueFilter{Status: []Status{StatusOpen, StatusInProgress, StatusWaiting}}
 	switch view {
+	case ViewMine:
+		f.Owner = &me
 	case ViewWaiting:
 		f.Status = []Status{StatusWaiting}
 	case ViewLate:
-		f.Status = []Status{StatusOpen, StatusInProgress}
+		f.Status, f.LateAt = []Status{StatusOpen, StatusInProgress}, &now
 	case ViewResolved:
-		f.Status = []Status{StatusResolved, StatusClosed, StatusWithdrawn}
+		f.Status, f.Newest = []Status{StatusResolved, StatusClosed, StatusWithdrawn}, true
 	}
-	if category != nil {
-		f.Categories = []uuid.UUID{*category}
+	type pass struct{ handles, heads, late bool }
+	passes := []pass{{handles: true, heads: true}}
+	if view == ViewOffice {
+		passes = []pass{{handles: true}, {heads: true, late: true}}
 	}
-	rs, err := s.d.Store.ListRequests(ctx, f, 2000)
-	if err != nil {
-		return nil, nil, nil, err
+	seen := map[uuid.UUID]bool{}
+	var rs []Request
+	for _, p := range passes {
+		pf, ok := reach(f, cats, as, all, category, p.handles, p.heads)
+		if !ok {
+			continue
+		}
+		if p.late {
+			pf.Status, pf.LateAt = []Status{StatusOpen, StatusInProgress}, &now
+		}
+		got, err := s.d.Store.ListQueue(ctx, pf, 2000)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		for _, r := range got {
+			if !seen[r.ID] {
+				seen[r.ID] = true
+				rs = append(rs, r)
+			}
+		}
+	}
+	if len(passes) > 1 {
+		slices.SortStableFunc(rs, func(x, y Request) int {
+			if c := x.TargetAt.Compare(y.TargetAt); c != 0 {
+				return c
+			}
+			return x.RaisedAt.Compare(y.RaisedAt)
+		})
 	}
 	roles := map[uuid.UUID]Role{}
 	var out []Request
@@ -594,6 +637,39 @@ func (s *Service) visible(ctx context.Context, view string, category *uuid.UUID)
 		out = append(out, r)
 	}
 	return out, roles, cats, nil
+}
+
+// reach narrows f to the requests the caller reaches through a category's handler role
+// (handles) or head role (heads), as Category.RoleOn does; false when that is none.
+func reach(f QueueFilter, cats map[uuid.UUID]Category, as []access.Assignment, all bool, only *uuid.UUID, handles, heads bool) (QueueFilter, bool) {
+	f.Scoped = true
+	if all {
+		if only == nil {
+			f.Scoped = false
+		} else {
+			f.Whole = []uuid.UUID{*only}
+		}
+		return f, true
+	}
+	for id, c := range cats {
+		if only != nil && id != *only {
+			continue
+		}
+		for _, a := range as {
+			if (!handles || string(a.Role) != c.HandlerRole) && (!heads || string(a.Role) != c.HeadRole) {
+				continue
+			}
+			switch {
+			case a.Scope == access.ScopeInstitution:
+				f.Whole = append(f.Whole, id)
+			case a.Scope == access.ScopeFaculty && c.Scope != ScopeInstitution && a.ScopeID != nil:
+				f.AtFaculty = append(f.AtFaculty, id.String()+"/"+a.ScopeID.String())
+			case a.Scope == access.ScopeDepartment && c.Scope == ScopeDepartment && a.ScopeID != nil:
+				f.AtDepartment = append(f.AtDepartment, id.String()+"/"+a.ScopeID.String())
+			}
+		}
+	}
+	return f, len(f.Whole)+len(f.AtFaculty)+len(f.AtDepartment) > 0
 }
 
 func (s *Service) queueRows(ctx context.Context, rs []Request, roles map[uuid.UUID]Role, cats map[uuid.UUID]Category) ([]Row, error) {
@@ -939,15 +1015,16 @@ func (s *Service) officeChange(ctx context.Context, id uuid.UUID, version int,
 
 // Late lists the late requests the caller heads, oldest target first (their Inbox, A-22).
 func (s *Service) Late(ctx context.Context, limit int) ([]Row, error) {
-	if _, err := user(ctx); err != nil {
+	a, err := user(ctx)
+	if err != nil {
 		return nil, err
 	}
 	var out []Row
-	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+	err = s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		if s.require(ctx, access.HelpdeskHandle) != nil {
 			return nil
 		}
-		rs, roles, cats, err := s.visible(ctx, ViewLate, nil)
+		rs, roles, cats, err := s.visible(ctx, ViewLate, nil, a.UserID)
 		if err != nil {
 			return err
 		}

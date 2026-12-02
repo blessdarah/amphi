@@ -336,6 +336,86 @@ func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) 
 	return items, nil
 }
 
+const listQueue = `-- name: ListQueue :many
+select id, tenant_id, reference, student_id, category_id, subject, faculty_id, department_id, status, owner_id, context, raised_by, raised_at, target_at, paused_at, first_reply_at, resolved_at, closed_at, version from helpdesk_requests
+where tenant_id = $1
+  and (cardinality($3::text[]) = 0 or status = any($3::text[]))
+  and (not $4::boolean
+    or category_id = any($5::uuid[])
+    or (category_id::text || '/' || faculty_id::text) = any($6::text[])
+    or (category_id::text || '/' || department_id::text) = any($7::text[]))
+  and ($8::uuid is null or owner_id = $8)
+  and ($9::timestamptz is null or target_at < $9)
+order by case when $10::boolean then coalesce(closed_at, resolved_at, raised_at) end desc, target_at, raised_at
+limit $2
+`
+
+type ListQueueParams struct {
+	TenantID     uuid.UUID
+	Limit        int32
+	Statuses     []string
+	Scoped       bool
+	Whole        []uuid.UUID
+	AtFaculty    []string
+	AtDepartment []string
+	OwnerID      *uuid.UUID
+	LateAt       *time.Time
+	Newest       bool
+}
+
+// The requests an office member reaches, scoped here so other offices' requests never fill the
+// limit: whole categories, or a category at a faculty or a department ("category/unit" pairs).
+func (q *Queries) ListQueue(ctx context.Context, arg ListQueueParams) ([]HelpdeskRequest, error) {
+	rows, err := q.db.Query(ctx, listQueue,
+		arg.TenantID,
+		arg.Limit,
+		arg.Statuses,
+		arg.Scoped,
+		arg.Whole,
+		arg.AtFaculty,
+		arg.AtDepartment,
+		arg.OwnerID,
+		arg.LateAt,
+		arg.Newest,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HelpdeskRequest
+	for rows.Next() {
+		var i HelpdeskRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Reference,
+			&i.StudentID,
+			&i.CategoryID,
+			&i.Subject,
+			&i.FacultyID,
+			&i.DepartmentID,
+			&i.Status,
+			&i.OwnerID,
+			&i.Context,
+			&i.RaisedBy,
+			&i.RaisedAt,
+			&i.TargetAt,
+			&i.PausedAt,
+			&i.FirstReplyAt,
+			&i.ResolvedAt,
+			&i.ClosedAt,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRequests = `-- name: ListRequests :many
 select id, tenant_id, reference, student_id, category_id, subject, faculty_id, department_id, status, owner_id, context, raised_by, raised_at, target_at, paused_at, first_reply_at, resolved_at, closed_at, version from helpdesk_requests
 where tenant_id = $1
@@ -398,6 +478,16 @@ func (q *Queries) ListRequests(ctx context.Context, arg ListRequestsParams) ([]H
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockStudentRequests = `-- name: LockStudentRequests :exec
+select pg_advisory_xact_lock(hashtextextended('helpdesk_requests:' || $1::uuid::text, 0))
+`
+
+// A student's requests are raised one at a time, so the cap on live ones holds.
+func (q *Queries) LockStudentRequests(ctx context.Context, studentID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockStudentRequests, studentID)
+	return err
 }
 
 const messages = `-- name: Messages :many

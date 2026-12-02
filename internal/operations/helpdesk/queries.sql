@@ -43,6 +43,25 @@ where tenant_id = $1
 order by target_at, raised_at
 limit $2;
 
+-- name: LockStudentRequests :exec
+-- A student's requests are raised one at a time, so the cap on live ones holds.
+select pg_advisory_xact_lock(hashtextextended('helpdesk_requests:' || sqlc.arg(student_id)::uuid::text, 0));
+
+-- name: ListQueue :many
+-- The requests an office member reaches, scoped here so other offices' requests never fill the
+-- limit: whole categories, or a category at a faculty or a department ("category/unit" pairs).
+select * from helpdesk_requests
+where tenant_id = $1
+  and (cardinality(sqlc.arg(statuses)::text[]) = 0 or status = any(sqlc.arg(statuses)::text[]))
+  and (not sqlc.arg(scoped)::boolean
+    or category_id = any(sqlc.arg(whole)::uuid[])
+    or (category_id::text || '/' || faculty_id::text) = any(sqlc.arg(at_faculty)::text[])
+    or (category_id::text || '/' || department_id::text) = any(sqlc.arg(at_department)::text[]))
+  and (sqlc.narg(owner_id)::uuid is null or owner_id = sqlc.narg(owner_id))
+  and (sqlc.narg(late_at)::timestamptz is null or target_at < sqlc.narg(late_at))
+order by case when sqlc.arg(newest)::boolean then coalesce(closed_at, resolved_at, raised_at) end desc, target_at, raised_at
+limit $2;
+
 -- name: UpdateRequest :execrows
 update helpdesk_requests set category_id = $3, status = $4, owner_id = $5, target_at = $6, paused_at = $7, first_reply_at = $8,
   resolved_at = $9, closed_at = $10, version = version + 1

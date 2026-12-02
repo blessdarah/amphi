@@ -66,6 +66,13 @@ func TestWebFacilities(t *testing.T) {
 	must(t, "approved", st == 303 && strings.HasSuffix(to, "?done=approve"), to)
 	_, body, _ = reg.get(bookingPath)
 	must(t, "booked for the registrar", strings.Contains(body, "Booked") && strings.Contains(body, "Set for 80"), body)
+	// The venue page shows a booker their own bookings only; the office sees them all.
+	_, body, _ = reg.get("/admin/facilities/venues/" + venue)
+	must(t, "own booking on the venue page", strings.Contains(body, "Senate meeting"), body)
+	_, body, _ = webSession(t, a, s.Slug, "bursar").get("/admin/facilities/venues/" + venue)
+	must(t, "others' bookings hidden", !strings.Contains(body, "Senate meeting"), body)
+	_, body, _ = fac.get("/admin/facilities/venues/" + venue)
+	must(t, "the office sees every booking", strings.Contains(body, "Senate meeting"), body)
 
 	// Maintenance: report, then the Assign drawer with the venue out of service.
 	st, _, _ = fac.post("/admin/facilities/technicians", url.Values{"name": {"Paul Ndi"}, "trade": {"AV"}})
@@ -161,4 +168,17 @@ func TestWebRequests(t *testing.T) {
 	}
 	_, body, _ = stu.get(mine)
 	must(t, "in French", strings.Contains(body, "En traitement") && strings.Contains(body, "Vous avez répondu"), body)
+
+	// Rerouted to an office the officer doesn't work: back to their queue, not a missing page.
+	letters := url.Values{"name_en": {"Letters"}, "name_fr": {"Attestations"}, "office": {"registry"}, "handler": {"registrar"},
+		"head": {"registrar"}, "scope": {"institution"}, "target": {"5"}, "reopen": {"7"}, "order": {"2"}}
+	st, _, to = sys.post("/admin/requests/categories", letters)
+	must(t, "letters added", st == 303, to)
+	_, body, _ = fosc.get("/admin/requests/" + id + "?dialog=reroute")
+	lettersID := first(t, `value="([0-9a-f-]{36})"[^>]*>Letters`, body)
+	v = first(t, `name="version" value="(\d+)"`, body)
+	st, _, to = fosc.post("/admin/requests/"+id+"/reroute", url.Values{"version": {v}, "to": {lettersID}})
+	must(t, "rerouted away", st == 303 && to == "/admin/requests?done=rerouted_away", to)
+	_, body, _ = fosc.get(to)
+	must(t, "queue says where it went", strings.Contains(body, "Rerouted: it is with the other office now"), body)
 }

@@ -221,7 +221,8 @@ func RegisterHelpdesk(api huma.API, svc *helpdesk.Service) {
 		})
 
 	huma.Register(api, helpOp(tagMyRequests, huma.Operation{OperationID: "raiseHelpRequest", Method: http.MethodPost, Path: "/v1/me/help-requests",
-		DefaultStatus: http.StatusCreated, Summary: "Raise a request: routed to the category's office, with its response target (BR-OPS-001)"}),
+		DefaultStatus: http.StatusCreated, Summary: "Raise a request: routed to the category's office, with its response target (BR-OPS-001)",
+		Description: "`helpdesk.too_many_live` (409): the student already has 10 requests open, in progress or waiting."}),
 		func(ctx context.Context, in *RaiseHelpInput) (*HelpRequestOutput, error) {
 			r, err := svc.Raise(ctx, helpdesk.RaiseInput{CategoryID: uuid.MustParse(in.Body.CategoryID), Subject: in.Body.Subject, Body: in.Body.Body,
 				Context: in.Body.Context})

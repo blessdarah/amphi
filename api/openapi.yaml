@@ -28973,6 +28973,7 @@ paths:
       tags:
         - My requests
     post:
+      description: "`helpdesk.too_many_live` (409): the student already has 10 requests open, in progress or waiting."
       operationId: raiseHelpRequest
       requestBody:
         content:
@@ -36631,7 +36632,7 @@ paths:
         - Venue bookings
   /v1/venue-bookings/{bookingId}/approve:
     post:
-      description: "`facilities.clash` (409): something booked already takes its times."
+      description: "`facilities.clash` (409): something booked already takes its times. `facilities.not_bookable` (409): the venue is out of service or archived now. `facilities.over_capacity` (422): the venue has fewer seats now."
       operationId: approveVenueBooking
       parameters:
         - in: path

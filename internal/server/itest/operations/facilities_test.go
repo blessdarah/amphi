@@ -122,6 +122,17 @@ func TestFacilitiesAPI(t *testing.T) {
 	}
 	st, b = reg.Do("POST", "/v1/venue-bookings/"+str(r1, "id")+"/approve", map[string]any{"version": ver(r1)})
 	want(t, "registrar approves", 403, st, b)
+	// Only the office sees the requests approving one would refuse: they are other people's.
+	st, b = bursar.Do("GET", "/v1/venue-bookings/"+str(r2, "id"), nil)
+	want(t, "bursar's own request", 200, st, b)
+	if b["pushes"] != nil {
+		t.Errorf("a booker sees other people's requests: %v", b["pushes"])
+	}
+	st, b = fac.Do("GET", "/v1/venue-bookings/"+str(r2, "id"), nil)
+	want(t, "the office's view", 200, st, b)
+	if ps, _ := b["pushes"].([]any); len(ps) != 1 {
+		t.Errorf("office pushes: %v", b["pushes"])
+	}
 
 	// Approving r1 refuses r2, which says why.
 	st, b = fac.Do("POST", "/v1/venue-bookings/"+str(r1, "id")+"/approve", map[string]any{"version": ver(r1), "text": "Hall set for 80"})
@@ -144,6 +155,11 @@ func TestFacilitiesAPI(t *testing.T) {
 			t.Error("the booked hall is offered as free")
 		}
 	}
+
+	// A request waiting while the hall goes out of service can't be approved then.
+	st, r3 := reg.Do("POST", "/v1/venue-bookings", map[string]any{"venueId": hallID, "start": at(4, 9), "end": at(4, 10),
+		"purpose": "Seminar", "people": 40})
+	want(t, "registrar asks for day 4", 201, st, r3)
 
 	// Maintenance: the registrar reports, the office assigns with the hall out of service.
 	st, tech := fac.Do("POST", "/v1/technicians", map[string]any{"name": "Paul Ndi", "trade": "AV"})
@@ -171,6 +187,11 @@ func TestFacilitiesAPI(t *testing.T) {
 	}
 	st, b = book(reg, hallID, 14, 15, 10)
 	want(t, "booking an out-of-service venue", 409, st, b)
+	st, b = fac.Do("POST", "/v1/venue-bookings/"+str(r3, "id")+"/approve", map[string]any{"version": ver(r3)})
+	want(t, "approving for an out-of-service venue", 409, st, b)
+	if b["code"] != "facilities.not_bookable" {
+		t.Errorf("code %v", b["code"])
+	}
 	st, tk = fac.Do("POST", "/v1/maintenance-tickets/"+tid+"/start", map[string]any{"version": ver(tk)})
 	want(t, "start", 200, st, tk)
 	st, tk = fac.Do("POST", "/v1/maintenance-tickets/"+tid+"/done", map[string]any{"version": ver(tk)})
