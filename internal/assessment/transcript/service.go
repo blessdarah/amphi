@@ -173,7 +173,7 @@ func (s *Service) view(ctx context.Context, r Request) (View, error) {
 	case StatusIssued:
 		if len(v.Documents) > 0 {
 			v.Content = v.Documents[0].Content
-			v.Rights.Reissue = issuer && v.Documents[0].Status == DocValid
+			v.Rights.Reissue = issuer && (v.Documents[0].Status == DocValid || v.Documents[0].Status == DocSuperseded)
 		}
 	}
 	return v, nil
@@ -405,6 +405,7 @@ func (s *Service) Reissue(ctx context.Context, id uuid.UUID, version int, reason
 		}
 		before := *r
 		r.DocumentID = &doc.ID
+		r.ReissueDue = false
 		r.Version++
 		if err := s.d.Store.Update(ctx, *r); err != nil {
 			return err
@@ -471,6 +472,11 @@ func (s *Service) Waiting(ctx context.Context, limit int) ([]Row, error) {
 		if err != nil {
 			return err
 		}
+		due, err := s.d.Store.ReissuesDue(ctx, 500) // free reissues after a grade change (A-21)
+		if err != nil {
+			return err
+		}
+		rs = append(rs, due...)
 		var ids []uuid.UUID
 		for _, r := range rs {
 			held, err := s.d.Holds.Blocks(ctx, r.StudentID)
@@ -518,7 +524,7 @@ func (s *Service) record(ctx context.Context, action audit.Action, event string,
 // summaryOf is what the audit log keeps of a request (never a grade).
 func summaryOf(r Request) map[string]any {
 	return map[string]any{"status": r.Status, "kind": r.Kind, "copies": r.Copies, "language": r.Language, "reference": r.Reference,
-		"documentId": r.DocumentID, "version": r.Version}
+		"documentId": r.DocumentID, "reissueDue": r.ReissueDue, "version": r.Version}
 }
 
 func user(ctx context.Context) (actor.Actor, error) {

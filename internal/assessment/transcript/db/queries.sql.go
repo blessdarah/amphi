@@ -13,7 +13,7 @@ import (
 )
 
 const documentByCode = `-- name: DocumentByCode :one
-select id, tenant_id, kind, student_id, request_id, code, status, content, issued_by, issued_at, revoked_at, revoked_by, revoke_reason, replaced_by from official_documents where tenant_id = $1 and code = $2
+select id, tenant_id, kind, student_id, request_id, code, status, content, issued_by, issued_at, revoked_at, revoked_by, revoke_reason, replaced_by, superseded_at from official_documents where tenant_id = $1 and code = $2
 `
 
 type DocumentByCodeParams struct {
@@ -39,12 +39,13 @@ func (q *Queries) DocumentByCode(ctx context.Context, arg DocumentByCodeParams) 
 		&i.RevokedBy,
 		&i.RevokeReason,
 		&i.ReplacedBy,
+		&i.SupersededAt,
 	)
 	return i, err
 }
 
 const documentsForRequest = `-- name: DocumentsForRequest :many
-select id, tenant_id, kind, student_id, request_id, code, status, content, issued_by, issued_at, revoked_at, revoked_by, revoke_reason, replaced_by from official_documents where tenant_id = $1 and request_id = $2 order by issued_at desc
+select id, tenant_id, kind, student_id, request_id, code, status, content, issued_by, issued_at, revoked_at, revoked_by, revoke_reason, replaced_by, superseded_at from official_documents where tenant_id = $1 and request_id = $2 order by issued_at desc
 `
 
 type DocumentsForRequestParams struct {
@@ -76,6 +77,7 @@ func (q *Queries) DocumentsForRequest(ctx context.Context, arg DocumentsForReque
 			&i.RevokedBy,
 			&i.RevokeReason,
 			&i.ReplacedBy,
+			&i.SupersededAt,
 		); err != nil {
 			return nil, err
 		}
@@ -88,7 +90,7 @@ func (q *Queries) DocumentsForRequest(ctx context.Context, arg DocumentsForReque
 }
 
 const getDocument = `-- name: GetDocument :one
-select id, tenant_id, kind, student_id, request_id, code, status, content, issued_by, issued_at, revoked_at, revoked_by, revoke_reason, replaced_by from official_documents where tenant_id = $1 and id = $2
+select id, tenant_id, kind, student_id, request_id, code, status, content, issued_by, issued_at, revoked_at, revoked_by, revoke_reason, replaced_by, superseded_at from official_documents where tenant_id = $1 and id = $2
 `
 
 type GetDocumentParams struct {
@@ -114,12 +116,13 @@ func (q *Queries) GetDocument(ctx context.Context, arg GetDocumentParams) (Offic
 		&i.RevokedBy,
 		&i.RevokeReason,
 		&i.ReplacedBy,
+		&i.SupersededAt,
 	)
 	return i, err
 }
 
 const getDocumentForUpdate = `-- name: GetDocumentForUpdate :one
-select id, tenant_id, kind, student_id, request_id, code, status, content, issued_by, issued_at, revoked_at, revoked_by, revoke_reason, replaced_by from official_documents where tenant_id = $1 and id = $2 for update
+select id, tenant_id, kind, student_id, request_id, code, status, content, issued_by, issued_at, revoked_at, revoked_by, revoke_reason, replaced_by, superseded_at from official_documents where tenant_id = $1 and id = $2 for update
 `
 
 type GetDocumentForUpdateParams struct {
@@ -145,12 +148,13 @@ func (q *Queries) GetDocumentForUpdate(ctx context.Context, arg GetDocumentForUp
 		&i.RevokedBy,
 		&i.RevokeReason,
 		&i.ReplacedBy,
+		&i.SupersededAt,
 	)
 	return i, err
 }
 
 const getRequest = `-- name: GetRequest :one
-select id, tenant_id, student_id, kind, copies, language, reference, status, note, requested_by, requested_at, decided_by, decided_at, cancel_reason, document_id, version from document_requests where tenant_id = $1 and id = $2
+select id, tenant_id, student_id, kind, copies, language, reference, status, note, requested_by, requested_at, decided_by, decided_at, cancel_reason, document_id, version, reissue_due from document_requests where tenant_id = $1 and id = $2
 `
 
 type GetRequestParams struct {
@@ -178,12 +182,13 @@ func (q *Queries) GetRequest(ctx context.Context, arg GetRequestParams) (Documen
 		&i.CancelReason,
 		&i.DocumentID,
 		&i.Version,
+		&i.ReissueDue,
 	)
 	return i, err
 }
 
 const getRequestForUpdate = `-- name: GetRequestForUpdate :one
-select id, tenant_id, student_id, kind, copies, language, reference, status, note, requested_by, requested_at, decided_by, decided_at, cancel_reason, document_id, version from document_requests where tenant_id = $1 and id = $2 for update
+select id, tenant_id, student_id, kind, copies, language, reference, status, note, requested_by, requested_at, decided_by, decided_at, cancel_reason, document_id, version, reissue_due from document_requests where tenant_id = $1 and id = $2 for update
 `
 
 type GetRequestForUpdateParams struct {
@@ -211,6 +216,7 @@ func (q *Queries) GetRequestForUpdate(ctx context.Context, arg GetRequestForUpda
 		&i.CancelReason,
 		&i.DocumentID,
 		&i.Version,
+		&i.ReissueDue,
 	)
 	return i, err
 }
@@ -289,7 +295,7 @@ func (q *Queries) InsertRequest(ctx context.Context, arg InsertRequestParams) er
 }
 
 const listRequests = `-- name: ListRequests :many
-select id, tenant_id, student_id, kind, copies, language, reference, status, note, requested_by, requested_at, decided_by, decided_at, cancel_reason, document_id, version from document_requests
+select id, tenant_id, student_id, kind, copies, language, reference, status, note, requested_by, requested_at, decided_by, decided_at, cancel_reason, document_id, version, reissue_due from document_requests
 where tenant_id = $1
   and ($3::text is null or status = $3)
   and ($4::uuid is null or student_id = $4)
@@ -335,6 +341,7 @@ func (q *Queries) ListRequests(ctx context.Context, arg ListRequestsParams) ([]D
 			&i.CancelReason,
 			&i.DocumentID,
 			&i.Version,
+			&i.ReissueDue,
 		); err != nil {
 			return nil, err
 		}
@@ -365,8 +372,56 @@ func (q *Queries) NextDocumentNumber(ctx context.Context, arg NextDocumentNumber
 	return column_1, err
 }
 
+const reissuesDue = `-- name: ReissuesDue :many
+select id, tenant_id, student_id, kind, copies, language, reference, status, note, requested_by, requested_at, decided_by, decided_at, cancel_reason, document_id, version, reissue_due from document_requests where tenant_id = $1 and reissue_due order by requested_at limit $2
+`
+
+type ReissuesDueParams struct {
+	TenantID uuid.UUID
+	Limit    int32
+}
+
+func (q *Queries) ReissuesDue(ctx context.Context, arg ReissuesDueParams) ([]DocumentRequest, error) {
+	rows, err := q.db.Query(ctx, reissuesDue, arg.TenantID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DocumentRequest
+	for rows.Next() {
+		var i DocumentRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StudentID,
+			&i.Kind,
+			&i.Copies,
+			&i.Language,
+			&i.Reference,
+			&i.Status,
+			&i.Note,
+			&i.RequestedBy,
+			&i.RequestedAt,
+			&i.DecidedBy,
+			&i.DecidedAt,
+			&i.CancelReason,
+			&i.DocumentID,
+			&i.Version,
+			&i.ReissueDue,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateDocument = `-- name: UpdateDocument :exec
-update official_documents set status = $3, revoked_at = $4, revoked_by = $5, revoke_reason = $6, replaced_by = $7
+update official_documents set status = $3, revoked_at = $4, revoked_by = $5, revoke_reason = $6, replaced_by = $7,
+  superseded_at = $8
 where tenant_id = $1 and id = $2
 `
 
@@ -378,6 +433,7 @@ type UpdateDocumentParams struct {
 	RevokedBy    *uuid.UUID
 	RevokeReason string
 	ReplacedBy   *uuid.UUID
+	SupersededAt *time.Time
 }
 
 func (q *Queries) UpdateDocument(ctx context.Context, arg UpdateDocumentParams) error {
@@ -389,13 +445,14 @@ func (q *Queries) UpdateDocument(ctx context.Context, arg UpdateDocumentParams) 
 		arg.RevokedBy,
 		arg.RevokeReason,
 		arg.ReplacedBy,
+		arg.SupersededAt,
 	)
 	return err
 }
 
 const updateRequest = `-- name: UpdateRequest :execrows
 update document_requests set status = $3, decided_by = $4, decided_at = $5, cancel_reason = $6, document_id = $7,
-  version = version + 1
+  reissue_due = $9, version = version + 1
 where tenant_id = $1 and id = $2 and version = $8
 `
 
@@ -408,6 +465,7 @@ type UpdateRequestParams struct {
 	CancelReason string
 	DocumentID   *uuid.UUID
 	Version      int32
+	ReissueDue   bool
 }
 
 func (q *Queries) UpdateRequest(ctx context.Context, arg UpdateRequestParams) (int64, error) {
@@ -420,9 +478,57 @@ func (q *Queries) UpdateRequest(ctx context.Context, arg UpdateRequestParams) (i
 		arg.CancelReason,
 		arg.DocumentID,
 		arg.Version,
+		arg.ReissueDue,
 	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const validTranscriptsFor = `-- name: ValidTranscriptsFor :many
+select id, tenant_id, kind, student_id, request_id, code, status, content, issued_by, issued_at, revoked_at, revoked_by, revoke_reason, replaced_by, superseded_at from official_documents where tenant_id = $1 and student_id = $2 and kind = 'transcript' and status = 'valid'
+for update
+`
+
+type ValidTranscriptsForParams struct {
+	TenantID  uuid.UUID
+	StudentID uuid.UUID
+}
+
+// A student's transcripts still valid, locked: a grade change supersedes them (A-21).
+func (q *Queries) ValidTranscriptsFor(ctx context.Context, arg ValidTranscriptsForParams) ([]OfficialDocument, error) {
+	rows, err := q.db.Query(ctx, validTranscriptsFor, arg.TenantID, arg.StudentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OfficialDocument
+	for rows.Next() {
+		var i OfficialDocument
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Kind,
+			&i.StudentID,
+			&i.RequestID,
+			&i.Code,
+			&i.Status,
+			&i.Content,
+			&i.IssuedBy,
+			&i.IssuedAt,
+			&i.RevokedAt,
+			&i.RevokedBy,
+			&i.RevokeReason,
+			&i.ReplacedBy,
+			&i.SupersededAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

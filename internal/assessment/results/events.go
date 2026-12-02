@@ -91,6 +91,7 @@ type GradeChanged struct {
 	StudentID  uuid.UUID  `json:"studentId"`
 	SemesterID uuid.UUID  `json:"semesterId"`
 	OfferingID uuid.UUID  `json:"offeringId"`
+	CourseCode string     `json:"courseCode"`
 	Kind       string     `json:"kind" doc:"changed, resit"`
 	AppealID   *uuid.UUID `json:"appealId,omitempty"`
 }

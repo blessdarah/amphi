@@ -328,7 +328,7 @@ func (s *Service) Change(ctx context.Context, id uuid.UUID, version int, total i
 		if err := s.d.Store.InsertGradeChange(ctx, c); err != nil {
 			return "", err
 		}
-		if err := outbox.Publish(ctx, GradeChanged{ChangeID: c.ID, StudentID: c.StudentID, SemesterID: c.SemesterID, OfferingID: c.OfferingID,
+		if err := outbox.Publish(ctx, GradeChanged{ChangeID: c.ID, StudentID: c.StudentID, SemesterID: c.SemesterID, OfferingID: c.OfferingID, CourseCode: c.CourseCode,
 			Kind: "changed", AppealID: &ap.ID}, 1); err != nil {
 			return "", err
 		}
@@ -542,4 +542,73 @@ func appealSummary(a Appeal) map[string]any {
 		m["newTotal"] = *a.NewTotal
 	}
 	return m
+}
+
+// AppealableCourse is one published course a student may still appeal (the Registry's file
+// appeal drawer, A-21).
+type AppealableCourse struct {
+	CourseResult
+	SemesterID uuid.UUID
+	Title      Course
+	ClosesOn   time.Time // the last day of the window (BR-ASSESS-014)
+	OpenAppeal bool      // one is already in progress for it
+}
+
+// Appealable is a student's published courses with a grade whose appeal window is still open,
+// for the Registry (appeals.record), newest semester first.
+func (s *Service) Appealable(ctx context.Context, student uuid.UUID) ([]AppealableCourse, error) {
+	if _, err := user(ctx); err != nil {
+		return nil, err
+	}
+	var out []AppealableCourse
+	err := s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		pubs, err := s.d.Store.PublishedFor(ctx, student)
+		if err != nil {
+			return err
+		}
+		now := s.d.Clock.Now()
+		open := AppealFiled
+		var offerings []uuid.UUID
+		for i := len(pubs) - 1; i >= 0; i-- {
+			p := pubs[i]
+			if s.requireAppeal(ctx, access.AppealRecord, p.FacultyID) != nil {
+				continue
+			}
+			closes := p.PublishedAt.AddDate(0, 0, AppealDays)
+			if now.After(closes) {
+				continue
+			}
+			for _, c := range p.Courses {
+				if c.Total == nil || c.Letter == "" {
+					continue
+				}
+				out = append(out, AppealableCourse{CourseResult: c, SemesterID: p.SemesterID, ClosesOn: closes})
+				offerings = append(offerings, c.OfferingID)
+			}
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		courses, err := s.d.Registrations.Courses(ctx, offerings)
+		if err != nil {
+			return err
+		}
+		var inProgress []Appeal
+		for _, st := range []AppealStatus{open, AppealAtDean, AppealSecondMarking} {
+			st := st
+			list, err := s.d.Store.ListAppeals(ctx, AppealFilter{Status: &st, Limit: 500})
+			if err != nil {
+				return err
+			}
+			inProgress = append(inProgress, list...)
+		}
+		for i := range out {
+			out[i].Title = courses[out[i].OfferingID]
+			out[i].OpenAppeal = slices.ContainsFunc(inProgress, func(a Appeal) bool {
+				return a.StudentID == student && a.OfferingID == out[i].OfferingID
+			})
+		}
+		return nil
+	})
+	return out, err
 }

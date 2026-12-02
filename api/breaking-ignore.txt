@@ -5,3 +5,11 @@
 # as x-extensible-enum instead of enum; clients must accept a kind they don't know yet.
 GET /v1/inbox removed the enum constraint from the `items/items/kind` response property for the response status `200`
 GET /v1/grade-changes removed the enum constraint from the `items/items/kind` response property for the response status `200`
+
+# A-21: a transcript whose grade changed after it was issued is superseded (and due a free reissue).
+GET /v1/document-requests added the new `superseded` enum value to the `items/items/documents/items/status` response property for the response status `200`
+POST /v1/document-requests added the new `superseded` enum value to the `documents/items/status` response property for the response status `201`
+GET /v1/document-requests/{requestId} added the new `superseded` enum value to the `documents/items/status` response property for the response status `200`
+POST /v1/document-requests/{requestId}/cancel added the new `superseded` enum value to the `documents/items/status` response property for the response status `200`
+POST /v1/document-requests/{requestId}/issue added the new `superseded` enum value to the `documents/items/status` response property for the response status `200`
+POST /v1/document-requests/{requestId}/reissue added the new `superseded` enum value to the `documents/items/status` response property for the response status `200`

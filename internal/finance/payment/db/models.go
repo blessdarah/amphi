@@ -543,6 +543,7 @@ type DocumentRequest struct {
 	CancelReason string
 	DocumentID   *uuid.UUID
 	Version      int32
+	ReissueDue   bool
 }
 
 type DocumentRequirement struct {
@@ -988,6 +989,7 @@ type OfficialDocument struct {
 	RevokedBy    *uuid.UUID
 	RevokeReason string
 	ReplacedBy   *uuid.UUID
+	SupersededAt *time.Time
 }
 
 type OrgClosure struct {

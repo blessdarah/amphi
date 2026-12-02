@@ -20,10 +20,10 @@ import (
 // this package, or not yet.
 //
 //	CreateYear      API POST /v1/academic-years
-//	GetYear         API GET /v1/academic-years/{yearId} · web GET /admin/marks · web GET /admin/offerings ·
-//	                  web GET /admin/registration · web GET /admin/registration/exceptions ·
-//	                  web GET /admin/registration/not-registered · web GET /admin/resits ·
-//	                  web GET /admin/results · web POST /admin/offerings/bulk ·
+//	GetYear         API GET /v1/academic-years/{yearId} · web GET /admin/appeals/changes ·
+//	                  web GET /admin/marks · web GET /admin/offerings · web GET /admin/registration ·
+//	                  web GET /admin/registration/exceptions · web GET /admin/registration/not-registered ·
+//	                  web GET /admin/resits · web GET /admin/results · web POST /admin/offerings/bulk ·
 //	                  web POST /admin/offerings/decision · web POST /admin/offerings/save ·
 //	                  web POST /admin/offerings/start · web POST /admin/offerings/submit ·
 //	                  web POST /admin/offerings/{id}/delete · web POST /admin/offerings/{id}/withdraw ·
@@ -31,13 +31,14 @@ import (
 //	                  web POST /admin/registration/exceptions/{id}/decide · web POST /admin/results/convene
 //	ListYears       API GET /v1/academic-years · web GET /admin/admissions/new ·
 //	                  web GET /admin/admissions/{intake}/{page} ·
-//	                  web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/fees/invoices ·
-//	                  web GET /admin/fees/invoices/missing · web GET /admin/fees/scholarships ·
-//	                  web GET /admin/fees/scholarships/new · web GET /admin/fees/scholarships/{id} ·
-//	                  web GET /admin/fees/structures · web GET /admin/fees/students/{id} · web GET /admin/marks ·
-//	                  web GET /admin/offerings · web GET /admin/registration ·
-//	                  web GET /admin/registration/exceptions · web GET /admin/registration/not-registered ·
-//	                  web GET /admin/resits · web GET /admin/results · web POST /admin/admissions/new ·
+//	                  web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/appeals/changes ·
+//	                  web GET /admin/fees/invoices · web GET /admin/fees/invoices/missing ·
+//	                  web GET /admin/fees/scholarships · web GET /admin/fees/scholarships/new ·
+//	                  web GET /admin/fees/scholarships/{id} · web GET /admin/fees/structures ·
+//	                  web GET /admin/fees/students/{id} · web GET /admin/marks · web GET /admin/offerings ·
+//	                  web GET /admin/registration · web GET /admin/registration/exceptions ·
+//	                  web GET /admin/registration/not-registered · web GET /admin/resits ·
+//	                  web GET /admin/results · web POST /admin/admissions/new ·
 //	                  web POST /admin/admissions/{intake}/{page} ·
 //	                  web POST /admin/admissions/{intake}/{page}/{item} ·
 //	                  web POST /admin/admissions/{intake}/{page}/{item}/{verb} ·

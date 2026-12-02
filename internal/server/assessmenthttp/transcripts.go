@@ -67,12 +67,13 @@ type DocumentContent struct {
 type OfficialDocument struct {
 	ID           string     `json:"id" format:"uuid"`
 	Code         string     `json:"code" example:"7K3Q-92PD-X4MT" doc:"Checked without login at /v1/verify/documents/{code} (BR-LIFE-006)"`
-	Status       string     `json:"status" enum:"valid,revoked"`
+	Status       string     `json:"status" enum:"valid,superseded,revoked" doc:"superseded: a grade on it changed since it was issued; the request is due a free reissue"`
 	IssuedAt     time.Time  `json:"issuedAt"`
 	IssuedBy     string     `json:"issuedBy" format:"uuid"`
 	RevokedAt    *time.Time `json:"revokedAt,omitempty"`
 	RevokeReason string     `json:"revokeReason,omitempty"`
 	ReplacedBy   string     `json:"replacedBy,omitempty" format:"uuid"`
+	SupersededAt *time.Time `json:"supersededAt,omitempty"`
 }
 
 type DocumentRights struct {
@@ -98,6 +99,7 @@ type DocumentRequest struct {
 	Content      *DocumentContent   `json:"content,omitempty" doc:"What it would say if issued now; once issued, what it says"`
 	Documents    []OfficialDocument `json:"documents,omitempty" doc:"Newest first: the one in force, then those it replaced"`
 	Rights       *DocumentRights    `json:"rights,omitempty"`
+	ReissueDue   bool               `json:"reissueDue,omitempty" doc:"A grade on its transcript changed: the Registry reissues it free (A-21)"`
 	Version      int                `json:"version"`
 }
 
@@ -291,7 +293,7 @@ func requestOut(ctx context.Context, v transcript.View, err error) (*DocumentReq
 	}
 	for _, d := range v.Documents {
 		od := OfficialDocument{ID: d.ID.String(), Code: d.Code, Status: string(d.Status), IssuedAt: d.IssuedAt, IssuedBy: d.IssuedBy.String(),
-			RevokedAt: d.RevokedAt, RevokeReason: d.RevokeReason}
+			RevokedAt: d.RevokedAt, RevokeReason: d.RevokeReason, SupersededAt: d.SupersededAt}
 		if d.ReplacedBy != nil {
 			od.ReplacedBy = d.ReplacedBy.String()
 		}
@@ -304,7 +306,7 @@ func requestOut(ctx context.Context, v transcript.View, err error) (*DocumentReq
 func toDocumentRequest(r transcript.Request, s transcript.Student) DocumentRequest {
 	return DocumentRequest{ID: r.ID.String(), Reference: r.Reference, Kind: string(r.Kind), Copies: r.Copies, Language: r.Language,
 		Status: string(r.Status), Note: r.Note, RequestedAt: r.RequestedAt, RequestedBy: r.RequestedBy.String(), DecidedAt: r.DecidedAt,
-		CancelReason: r.CancelReason, Version: r.Version,
+		CancelReason: r.CancelReason, ReissueDue: r.ReissueDue, Version: r.Version,
 		Student: TranscriptStudent{ID: s.ID.String(), Matricule: s.Matricule, Name: s.Name, Level: s.Level, Status: s.Status}}
 }
 
@@ -356,6 +358,8 @@ func VerifyHandler(s *transcript.Service) http.Handler {
 			out["document"] = toContent(r.Context(), d.Content)
 		} else if d.RevokedAt != nil {
 			out["revokedOn"] = d.RevokedAt.UTC().Format(time.DateOnly)
+		} else if d.SupersededAt != nil { // a grade on it changed since: the holder asks for the reissue
+			out["supersededOn"] = d.SupersededAt.UTC().Format(time.DateOnly)
 		}
 		_ = json.NewEncoder(w).Encode(out)
 	})

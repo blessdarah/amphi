@@ -3763,6 +3763,9 @@ components:
           examples:
             - TR-2027-000418
           type: string
+        reissueDue:
+          description: "A grade on its transcript changed: the Registry reissues it free (A-21)"
+          type: boolean
         requestedAt:
           format: date-time
           type: string
@@ -8407,9 +8410,14 @@ components:
           format: date-time
           type: string
         status:
+          description: "superseded: a grade on it changed since it was issued; the request is due a free reissue"
           enum:
             - valid
+            - superseded
             - revoked
+          type: string
+        supersededAt:
+          format: date-time
           type: string
       required:
         - id

@@ -520,7 +520,7 @@ func (m InboxModules) documentRequests(ctx context.Context) ([]inbox.Item, error
 	out := make([]inbox.Item, 0, len(rs))
 	for _, r := range rs { // the student asked: the Registrar only recorded it, so no From
 		out = append(out, inbox.Item{Kind: inbox.KindDocumentRequest, ID: r.ID, Version: r.Version, Subject: r.Student.Name,
-			Detail: string(r.Kind), Reference: r.Reference, Since: r.RequestedAt, Href: "/admin/transcripts/" + r.ID.String()})
+			Detail: documentDetail(r), Reference: r.Reference, Since: r.RequestedAt, Href: "/admin/transcripts/" + r.ID.String()})
 	}
 	return out, nil
 }
@@ -583,4 +583,13 @@ func timeOr(t *time.Time, or time.Time) time.Time {
 		return or
 	}
 	return *t
+}
+
+// documentDetail is what an Inbox document item asks: issue a transcript or attestation, or
+// reissue one whose grade changed (free, A-21).
+func documentDetail(r transcript.Row) string {
+	if r.ReissueDue {
+		return "reissue"
+	}
+	return string(r.Kind)
 }

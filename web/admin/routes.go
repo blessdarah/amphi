@@ -44,6 +44,8 @@ type Deps struct {
 	Results     Results     // Academics → Results → Juries: deliberations and publication (M15, A-20)
 	Resits      Resits      // Academics → Results → Resits: the resit list (M15, A-21)
 	Transcripts Transcripts // Academics → Results → Transcripts: requests, issue, reissue (M16, A-21)
+	Appeals     Appeals     // Academics → Results → Appeals: grade appeals and the grade change log (M15, A-21)
+	ResitSheets ResitSheets // Academics → Results → Resits: resit marks entry and approval (M15, A-21)
 	Institution *institution.Service
 	Campuses    *campus.Service
 	Modules     *module.Service
@@ -119,6 +121,21 @@ func Pages(d Deps) web.Area {
 		mux.HandleFunc("POST /admin/transcripts/{id}/issue", web.RequireUser(h.issueRequest))
 		mux.HandleFunc("POST /admin/transcripts/{id}/cancel", web.RequireUser(h.cancelRequest))
 		mux.HandleFunc("POST /admin/transcripts/{id}/reissue", web.RequireUser(h.reissueRequest))
+		mux.HandleFunc("POST /admin/resits/sheets/open", web.RequireUser(h.openResitSheet))
+		mux.HandleFunc("GET /admin/resits/sheets/{id}", web.RequireUser(h.resitSheet))
+		mux.HandleFunc("POST /admin/resits/sheets/{id}/marks", web.RequireUser(h.saveResitMarks))
+		mux.HandleFunc("POST /admin/resits/sheets/{id}/approve", web.RequireUser(h.approveResitSheet))
+		mux.HandleFunc("POST /admin/resits/sheets/{id}/return", web.RequireUser(h.returnResitSheet))
+		// Academics → Results → Appeals (M15, A-21, Paper P5-21): grade appeals and the grade change log
+		mux.HandleFunc("GET /admin/appeals", web.RequireUser(h.appealsQueue))
+		mux.HandleFunc("POST /admin/appeals/new", web.RequireUser(h.fileAppeal))
+		mux.HandleFunc("GET /admin/appeals/changes", web.RequireUser(h.gradeChanges))
+		mux.HandleFunc("GET /admin/appeals/{id}", web.RequireUser(h.appealCase))
+		mux.HandleFunc("POST /admin/appeals/{id}/send", web.RequireUser(h.sendAppeal))
+		mux.HandleFunc("POST /admin/appeals/{id}/decline", web.RequireUser(h.declineAppeal))
+		mux.HandleFunc("POST /admin/appeals/{id}/assign", web.RequireUser(h.assignMarker))
+		mux.HandleFunc("POST /admin/appeals/{id}/mark", web.RequireUser(h.markAppeal))
+		mux.HandleFunc("POST /admin/appeals/{id}/decide", web.RequireUser(h.decideAppeal))
 
 		mux.HandleFunc("GET /setup", web.RequireUser(h.start))
 		mux.HandleFunc("GET /setup/resume", web.RequireUser(h.resume))

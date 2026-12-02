@@ -48,8 +48,9 @@ const (
 type DocStatus string
 
 const (
-	DocValid   DocStatus = "valid"
-	DocRevoked DocStatus = "revoked" // reissued, or withdrawn
+	DocValid      DocStatus = "valid"
+	DocSuperseded DocStatus = "superseded" // a grade on it changed since it was issued: due a free reissue (A-21)
+	DocRevoked    DocStatus = "revoked"    // reissued, or withdrawn
 )
 
 const (
@@ -73,6 +74,7 @@ type Request struct {
 	DecidedAt     *time.Time
 	CancelReason  string
 	DocumentID    *uuid.UUID
+	ReissueDue    bool // a grade on its document changed: the Registry reissues it free (A-21)
 	Version       int
 }
 
@@ -88,6 +90,7 @@ type Document struct {
 	RevokedAt                *time.Time
 	RevokedBy, ReplacedBy    *uuid.UUID
 	RevokeReason             string
+	SupersededAt             *time.Time
 }
 
 // Content is what a document says.
@@ -201,7 +204,7 @@ func (r *Request) Cancel(reason string, by uuid.UUID, now time.Time) error {
 
 // Revoke withdraws a valid document; replacedBy is the reissue that replaces it, if any.
 func (d *Document) Revoke(by uuid.UUID, reason string, replacedBy *uuid.UUID, now time.Time) error {
-	if d.Status != DocValid {
+	if d.Status != DocValid && d.Status != DocSuperseded {
 		return ErrRevoked
 	}
 	reason = strings.TrimSpace(reason)
@@ -278,4 +281,24 @@ func CGPA(semesters []Semester, best bool, round func(float64) float64) *float64
 	}
 	g := round(sum / float64(credits))
 	return &g
+}
+
+// Supersede marks a valid transcript out of date: a grade on it changed after it was issued
+// (A-21). Its code says so when checked; its request is due a free reissue.
+func (d *Document) Supersede(now time.Time) bool {
+	if d.Status != DocValid {
+		return false
+	}
+	d.Status, d.SupersededAt = DocSuperseded, &now
+	return true
+}
+
+// Covers: the document's content includes the semester.
+func (d Document) Covers(semester uuid.UUID) bool {
+	for _, s := range d.Content.Semesters {
+		if s.SemesterID == semester {
+			return true
+		}
+	}
+	return false
 }

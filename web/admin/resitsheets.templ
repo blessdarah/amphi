@@ -1,0 +1,181 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/assessment/results"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// resitSheetView is one course's resit marks (P5-21 resit marks entry, capped at C).
+templ resitSheetView(v web.View, shell c.ShellProps, p resitSheetPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: resitCourseTitle(v, p.S) + " · " + v.T("web.resits.sheet.title"),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.results.view.resits"),
+				Href: "/admin/resits?semester=" + p.S.SemesterID.String()}, {Label: p.S.CourseCode}}}) {
+			if p.S.Rights.Return {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.resits.sheet.return"), Href: resitSheetHref(p.S.ID, "?dialog=return"), Variant: c.Secondary})
+			}
+			if p.S.Rights.Approve {
+				<form method="post" action={ templ.SafeURL(resitSheetHref(p.S.ID, "/approve")) }>
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.resits.sheet.approve")})
+				</form>
+			}
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.S.CourseCode }</span>
+			@c.Status(resitStatus(v, p.S.Status))
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.S.Status == results.ResitDraft && p.S.ReturnComment != "" {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.resits.sheet.returned"), Body: p.S.ReturnComment})
+		}
+		if p.S.Rights.Why == "own_marks" {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.resits.sheet.own")})
+		}
+		<div class="x-feegrid">
+			<div class="x-feemain">
+				<form method="post" action={ templ.SafeURL(resitSheetHref(p.S.ID, "/marks")) }>
+					@web.CSRFField(v)
+					@c.TableCard(c.TableCardProps{Footer: resitSheetFoot(v, p)}) {
+						<table class="c-table x-delib">
+							<caption class="x-resit__caption">{ resitInstructions(v, p.S) }</caption>
+							<thead>
+								<tr>
+									<th>{ v.T("web.marks.col.student") }</th>
+									<th>{ v.T("web.resits.sheet.first") }</th>
+									<th>{ strconvReplace(v.T("web.resits.sheet.mark"), "{max}", tenthsInt(p.S.MarkMax)) }</th>
+									<th>{ v.T("web.resits.sheet.recorded") }</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, l := range p.S.Lines {
+									<tr class={ templ.KV("x-delib__row--borderline", p.Errs[l.StudentID.String()] != "") }>
+										<td>
+											<span class="c-cell__title">{ p.S.Students[l.StudentID].Name }</span>
+											<p class="x-muted c-mono">{ p.S.Students[l.StudentID].Matricule }</p>
+										</td>
+										<td class="c-mono">{ markGrade(l.FirstTotal, l.FirstGrade) }</td>
+										<td>
+											if p.S.Rights.Enter {
+												<div class="x-markcell x-markcell--left">
+													@c.TextInput(c.InputProps{ID: "m-" + l.StudentID.String(), Name: "m." + l.StudentID.String(), Value: p.Values[l.StudentID.String()],
+														Mono: true, Invalid: p.Errs[l.StudentID.String()] != "", MaxLength: 5,
+														Attrs: templ.Attributes{"inputmode": "decimal", "autocomplete": "off", "aria-label": v.T("web.resits.sheet.mark_for") + " " + p.S.Students[l.StudentID].Name}})
+													if e := p.Errs[l.StudentID.String()]; e != "" {
+														@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+													}
+												</div>
+											} else {
+												<span class="c-mono">{ orDash(p.Values[l.StudentID.String()]) }</span>
+											}
+										</td>
+										<td>
+											if r := p.S.Recorded(l); r != nil {
+												<span class="c-mono x-resit__recorded">{ tenthsInt(*r) }</span>
+											} else if l.Absent {
+												<span class="c-mono x-resit__recorded">{ markGrade(l.FirstTotal, l.FirstGrade) }</span>
+											}
+											if o := resitOutcome(p.S, l); o != "" {
+												@c.Tag(v.T("web.resits.sheet.outcome."+o), resitOutcomeTone(o))
+											}
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					}
+					if p.S.Rights.Enter {
+						<div class="x-resit__actions">
+							@c.Button(c.ButtonProps{Label: v.T("web.resits.sheet.save"), Variant: c.Secondary, Name: "do", Value: "save"})
+							if p.S.Rights.Submit {
+								@c.Button(c.ButtonProps{Label: v.T("web.resits.sheet.submit"), Name: "do", Value: "submit"})
+							}
+						</div>
+					}
+				</form>
+			</div>
+			<aside class="x-feeside">
+				@c.Card(c.CardProps{Title: v.T("web.resits.sheet.how")}) {
+					<p class="x-muted">{ resitHow(v, p.S) }</p>
+				}
+				@c.Card(c.CardProps{Title: v.T("web.resits.sheet.who")}) {
+					<dl class="x-rulerows">
+						<div><dt>{ v.T("web.resits.sheet.opened_by") }</dt><dd>{ p.S.Names[p.S.OpenedBy] }</dd></div>
+						if p.S.SubmittedBy != nil {
+							<div><dt>{ v.T("web.resits.sheet.submitted_by") }</dt><dd>{ p.S.Names[*p.S.SubmittedBy] }</dd></div>
+						}
+						if p.S.ApprovedBy != nil {
+							<div><dt>{ v.T("web.resits.sheet.approved_by") }</dt><dd>{ p.S.Names[*p.S.ApprovedBy] }</dd></div>
+						}
+					</dl>
+					@c.Note(v.T("web.resits.sheet.rule"))
+				}
+			</aside>
+		</div>
+		if p.Return {
+			@c.Dialog(c.DialogProps{ID: "return", CloseURL: resitSheetHref(p.S.ID, ""), Title: v.T("web.resits.sheet.return_title"), Body: v.T("web.resits.sheet.return_body")}) {
+				<form method="post" action={ templ.SafeURL(resitSheetHref(p.S.ID, "/return")) } class="x-dialogform">
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.S.Version) }/>
+					@c.Field(c.FieldProps{ID: "comment", Label: v.T("web.resits.sheet.comment"), Error: p.Err}) {
+						@c.Textarea(c.TextareaProps{ID: "comment", Name: "comment", MaxLength: 2000, Invalid: p.Err != ""})
+					}
+					<div class="c-dialog__actions">
+						@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: resitSheetHref(p.S.ID, ""), Variant: c.Secondary})
+						@c.Button(c.ButtonProps{Label: v.T("web.resits.sheet.return")})
+					</div>
+				</form>
+			}
+		}
+	}
+}
+
+func resitOutcomeTone(o string) string {
+	switch o {
+	case "capped":
+		return "cobalt"
+	case "passed":
+		return "sage"
+	case "not_passed":
+		return "peach"
+	}
+	return "stone"
+}
+
+func resitInstructions(v web.View, s results.ResitSheetView) string {
+	key := "web.resits.sheet.enter_mark"
+	if s.Mode == results.ResitReplacesExam {
+		key = "web.resits.sheet.enter_exam"
+	}
+	out := strconvReplace(v.T(key), "{max}", tenthsInt(s.MarkMax))
+	if s.CapTotal != nil {
+		out += " " + strconvReplace(v.T("web.resits.sheet.capped_at"), "{grade}", s.Cap, "{mark}", tenthsInt(*s.CapTotal))
+	}
+	return out
+}
+
+func resitHow(v web.View, s results.ResitSheetView) string {
+	if s.CapTotal == nil {
+		return v.T("web.resits.sheet.how_nocap")
+	}
+	return strconvReplace(v.T("web.resits.sheet.how_cap"), "{grade}", s.Cap, "{mark}", tenthsInt(*s.CapTotal))
+}
+
+func resitSheetFoot(v web.View, p resitSheetPage) string {
+	n := 0
+	for _, l := range p.S.Lines {
+		if l.Entered() {
+			n++
+		}
+	}
+	return strconvReplace(v.T("web.resits.sheet.entered"), "{n}", strconv.Itoa(n), "{total}", strconv.Itoa(len(p.S.Lines)))
+}
