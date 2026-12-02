@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"regexp"
 	"sort"
 	"strconv"
@@ -22,9 +25,10 @@ import (
 // never delete audit entries. For each month it checks, school by school, that
 //   - audit_archives records the month,
 //   - the record's entry count equals the rows still in the database, and
-//   - the object is in the bucket at the recorded size;
+//   - the object is in the bucket at the recorded size, and its content has the recorded hash;
 //
-// only then is the partition detached and dropped and the records marked pruned. With -dry-run
+// only then is the partition detached, counted again under the lock, dropped, and the records
+// marked pruned. With -dry-run
 // it prints what it would do.
 //
 //	migrate audit-prune [-hot 24] [-dry-run]
@@ -43,7 +47,7 @@ func auditPrune(ctx context.Context, ownerURL string, args []string, getenv func
 		return err
 	}
 	defer pool.Close()
-	var store sizer
+	var store bucket
 	if getenv("S3_ENDPOINT") != "" {
 		store = objectstore.New(objectstore.Config{Endpoint: getenv("S3_ENDPOINT"), Region: or(getenv("S3_REGION"), "us-east-1"),
 			Bucket: or(getenv("S3_BUCKET"), "unisys"), AccessKey: getenv("S3_ACCESS_KEY"), SecretKey: getenv("S3_SECRET_KEY")})
@@ -55,7 +59,7 @@ func auditPrune(ctx context.Context, ownerURL string, args []string, getenv func
 
 // prune drops the months that end on or before cutoff and whose every school's archive checks
 // out; say reports each month's outcome.
-func prune(ctx context.Context, pool *pgxpool.Pool, store sizer, cutoff time.Time, dry bool, say func(string)) error {
+func prune(ctx context.Context, pool *pgxpool.Pool, store bucket, cutoff time.Time, dry bool, say func(string)) error {
 	months, err := oldPartitions(ctx, pool, cutoff)
 	if err != nil {
 		return err
@@ -88,8 +92,10 @@ func prune(ctx context.Context, pool *pgxpool.Pool, store sizer, cutoff time.Tim
 	return nil
 }
 
-type sizer interface {
+// bucket is the archive as prune reads it: an object's size, and its content to check the hash.
+type bucket interface {
 	Size(ctx context.Context, key string) (int64, bool, error)
+	Get(ctx context.Context, key string) (io.ReadCloser, bool, error)
 }
 
 type partition struct {
@@ -136,10 +142,10 @@ func allTenants(ctx context.Context, pool *pgxpool.Pool) ([]uuid.UUID, error) {
 }
 
 // monthUnsafe says why a month can't go yet ("" when every school's copy checks out).
-func monthUnsafe(ctx context.Context, pool *pgxpool.Pool, store sizer, tenants []uuid.UUID, p partition) (string, error) {
+func monthUnsafe(ctx context.Context, pool *pgxpool.Pool, store bucket, tenants []uuid.UUID, p partition) (string, error) {
 	for _, t := range tenants {
 		var rows int
-		var key string
+		var key, sum string
 		var entries int
 		var bytes int64
 		var archived, digested bool
@@ -151,8 +157,8 @@ func monthUnsafe(ctx context.Context, pool *pgxpool.Pool, store sizer, tenants [
 			if digested, err = monthDigested(ctx, tx, p.month); err != nil {
 				return err
 			}
-			err = tx.QueryRow(ctx, `select object_key, entries, bytes from audit_archives where month = $1`, p.month).
-				Scan(&key, &entries, &bytes)
+			err = tx.QueryRow(ctx, `select object_key, sha256, entries, bytes from audit_archives where month = $1`, p.month).
+				Scan(&key, &sum, &entries, &bytes)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
 			}
@@ -181,8 +187,30 @@ func monthUnsafe(ctx context.Context, pool *pgxpool.Pool, store sizer, tenants [
 		if !ok || size != bytes {
 			return fmt.Sprintf("school %s: %s is missing from the bucket or its size changed", t, key), nil
 		}
+		// The size can match a replaced or damaged file: read it back and check the recorded hash.
+		got, err := objectHash(ctx, store, key)
+		if err != nil {
+			return "", err
+		}
+		if got != sum {
+			return fmt.Sprintf("school %s: %s no longer matches the hash recorded when it was archived", t, key), nil
+		}
 	}
 	return "", nil
+}
+
+// objectHash is the SHA-256 of an object's content, hex; "" when there is no such object.
+func objectHash(ctx context.Context, store bucket, key string) (string, error) {
+	body, ok, err := store.Get(ctx, key)
+	if err != nil || !ok {
+		return "", err
+	}
+	defer func() { _ = body.Close() }()
+	h := sha256.New()
+	if _, err := io.Copy(h, body); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // monthDigested is whether the school's digest chain covers the month: a digest for every day
@@ -218,8 +246,30 @@ func monthDigested(ctx context.Context, tx pgx.Tx, month time.Time) (bool, error
 func dropMonth(ctx context.Context, pool *pgxpool.Pool, tenants []uuid.UUID, p partition) error {
 	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		name := pgx.Identifier{p.name}.Sanitize()
+		// Detaching locks the partition against writes until the end of this transaction. The
+		// checks ran before it, so count again under the lock: a row written since (an owner's
+		// backfill, a transaction that began in the month) would otherwise be dropped unarchived.
 		if _, err := tx.Exec(ctx, `alter table audit_log detach partition `+name); err != nil {
 			return err
+		}
+		for _, t := range tenants {
+			if _, err := tx.Exec(ctx, `select set_config('app.tenant_id', $1, true)`, t.String()); err != nil {
+				return err
+			}
+			var rows, entries int
+			if err := tx.QueryRow(ctx, `select count(*) from `+name).Scan(&rows); err != nil {
+				return err
+			}
+			if rows == 0 {
+				continue
+			}
+			err := tx.QueryRow(ctx, `select entries from audit_archives where month = $1`, p.month).Scan(&entries)
+			if errors.Is(err, pgx.ErrNoRows) || (err == nil && entries != rows) {
+				return fmt.Errorf("school %s: %d entries under the lock, the archive holds %d; nothing dropped", t, rows, entries)
+			}
+			if err != nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(ctx, `drop table `+name); err != nil {
 			return err

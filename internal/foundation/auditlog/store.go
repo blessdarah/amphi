@@ -292,6 +292,15 @@ func insertDigest(ctx context.Context, d Digest) error {
 	return err
 }
 
+// oldestOpenTx is when the oldest other open transaction of this role began; nil when none.
+// Sessions of other roles show no times here, which is why Digest also waits DigestGrace.
+func oldestOpenTx(ctx context.Context) (*time.Time, error) {
+	var t *time.Time
+	err := database.Conn(ctx).QueryRow(ctx, `select min(xact_start) from pg_stat_activity
+	  where usename = current_user and pid <> pg_backend_pid() and xact_start is not null`).Scan(&t)
+	return t, err
+}
+
 // digestBefore is the school's latest digest before day; nil when the chain starts on or after it.
 func digestBefore(ctx context.Context, day time.Time) (*Digest, error) {
 	var d Digest

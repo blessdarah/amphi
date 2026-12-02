@@ -3,7 +3,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -14,11 +18,19 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type fakeBucket map[string]int64
+type fakeBucket map[string][]byte
 
 func (f fakeBucket) Size(_ context.Context, key string) (int64, bool, error) {
-	n, ok := f[key]
-	return n, ok, nil
+	b, ok := f[key]
+	return int64(len(b)), ok, nil
+}
+
+func (f fakeBucket) Get(_ context.Context, key string) (io.ReadCloser, bool, error) {
+	b, ok := f[key]
+	if !ok {
+		return nil, false, nil
+	}
+	return io.NopCloser(bytes.NewReader(b)), true, nil
 }
 
 // audit-prune keeps a month a school hasn't archived, or whose archive doesn't match, and drops
@@ -79,12 +91,14 @@ func TestAuditPrune(t *testing.T) {
 		t.Fatalf("unarchived: %s", got)
 	}
 	key := "audit/test/2001-01.jsonl.gz"
+	file := []byte("0123456789") // 10 bytes, as the archive record says
+	sum := sha256.Sum256(file)
 	asSchool(func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `insert into audit_archives (tenant_id, month, object_key, sha256, entries, bytes)
 			values ($1, $2, $3, 'x', 1, 10)`, tid, month, key)
 		return err
 	})
-	if got := run(fakeBucket{key: 10}, false); !strings.Contains(got, "the daily digests don't cover the month yet") {
+	if got := run(fakeBucket{key: file}, false); !strings.Contains(got, "the daily digests don't cover the month yet") {
 		t.Fatalf("not hashed: %s", got)
 	}
 	asSchool(func(tx pgx.Tx) error {
@@ -96,7 +110,7 @@ func TestAuditPrune(t *testing.T) {
 		}
 		return nil
 	})
-	if got := run(fakeBucket{key: 10}, false); !strings.Contains(got, "archive holds 1 entries, the database 2") {
+	if got := run(fakeBucket{key: file}, false); !strings.Contains(got, "archive holds 1 entries, the database 2") {
 		t.Fatalf("count mismatch: %s", got)
 	}
 	asSchool(func(tx pgx.Tx) error {
@@ -106,10 +120,37 @@ func TestAuditPrune(t *testing.T) {
 	if got := run(fakeBucket{}, false); !strings.Contains(got, "missing from the bucket") {
 		t.Fatalf("missing object: %s", got)
 	}
-	if got := run(fakeBucket{key: 10}, true); !strings.Contains(got, "would drop audit_log_y2001m01") {
+	// Right size, wrong content: the recorded hash ('x') doesn't match.
+	if got := run(fakeBucket{key: file}, false); !strings.Contains(got, "no longer matches the hash") {
+		t.Fatalf("hash mismatch: %s", got)
+	}
+	asSchool(func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `update audit_archives set sha256 = $2 where month = $1`, month, hex.EncodeToString(sum[:]))
+		return err
+	})
+	if got := run(fakeBucket{key: file}, true); !strings.Contains(got, "would drop audit_log_y2001m01") {
 		t.Fatalf("dry run: %s", got)
 	}
-	if got := run(fakeBucket{key: 10}, false); !strings.Contains(got, "dropped audit_log_y2001m01") {
+	// A row written after the checks (here, between them and the drop) is caught under the
+	// detach lock: nothing is dropped.
+	asSchool(func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `insert into audit_log (id, tenant_id, occurred_at, actor_kind, action, entity_type, entity_id)
+			values ($1, $2, $3, 'system', 'test.late', 'test', $4)`, uuid.New(), tid, month.Add(5*time.Hour), uuid.New())
+		return err
+	})
+	if err := dropMonth(ctx, pool, []uuid.UUID{tid}, partition{name: "audit_log_y2001m01", month: month}); err == nil ||
+		!strings.Contains(err.Error(), "3 entries under the lock, the archive holds 2") {
+		t.Fatalf("late row: %v", err)
+	}
+	var still bool
+	if err := pool.QueryRow(ctx, `select to_regclass('audit_log_y2001m01') is not null`).Scan(&still); err != nil || !still {
+		t.Fatalf("partition gone after a refused drop: %v", err)
+	}
+	asSchool(func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `delete from audit_log where action = 'test.late' and occurred_at >= $1 and occurred_at < $2`, month, cutoff)
+		return err
+	})
+	if got := run(fakeBucket{key: file}, false); !strings.Contains(got, "dropped audit_log_y2001m01") {
 		t.Fatalf("drop: %s", got)
 	}
 	var gone bool

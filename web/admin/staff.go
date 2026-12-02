@@ -358,7 +358,7 @@ type staffRecordPage struct {
 	AssignHref string
 	Form       *staffForm
 	Activity   []auditRow
-	ActTotal   int
+	ActTotal   string // "312", or "10,000+" past the count's cap
 	Dialog     string // suspend, reactivate, deactivate, resend
 	Reason     string
 	ReasonErr  string
@@ -469,7 +469,10 @@ func (h *handlers) renderStaffRecord(w http.ResponseWriter, r *http.Request, sta
 		for _, e := range page.Items {
 			p.Activity = append(p.Activity, auditRowOf(ctx, v, t, e, now))
 		}
-		p.ActTotal = page.Total
+		p.ActTotal = web.Number(v, page.Total)
+		if page.Capped {
+			p.ActTotal = auditCount(v, page.Total)
+		}
 	}
 	if d := r.URL.Query().Get("dialog"); p.CanManage && !p.Self && staffDialogFits(d, m.Status) {
 		p.Dialog = d

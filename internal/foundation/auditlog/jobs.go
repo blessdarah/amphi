@@ -49,6 +49,19 @@ const (
 	digestDaysPerRun       = 400 // a school with years of history catches up over a few runs
 )
 
+// DigestGrace is how long after a UTC midnight the day before is sealed (see Digest).
+const DigestGrace = time.Hour
+
+// lastSealable is the last day Digest may seal at now: the day before the one DigestGrace ago,
+// and never the day an open transaction (begun at open) may still write into, or later.
+func lastSealable(now time.Time, open *time.Time) time.Time {
+	day := utcDay(now.Add(-DigestGrace)).AddDate(0, 0, -1)
+	if open != nil && open.Before(day.AddDate(0, 0, 1)) {
+		day = utcDay(*open).AddDate(0, 0, -1)
+	}
+	return day
+}
+
 // Schools lists every school, whatever its status: a suspended school's log is kept too.
 type Schools interface {
 	All(ctx context.Context) ([]tenancy.Tenant, error)
@@ -136,21 +149,28 @@ func (j *Jobs) Run(ctx context.Context) (Report, error) {
 
 // Digest hashes the school's days that have no digest yet, up to yesterday (UTC), oldest first.
 func (j *Jobs) Digest(ctx context.Context) (int, error) {
-	yesterday := utcDay(j.d.Clock.Now()).AddDate(0, 0, -1)
+	// A day is sealed only once nothing can still write into it. audit.Record dates an entry
+	// with now(), the start of its transaction, so a transaction begun before midnight and
+	// committed after it adds to the day before. Seal a day only an hour after its end, and only
+	// when no open transaction of the app's role began before that end.
 	var last Digest
-	var first *time.Time
+	var first, open *time.Time
 	if err := j.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		var err error
 		if last, err = lastDigest(ctx); err != nil {
 			return err
 		}
 		if last.Day.IsZero() {
-			first, err = firstEntryDay(ctx)
+			if first, err = firstEntryDay(ctx); err != nil {
+				return err
+			}
 		}
+		open, err = oldestOpenTx(ctx)
 		return err
 	}); err != nil {
 		return 0, err
 	}
+	yesterday := lastSealable(j.d.Clock.Now(), open)
 	day := last.Day.AddDate(0, 0, 1)
 	if last.Day.IsZero() {
 		if first == nil {

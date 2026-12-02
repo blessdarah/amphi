@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -198,15 +199,14 @@ func (h *handlers) renderAudit(w http.ResponseWriter, r *http.Request, status in
 	}
 	if period == "all" || period == "year" {
 		if as, err := h.d.AuditLog.Archives(ctx); err == nil {
-			var last time.Time
+			var pruned []time.Time
 			for _, a := range as {
-				if a.PrunedAt != nil && a.Month.After(last) {
-					last = a.Month
+				if a.PrunedAt != nil {
+					pruned = append(pruned, a.Month)
 				}
 			}
-			if !last.IsZero() {
-				next := last.AddDate(0, 1, 0)
-				p.Archived = strings.ReplaceAll(v.T("web.audit.archived"), "{month}", dash.Month(v, next, false)+" "+strconv.Itoa(next.Year()))
+			if len(pruned) > 0 {
+				p.Archived = strings.ReplaceAll(v.T("web.audit.archived"), "{months}", monthRuns(v, pruned))
 			}
 		}
 	}
@@ -642,6 +642,27 @@ func cloneValues(q url.Values) url.Values {
 		out[k] = append([]string(nil), vs...)
 	}
 	return out
+}
+
+// monthRuns names the months that have left the database, consecutive months as one range:
+// "March 2024 – June 2024, September 2024". A month prune kept is never covered by a range.
+func monthRuns(v web.View, months []time.Time) string {
+	sort.Slice(months, func(i, j int) bool { return months[i].Before(months[j]) })
+	name := func(m time.Time) string { return dash.Month(v, m, false) + " " + strconv.Itoa(m.Year()) }
+	var parts []string
+	for i := 0; i < len(months); {
+		j := i
+		for j+1 < len(months) && months[j+1].Equal(months[j].AddDate(0, 1, 0)) {
+			j++
+		}
+		if j == i {
+			parts = append(parts, name(months[i]))
+		} else {
+			parts = append(parts, name(months[i])+" – "+name(months[j]))
+		}
+		i = j + 1
+	}
+	return strings.Join(parts, ", ")
 }
 
 // auditCount is a tab's count, "10,000+" at the cap.

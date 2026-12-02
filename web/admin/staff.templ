@@ -310,7 +310,7 @@ templ staffActivityTab(v web.View, p staffRecordPage) {
 	<div class="x-sectionhead">
 		<div>
 			<h2 class="x-sectionhead__title">{ v.T("web.staff.activity.title") }</h2>
-			<p class="x-muted">{ countText(v.T("web.staff.activity.sub"), strconv.Itoa(p.ActTotal)) }</p>
+			<p class="x-muted">{ countText(v.T("web.staff.activity.sub"), p.ActTotal) }</p>
 		</div>
 		<a class="c-btn c-btn--secondary" href={ templ.SafeURL(auditPath + "?period=all&by=" + p.M.UserID.String()) }>{ v.T("web.staff.activity.all") }</a>
 	</div>

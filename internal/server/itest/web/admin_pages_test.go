@@ -211,5 +211,5 @@ func TestWebAuditLogAtScale(t *testing.T) {
 	_, body, _ = admin.get("/admin/audit?export=1")
 	contains(t, "export count", body, "Export 10,050 entries")
 	_, body, _ = admin.get("/admin/audit?period=all")
-	contains(t, "archived", body, "Entries before March 2024 are in the archive.")
+	contains(t, "archived", body, "These months have left the database and are in the archive: February 2024.")
 }
