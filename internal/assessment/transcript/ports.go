@@ -31,7 +31,9 @@ type Store interface {
 	GetDocumentForUpdate(ctx context.Context, id uuid.UUID) (Document, error)
 	DocumentByCode(ctx context.Context, code string) (Document, error)
 	UpdateDocument(ctx context.Context, d Document) error
-	DocumentsFor(ctx context.Context, request uuid.UUID) ([]Document, error) // newest first
+	DocumentsFor(ctx context.Context, request uuid.UUID) ([]Document, error)     // newest first
+	ValidTranscripts(ctx context.Context, student uuid.UUID) ([]Document, error) // locked (A-21)
+	ReissuesDue(ctx context.Context, limit int) ([]Request, error)               // oldest first (A-21)
 }
 
 // Student is what a document says about its student (M06).

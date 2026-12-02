@@ -54,8 +54,9 @@ import (
 //	                        web GET /admin/admissions/new · web GET /admin/admissions/{intake} ·
 //	                        web GET /admin/admissions/{intake}/{page} ·
 //	                        web GET /admin/admissions/{intake}/{page}/{item} · web GET /admin/announcements ·
-//	                        web GET /admin/announcements/new · web GET /admin/audit · web GET /admin/courses ·
-//	                        web GET /admin/courses/{id} · web GET /admin/fees/invoices ·
+//	                        web GET /admin/announcements/new · web GET /admin/appeals ·
+//	                        web GET /admin/appeals/changes · web GET /admin/appeals/{id} · web GET /admin/audit ·
+//	                        web GET /admin/courses · web GET /admin/courses/{id} · web GET /admin/fees/invoices ·
 //	                        web GET /admin/fees/invoices/missing · web GET /admin/fees/scholarships ·
 //	                        web GET /admin/fees/scholarships/new · web GET /admin/fees/scholarships/nominations ·
 //	                        web GET /admin/fees/scholarships/{id} · web GET /admin/fees/scholarships/{id}/{page} ·
@@ -67,10 +68,10 @@ import (
 //	                        web GET /admin/programmes · web GET /admin/programmes/{id} ·
 //	                        web GET /admin/reconciliation · web GET /admin/registration ·
 //	                        web GET /admin/registration/exceptions · web GET /admin/registration/not-registered ·
-//	                        web GET /admin/resits · web GET /admin/results · web GET /admin/results/{id} ·
-//	                        web GET /admin/roles · web GET /admin/roles/duties · web GET /admin/roles/history ·
-//	                        web GET /admin/roles/preview · web GET /admin/roles/{key} · web GET /admin/rules ·
-//	                        web GET /admin/rules/history · web GET /admin/rules/{id} ·
+//	                        web GET /admin/resits · web GET /admin/resits/sheets/{id} · web GET /admin/results ·
+//	                        web GET /admin/results/{id} · web GET /admin/roles · web GET /admin/roles/duties ·
+//	                        web GET /admin/roles/history · web GET /admin/roles/preview · web GET /admin/roles/{key} ·
+//	                        web GET /admin/rules · web GET /admin/rules/history · web GET /admin/rules/{id} ·
 //	                        web GET /admin/rules/{id}/sections/{section} · web GET /admin/scopes ·
 //	                        web GET /admin/staff · web GET /admin/staff/{id} · web GET /admin/structure ·
 //	                        web GET /admin/structure/import · web GET /admin/structure/{id} · web GET /admin/students ·
@@ -84,6 +85,9 @@ import (
 //	                        web POST /admin/admissions/{intake}/{page}/{item} ·
 //	                        web POST /admin/admissions/{intake}/{page}/{item}/{verb} · web POST /admin/announcements ·
 //	                        web POST /admin/announcements/bulk · web POST /admin/announcements/{id}/retract ·
+//	                        web POST /admin/appeals/new · web POST /admin/appeals/{id}/assign ·
+//	                        web POST /admin/appeals/{id}/decide · web POST /admin/appeals/{id}/decline ·
+//	                        web POST /admin/appeals/{id}/mark · web POST /admin/appeals/{id}/send ·
 //	                        web POST /admin/audit/export · web POST /admin/courses ·
 //	                        web POST /admin/courses/{id}/delete · web POST /admin/courses/{id}/edit ·
 //	                        web POST /admin/courses/{id}/retire · web POST /admin/curricula/{id}/add ·
@@ -115,7 +119,9 @@ import (
 //	                        web POST /admin/reconciliation/slips/{id}/confirm ·
 //	                        web POST /admin/reconciliation/slips/{id}/reject ·
 //	                        web POST /admin/registration/exceptions/bulk ·
-//	                        web POST /admin/registration/exceptions/{id}/decide · web POST /admin/results/convene ·
+//	                        web POST /admin/registration/exceptions/{id}/decide ·
+//	                        web POST /admin/resits/sheets/{id}/approve · web POST /admin/resits/sheets/{id}/marks ·
+//	                        web POST /admin/resits/sheets/{id}/return · web POST /admin/results/convene ·
 //	                        web POST /admin/results/{id}/decide · web POST /admin/results/{id}/publish ·
 //	                        web POST /admin/results/{id}/sign · web POST /admin/role-assignments/{id}/revoke ·
 //	                        web POST /admin/roles/history/bulk · web POST /admin/roles/{key}/bulk ·

@@ -175,6 +175,9 @@ templ requestView(v web.View, shell c.ShellProps, p requestPage) {
 		if p.Alert != "" {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
 		}
+		if p.R.ReissueDue {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.transcripts.reissue_due.title"), Body: v.T("web.transcripts.reissue_due.body")})
+		}
 		if p.R.Held && p.R.Status == transcript.StatusRequested {
 			@c.Alert(c.AlertProps{Tone: c.Danger, Title: v.T("web.transcripts.held.title"), Body: v.T("web.transcripts.held.body"),
 				Action: v.T("web.transcripts.held.open"), Href: holdsPath + "?student=" + p.R.StudentID.String(), Role: "alert"})
@@ -247,7 +250,9 @@ templ requestView(v web.View, shell c.ShellProps, p requestPage) {
 			</aside>
 			<section class="x-docpaper-wrap" aria-label={ v.T("web.transcripts.preview") }>
 				<p class="x-muted">
-					if p.Current != nil {
+					if p.Current != nil && p.Current.Status == transcript.DocSuperseded {
+						{ v.T("web.transcripts.as_issued_superseded") }
+					} else if p.Current != nil {
 						{ v.T("web.transcripts.as_issued") }
 					} else {
 						{ v.T("web.transcripts.preview_note") }
@@ -423,9 +428,21 @@ templ resitsView(v web.View, shell c.ShellProps, p resitsPage) {
 										}
 									</td>
 									<td class="x-delib__act">
+										<div class="x-resit__rowact">
+											if rc.SheetID != nil {
+												@c.LinkButton(c.LinkButtonProps{Label: v.T("web.resits.sheet.status." + string(rc.SheetStatus)), Href: resitSheetHref(*rc.SheetID, ""), Variant: c.Secondary})
+											} else if p.Teaches[rc.OfferingID] {
+												<form method="post" action="/admin/resits/sheets/open">
+													@web.CSRFField(v)
+													<input type="hidden" name="semester" value={ p.Sem.ID() }/>
+													<input type="hidden" name="offering" value={ rc.OfferingID.String() }/>
+													@c.Button(c.ButtonProps{Label: v.T("web.resits.sheet.open"), Variant: c.Secondary})
+												</form>
+											}
 										<a href={ templ.SafeURL("/admin/resits?semester=" + p.Sem.ID() + "&course=" + rc.OfferingID.String()) } aria-label={ v.T("web.results.open") + " · " + rc.CourseCode }>
 											@c.Icon(c.IconChevronRight, 16)
 										</a>
+										</div>
 									</td>
 								</tr>
 							}

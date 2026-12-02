@@ -117,10 +117,12 @@ func (h *handlers) renderTranscripts(w http.ResponseWriter, r *http.Request, sta
 
 // rowQueue is the queue a request sits in.
 func rowQueue(row transcript.Row) string {
-	switch row.Status {
-	case transcript.StatusIssued:
+	switch {
+	case row.ReissueDue: // a grade changed: the Registry has work to do again
+		return transcript.QueueOpen
+	case row.Status == transcript.StatusIssued:
 		return transcript.QueueIssued
-	case transcript.StatusCancelled:
+	case row.Status == transcript.StatusCancelled:
 		return transcript.QueueCancelled
 	}
 	if row.Held {
@@ -247,7 +249,7 @@ func (h *handlers) renderRequest(w http.ResponseWriter, r *http.Request, status 
 		p.Flash = v.T("web.transcripts.flash." + q.Get("done"))
 	}
 	for i := range d.Documents {
-		if d.Documents[i].Status == transcript.DocValid {
+		if d.Documents[i].Status != transcript.DocRevoked { // in force, or superseded and due a reissue
 			p.Current = &d.Documents[i]
 			break
 		}
@@ -338,6 +340,7 @@ type resitsPage struct {
 	Students int // distinct
 	Due      int64
 	Open     *results.ResitCourse // the course drawer
+	Teaches  map[uuid.UUID]bool   // courses the caller teaches: they open and fill the resit sheet
 }
 
 func (h *handlers) resitList(w http.ResponseWriter, r *http.Request) {
@@ -356,6 +359,20 @@ func (h *handlers) resitList(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.Rows = rows
+	}
+	p.Teaches = map[uuid.UUID]bool{}
+	if p.Sem.Sel != nil && h.d.ResitSheets != nil { // lecturers don't read the faculty's results: their own courses
+		taught, err := h.d.ResitSheets.TaughtResits(ctx, p.Sem.Sel.ID)
+		if err != nil {
+			h.problem(w, r, err)
+			return
+		}
+		for _, t := range taught {
+			p.Teaches[t.OfferingID] = true
+			if !slices.ContainsFunc(p.Rows, func(rc results.ResitCourse) bool { return rc.OfferingID == t.OfferingID }) {
+				p.Rows = append(p.Rows, t)
+			}
+		}
 	}
 	seen := map[uuid.UUID]bool{}
 	for i, rc := range p.Rows {
@@ -394,6 +411,9 @@ func (h *handlers) resultsTabs(v web.View, active, sem string) []c.Tab {
 	if h.d.Resits != nil {
 		tabs = append(tabs, c.Tab{Label: v.T("web.results.view.resits"), Href: "/admin/resits" + q, Active: active == "resits"})
 	}
+	if h.d.Appeals != nil {
+		tabs = append(tabs, c.Tab{Label: v.T("web.results.view.appeals"), Href: appealsPath, Active: active == "appeals"})
+	}
 	if h.d.Transcripts != nil {
 		tabs = append(tabs, c.Tab{Label: v.T("web.results.view.transcripts"), Href: transcriptsPath, Active: active == "transcripts"})
 	}
@@ -415,6 +435,8 @@ func copiesText(v web.View, r transcript.Request) string {
 
 func docRequestStatus(v web.View, r transcript.Request, held bool) (string, c.Tone) {
 	switch {
+	case r.ReissueDue:
+		return v.T("web.transcripts.status.reissue_due"), c.Warning
 	case r.Status == transcript.StatusIssued:
 		return v.T("web.transcripts.status.issued"), c.Info
 	case r.Status == transcript.StatusCancelled:
@@ -426,8 +448,11 @@ func docRequestStatus(v web.View, r transcript.Request, held bool) (string, c.To
 }
 
 func issuedStatus(v web.View, d transcript.Document) (string, c.Tone) {
-	if d.Status == transcript.DocValid {
+	switch d.Status {
+	case transcript.DocValid:
 		return v.T("web.transcripts.doc.valid"), c.Success
+	case transcript.DocSuperseded:
+		return v.T("web.transcripts.doc.superseded"), c.Warning
 	}
 	return v.T("web.transcripts.doc.revoked"), c.Neutral
 }

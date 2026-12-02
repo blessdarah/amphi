@@ -61,6 +61,8 @@ func registerSubscribers(r *outbox.Registry, a *App) {
 	r.Subscribe(student.EventEnrolled, fee.SubscriberIssueOnEnrolment, a.fee.OnStudentEnrolled)
 	// An acceptance fee recorded puts the person on M06's ready list (LLD M05 §4).
 	r.Subscribe(admission.EventAdmissionFeeConfirmed, student.SubscriberEnrolFromAdmission, a.student.OnAdmissionFeeConfirmed)
+	// A published grade changed (an appeal or a resit, A-21): transcripts that show it are superseded.
+	r.Subscribe(results.EventGradeChanged, transcript.SubscriberSupersedeOnGradeChange, a.transcript.OnGradeChanged)
 	// Events that affect a student become notifications in their inbox (S-26, ADR-013).
 	for _, rule := range notification.Rules {
 		r.Subscribe(rule.Event, rule.Subscriber, a.notification.Handle(rule))

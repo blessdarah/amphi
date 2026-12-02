@@ -147,6 +147,23 @@ var Rules = []Rule{
 			}](p)
 			return forStudent(e.StudentID, "results_published", nil, link(ScreenResults, "semesterId", e.SemesterID.String())), err
 		}},
+	// A published grade changed after an appeal, or a resit was recorded (M15, A-21): which course,
+	// never the grade (BR-ACCESS-007).
+	{Event: "assessment.GradeChanged.v1", Subscriber: "comms.notification.grade_changed", Kinds: []string{"grade_changed", "resit_recorded"},
+		Critical: true,
+		Build: func(p []byte) (Draft, error) {
+			e, err := decode[struct {
+				StudentID  uuid.UUID `json:"studentId"`
+				SemesterID uuid.UUID `json:"semesterId"`
+				CourseCode string    `json:"courseCode"`
+				Kind       string    `json:"kind"`
+			}](p)
+			kind := "grade_changed"
+			if e.Kind == "resit" {
+				kind = "resit_recorded"
+			}
+			return forStudent(e.StudentID, kind, map[string]string{"course": e.CourseCode}, link(ScreenResults, "semesterId", e.SemesterID.String())), err
+		}},
 	{Event: "lifecycle.StudentRegistered.v1", Subscriber: "comms.notification.registered", Kinds: []string{"registered"},
 		Build: func(p []byte) (Draft, error) {
 			e, err := decode[struct {

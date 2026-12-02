@@ -44,6 +44,7 @@ func TestRulesCarryOnlySafeParams(t *testing.T) {
 		"finance.HoldLifted.v1":                     `{"studentId":"` + uuid.NewString() + `","holdId":"` + uuid.NewString() + `","kind":"registration"}`,
 		"finance.HoldPlaced.v1":                     `{"studentId":"` + uuid.NewString() + `","holdId":"` + uuid.NewString() + `","kind":"documents","blocks":["transcripts"],"reason":"missing_document"}`,
 		"assessment.ResultPublished.v1":             `{"studentId":"` + uuid.NewString() + `","deliberationId":"` + uuid.NewString() + `","semesterId":"` + uuid.NewString() + `"}`,
+		"assessment.GradeChanged.v1":                `{"studentId":"` + uuid.NewString() + `","semesterId":"` + uuid.NewString() + `","courseCode":"CSC301","kind":"resit"}`,
 		"lifecycle.StudentRegistered.v1":            `{"studentId":"` + uuid.NewString() + `","reference":"REG-2026S1-000001"}`,
 		"lifecycle.RegistrationChanged.v1":          `{"studentId":"` + uuid.NewString() + `"}`,
 		"lifecycle.RegistrationExceptionDecided.v1": `{"studentId":"` + uuid.NewString() + `","kind":"late","status":"approved"}`,

@@ -98,6 +98,7 @@ where tenant_id = $1
   and (sqlc.narg(semester_id)::uuid is null or semester_id = sqlc.narg(semester_id))
   and (sqlc.narg(status)::text is null or status = sqlc.narg(status))
   and (sqlc.narg(marker_id)::uuid is null or marker_id = sqlc.narg(marker_id))
+  and (sqlc.narg(open)::boolean is null or (status in ('filed', 'at_dean', 'second_marking')) = sqlc.narg(open))
 order by filed_at desc
 limit $2;
 

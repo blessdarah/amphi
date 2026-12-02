@@ -15,7 +15,9 @@ const (
 	EventRevoked   = "assessment.DocumentRevoked.v1"
 )
 
-var EventTypes = []string{EventRequested, EventIssued, EventCancelled, EventRevoked}
+const EventSuperseded = "assessment.DocumentSuperseded.v1" // a grade on an issued transcript changed: due a free reissue
+
+var EventTypes = []string{EventRequested, EventIssued, EventCancelled, EventRevoked, EventSuperseded}
 
 // Changed is published for every change of a request or its document; Type says which.
 // Never grades in it (BR-ACCESS-007).
@@ -41,8 +43,9 @@ func changed(typ string, r Request) Changed {
 // ---------- audit ----------
 
 const (
-	AuditRequest audit.Action = "transcripts.request"
-	AuditIssue   audit.Action = "transcripts.issue"
-	AuditCancel  audit.Action = "transcripts.cancel"
-	AuditReissue audit.Action = "transcripts.reissue"
+	AuditRequest   audit.Action = "transcripts.request"
+	AuditIssue     audit.Action = "transcripts.issue"
+	AuditCancel    audit.Action = "transcripts.cancel"
+	AuditReissue   audit.Action = "transcripts.reissue"
+	AuditSupersede audit.Action = "transcripts.supersede"
 )

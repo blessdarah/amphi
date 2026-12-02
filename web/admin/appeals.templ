@@ -1,0 +1,456 @@
+package admin
+
+import (
+	"strconv"
+
+	"unisys/internal/assessment/results"
+	"unisys/web"
+	c "unisys/web/components"
+)
+
+// ---------- the queue (P5-21 grade appeals) ----------
+
+templ appealsView(v web.View, shell c.ShellProps, p appealsQueue) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.appeals.title"),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.marks.title"), Href: "/admin/marks"},
+				{Label: v.T("web.results.view.appeals")}}}) {
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.appeals.changes.title"), Href: appealsPath + "/changes", Variant: c.Secondary})
+			@c.LinkButton(c.LinkButtonProps{Label: v.T("web.appeals.file"), Href: appealsPath + "?new=1"})
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag">{ strconvReplace(v.T("web.appeals.window"), "{n}", strconv.Itoa(results.AppealDays)) }</span>
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		<div class="x-rules__tabsrow">
+			@c.FilterTabs(v.T("web.results.view"), p.ViewTabs)
+		</div>
+		@c.TableCard(c.TableCardProps{Toolbar: appealTabs(v, p), Footer: v.T("web.appeals.foot")}) {
+			if len(p.Rows) == 0 {
+				@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.appeals.empty." + p.Queue), Body: v.T("web.appeals.empty_body")})
+			} else {
+				<table class="c-table x-docq">
+					<thead>
+						<tr>
+							<th>{ v.T("web.appeals.col.appeal") }</th>
+							<th>{ v.T("web.transcripts.col.student") }</th>
+							<th>{ v.T("web.appeals.col.grade") }</th>
+							<th>{ v.T("web.appeals.col.filed") }</th>
+							<th>{ v.T("web.transcripts.col.status") }</th>
+							<th><span class="x-rec__visually-hidden">{ v.T("web.results.col.action") }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, a := range p.Rows {
+							<tr>
+								<td>
+									<a class="c-cell__title" href={ templ.SafeURL(appealHref(a.ID, "")) }>{ appealCourse(v, a) }</a>
+									<p class="x-muted c-mono">{ a.Reference + " · " + a.CourseCode }</p>
+								</td>
+								<td>
+									if a.Student.Name != "" {
+										<span class="c-cell__title">{ a.Student.Name }</span>
+										<p class="x-muted c-mono">{ a.Student.Matricule }</p>
+									} else {
+										<span class="x-muted">{ v.T("web.appeals.blind") }</span>
+									}
+								</td>
+								<td class="c-mono">
+									if a.Blinded {
+										<span class="x-muted">—</span>
+									} else {
+										{ markGrade(a.PublishedTotal, a.PublishedGrade) }
+									}
+								</td>
+								<td>{ dateOf(v, &a.FiledAt) }</td>
+								<td>
+									@c.Status(appealStatus(v, a.Status))
+								</td>
+								<td class="x-delib__act">
+									<a href={ templ.SafeURL(appealHref(a.ID, "")) } aria-label={ v.T("web.results.open") + " · " + a.Reference }>
+										@c.Icon(c.IconChevronRight, 16)
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+		if p.File != nil {
+			@fileDrawer(v, p.File)
+		}
+	}
+}
+
+templ appealTabs(v web.View, p appealsQueue) {
+	@c.FilterTabs(v.T("web.transcripts.col.status"), p.Tabs)
+}
+
+// fileDrawer records a student's appeal: find the student, pick the course, their reason.
+templ fileDrawer(v web.View, f *fileForm) {
+	@c.Drawer(c.DrawerProps{ID: "file-appeal", Title: v.T("web.appeals.file.title"), Sub: v.T("web.appeals.file.sub"),
+		CloseURL: appealsPath, CloseLbl: v.T("web.close"),
+		Footer: moneyDrawerFooter(v, "file-form", appealsPath, v.T("web.appeals.file.save"))}) {
+		if f.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: f.Alert, Role: "alert"})
+		}
+		<form id="file-form" method="post" action="/admin/appeals/new" class="x-assignform">
+			@web.CSRFField(v)
+			<fieldset class="x-jury">
+				<legend class="c-field__label">{ v.T("web.transcripts.col.student") }</legend>
+				if f.Student != "" {
+					<input type="hidden" name="student" value={ f.Student }/>
+					<input type="hidden" name="name" value={ f.Name }/>
+					<p class="x-person">
+						@c.Avatar(c.AvatarProps{Initials: initialsOf(f.Name), Size: "sm"})
+						<span>{ f.Name }</span>
+					</p>
+				}
+				<div class="x-searchrow">
+					@c.TextInput(c.InputProps{ID: "appeal-q", Name: "q", Value: f.Q, Placeholder: v.T("web.transcripts.new.search"),
+						Attrs: templ.Attributes{"autocomplete": "off", "aria-label": v.T("web.transcripts.new.search")}})
+					@c.Button(c.ButtonProps{Label: v.T("web.structure.find"), Variant: c.Secondary, Name: "do", Value: "search"})
+				</div>
+				if len(f.Found) > 0 {
+					<ul class="x-people">
+						for _, s := range f.Found {
+							<li class="x-pickrow">
+								@c.Avatar(c.AvatarProps{Initials: initialsOf(s.Name), Size: "sm"})
+								<span>{ s.Name } <span class="c-mono x-muted">{ s.Matricule }</span></span>
+								<button type="submit" class="c-btn c-btn--secondary c-btn--sm" name="pick" value={ s.ID.String() + "|" + s.Name } formnovalidate>
+									{ v.T("web.appeals.file.choose") }
+								</button>
+							</li>
+						}
+					</ul>
+				} else if f.Searched {
+					<p class="x-muted">{ v.T("web.transcripts.new.nobody") }</p>
+				}
+				if e := f.Errs["student"]; e != "" {
+					@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+				}
+			</fieldset>
+			if f.Student != "" {
+				<fieldset class="x-holdkinds">
+					<legend class="c-field__label">{ v.T("web.appeals.file.course") }</legend>
+					if len(f.Courses) == 0 {
+						<p class="x-muted">{ v.T("web.appeals.file.none") }</p>
+					}
+					for _, co := range f.Courses {
+						<label class="x-person">
+							<input type="radio" name="offering" value={ co.OfferingID.String() } checked?={ f.Offering == co.OfferingID.String() } disabled?={ co.OpenAppeal }/>
+							<span>
+								{ co.CourseCode + " · " + markGrade(intOr0(co.Total), co.Letter) }
+								<span class="x-muted">
+									if co.OpenAppeal {
+										{ " · " + v.T("web.appeals.file.in_progress") }
+									} else {
+										{ " · " + strconvReplace(v.T("web.appeals.file.closes"), "{date}", dateOf(v, &co.ClosesOn)) }
+									}
+								</span>
+							</span>
+						</label>
+					}
+					if e := f.Errs["offering"]; e != "" {
+						@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+					}
+				</fieldset>
+				@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.appeals.reason"), Hint: v.T("web.appeals.reason_hint"), Error: f.Errs["reason"]}) {
+					@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: f.Reason, MaxLength: 2000, Invalid: f.Errs["reason"] != ""})
+				}
+			}
+			@c.Note(strconvReplace(v.T("web.appeals.file.note"), "{n}", strconv.Itoa(results.AppealDays)))
+		</form>
+	}
+}
+
+func intOr0(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+// ---------- one appeal (P5-21 appeal review, decision) ----------
+
+templ appealView(v web.View, shell c.ShellProps, p appealPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: appealSubject(p.A),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.results.view.appeals"), Href: appealsPath},
+				{Label: p.A.Reference}}}) {
+			if p.A.Rights.Decline {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.appeals.decline"), Href: appealHref(p.A.ID, "?dialog=decline"), Variant: c.Secondary})
+			}
+			if p.A.Rights.Send {
+				<form method="post" action={ templ.SafeURL(appealHref(p.A.ID, "/send")) }>
+					@web.CSRFField(v)
+					<input type="hidden" name="version" value={ strconv.Itoa(p.A.Version) }/>
+					@c.Button(c.ButtonProps{Label: v.T("web.appeals.send")})
+				</form>
+			}
+			if p.A.Rights.Assign {
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.appeals.assign"), Href: appealHref(p.A.ID, "?dialog=assign"), Variant: c.Secondary})
+			}
+		}
+		<div class="x-moneymeta">
+			<span class="c-tag c-mono">{ p.A.Reference }</span>
+			@c.Status(appealStatus(v, p.A.Status))
+		</div>
+		if p.Flash != "" {
+			@c.Alert(c.AlertProps{Tone: c.Success, Title: p.Flash})
+		}
+		if p.Alert != "" {
+			@c.Alert(c.AlertProps{Tone: c.Danger, Title: p.Alert, Role: "alert"})
+		}
+		if p.A.Rights.Why == "own_script" {
+			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.appeals.own.title"), Body: v.T("web.appeals.own.body")})
+		}
+		<div class="x-feegrid">
+			<div class="x-feemain">
+				@c.Card(c.CardProps{Title: v.T("web.appeals.marking")}) {
+					<dl class="x-rulerows">
+						<div><dt>{ v.T("web.marks.col.course") }</dt><dd>{ p.A.CourseCode + " · " + appealCourse(v, p.A) }</dd></div>
+						if !p.A.Blinded {
+							<div><dt>{ v.T("web.appeals.published") }</dt><dd class="c-mono">{ markGrade(p.A.PublishedTotal, p.A.PublishedGrade) }</dd></div>
+						}
+						if p.A.Script != nil {
+							<div><dt>{ v.T("web.appeals.ca") }</dt><dd class="c-mono">{ tenthsInt(p.A.Script.CA) }</dd></div>
+							<div><dt>{ v.T("web.appeals.first_exam") }</dt><dd class="c-mono">{ ptrTenths(p.A.Script.Exam) + " / " + tenthsInt(p.A.Script.ExamMax) }</dd></div>
+						}
+						if p.A.SecondExam != nil {
+							<div><dt>{ v.T("web.appeals.second_exam") }</dt><dd class="c-mono x-appeal__second">{ ptrTenths(p.A.SecondExam) }</dd></div>
+							<div><dt>{ v.T("web.appeals.second_total") }</dt><dd class="c-mono x-appeal__second">{ ptrTenths(p.A.SecondTotal) }</dd></div>
+						}
+						if p.A.NewTotal != nil {
+							<div><dt>{ v.T("web.appeals.new_grade") }</dt><dd class="c-mono x-appeal__second">{ markGrade(*p.A.NewTotal, p.A.NewGrade) }</dd></div>
+						}
+					</dl>
+					if p.A.Script == nil && p.A.Blind {
+						@c.Note(v.T("web.appeals.blind_note"))
+					}
+				}
+				if p.A.Student.Name != "" {
+					@c.Card(c.CardProps{Title: v.T("web.appeals.reason")}) {
+						<p class="x-delib__minutes">{ p.A.Reason }</p>
+					}
+				}
+				if p.A.MarkerNote != "" && p.A.Rights.Mark {
+					@c.Card(c.CardProps{Title: v.T("web.appeals.assign.note")}) {
+						<p class="x-delib__minutes">{ p.A.MarkerNote }</p>
+					}
+				}
+				if p.A.Rights.Mark {
+					@c.Card(c.CardProps{Title: v.T("web.appeals.mark.title")}) {
+						<form method="post" action={ templ.SafeURL(appealHref(p.A.ID, "/mark")) } class="x-assignform">
+							@web.CSRFField(v)
+							<input type="hidden" name="version" value={ strconv.Itoa(p.A.Version) }/>
+							@c.Field(c.FieldProps{ID: "exam", Label: v.T("web.appeals.mark.exam"), Hint: v.T("web.appeals.mark.hint"), Error: p.Mark.Err}) {
+								@c.TextInput(c.InputProps{ID: "exam", Name: "exam", Value: p.Mark.Exam, Mono: true, Invalid: p.Mark.Err != "",
+									Attrs: templ.Attributes{"inputmode": "decimal", "autocomplete": "off"}})
+							}
+							<div>
+								@c.Button(c.ButtonProps{Label: v.T("web.appeals.mark.save")})
+							</div>
+						</form>
+					}
+				}
+				if p.A.Rights.Change || p.A.Rights.Uphold {
+					@c.Card(c.CardProps{Title: v.T("web.appeals.decide.title")}) {
+						<form method="post" action={ templ.SafeURL(appealHref(p.A.ID, "/decide")) } class="x-assignform">
+							@web.CSRFField(v)
+							<input type="hidden" name="version" value={ strconv.Itoa(p.A.Version) }/>
+							<fieldset class="x-holdkinds">
+								<legend class="c-field__label">{ v.T("web.appeals.decide.choice") }</legend>
+								<label class="x-person">
+									<input type="radio" name="choice" value="change" checked?={ p.Decide.Choice != "uphold" }/>
+									<span>{ v.T("web.appeals.decide.change") }</span>
+								</label>
+								<label class="x-person">
+									<input type="radio" name="choice" value="uphold" checked?={ p.Decide.Choice == "uphold" }/>
+									<span>{ strconvReplace(v.T("web.appeals.decide.uphold"), "{grade}", markGrade(p.A.PublishedTotal, p.A.PublishedGrade)) }</span>
+								</label>
+							</fieldset>
+							@c.Field(c.FieldProps{ID: "total", Label: v.T("web.appeals.decide.total"), Hint: v.T("web.appeals.decide.total_hint"), Error: p.Decide.Errs["total"]}) {
+								@c.TextInput(c.InputProps{ID: "total", Name: "total", Value: p.Decide.Total, Mono: true, Invalid: p.Decide.Errs["total"] != "",
+									Attrs: templ.Attributes{"inputmode": "decimal", "autocomplete": "off"}})
+							}
+							@c.Field(c.FieldProps{ID: "decide-reason", Label: v.T("web.appeals.decide.reason"), Error: p.Decide.Errs["reason"]}) {
+								@c.Textarea(c.TextareaProps{ID: "decide-reason", Name: "reason", Value: p.Decide.Reason, MaxLength: 1000, Invalid: p.Decide.Errs["reason"] != ""})
+							}
+							@c.Note(v.T("web.appeals.decide.note"))
+							<div>
+								@c.Button(c.ButtonProps{Label: v.T("web.appeals.decide.save")})
+							</div>
+						</form>
+					}
+				}
+			</div>
+			<aside class="x-feeside">
+				@c.Card(c.CardProps{Title: v.T("web.appeals.steps")}) {
+					<ol class="x-trail">
+						for _, s := range p.Steps {
+							<li class={ "x-trail__item", templ.KV("x-trail__item--done", s.When != nil) }>
+								<span class="x-trail__dot" aria-hidden="true"></span>
+								<div>
+									<p class="x-trail__title">{ v.T("web.appeals.step." + s.Key) }</p>
+									if s.Who != "" {
+										<p class="x-muted">{ s.Who }</p>
+									}
+									if s.When != nil {
+										<p class="x-muted">{ dateOf(v, s.When) }</p>
+									}
+									if s.Note != "" {
+										<p class="x-muted">{ s.Note }</p>
+									}
+								</div>
+							</li>
+						}
+					</ol>
+					@c.Note(v.T("web.appeals.steps_note"))
+				}
+			</aside>
+		</div>
+		switch p.Dialog {
+			case "decline":
+				@c.Dialog(c.DialogProps{ID: "decline", CloseURL: appealHref(p.A.ID, ""), Title: v.T("web.appeals.decline.title"), Body: v.T("web.appeals.decline.body"), Danger: true}) {
+					<form method="post" action={ templ.SafeURL(appealHref(p.A.ID, "/decline")) } class="x-dialogform">
+						@web.CSRFField(v)
+						<input type="hidden" name="version" value={ strconv.Itoa(p.A.Version) }/>
+						@c.Field(c.FieldProps{ID: "reason", Label: v.T("web.transcripts.reason"), Error: p.Err}) {
+							@c.Textarea(c.TextareaProps{ID: "reason", Name: "reason", Value: p.Reason, MaxLength: 1000, Invalid: p.Err != ""})
+						}
+						<div class="c-dialog__actions">
+							@c.LinkButton(c.LinkButtonProps{Label: v.T("web.close"), Href: appealHref(p.A.ID, ""), Variant: c.Secondary})
+							@c.Button(c.ButtonProps{Label: v.T("web.appeals.decline")})
+						</div>
+					</form>
+				}
+			case "assign":
+				@assignDialog(v, p)
+		}
+	}
+}
+
+// assignDialog asks a second marker (P5-21 assign second marker): staff of the faculty, never
+// one of the course's markers; a date; blind by default.
+templ assignDialog(v web.View, p appealPage) {
+	@c.Dialog(c.DialogProps{ID: "assign", CloseURL: appealHref(p.A.ID, ""), Title: v.T("web.appeals.assign.title"),
+		Body: p.A.CourseCode + " · " + appealCourse(v, p.A)}) {
+		<form method="post" action={ templ.SafeURL(appealHref(p.A.ID, "/assign")) } class="x-dialogform">
+			@web.CSRFField(v)
+			<input type="hidden" name="version" value={ strconv.Itoa(p.A.Version) }/>
+			<div class="x-searchrow">
+				@c.TextInput(c.InputProps{ID: "marker-q", Name: "q", Value: p.Assign.Q, Placeholder: v.T("web.results.convene.search"),
+					Attrs: templ.Attributes{"autocomplete": "off", "aria-label": v.T("web.results.convene.search")}})
+				@c.Button(c.ButtonProps{Label: v.T("web.structure.find"), Variant: c.Secondary, Name: "do", Value: "search"})
+			</div>
+			if len(p.Assign.Found) > 0 {
+				<ul class="x-people">
+					for _, s := range p.Assign.Found {
+						<li>
+							<label class="x-person">
+								<input type="radio" name="marker" value={ s.UserID.String() } checked?={ p.Assign.Marker == s.UserID.String() }/>
+								@c.Avatar(c.AvatarProps{Initials: initialsOf(s.Name), Size: "sm"})
+								<span>{ s.Name } <span class="c-mono x-muted">{ s.StaffNumber }</span></span>
+							</label>
+						</li>
+					}
+				</ul>
+			} else if p.Assign.Searched {
+				<p class="x-muted">{ v.T("web.results.convene.nobody") }</p>
+			} else if p.Assign.Marker != "" {
+				<input type="hidden" name="marker" value={ p.Assign.Marker }/>
+			}
+			if e := p.Assign.Errs["marker"]; e != "" {
+				@c.Inline(c.InlineProps{Tone: c.Danger, Text: e})
+			}
+			@c.Field(c.FieldProps{ID: "mark-by", Label: v.T("web.appeals.assign.mark_by"), Error: p.Assign.Errs["markBy"]}) {
+				@c.TextInput(c.InputProps{ID: "mark-by", Name: "markBy", Type: "date", Value: p.Assign.MarkBy, Invalid: p.Assign.Errs["markBy"] != ""})
+			}
+			<label class="x-person">
+				<input type="checkbox" name="blind" checked?={ p.Assign.Blind }/>
+				<span>{ v.T("web.appeals.assign.blind") }</span>
+			</label>
+			@c.Field(c.FieldProps{ID: "marker-note", Label: v.T("web.appeals.assign.note")}) {
+				@c.Textarea(c.TextareaProps{ID: "marker-note", Name: "note", Value: p.Assign.Note, MaxLength: 1000})
+			}
+			@c.Note(v.T("web.appeals.assign.rule"))
+			<div class="c-dialog__actions">
+				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: appealHref(p.A.ID, ""), Variant: c.Secondary})
+				@c.Button(c.ButtonProps{Label: v.T("web.appeals.assign.save")})
+			</div>
+		</form>
+	}
+}
+
+// ---------- the grade change log (P5-21 grade changes after publication) ----------
+
+templ gradeChangesView(v web.View, shell c.ShellProps, p gradeChangesPage) {
+	@c.Shell(shell) {
+		@c.PageHeader(c.PageHeaderProps{Icon: c.IconAcademics, Title: v.T("web.appeals.changes.title"), Sub: p.Sem.Name(v.Locale),
+			Crumbs: []c.Crumb{{Label: v.T("web.shell.academics"), Href: "/admin/structure"}, {Label: v.T("web.results.view.appeals"), Href: appealsPath},
+				{Label: v.T("web.appeals.changes.crumb")}}})
+		if p.Sem.Sel == nil {
+			@c.EmptyState(c.EmptyStateProps{Icon: c.IconCalendar, Title: v.T("web.marks.no_semester"), Body: v.T("web.marks.no_semester_body")})
+		} else {
+			<div class="x-rules__tabsrow">
+				@c.FilterTabs(v.T("web.results.view"), p.ViewTabs)
+				if len(p.SemTabs) > 1 {
+					@c.FilterTabs(v.T("web.marks.semester"), p.SemTabs)
+				}
+			</div>
+			@c.TableCard(c.TableCardProps{Toolbar: changeTabs(v, p), Footer: v.T("web.appeals.changes.foot")}) {
+				if len(p.Rows) == 0 {
+					@c.EmptyState(c.EmptyStateProps{Icon: c.IconCheck, Title: v.T("web.appeals.changes.empty")})
+				} else {
+					<table class="c-table x-docq">
+						<thead>
+							<tr>
+								<th>{ v.T("web.appeals.changes.col.change") }</th>
+								<th>{ v.T("web.appeals.col.grade") }</th>
+								<th>{ v.T("web.appeals.changes.col.reason") }</th>
+								<th>{ v.T("web.appeals.changes.col.by") }</th>
+								<th>{ v.T("web.appeals.changes.col.when") }</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, gc := range p.Rows {
+								<tr>
+									<td>
+										<span class="c-cell__title">{ gc.Student.Name }</span>
+										<p class="x-muted c-mono">{ gc.Student.Matricule + " · " + gc.CourseCode }</p>
+									</td>
+									<td class="c-mono">
+										if gc.Kind == "upheld" {
+											{ markGrade(gc.FromTotal, gc.FromGrade) }
+											@c.Tag(v.T("web.appeals.changes.kind.upheld"), "stone")
+										} else {
+											<s class="x-muted">{ markGrade(gc.FromTotal, gc.FromGrade) }</s>
+											{ " → " }
+											<strong>{ markGrade(gc.ToTotal, gc.ToGrade) }</strong>
+										}
+									</td>
+									<td>
+										<span>{ v.T("web.appeals.changes.kind." + gc.Kind) }</span>
+										if gc.Reason != "" && gc.Kind != "resit" {
+											<p class="x-muted">{ gc.Reason }</p>
+										}
+									</td>
+									<td>{ gc.Decider }</td>
+									<td>{ dateOf(v, &gc.DecidedAt) }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				}
+			}
+		}
+	}
+}
+
+templ changeTabs(v web.View, p gradeChangesPage) {
+	@c.FilterTabs(v.T("web.appeals.changes.col.change"), p.Tabs)
+}

@@ -276,7 +276,7 @@ func (s *Service) ApproveResitSheet(ctx context.Context, id uuid.UUID, version i
 				return "", err
 			}
 			if err := outbox.Publish(ctx, GradeChanged{ChangeID: c.ID, StudentID: c.StudentID, SemesterID: c.SemesterID,
-				OfferingID: c.OfferingID, Kind: c.Kind}, 1); err != nil {
+				OfferingID: c.OfferingID, CourseCode: c.CourseCode, ToTotal: c.ToTotal, Kind: c.Kind}, 1); err != nil {
 				return "", err
 			}
 		}
@@ -420,4 +420,32 @@ func resitSummary(s ResitSheet) map[string]any {
 		}
 	}
 	return map[string]any{"status": s.Status, "marks": marks, "version": s.Version}
+}
+
+// TaughtResits is the semester's resit list courses the caller teaches, with their sheet if one
+// is open: where a lecturer opens and enters resit marks (A-21). Lecturers don't read the
+// faculty's results, so this doesn't go through Resits.
+func (s *Service) TaughtResits(ctx context.Context, semester uuid.UUID) ([]ResitCourse, error) {
+	a, err := user(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []ResitCourse
+	err = s.d.Tx.ReadTx(ctx, func(ctx context.Context) error {
+		list, err := s.resitList(ctx, semester, func(uuid.UUID) bool { return true })
+		if err != nil {
+			return err
+		}
+		for _, c := range list {
+			t, err := s.d.Registrations.Teaching(ctx, c.OfferingID)
+			if err != nil {
+				return err
+			}
+			if slices.Contains(t.Lecturers, a.PersonID) {
+				out = append(out, c)
+			}
+		}
+		return nil
+	})
+	return out, err
 }

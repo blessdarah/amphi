@@ -63,7 +63,7 @@ func request(r db.DocumentRequest, err error) (Request, error) {
 func fromRow(r db.DocumentRequest) Request {
 	return Request{ID: r.ID, StudentID: r.StudentID, Kind: Kind(r.Kind), Copies: int(r.Copies), Language: r.Language, Reference: r.Reference,
 		Status: Status(r.Status), Note: r.Note, RequestedBy: r.RequestedBy, RequestedAt: r.RequestedAt, DecidedBy: r.DecidedBy,
-		DecidedAt: r.DecidedAt, CancelReason: r.CancelReason, DocumentID: r.DocumentID, Version: int(r.Version)}
+		DecidedAt: r.DecidedAt, CancelReason: r.CancelReason, DocumentID: r.DocumentID, ReissueDue: r.ReissueDue, Version: int(r.Version)}
 }
 
 func (PGStore) List(ctx context.Context, f Filter, limit int) ([]Request, error) {
@@ -93,7 +93,7 @@ func (PGStore) Update(ctx context.Context, r Request) error {
 		return err
 	}
 	n, err := dbq.UpdateRequest(ctx, db.UpdateRequestParams{TenantID: tid, ID: r.ID, Status: string(r.Status), DecidedBy: r.DecidedBy,
-		DecidedAt: r.DecidedAt, CancelReason: r.CancelReason, DocumentID: r.DocumentID, Version: int32(r.Version - 1)})
+		DecidedAt: r.DecidedAt, CancelReason: r.CancelReason, DocumentID: r.DocumentID, ReissueDue: r.ReissueDue, Version: int32(r.Version - 1)})
 	if err != nil {
 		return err
 	}
@@ -162,7 +162,7 @@ func document(r db.OfficialDocument, err error) (Document, error) {
 func fromDocRow(r db.OfficialDocument) (Document, error) {
 	d := Document{ID: r.ID, StudentID: r.StudentID, RequestID: r.RequestID, Kind: Kind(r.Kind), Code: r.Code, Status: DocStatus(r.Status),
 		IssuedBy: r.IssuedBy, IssuedAt: r.IssuedAt, RevokedAt: r.RevokedAt, RevokedBy: r.RevokedBy, RevokeReason: r.RevokeReason,
-		ReplacedBy: r.ReplacedBy}
+		ReplacedBy: r.ReplacedBy, SupersededAt: r.SupersededAt}
 	return d, json.Unmarshal(r.Content, &d.Content)
 }
 
@@ -172,7 +172,7 @@ func (PGStore) UpdateDocument(ctx context.Context, d Document) error {
 		return err
 	}
 	return dbq.UpdateDocument(ctx, db.UpdateDocumentParams{TenantID: tid, ID: d.ID, Status: string(d.Status), RevokedAt: d.RevokedAt,
-		RevokedBy: d.RevokedBy, RevokeReason: d.RevokeReason, ReplacedBy: d.ReplacedBy})
+		RevokedBy: d.RevokedBy, RevokeReason: d.RevokeReason, ReplacedBy: d.ReplacedBy, SupersededAt: d.SupersededAt})
 }
 
 func (PGStore) DocumentsFor(ctx context.Context, request uuid.UUID) ([]Document, error) {
@@ -191,6 +191,44 @@ func (PGStore) DocumentsFor(ctx context.Context, request uuid.UUID) ([]Document,
 			return nil, err
 		}
 		out = append(out, d)
+	}
+	return out, nil
+}
+
+// ValidTranscripts is a student's transcripts still valid, locked (a grade change supersedes them).
+func (PGStore) ValidTranscripts(ctx context.Context, student uuid.UUID) ([]Document, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := dbq.ValidTranscriptsFor(ctx, db.ValidTranscriptsForParams{TenantID: tid, StudentID: student})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Document, 0, len(rows))
+	for _, r := range rows {
+		d, err := fromDocRow(r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+// ReissuesDue is the issued requests due a free reissue, oldest first.
+func (PGStore) ReissuesDue(ctx context.Context, limit int) ([]Request, error) {
+	dbq, tid, err := q(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := dbq.ReissuesDue(ctx, db.ReissuesDueParams{TenantID: tid, Limit: int32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Request, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, fromRow(r))
 	}
 	return out, nil
 }

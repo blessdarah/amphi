@@ -248,6 +248,8 @@ func withInbox(d admin.Deps, a *App) admin.Deps {
 	if a.results != nil {
 		d.Results = a.results
 		d.Resits = a.results
+		d.Appeals = a.results
+		d.ResitSheets = a.results
 	}
 	if a.transcript != nil {
 		d.Transcripts = a.transcript
