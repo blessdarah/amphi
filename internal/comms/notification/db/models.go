@@ -1183,6 +1183,49 @@ type RegistrationLine struct {
 	AddedAt        time.Time
 }
 
+type ResitEntrant struct {
+	TenantID uuid.UUID
+	SheetID  uuid.UUID
+	UserID   uuid.UUID
+}
+
+type ResitMark struct {
+	TenantID   uuid.UUID
+	SheetID    uuid.UUID
+	StudentID  uuid.UUID
+	FirstTotal int32
+	FirstGrade string
+	Ca         int32
+	Tenths     *int32
+	Flag       *string
+	EnteredBy  *uuid.UUID
+	EnteredAt  *time.Time
+}
+
+type ResitSheet struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	SemesterID    uuid.UUID
+	OfferingID    uuid.UUID
+	DepartmentID  uuid.UUID
+	FacultyID     uuid.UUID
+	CourseCode    string
+	Mode          string
+	MarkMax       int32
+	Cap           string
+	CapTotal      *int32
+	Status        string
+	ReturnComment string
+	OpenedBy      uuid.UUID
+	SubmittedBy   *uuid.UUID
+	SubmittedAt   *time.Time
+	ApprovedBy    *uuid.UUID
+	ApprovedAt    *time.Time
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type RoleAssignment struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID

@@ -1,0 +1,7 @@
+# Breaking changes oasdiff reports that are intended (CI: openapi-diff, --err-ignore).
+# Each line: the method and path, then the change as oasdiff words it.
+
+# blessdarah/amphi#1: Inbox and grade-change kinds grow as modules are added, so they are published
+# as x-extensible-enum instead of enum; clients must accept a kind they don't know yet.
+GET /v1/inbox removed the enum constraint from the `items/items/kind` response property for the response status `200`
+GET /v1/grade-changes removed the enum constraint from the `items/items/kind` response property for the response status `200`

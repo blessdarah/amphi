@@ -72,6 +72,7 @@ func InboxSources(m InboxModules) []inbox.Source {
 		src(inbox.KindDeliberation, m.deliberations),
 		src(inbox.KindDocumentRequest, m.documentRequests),
 		src(inbox.KindGradeAppeal, m.gradeAppeals),
+		src(inbox.KindResitSheet, m.resitSheets),
 	}
 }
 
@@ -552,4 +553,34 @@ func (m InboxModules) gradeAppeals(ctx context.Context) ([]inbox.Item, error) {
 			Reference: a.Reference, Scope: &faculty, Semester: &sem, From: from, Since: a.Since(), Href: "/admin/appeals/" + a.ID.String()})
 	}
 	return out, nil
+}
+
+// resitSheets: courses' resit marks the caller approves as HOD (A-21).
+func (m InboxModules) resitSheets(ctx context.Context) ([]inbox.Item, error) {
+	if m.Results == nil {
+		return nil, nil
+	}
+	ss, err := m.Results.ResitSheetsWaiting(ctx, inboxLimit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]inbox.Item, 0, len(ss))
+	for _, s := range ss {
+		dept, sem := s.DepartmentID, s.SemesterID
+		title := s.Course.TitleEN
+		if i18n.LocaleFrom(ctx) == "fr" && s.Course.TitleFR != "" {
+			title = s.Course.TitleFR
+		}
+		out = append(out, inbox.Item{Kind: inbox.KindResitSheet, ID: s.ID, Version: s.Version, Subject: title, Detail: string(s.Status),
+			Reference: s.CourseCode, Scope: &dept, Semester: &sem, From: s.SubmittedBy, Since: timeOr(s.SubmittedAt, s.UpdatedAt),
+			Href: "/admin/resits/sheets/" + s.ID.String()})
+	}
+	return out, nil
+}
+
+func timeOr(t *time.Time, or time.Time) time.Time {
+	if t == nil {
+		return or
+	}
+	return *t
 }

@@ -12,6 +12,21 @@ import (
 	"github.com/google/uuid"
 )
 
+const addResitEntrant = `-- name: AddResitEntrant :exec
+insert into resit_entrants (tenant_id, sheet_id, user_id) values ($1, $2, $3) on conflict do nothing
+`
+
+type AddResitEntrantParams struct {
+	TenantID uuid.UUID
+	SheetID  uuid.UUID
+	UserID   uuid.UUID
+}
+
+func (q *Queries) AddResitEntrant(ctx context.Context, arg AddResitEntrantParams) error {
+	_, err := q.db.Exec(ctx, addResitEntrant, arg.TenantID, arg.SheetID, arg.UserID)
+	return err
+}
+
 const deleteDecisions = `-- name: DeleteDecisions :exec
 delete from deliberation_decisions where tenant_id = $1 and deliberation_id = $2
 `
@@ -297,6 +312,82 @@ func (q *Queries) GetDeliberationForUpdate(ctx context.Context, arg GetDeliberat
 	return i, err
 }
 
+const getResitSheet = `-- name: GetResitSheet :one
+select id, tenant_id, semester_id, offering_id, department_id, faculty_id, course_code, mode, mark_max, cap, cap_total, status, return_comment, opened_by, submitted_by, submitted_at, approved_by, approved_at, version, created_at, updated_at from resit_sheets where tenant_id = $1 and id = $2
+`
+
+type GetResitSheetParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetResitSheet(ctx context.Context, arg GetResitSheetParams) (ResitSheet, error) {
+	row := q.db.QueryRow(ctx, getResitSheet, arg.TenantID, arg.ID)
+	var i ResitSheet
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.SemesterID,
+		&i.OfferingID,
+		&i.DepartmentID,
+		&i.FacultyID,
+		&i.CourseCode,
+		&i.Mode,
+		&i.MarkMax,
+		&i.Cap,
+		&i.CapTotal,
+		&i.Status,
+		&i.ReturnComment,
+		&i.OpenedBy,
+		&i.SubmittedBy,
+		&i.SubmittedAt,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getResitSheetForUpdate = `-- name: GetResitSheetForUpdate :one
+select id, tenant_id, semester_id, offering_id, department_id, faculty_id, course_code, mode, mark_max, cap, cap_total, status, return_comment, opened_by, submitted_by, submitted_at, approved_by, approved_at, version, created_at, updated_at from resit_sheets where tenant_id = $1 and id = $2 for update
+`
+
+type GetResitSheetForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetResitSheetForUpdate(ctx context.Context, arg GetResitSheetForUpdateParams) (ResitSheet, error) {
+	row := q.db.QueryRow(ctx, getResitSheetForUpdate, arg.TenantID, arg.ID)
+	var i ResitSheet
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.SemesterID,
+		&i.OfferingID,
+		&i.DepartmentID,
+		&i.FacultyID,
+		&i.CourseCode,
+		&i.Mode,
+		&i.MarkMax,
+		&i.Cap,
+		&i.CapTotal,
+		&i.Status,
+		&i.ReturnComment,
+		&i.OpenedBy,
+		&i.SubmittedBy,
+		&i.SubmittedAt,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const gradeChangesInSemester = `-- name: GradeChangesInSemester :many
 select id, tenant_id, student_id, deliberation_id, semester_id, faculty_id, offering_id, course_code, kind, appeal_id, from_total, from_grade, to_total, to_grade, from_gpa, to_gpa, from_outcome, to_outcome, reason, decided_by, decided_at from grade_changes where tenant_id = $1 and semester_id = $2 order by decided_at desc limit $3
 `
@@ -539,6 +630,78 @@ func (q *Queries) InsertMember(ctx context.Context, arg InsertMemberParams) erro
 		arg.DeliberationID,
 		arg.UserID,
 		arg.President,
+	)
+	return err
+}
+
+const insertResitMark = `-- name: InsertResitMark :exec
+insert into resit_marks (tenant_id, sheet_id, student_id, first_total, first_grade, ca) values ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertResitMarkParams struct {
+	TenantID   uuid.UUID
+	SheetID    uuid.UUID
+	StudentID  uuid.UUID
+	FirstTotal int32
+	FirstGrade string
+	Ca         int32
+}
+
+func (q *Queries) InsertResitMark(ctx context.Context, arg InsertResitMarkParams) error {
+	_, err := q.db.Exec(ctx, insertResitMark,
+		arg.TenantID,
+		arg.SheetID,
+		arg.StudentID,
+		arg.FirstTotal,
+		arg.FirstGrade,
+		arg.Ca,
+	)
+	return err
+}
+
+const insertResitSheet = `-- name: InsertResitSheet :exec
+
+insert into resit_sheets (id, tenant_id, semester_id, offering_id, department_id, faculty_id, course_code, mode, mark_max, cap,
+  cap_total, status, opened_by, version, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+`
+
+type InsertResitSheetParams struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	SemesterID   uuid.UUID
+	OfferingID   uuid.UUID
+	DepartmentID uuid.UUID
+	FacultyID    uuid.UUID
+	CourseCode   string
+	Mode         string
+	MarkMax      int32
+	Cap          string
+	CapTotal     *int32
+	Status       string
+	OpenedBy     uuid.UUID
+	Version      int32
+	CreatedAt    time.Time
+}
+
+// ---------- resit sheets (A-21) ----------
+func (q *Queries) InsertResitSheet(ctx context.Context, arg InsertResitSheetParams) error {
+	_, err := q.db.Exec(ctx, insertResitSheet,
+		arg.ID,
+		arg.TenantID,
+		arg.SemesterID,
+		arg.OfferingID,
+		arg.DepartmentID,
+		arg.FacultyID,
+		arg.CourseCode,
+		arg.Mode,
+		arg.MarkMax,
+		arg.Cap,
+		arg.CapTotal,
+		arg.Status,
+		arg.OpenedBy,
+		arg.Version,
+		arg.CreatedAt,
 	)
 	return err
 }
@@ -989,6 +1152,206 @@ func (q *Queries) PublishedResult(ctx context.Context, arg PublishedResultParams
 	return i, err
 }
 
+const resitEntrants = `-- name: ResitEntrants :many
+select user_id from resit_entrants where tenant_id = $1 and sheet_id = $2 order by user_id
+`
+
+type ResitEntrantsParams struct {
+	TenantID uuid.UUID
+	SheetID  uuid.UUID
+}
+
+func (q *Queries) ResitEntrants(ctx context.Context, arg ResitEntrantsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, resitEntrants, arg.TenantID, arg.SheetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const resitMarks = `-- name: ResitMarks :many
+select tenant_id, sheet_id, student_id, first_total, first_grade, ca, tenths, flag, entered_by, entered_at from resit_marks where tenant_id = $1 and sheet_id = $2 order by student_id
+`
+
+type ResitMarksParams struct {
+	TenantID uuid.UUID
+	SheetID  uuid.UUID
+}
+
+func (q *Queries) ResitMarks(ctx context.Context, arg ResitMarksParams) ([]ResitMark, error) {
+	rows, err := q.db.Query(ctx, resitMarks, arg.TenantID, arg.SheetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ResitMark
+	for rows.Next() {
+		var i ResitMark
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.SheetID,
+			&i.StudentID,
+			&i.FirstTotal,
+			&i.FirstGrade,
+			&i.Ca,
+			&i.Tenths,
+			&i.Flag,
+			&i.EnteredBy,
+			&i.EnteredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const resitSheetsInSemester = `-- name: ResitSheetsInSemester :many
+select id, tenant_id, semester_id, offering_id, department_id, faculty_id, course_code, mode, mark_max, cap, cap_total, status, return_comment, opened_by, submitted_by, submitted_at, approved_by, approved_at, version, created_at, updated_at from resit_sheets where tenant_id = $1 and semester_id = $2 order by course_code
+`
+
+type ResitSheetsInSemesterParams struct {
+	TenantID   uuid.UUID
+	SemesterID uuid.UUID
+}
+
+func (q *Queries) ResitSheetsInSemester(ctx context.Context, arg ResitSheetsInSemesterParams) ([]ResitSheet, error) {
+	rows, err := q.db.Query(ctx, resitSheetsInSemester, arg.TenantID, arg.SemesterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ResitSheet
+	for rows.Next() {
+		var i ResitSheet
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.SemesterID,
+			&i.OfferingID,
+			&i.DepartmentID,
+			&i.FacultyID,
+			&i.CourseCode,
+			&i.Mode,
+			&i.MarkMax,
+			&i.Cap,
+			&i.CapTotal,
+			&i.Status,
+			&i.ReturnComment,
+			&i.OpenedBy,
+			&i.SubmittedBy,
+			&i.SubmittedAt,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const resitSheetsInStatus = `-- name: ResitSheetsInStatus :many
+select id, tenant_id, semester_id, offering_id, department_id, faculty_id, course_code, mode, mark_max, cap, cap_total, status, return_comment, opened_by, submitted_by, submitted_at, approved_by, approved_at, version, created_at, updated_at from resit_sheets where tenant_id = $1 and status = $2 order by updated_at limit $3
+`
+
+type ResitSheetsInStatusParams struct {
+	TenantID uuid.UUID
+	Status   string
+	Limit    int32
+}
+
+func (q *Queries) ResitSheetsInStatus(ctx context.Context, arg ResitSheetsInStatusParams) ([]ResitSheet, error) {
+	rows, err := q.db.Query(ctx, resitSheetsInStatus, arg.TenantID, arg.Status, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ResitSheet
+	for rows.Next() {
+		var i ResitSheet
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.SemesterID,
+			&i.OfferingID,
+			&i.DepartmentID,
+			&i.FacultyID,
+			&i.CourseCode,
+			&i.Mode,
+			&i.MarkMax,
+			&i.Cap,
+			&i.CapTotal,
+			&i.Status,
+			&i.ReturnComment,
+			&i.OpenedBy,
+			&i.SubmittedBy,
+			&i.SubmittedAt,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setResitMark = `-- name: SetResitMark :exec
+update resit_marks set tenths = $4, flag = $5, entered_by = $6, entered_at = $7
+where tenant_id = $1 and sheet_id = $2 and student_id = $3
+`
+
+type SetResitMarkParams struct {
+	TenantID  uuid.UUID
+	SheetID   uuid.UUID
+	StudentID uuid.UUID
+	Tenths    *int32
+	Flag      *string
+	EnteredBy *uuid.UUID
+	EnteredAt *time.Time
+}
+
+func (q *Queries) SetResitMark(ctx context.Context, arg SetResitMarkParams) error {
+	_, err := q.db.Exec(ctx, setResitMark,
+		arg.TenantID,
+		arg.SheetID,
+		arg.StudentID,
+		arg.Tenths,
+		arg.Flag,
+		arg.EnteredBy,
+		arg.EnteredAt,
+	)
+	return err
+}
+
 const updateAppeal = `-- name: UpdateAppeal :execrows
 update grade_appeals set status = $3, sent_by = $4, sent_at = $5, marker_id = $6, mark_by = $7, blind = $8, marker_note = $9,
   assigned_by = $10, assigned_at = $11, second_exam = $12, second_total = $13, marked_at = $14, decided_by = $15,
@@ -1079,6 +1442,44 @@ func (q *Queries) UpdateDeliberation(ctx context.Context, arg UpdateDeliberation
 		arg.SignedAt,
 		arg.PublishedBy,
 		arg.PublishedAt,
+		arg.UpdatedAt,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateResitSheet = `-- name: UpdateResitSheet :execrows
+update resit_sheets set status = $3, return_comment = $4, submitted_by = $5, submitted_at = $6, approved_by = $7, approved_at = $8,
+  version = version + 1, updated_at = $9
+where tenant_id = $1 and id = $2 and version = $10
+`
+
+type UpdateResitSheetParams struct {
+	TenantID      uuid.UUID
+	ID            uuid.UUID
+	Status        string
+	ReturnComment string
+	SubmittedBy   *uuid.UUID
+	SubmittedAt   *time.Time
+	ApprovedBy    *uuid.UUID
+	ApprovedAt    *time.Time
+	UpdatedAt     time.Time
+	Version       int32
+}
+
+func (q *Queries) UpdateResitSheet(ctx context.Context, arg UpdateResitSheetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateResitSheet,
+		arg.TenantID,
+		arg.ID,
+		arg.Status,
+		arg.ReturnComment,
+		arg.SubmittedBy,
+		arg.SubmittedAt,
+		arg.ApprovedBy,
+		arg.ApprovedAt,
 		arg.UpdatedAt,
 		arg.Version,
 	)

@@ -156,14 +156,16 @@ type ResitStudentWire struct {
 }
 
 type ResitCourseWire struct {
-	OfferingID string             `json:"offeringId" format:"uuid"`
-	CourseCode string             `json:"courseCode"`
-	Group      string             `json:"group"`
-	Title      string             `json:"title"`
-	Credits    int                `json:"credits"`
-	Fee        int64              `json:"fee" doc:"Per student, from the academic rules; 0: free"`
-	Cap        string             `json:"cap,omitempty" doc:"The highest grade a resit gives"`
-	Students   []ResitStudentWire `json:"students"`
+	OfferingID  string             `json:"offeringId" format:"uuid"`
+	CourseCode  string             `json:"courseCode"`
+	Group       string             `json:"group"`
+	Title       string             `json:"title"`
+	Credits     int                `json:"credits"`
+	Fee         int64              `json:"fee" doc:"Per student, from the academic rules; 0: free"`
+	Cap         string             `json:"cap,omitempty" doc:"The highest grade a resit gives"`
+	Students    []ResitStudentWire `json:"students"`
+	SheetID     string             `json:"sheetId,omitempty" format:"uuid" doc:"Its resit sheet, once opened"`
+	SheetStatus string             `json:"sheetStatus,omitempty" enum:"draft,submitted,approved"`
 }
 
 type ResitsOutput struct {
@@ -200,6 +202,9 @@ func RegisterTranscripts(api huma.API, svc *transcript.Service, res *results.Ser
 			for _, c := range cs {
 				w := ResitCourseWire{OfferingID: c.OfferingID.String(), CourseCode: c.CourseCode, Group: c.Group, Title: courseTitle(ctx, c.Course),
 					Credits: c.Credits, Fee: c.Fee, Cap: c.Cap, Students: make([]ResitStudentWire, 0, len(c.Students))}
+				if c.SheetID != nil {
+					w.SheetID, w.SheetStatus = c.SheetID.String(), string(c.SheetStatus)
+				}
 				for _, s := range c.Students {
 					sw := ResitStudentWire{StudentID: s.ID.String(), Matricule: s.Matricule, Name: s.Name, Grade: s.Letter}
 					if s.Total != nil {

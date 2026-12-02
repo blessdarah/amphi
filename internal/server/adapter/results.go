@@ -145,12 +145,14 @@ func (g resultsGrading) Policy(ctx context.Context, faculty, semester uuid.UUID)
 			return results.Grade{Letter: res.Grade.Letter, Point: res.Grade.Point, Rounded: res.Rounded, Outcome: string(res.Outcome),
 				Resit: res.Resit}, true
 		},
-		PassMark:   in.Pass.PassMark,
-		MinGPA:     in.Pass.MinGPA,
-		MaxCourses: in.Pass.MaxCourses,
-		RoundGPA:   results.RoundTo(in.Standing.Decimals, in.Standing.Rounding == rules.RoundTruncate),
-		ResitFee:   resitFee(in),
-		ResitCap:   resitCap(in),
+		PassMark:      in.Pass.PassMark,
+		MinGPA:        in.Pass.MinGPA,
+		MaxCourses:    in.Pass.MaxCourses,
+		RoundGPA:      results.RoundTo(in.Standing.Decimals, in.Standing.Rounding == rules.RoundTruncate),
+		ResitFee:      resitFee(in),
+		ResitCap:      resitCap(in),
+		ResitCapTotal: resitCapTotal(in),
+		ResitMode:     resitMode(in),
 	}, true, nil
 }
 
@@ -227,4 +229,33 @@ func (m resultsMarks) Script(ctx context.Context, offering, student uuid.UUID) (
 		out.Exam = &e
 	}
 	return out, nil
+}
+
+// resitCapTotal is the cap grade's lowest mark in tenths (78 on a C-capped resit records 50).
+func resitCapTotal(r rules.Rules) *int {
+	if r.Resits == nil || r.Resits.Cap == "" || r.Scale == nil {
+		return nil
+	}
+	for _, g := range r.Scale.Grades {
+		if g.Letter == r.Resits.Cap {
+			t := g.Min * 10
+			return &t
+		}
+	}
+	return nil
+}
+
+func resitMode(r rules.Rules) results.ResitMode {
+	if r.Resits != nil && r.Resits.Mark == rules.ResitReplacesExam {
+		return results.ResitReplacesExam
+	}
+	return results.ResitReplacesMark
+}
+
+func (r resultsRegistrations) Teaching(ctx context.Context, offering uuid.UUID) (results.Teaching, error) {
+	o, err := r.d.Offering(ctx, offering)
+	if err != nil {
+		return results.Teaching{}, err
+	}
+	return results.Teaching{DepartmentID: o.DepartmentID, Lecturers: o.Lecturers}, nil
 }

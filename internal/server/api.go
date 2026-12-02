@@ -49,6 +49,7 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 	assessmenthttp.RegisterResults(api, a.results)
 	assessmenthttp.RegisterTranscripts(api, a.transcript, a.results)
 	assessmenthttp.RegisterAppeals(api, a.results)
+	assessmenthttp.RegisterResitSheets(api, a.results)
 	foundationhttp.Register(api, a.course)
 	foundationhttp.RegisterImports(api, a.orgunit, a.course, a.programme)
 	financehttp.Register(api, a.fee)
@@ -69,6 +70,7 @@ func newAPI(mux *http.ServeMux, a *App) huma.API {
 		{"Assessment", assessmenthttp.Tags()},
 		{"Communications", commshttp.Tags()},
 	})
+	extensibleEnums(api.OpenAPI(), map[string][]string{"InboxItem": {"kind"}, "GradeChangeRow": {"kind"}})
 	return api
 }
 
@@ -191,4 +193,27 @@ func problemFor(ctx context.Context, status int, errs []error) *Problem {
 		}
 	}
 	return &p
+}
+
+// extensibleEnums publishes response properties whose values grow as modules are added (an Inbox
+// item's kind, a grade change's kind) as x-extensible-enum instead of enum: clients must accept a
+// value they don't know yet, so adding one isn't a breaking change (oasdiff in CI).
+func extensibleEnums(oa *huma.OpenAPI, props map[string][]string) {
+	for name, fields := range props {
+		s, ok := oa.Components.Schemas.Map()[name]
+		if !ok {
+			continue
+		}
+		for _, f := range fields {
+			p, ok := s.Properties[f]
+			if !ok || len(p.Enum) == 0 {
+				continue
+			}
+			if p.Extensions == nil {
+				p.Extensions = map[string]any{}
+			}
+			p.Extensions["x-extensible-enum"] = p.Enum
+			p.Enum = nil
+		}
+	}
 }

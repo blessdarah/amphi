@@ -36,6 +36,15 @@ type Store interface {
 	UpdateAppeal(ctx context.Context, a Appeal) error // ErrStaleVersion unless still at a.Version-1
 	InsertGradeChange(ctx context.Context, c GradeChange) error
 	GradeChanges(ctx context.Context, semester uuid.UUID, limit int) ([]GradeChange, error)
+
+	// resit sheets (A-21)
+	InsertResitSheet(ctx context.Context, s ResitSheet) error // ErrResitOpen when the course has one
+	GetResitSheet(ctx context.Context, id uuid.UUID) (ResitSheet, error)
+	GetResitSheetForUpdate(ctx context.Context, id uuid.UUID) (ResitSheet, error)
+	ResitSheetsIn(ctx context.Context, semester uuid.UUID) ([]ResitSheet, error)            // without lines
+	ResitSheetsAt(ctx context.Context, status ResitStatus, limit int) ([]ResitSheet, error) // without lines
+	SetResitMarks(ctx context.Context, s ResitSheet) error
+	UpdateResitSheet(ctx context.Context, s ResitSheet) error // ErrStaleVersion unless still at s.Version-1
 }
 
 // Cohort is a semester's registered students of one programme and level (M07).
@@ -49,6 +58,7 @@ type Registrations interface {
 	Cohorts(ctx context.Context, semester uuid.UUID) ([]Cohort, error)
 	Lines(ctx context.Context, semester, programme uuid.UUID, level int) ([]Line, error)
 	Courses(ctx context.Context, offerings []uuid.UUID) (map[uuid.UUID]Course, error)
+	Teaching(ctx context.Context, offering uuid.UUID) (Teaching, error) // its department and lecturers (A-21)
 }
 
 // Marks reads the offerings' marks sheets (M13): the totals of the students asked for. Call
@@ -93,4 +103,10 @@ type Staff interface {
 	Active(ctx context.Context, user uuid.UUID) (bool, error)
 	Search(ctx context.Context, query string, limit int) ([]Person, error) // active staff only
 	Names(ctx context.Context, users []uuid.UUID) (map[uuid.UUID]string, error)
+}
+
+// Teaching is who teaches an offering (M07): its department and its lecturers (persons).
+type Teaching struct {
+	DepartmentID uuid.UUID
+	Lecturers    []uuid.UUID
 }

@@ -238,6 +238,8 @@ func itemDetail(v web.View, it inbox.Item) string {
 		return v.T("web.inbox.document_kind." + d)
 	case inbox.KindGradeAppeal:
 		return v.T("web.inbox.appeal_step." + d)
+	case inbox.KindResitSheet:
+		return v.T("web.inbox.resit_step." + d)
 	case inbox.KindOverCredit:
 		return strconvReplace(v.T("web.inbox.over_credit"), "{n}", d)
 	}
