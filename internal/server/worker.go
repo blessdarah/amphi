@@ -192,7 +192,7 @@ func (a *App) runHoldJobs(ctx context.Context) error {
 	}
 }
 
-// runAuditJobs keeps the audit log's storage (00037): partitions for the coming months, each
+// runAuditJobs keeps the audit log's storage (00038): partitions for the coming months, each
 // school's daily digests, and months past the hot window copied to the bucket. It runs at
 // start-up and then every six hours; each run does only what is due.
 func (a *App) runAuditJobs(ctx context.Context) error {

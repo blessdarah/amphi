@@ -18,7 +18,7 @@ import (
 )
 
 // auditPrune drops the audit log's months older than the hot window once every school's copy
-// of the month is safely in the archive (migration 00037). It runs as the owner role: the app can
+// of the month is safely in the archive (migration 00038). It runs as the owner role: the app can
 // never delete audit entries. For each month it checks, school by school, that
 //   - audit_archives records the month,
 //   - the record's entry count equals the rows still in the database, and

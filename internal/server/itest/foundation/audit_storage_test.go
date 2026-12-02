@@ -45,7 +45,7 @@ func (f *fakeArchive) Put(_ context.Context, key, _ string, body io.Reader, size
 	return nil
 }
 
-// The audit log's storage (migration 00037): partitions are made ahead; each school's days are
+// The audit log's storage (migration 00038): partitions are made ahead; each school's days are
 // hashed in a chain that Verify checks, and a changed entry breaks its day; months past the hot
 // window go to the archive as gzipped JSON lines with the hash recorded, once each.
 func TestAuditStorage(t *testing.T) {

@@ -102,7 +102,7 @@ func buildModules(a *App, inf *infra) {
 
 	objects := objectstore.New(objectstore.Config{Endpoint: a.cfg.Storage.Endpoint, Region: a.cfg.Storage.Region, Bucket: a.cfg.Storage.Bucket,
 		AccessKey: a.cfg.Storage.AccessKey, SecretKey: a.cfg.Storage.SecretKey})
-	// The audit log's storage jobs (00037): partitions ahead, daily digests, old months to the bucket.
+	// The audit log's storage jobs (00038): partitions ahead, daily digests, old months to the bucket.
 	var archive auditlog.Archive
 	if a.cfg.Storage.Endpoint != "" {
 		archive = objects

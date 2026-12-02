@@ -49,7 +49,7 @@ type DBConfig struct {
 
 type StorageConfig struct {
 	// AuditHotMonths is how many months the audit log keeps in the database before the worker
-	// archives them to the bucket (migration 00037); `migrate audit-prune` takes the same number.
+	// archives them to the bucket (migration 00038); `migrate audit-prune` takes the same number.
 	AuditHotMonths int    `env:"AUDIT_HOT_MONTHS" default:"24" validate:"min=1,max=120"`
 	Endpoint       string `env:"S3_ENDPOINT"`
 	Region         string `env:"S3_REGION" default:"us-east-1"`

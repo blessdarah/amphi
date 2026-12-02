@@ -80,7 +80,7 @@ func verify(ctx context.Context, ownerURL, appURL string) error {
 		errs = append(errs, errors.New("unisys_app can UPDATE or DELETE audit_log"))
 	}
 	// The audit log's partitions and its archive and digest records: the app writes the log only
-	// through audit_log, and never changes or deletes what is written (migration 00037).
+	// through audit_log, and never changes or deletes what is written (migration 00038).
 	var leaks []string
 	if rows, err := owner.Query(ctx, `
 		select c.relname from pg_inherits i join pg_class c on c.oid = i.inhrelid

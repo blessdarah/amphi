@@ -145,7 +145,7 @@ start-up checks refuse to run if any table with `tenant_id` lacks a forced RLS p
 ## Audit log storage
 
 Every module writes its audit entry in the same transaction as the change (`audit.Record`), so
-the log stays in Postgres. Migration 00037 splits `audit_log` by month and adds three things,
+the log stays in Postgres. Migration 00038 splits `audit_log` by month and adds three things,
 which the worker runs every six hours (`runAuditJobs`, `internal/foundation/auditlog/jobs.go`).
 
 - **Partitions ahead.** `audit_log_add_partitions(3)` makes sure this month and the next three

@@ -27,7 +27,7 @@ import (
 //
 // End of service index.
 
-// The log's storage over the years (migration 00037). The worker runs Jobs once a day:
+// The log's storage over the years (migration 00038). The worker runs Jobs once a day:
 //
 //   - partitions: this month and the next PartitionsAhead have their partitions, so a row never
 //     falls into the default one;
