@@ -9,7 +9,6 @@ import (
 
 	"unisys/internal/access"
 	"unisys/internal/audit"
-	"unisys/internal/database"
 	"unisys/internal/platform/apperr"
 	"unisys/internal/platform/clock"
 	"unisys/internal/tenancy"
@@ -20,16 +19,17 @@ import (
 // that reach it; adapter or port: another module (internal/server); —: only used inside
 // this package, or not yet.
 //
-//	CanRead    web GET /admin/audit · web GET /admin/staff/{id} · web POST /admin/audit/export ·
-//	             web POST /admin/staff/{id} · web POST /admin/staff/{id}/{do}
-//	CanExport  web GET /admin/audit · web POST /admin/audit/export
-//	List       web GET /admin/audit · web POST /admin/audit/export
-//	Counts     web GET /admin/audit · web POST /admin/audit/export
-//	Facets     web GET /admin/audit · web POST /admin/audit/export
-//	Get        web GET /admin/audit · web POST /admin/audit/export
-//	Related    web GET /admin/audit · web POST /admin/audit/export
-//	ByActor    web GET /admin/staff/{id} · web POST /admin/staff/{id} · web POST /admin/staff/{id}/{do}
-//	Export     web POST /admin/audit/export
+//	CanRead      web GET /admin/audit · web GET /admin/staff/{id} · web POST /admin/audit/export ·
+//	               web POST /admin/staff/{id} · web POST /admin/staff/{id}/{do}
+//	CanExport    web GET /admin/audit · web POST /admin/audit/export
+//	List         web GET /admin/audit · web POST /admin/audit/export
+//	Counts       web GET /admin/audit · web POST /admin/audit/export
+//	Facets       web GET /admin/audit · web POST /admin/audit/export
+//	Get          web GET /admin/audit · web POST /admin/audit/export
+//	Related      web GET /admin/audit · web POST /admin/audit/export
+//	ByActor      web GET /admin/staff/{id} · web POST /admin/staff/{id} · web POST /admin/staff/{id}/{do}
+//	ExportCount  web GET /admin/audit · web POST /admin/audit/export
+//	Export       web POST /admin/audit/export
 //
 // End of service index.
 
@@ -101,10 +101,12 @@ func (s *Service) can(ctx context.Context, a access.Action) bool {
 // Counts are the tabs' numbers under the filter (its View ignored).
 type Counts struct{ All, Sensitive, Exports int }
 
-// Page is one page of the log, newest first, with how many entries match.
+// Page is one page of the log, newest first, with how many entries match. Past CountCap the
+// count stops: Total is CountCap and Capped is set ("10,000+").
 type Page struct {
-	Items []Entry
-	Total int
+	Items  []Entry
+	Total  int
+	Capped bool
 }
 
 // List is a page of the log under the filter, newest first.
@@ -115,10 +117,7 @@ func (s *Service) List(ctx context.Context, f Filter, offset, limit int) (Page, 
 		if err != nil {
 			return err
 		}
-		if err := database.Conn(ctx).QueryRow(ctx, `select count(*) from audit_log a
-		  left join users au on au.tenant_id = a.tenant_id and au.id = a.actor_id
-		  left join persons ap on ap.tenant_id = au.tenant_id and ap.id = au.person_id
-		  where `+where, args...).Scan(&p.Total); err != nil {
+		if p.Total, p.Capped, err = countCapped(ctx, where, args); err != nil {
 			return err
 		}
 		p.Items, err = entries(ctx, where, args, offset, limit)
@@ -127,22 +126,25 @@ func (s *Service) List(ctx context.Context, f Filter, offset, limit int) (Page, 
 	return p, err
 }
 
-// Counts are how many entries each tab holds under the filter.
+// Counts are how many entries each tab holds under the filter, each capped at CountCap.
 func (s *Service) Counts(ctx context.Context, f Filter) (Counts, error) {
 	var c Counts
 	err := s.read(ctx, access.AuditRead, func(ctx context.Context) error {
-		f.View = ViewAll
-		where, args, err := conditions(ctx, f)
-		if err != nil {
-			return err
+		for _, x := range []struct {
+			view View
+			n    *int
+		}{{ViewAll, &c.All}, {ViewSensitive, &c.Sensitive}, {ViewExports, &c.Exports}} {
+			g := f
+			g.View = x.view
+			where, args, err := conditions(ctx, g)
+			if err != nil {
+				return err
+			}
+			if *x.n, _, err = countCapped(ctx, where, args); err != nil {
+				return err
+			}
 		}
-		return database.Conn(ctx).QueryRow(ctx, `select count(*),
-		    count(*) filter (where `+sensitiveSQL()+`),
-		    count(*) filter (where a.action = 'audit.export')
-		  from audit_log a
-		  left join users au on au.tenant_id = a.tenant_id and au.id = a.actor_id
-		  left join persons ap on ap.tenant_id = au.tenant_id and ap.id = au.person_id
-		  where `+where, args...).Scan(&c.All, &c.Sensitive, &c.Exports)
+		return nil
 	})
 	return c, err
 }
@@ -153,8 +155,8 @@ type Option struct {
 	Count        int
 }
 
-// Facets are the values the Module, Person and Action type filters offer under the filter
-// (each without its own field): the 40 busiest people.
+// Facets are the values the Module, Person and Action type filters offer under the filter (each
+// without its own field), counted over the newest FacetSample entries: the 40 busiest people.
 type Facets struct {
 	Modules []Option
 	People  []Option
@@ -170,77 +172,37 @@ func (s *Service) Facets(ctx context.Context, f Filter) (Facets, error) {
 		if err != nil {
 			return err
 		}
-		rows, err := database.Conn(ctx).Query(ctx, `select split_part(a.action, '.', 1), count(*) from audit_log a
-		  left join users au on au.tenant_id = a.tenant_id and au.id = a.actor_id
-		  left join persons ap on ap.tenant_id = au.tenant_id and ap.id = au.person_id
-		  where `+where+` group by 1`, args...)
+		firsts, err := facetCounts(ctx, where, args, "split_part(s.action, '.', 1)")
 		if err != nil {
 			return err
 		}
 		mods := map[string]int{}
-		for rows.Next() {
-			var first string
-			var n int
-			if err := rows.Scan(&first, &n); err != nil {
-				rows.Close()
-				return err
-			}
-			mods[ModuleOf(audit.Action(first+"."))] += n
+		for _, o := range firsts {
+			mods[ModuleOf(audit.Action(o.Value+"."))] += o.Count
 		}
-		rows.Close()
 		for _, m := range Modules {
 			if mods[m] > 0 {
 				out.Modules = append(out.Modules, Option{Value: m, Count: mods[m]})
 			}
 		}
-
 		g = f
 		g.Actor = nil
 		if where, args, err = conditions(ctx, g); err != nil {
 			return err
 		}
-		rows, err = database.Conn(ctx).Query(ctx, `select a.actor_id, coalesce(ap.given_names || ' ' || ap.family_name, ''), count(*)
-		  from audit_log a
-		  left join users au on au.tenant_id = a.tenant_id and au.id = a.actor_id
-		  left join persons ap on ap.tenant_id = au.tenant_id and ap.id = au.person_id
-		  where `+where+` and a.actor_id is not null
-		  group by 1, 2 order by 3 desc, 2 limit 40`, args...)
-		if err != nil {
+		if out.People, err = peopleCounts(ctx, where, args); err != nil {
 			return err
 		}
-		for rows.Next() {
-			var id uuid.UUID
-			var o Option
-			if err := rows.Scan(&id, &o.Label, &o.Count); err != nil {
-				rows.Close()
-				return err
-			}
-			o.Value = id.String()
-			out.People = append(out.People, o)
-		}
-		rows.Close()
-
 		g = f
 		g.Verb = ""
 		if where, args, err = conditions(ctx, g); err != nil {
 			return err
 		}
-		rows, err = database.Conn(ctx).Query(ctx, `select regexp_replace(a.action, '^.*\.', ''), count(*) from audit_log a
-		  left join users au on au.tenant_id = a.tenant_id and au.id = a.actor_id
-		  left join persons ap on ap.tenant_id = au.tenant_id and ap.id = au.person_id
-		  where `+where+` group by 1 order by 2 desc, 1 limit 40`, args...)
-		if err != nil {
-			return err
+		out.Verbs, err = facetCounts(ctx, where, args, `regexp_replace(s.action, '^.*\.', '')`)
+		if len(out.Verbs) > 40 {
+			out.Verbs = out.Verbs[:40]
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var o Option
-			if err := rows.Scan(&o.Value, &o.Count); err != nil {
-				return err
-			}
-			out.Verbs = append(out.Verbs, o)
-		}
-		return rows.Err()
+		return err
 	})
 	return out, err
 }
@@ -282,6 +244,20 @@ func (s *Service) Related(ctx context.Context, e Entry) ([]Entry, error) {
 // ByActor are the entries a person made, newest first (staff record → Activity).
 func (s *Service) ByActor(ctx context.Context, user uuid.UUID, offset, limit int) (Page, error) {
 	return s.List(ctx, Filter{Actor: &user}, offset, limit)
+}
+
+// ExportCount is how many entries an export of the filter would hold; over is set past MaxExport
+// (the export would be refused).
+func (s *Service) ExportCount(ctx context.Context, f Filter) (n int, over bool, err error) {
+	err = s.read(ctx, access.AuditExport, func(ctx context.Context) error {
+		where, args, err := conditions(ctx, f)
+		if err != nil {
+			return err
+		}
+		n, over, err = countUpTo(ctx, where, args, MaxExport)
+		return err
+	})
+	return n, over, err
 }
 
 // Exported is what an export holds.

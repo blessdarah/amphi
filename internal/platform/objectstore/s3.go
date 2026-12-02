@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"sort"
@@ -41,6 +42,30 @@ func (s *S3) PresignPut(key, contentType string, ttl time.Duration) (string, err
 // PresignGet is a short-lived read link.
 func (s *S3) PresignGet(key string, ttl time.Duration) (string, error) {
 	return s.presign(http.MethodGet, key, ttl, nil)
+}
+
+// Put uploads an object of a known size (the audit archive). It has no client timeout of its own:
+// ctx bounds it, since a month's archive can take longer than a page's request.
+func (s *S3) Put(ctx context.Context, key, contentType string, body io.Reader, size int64) error {
+	u, err := s.presign(http.MethodPut, key, 15*time.Minute, map[string]string{"content-type": contentType})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, body)
+	if err != nil {
+		return err
+	}
+	req.ContentLength = size
+	req.Header.Set("Content-Type", contentType)
+	res, err := (&http.Client{}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("objectstore: put answered %d", res.StatusCode)
+	}
+	return nil
 }
 
 // Size reports an object's size; false when there is no such object.

@@ -5464,5 +5464,9 @@
   "web.setup.invalid.locale": "Choisissez anglais, français ou la langue par défaut.",
   "audit.action.audit.export": "A exporté le journal d'audit",
   "web.staff.bulk.resent_one": "{n} invitation renvoyée",
-  "web.staff.bulk.deactivated_one": "{n} compte désactivé"
+  "web.staff.bulk.deactivated_one": "{n} compte désactivé",
+  "web.audit.match_capped": "Plus de {cap} entrées correspondent. Réduisez les dates ou ajoutez un filtre.",
+  "web.audit.archived": "Les entrées antérieures à {month} sont dans l'archive.",
+  "web.audit.archived_body": "Les mois plus anciens sont conservés en fichiers dans le stockage de l'université pendant 10 ans. Demandez à un administrateur d'en lire un.",
+  "audit.action.audit.archive": "A archivé un mois du journal d'audit"
 }

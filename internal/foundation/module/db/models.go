@@ -251,7 +251,44 @@ type ApplicationDocument struct {
 	UploadedAt    time.Time
 }
 
+type AuditArchive struct {
+	TenantID   uuid.UUID
+	Month      time.Time
+	ObjectKey  string
+	Sha256     string
+	Entries    int32
+	Bytes      int64
+	ArchivedAt time.Time
+	PrunedAt   *time.Time
+}
+
+type AuditDigest struct {
+	TenantID  uuid.UUID
+	Day       time.Time
+	Entries   int32
+	Hash      string
+	PrevHash  string
+	CreatedAt time.Time
+}
+
 type AuditLog struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	OccurredAt time.Time
+	ActorID    *uuid.UUID
+	ActorKind  string
+	Action     string
+	EntityType string
+	EntityID   uuid.UUID
+	Before     []byte
+	After      []byte
+	RequestID  *string
+	Reason     *string
+	Ip         *netip.Addr
+	UserAgent  *string
+}
+
+type AuditLogDefault struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
 	OccurredAt time.Time

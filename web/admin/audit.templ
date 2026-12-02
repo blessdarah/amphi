@@ -28,6 +28,9 @@ templ auditView(v web.View, shell c.ShellProps, p auditPage) {
 			</span>
 			<p><strong>{ v.T("web.audit.readonly") }</strong> { v.T("web.audit.readonly_body") }</p>
 		</div>
+		if p.Archived != "" {
+			@c.Alert(c.AlertProps{Tone: c.Info, Title: p.Archived, Body: v.T("web.audit.archived_body")})
+		}
 		@c.TableCard(c.TableCardProps{Toolbar: listToolbar(v.T("web.audit.tabs"), p.Tabs, p.Search), Filters: c.Filters(p.FilterBar),
 			Footer: p.Foot, Pager: c.Pager(p.Pager)}) {
 			if len(p.Rows) == 0 {
@@ -252,7 +255,9 @@ templ auditExportView(v web.View, x auditExport) {
 			@c.Alert(c.AlertProps{Tone: c.Warning, Title: v.T("web.audit.export.personal"), Body: v.T("web.audit.export.personal_body")})
 			<div class="c-dialog__actions">
 				@c.LinkButton(c.LinkButtonProps{Label: v.T("web.cancel"), Href: x.Close, Variant: c.Secondary})
-				@c.Button(c.ButtonProps{Label: countText(v.T("web.audit.export.submit"), x.Count)})
+				if !x.Over {
+					@c.Button(c.ButtonProps{Label: countText(v.T("web.audit.export.submit"), x.Count)})
+				}
 			</div>
 		</form>
 	}

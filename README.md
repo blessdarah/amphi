@@ -142,6 +142,49 @@ with the seed's ids, without recreating the container.
 New tenant tables must end with `select enable_tenant_rls('<table>');`. `migrate verify` and the api's
 start-up checks refuse to run if any table with `tenant_id` lacks a forced RLS policy.
 
+## Audit log storage
+
+Every module writes its audit entry in the same transaction as the change (`audit.Record`), so
+the log stays in Postgres. Migration 00038 splits `audit_log` by month and adds three things,
+which the worker runs every six hours (`runAuditJobs`, `internal/foundation/auditlog/jobs.go`).
+
+- **Partitions ahead.** `audit_log_add_partitions(3)` makes sure this month and the next three
+  have a partition. It runs as the table's owner and can only add partitions; the app role has
+  no rights on any partition, only insert and select through `audit_log`. A row for a month with
+  no partition lands in `audit_log_default`.
+- **Daily digests.** Each school's entries get a SHA-256 per UTC day, chained to the day before,
+  in `audit_digests`. `Jobs.Verify` recomputes a range and lists the days that no longer match,
+  which shows an entry changed, added or removed after the fact (by someone with the owner role).
+- **Archive.** Months older than `AUDIT_HOT_MONTHS` (default 24) are written to the bucket as
+  `audit/<school>/<yyyy-mm>.jsonl.gz`: one JSON line per entry, oldest first, the same lines the
+  digests hash. `audit_archives` records the key, the file's SHA-256 and the entry count. With no
+  `S3_ENDPOINT` nothing is archived. Put the `audit/` prefix under S3 Object Lock (compliance
+  mode, 10 years) so not even an administrator can rewrite an archived month.
+
+Archived months stay in the database until an operator drops them with the owner role:
+
+```bash
+go run ./cmd/migrate audit-prune -dry-run
+go run ./cmd/migrate audit-prune
+```
+
+It drops a month only when every school with entries in it has an archive record whose count
+matches and whose object is in the bucket at the recorded size, then marks the records pruned.
+The Audit log page then says which months are in the archive.
+
+To read an archived month, download it from the bucket and check it against `audit_archives`:
+
+```bash
+sha256sum 2024-03.jsonl.gz
+gunzip -c 2024-03.jsonl.gz | jq 'select(.entity_id == "…")'
+duckdb -c "select action, count(*) from read_json_auto('2024-03.jsonl.gz') group by 1"
+```
+
+The Audit log page stays cheap on a big log. It stops counting past 10,000 matches ("10,000+").
+Its filter options are counted over the newest 50,000 entries. Its search reads the records'
+before and after values only within a range of 92 days or less; over longer ranges it matches
+names, actions, reasons, ids and IPs only.
+
 ## Integration tests
 
 They live in `internal/server/itest/<context>/` (`foundation`, `finance`, `platform`, `web`), one file per

@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"unisys/internal/foundation/auditlog"
 
 	"unisys/internal/database"
 	"unisys/internal/finance/fee"
@@ -106,3 +107,10 @@ func (a *App) Admissions() *admission.Service { return a.admission }
 
 // Students is the student service, for tests that run its subscribers directly.
 func (a *App) Students() *student.Service { return a.student }
+
+// AuditJobs builds the audit log's storage jobs around a stand-in archive (tests), with the
+// app's database and clock.
+func (a *App) AuditJobs(archive auditlog.Archive, hotMonths int) *auditlog.Jobs {
+	return auditlog.NewJobs(auditlog.JobDeps{Tx: a.inf.db, Partitions: auditlog.PoolPartitions{Pool: a.inf.db.Pool()},
+		Schools: moduleTenants{db: a.inf.db, tenants: a.inf.tenants}, Archive: archive, Clock: a.inf.clock, HotMonths: hotMonths})
+}
